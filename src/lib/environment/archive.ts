@@ -15,7 +15,7 @@ import { isMap, isScalar, parseDocument, Scalar, type YAMLMap } from "yaml";
 
 import { byPath } from "./capture.js";
 import { FormatError, portablePathIssues, sha256Hex, type Issue, type ReleaseManifest, type ReleaseFile } from "./format.js";
-import { readReleaseFolder, readReleaseFolderData, validateRelease } from "./release.js";
+import { readReleaseFolderData, validateRelease } from "./release.js";
 import type { RegistrySource } from "./registry.js";
 import { gunzip, gzip, readTar, writeTar } from "./tar.js";
 
@@ -174,7 +174,7 @@ export async function preparePublication(dir: string, publication?: PublicationF
 /** Keep the checked bytes available for CLI diagnostics without reading
  * the working folder again or changing the public publication result. */
 export async function capturePublication(dir: string, publication?: PublicationFields) {
-  const release = await readReleaseFolderData(dir);
+  const release = await readReleaseFolderData(dir, { publication: true });
   for (const file of release.files) {
     let again: Uint8Array | null;
     try {
@@ -227,8 +227,8 @@ export function publicationIssues(manifest: ReleaseManifest): Issue[] {
 
 /** The public folder reader enforces publication fields after layout validation. */
 export async function readPublishableRelease(dir: string) {
-  const release = await readReleaseFolder(dir);
-  const issues = publicationIssues(release.manifest);
+  const { manifest, files } = await readReleaseFolderData(dir, { publication: true });
+  const issues = publicationIssues(manifest);
   if (issues.length) throw new FormatError(issues, "publishing");
-  return release;
+  return { manifest, files };
 }

@@ -349,6 +349,10 @@ Spex suggests a close match when it finds only one. For example,
   the suggestion `spex add my-org/toolkit@2.1.0-rc.1`. The range
   itself still excludes prereleases. Spex flags a suggestion that
   would change the major version.
+  Build metadata after `+` has no effect on version matching.
+  For example, `spex add my-org/toolkit@0.3.0+b1` can select
+  `0.3.0+b2`. If the builds differ, Spex shows the exact request
+  it saved in `spex.yaml` and the version it selected for `spex.lock`.
   If the registry can't find a dependency, it may be missing or private.
   Spex can still select an older release within your range. It warns
   about each newer release it skipped for that reason, even on a later
@@ -513,6 +517,11 @@ applet route. Their installed files provide no execution isolation.
   asking for a missing description.
 - A citation to a spec in `spex-packages/` or placed by this folder's
   install becomes its release address, `spex:<org>/<pkg>#<id>`.
+  A citation alone leaves the link waiting until the cited spec is
+  placed. Export names each cited package missing from `dependencies`.
+  If consumers need it installed automatically, choose a compatible
+  version and declare it in the exported `meta.yaml`, for example
+  `dependencies: {my-org/base: ^1.0.0}`. Export preserves that choice.
   If the local package spec lacks the item, export warns and keeps
   the address. Check the ID in the target spec before publishing.
   For a spec outside any package, Spex drops the citation and keeps
@@ -632,9 +641,23 @@ for refusals, old requests and locks, and republication.
   rights are unchecked.
 - The folder must be a valid format 3 release whose `meta.yaml` names
   the requested package and includes a `description` and a `license`.
-  Save `meta.yaml` as UTF-8. Both the dry run and publication check
-  its encoding before contacting the registry.
+  Save `meta.yaml` as UTF-8 with a full version of at most 256 ASCII
+  bytes. Use YAML 1.2 core tags in the manifest and skill front
+  matter, including extensions. For example, store base64 text
+  as a quoted string without `!!binary`. Both preview and upload
+  check these rules before contacting the registry.
   A format 2 folder requires offline migration and review first.
+- After checking publishing rights, preview and upload look up the
+  declared dependencies at the selected registry. A warning can mean
+  a package is missing or private, no usable version matches, or
+  Spex could not check the index. Check the name, access and version
+  range. Publish any missing dependency before consumers try to
+  install the package. These warnings allow publication to proceed.
+  Test installation separately to check the full dependency graph.
+- For a version with build metadata, a signed-in preview or upload
+  warns when another listed version has the same precedence.
+  To let consumers distinguish the releases, raise the patch version,
+  for example from `0.3.0+b1` to `0.3.1`.
 - `--dry-run` prints `Publishing <org>/<pkg>@<version> to <registry>`,
   each file's size in bytes, the file count and the total bytes before
   packaging. The compressed archive size can differ from that total.

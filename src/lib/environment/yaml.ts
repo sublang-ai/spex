@@ -5,9 +5,12 @@ import { LineCounter, parseDocument, visit } from "yaml";
 
 /** Read a package input once, keeping the document for request edits.
  * Report one place to fix, without the parser's cascading errors (cli-13). */
-export function readPackageYaml(text: string) {
+export function readPackageYaml(text: string, coreOnly = false) {
   const lines = new LineCounter();
-  const doc = parseDocument(text, { prettyErrors: false, uniqueKeys: true, lineCounter: lines, keepSourceTokens: true });
+  const doc = parseDocument(text, {
+    prettyErrors: false, uniqueKeys: true, lineCounter: lines, keepSourceTokens: true,
+    ...(coreOnly && { schema: "core", resolveKnownTags: false }),
+  });
   const [error, next] = doc.errors;
   if (error) {
     // An indented mapping after a scalar can make the parser treat the
@@ -54,6 +57,13 @@ export function readPackageYaml(text: string) {
       });
     }
     return { code: error.code, issue: { rule: "yaml", message: `${cause} at line ${line}, column ${col}` } };
+  }
+  // The YAML parser substitutes a fallback value for an unknown tag.
+  // Publication must catch it even inside an ignored extension.
+  const tag = coreOnly && doc.warnings.find((warning) => warning.code === "TAG_RESOLVE_FAILED");
+  if (tag) {
+    const { line, col } = lines.linePos(tag.pos[0]);
+    return { issue: { rule: "yaml", message: `${tag.message} at line ${line}, column ${col} — use a YAML 1.2 core tag` } };
   }
   try {
     return { doc, value: doc.toJS() as unknown };

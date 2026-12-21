@@ -29,6 +29,7 @@ import {
   FormatError,
   isLanguageTag,
   packageNameRefusal,
+  parseAddress,
   parseManifestText,
   PLACED_MARK,
   publicEntries,
@@ -700,6 +701,17 @@ export const exportPackage: Command = async (args) => {
     refuse(["no package description in the first skill's SKILL.md or under the spec's Intent heading — pass --description <text>", ...skillWarnings].join("\n"));
   }
   warnings.push(...skillWarnings);
+  if (spec) {
+    const cited = new Set<string>();
+    for (const link of inspectPackageSpec(name, spec.release.text).links) {
+      if (link.kind !== "link" || !link.enclosed) continue;
+      const target = parseAddress(link.url)?.name;
+      if (target && target !== pkg && !manifest.dependencies[target]) cited.add(target);
+    }
+    for (const target of cited) {
+      warnings.push(`Warning: ${pkg} cites ${target}. Citations do not install packages. If consumers need ${target}, add it under dependencies in ${folder}/meta.yaml.`);
+    }
+  }
 
   // Everything is staged beside the folder: a first export's folder is
   // renamed into place whole; a later one's pieces are swapped in one by

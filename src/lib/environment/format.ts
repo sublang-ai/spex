@@ -473,11 +473,11 @@ export function specItemIds(text: string, pkg: string): string[] {
 
 /** Use the same YAML values for export and release checks. Keep the
  * opening document marker so diagnostics count from the start of SKILL.md. */
-export function skillFrontmatter(text: string): { name?: string; description?: string; problem?: string } {
+export function skillFrontmatter(text: string, coreOnly = false): { name?: string; description?: string; problem?: string } {
   if (!/^---\r?\n/.test(text)) return {};
   const closing = /\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
   if (!closing) return { problem: "missing closing --- for YAML front matter opened at line 1, column 1" };
-  const { value, issue, code } = readPackageYaml(text.slice(0, closing.index));
+  const { value, issue, code } = readPackageYaml(text.slice(0, closing.index), coreOnly);
   if (issue) {
     let problem = issue.message.startsWith("invalid YAML") ? issue.message : `invalid YAML front matter — ${issue.message}`;
     if (code === "BLOCK_AS_IMPLICIT_KEY") problem += ' — if a value holds ": " unquoted, put it in quotes';

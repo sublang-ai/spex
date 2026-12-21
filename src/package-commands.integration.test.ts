@@ -1326,6 +1326,8 @@ test("cli-26: export builds spex-packages/<org>/<pkg>/ by copying the project's 
   assert.equal(ran.stderr, [
     "Warning: hello-1 cites specs/packages/local.md#local-1, a spec of no package — left out of the package, its phrase kept",
     "Warning: hello-1 links DR-012 — the package keeps its text, not the link",
+    "Warning: acme/hello cites demo/base. Citations do not install packages. If consumers need demo/base, add it under dependencies in spex-packages/acme/hello/meta.yaml.",
+    "Warning: acme/hello cites acme/tools. Citations do not install packages. If consumers need acme/tools, add it under dependencies in spex-packages/acme/hello/meta.yaml.",
     "",
   ].join("\n"), "[cli-23] a warning per citation removed or reduced, naming the item and the target");
   assert.doesNotMatch(ran.stderr, /release/, "[cli-13] no word of the library's own");
@@ -1400,6 +1402,7 @@ test("cli-26: export builds spex-packages/<org>/<pkg>/ by copying the project's 
     "Warning: hello-1 cites specs/packages/tools.md#tools-1, which acme/tools and other/tools both claim — left out of the package, its phrase kept",
     "Warning: hello-1 cites specs/packages/local.md#local-1, a spec of no package — left out of the package, its phrase kept",
     "Warning: hello-1 links DR-012 — the package keeps its text, not the link",
+    "Warning: acme/hello cites demo/base. Citations do not install packages. If consumers need demo/base, add it under dependencies in spex-packages/acme/hello/meta.yaml.",
     "",
   ].join("\n"), "[cli-23] the warning naming the item, the target and both packages");
   assert.equal(readFileSync(join(dir, "specs/packages/hello.md"), "utf8"), `${CITING_MD}A line added later.\n`, "[cli-23] the project's spec as written");
@@ -2283,6 +2286,97 @@ function preparePublisher(): void {
   registry.script.setOrgs(TOKEN, [{ name: "acme", path: "acme", role: "Owner" }]);
 }
 
+test("cli-16: publication checks core YAML tags and version length before contacting the registry", async () => {
+  const dir = project();
+  const name = "acme/core-tags";
+  writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+  const folder = await makeRelease(join(dir, "spex-packages", name), manifestOf(name, "1.0.0", ["skills/help"]), skillFiles("help", "1.0.0"));
+  const meta = join(folder, "meta.yaml");
+  const skill = join(folder, "skills/help/SKILL.md");
+  const text = readFileSync(meta, "utf8");
+  const front = readFileSync(skill, "utf8");
+  for (const [file, bad, cause] of [
+    [meta, text + "x-t: !!binary aGVsbG8=\n", /meta\.yaml.*binary/i],
+    [skill, front.replace("name: help", "name: help\nx-t: !!timestamp 2001-01-01"), /SKILL\.md.*timestamp/i],
+    [meta, text.replace("1.0.0", "1.0.0-" + "a".repeat(300)), /meta\.yaml.*version.*256.*bytes/i],
+  ] as const) {
+    writeFileSync(file, bad);
+    const before = stamps(dir);
+    const sent = registry.script.requests.length;
+    for (const extra of [["--dry-run"], []]) {
+      const result = await spexAt(PUBLISHER, dir, "publish", name, ...extra);
+      assert.equal(result.code, 1, result.stdout + result.stderr);
+      assert.match(result.stderr, cause);
+      assert.deepEqual(stamps(dir), before);
+      assert.equal(registry.script.requests.length, sent);
+    }
+    writeFileSync(file, file === meta ? text : front);
+  }
+  writeFileSync(meta, text + "x-t: !!str aGVsbG8=\n");
+  await okAt(PUBLISHER, dir, "publish", name, "--dry-run");
+  await okAt(PUBLISHER, dir, "publish", name);
+});
+
+test("cli-16: publication warns about equal build precedence and exact add explains the selected build", async () => {
+  const dir = project();
+  const name = "acme/builds";
+  writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+  const folder = await makeRelease(join(dir, "spex-packages", name), manifestOf(name, "0.3.0+b1", ["skills/builds"]), skillFiles("builds", "0.3.0+b1"));
+  await okAt(PUBLISHER, dir, "publish", name);
+  writeFileSync(join(folder, "meta.yaml"), stringifyYaml(manifestOf(name, "0.3.0+b2", ["skills/builds"])));
+  const before = stamps(dir);
+  for (const extra of [["--dry-run"], []]) {
+    const result = await spexAt(PUBLISHER, dir, "publish", name, ...extra);
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stderr, /0\.3\.0\+b1/);
+    assert.match(result.stderr, /same precedence|equal precedence/i);
+    assert.match(result.stderr, /build metadata/i);
+    assert.deepEqual(stamps(dir), before);
+  }
+  // The stand-in lists the earlier build first. Keep the registry's tie order.
+  await okAt(PUBLISHER, dir, "add", name + "@~0.3.0");
+  const selected = () => readYaml(join(dir, "spex.lock")).packages[name].source.version;
+  assert.equal(selected(), "0.3.0+b1");
+  for (let i = 0; i < 2; i++) {
+    const result = await okAt(PUBLISHER, dir, "add", name + "@0.3.0+b2");
+    assert.match(result, /0\.3\.0\+b1/);
+    assert.match(result, /0\.3\.0\+b2/);
+    assert.match(result, /ignor.*build metadata|build metadata.*ignor/i);
+    assert.equal(readYaml(join(dir, "spex.yaml")).packages[name].version, "0.3.0+b2");
+    assert.equal(selected(), "0.3.0+b1");
+  }
+});
+
+test("cli-16: publication checks declared dependencies only with rights and keeps advice separate from upload", async () => {
+  const dir = project();
+  const name = "acme/check-deps";
+  const deps = { "demo/unlisted": "^1.0.0", "demo/tool": "^3.0.0", "demo/busy": "1.0.0", "demo/base": "^1.0.0" };
+  writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+  await makeRelease(join(dir, "spex-packages", name), manifestOf(name, "1.0.0", ["skills/check-deps"], deps), skillFiles("check-deps", "1.0.0"));
+  const before = stamps(dir);
+  const route = "/api/v1/packages/demo/busy";
+  registry.script.answer(route, { status: 503, body: { error: { code: "provider_unavailable", message: "try later" } } });
+  try {
+    const start = registry.script.requests.length;
+    await okAt(HOME, dir, "publish", name, "--dry-run");
+    assert.ok(!registry.script.requests.slice(start).some((r) => r.includes("/api/v1/packages/")));
+    for (const extra of [["--dry-run"], []]) {
+      const at = registry.script.requests.length;
+      const result = await spexAt(PUBLISHER, dir, "publish", name, ...extra);
+      assert.equal(result.code, 0, result.stderr);
+      assert.match(result.stderr, /demo\/unlisted.*missing or private/i);
+      assert.match(result.stderr, /demo\/tool@\^3\.0\.0.*no matching/i);
+      assert.match(result.stderr, /could not check.*demo\/busy/i);
+      assert.doesNotMatch(result.stderr, /demo\/base|demo\/busy.*missing/);
+      const sent = registry.script.requests.slice(at);
+      assert.deepEqual(sent.filter((r) => r.startsWith("GET /api/v1/packages/")).sort(),
+        Object.keys(deps).map((pkg) => "GET /api/v1/packages/" + pkg).sort());
+      assert.equal(sent.filter((r) => r.startsWith("PUT ")).length, extra.length ? 0 : 1);
+      assert.deepEqual(stamps(dir), before);
+    }
+  } finally { registry.script.answer(route, null); }
+});
+
 test("cli-16: publish by name to the registry spex.yaml names, named by its own display name, a dry run publishing nothing, each refusal before any upload", async () => {
   registry.script.clearRequests();
   const uploads = (): string[] => registry.script.requests.filter((request) => request.startsWith("PUT "));
@@ -2484,12 +2578,21 @@ test("cli-26: absent same-file items fail export and publication while missing p
     assert.equal(ran.code, 0, ran.stdout + ran.stderr);
     assert.match(ran.stderr, /^Warning: hello-1.*specs\/packages\/tools\.md#tools-77/m, source);
     assert.match(ran.stderr, /acme\/tools does not define that item/, source);
-    assert.equal(ran.stderr.trim().split("\n").length, 1, "[cli-23] the valid tools-1 citation produces no warning");
+    assert.equal(ran.stderr.split("\n").filter((line) => line.includes("dependencies") && line.includes("acme/tools")).length, 1);
+    assert.doesNotMatch(ran.stderr, /tools-1\b/, "[cli-23] the valid item itself produces no warning");
     const release = readFileSync(join(dir, "spex-packages/acme/hello/spec/hello.md"), "utf8");
     for (const id of ["tools-77", "tools-1"]) assert.ok(release.includes(`[[${id}](spex:acme/tools#${id})]`), source);
     assert.deepEqual(readYaml(join(dir, "spex-packages/acme/hello/meta.yaml")).dependencies ?? {}, {}, "[cli-23] citation warnings infer no dependency");
     assert.equal(readFileSync(join(dir, "specs/packages/hello.md"), "utf8"), citing);
   }
+  const meta = join(dir, "spex-packages/acme/hello/meta.yaml");
+  const declared = stringifyYaml({ ...readYaml(meta), dependencies: { "acme/tools": "^0.1.0" } });
+  writeFileSync(meta, declared);
+  const refreshed = await spex(dir, "export", "acme/hello");
+  assert.equal(refreshed.code, 0, refreshed.stderr);
+  assert.match(refreshed.stderr, /tools-77/);
+  assert.doesNotMatch(refreshed.stderr, /dependencies/);
+  assert.equal(readFileSync(meta, "utf8"), declared);
 });
 
 test("cli-26: leading spec BOMs survive publication bytes but not exported or placed derivations, and author and consumer lint pass", async () => {

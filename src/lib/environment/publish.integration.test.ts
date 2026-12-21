@@ -86,6 +86,71 @@ test("environments-63: packed publication sends the captured archive once and ch
   assert.deepEqual(snapshot(root), previous);
 });
 
+test("environments-63: packed publication rejects non-core YAML tags and versions over 256 ASCII bytes locally", async () => {
+  const root = join(scratch, "publication-manifest-boundaries");
+  const registry = await startStandinRegistry({ dir: join(scratch, "manifest-boundaries-registry") });
+  registries.push(registry);
+  registry.script.setOrgs("publisher", [{ name: "acme", path: "acme", role: "owner" }]);
+  let uploads = 0;
+  const client = new library.RegistryClient({ url: registry.url, token: async () => "publisher", fetch: async (input, init) => {
+    if (init?.method === "PUT") uploads++;
+    return fetch(input, init);
+  } });
+  const manifest = (version: string, extra = ""): string =>
+    `format: 3\norg: acme\nname: kit\nversion: ${version}\ndescription: Kit\nlicense: MIT\nmain: [skills/help]\n${extra}`;
+  const folder = await makeRelease(join(root, "spex-packages", "acme", "kit"), manifest("1.0.0"), {
+    "skills/help/SKILL.md": "---\nname: help\ndescription: Help\n---\n# Help\n",
+  });
+  const requestsText = "# Preserve requests\nformat: 2\npackages: {}\n";
+  writeFileSync(join(root, "spex.yaml"), requestsText);
+  const resolution = await library.resolve({ requests: library.parseRequests(requestsText), requestsText, registry: client, pathRoot: root, git: library.gitSource(join(scratch, "manifest-boundaries-cache")) });
+  assert.ok(resolution.ok);
+  await library.writeLock(join(root, "spex.lock"), resolution.lock);
+  const boundaryVersion = `1.0.0+${"a".repeat(250)}`;
+  assert.equal(Buffer.byteLength(boundaryVersion, "ascii"), 256);
+  const invalid = [
+    { label: "binary tag", text: manifest("1.0.0", "x-t: !!binary aGVsbG8=\n"), reason: /binary/i },
+    { label: "nested unknown tag", text: manifest("1.0.0", "x-t:\n  nested: [!custom hello]\n"), reason: /custom/i },
+    { label: "257-byte version", text: manifest(`${boundaryVersion}a`), reason: /256/ },
+  ];
+  for (const { label, text, reason } of invalid) {
+    writeFileSync(join(folder, "meta.yaml"), text);
+    const previous = snapshot(root);
+    await library.readReleaseFolder(folder);
+    registry.script.clearRequests();
+    const explainsRule = (error: unknown): boolean => error instanceof library.FormatError
+      && error.issues.some((issue) => issue.path === "meta.yaml" && reason.test(issue.message));
+    await assert.rejects(library.preparePublication(folder), explainsRule, `${label}: preview explains the local rule`);
+    await assert.rejects(library.preparePublication(folder, { org: "acme", license: "Apache-2.0" }), explainsRule, `${label}: supplied snapshot fields do not bypass validation`);
+    await assert.rejects(library.readPublishableRelease(folder), explainsRule, `${label}: publishable folder validation agrees`);
+    await assert.rejects(library.publishRelease(client, folder), explainsRule, `${label}: upload validation explains the local rule`);
+    assert.equal(uploads, 0, `${label}: no invalid upload`);
+    assert.deepEqual(registry.script.requests, [], `${label}: rejection is local`);
+    assert.deepEqual(snapshot(root), previous, `${label}: source, requests and lock stay unchanged`);
+  }
+  for (const [version, text] of [
+    ["1.0.0", manifest("!!str 1.0.0", "x-t: {nested: [!!str hello]}\n")],
+    [boundaryVersion, manifest(boundaryVersion)],
+  ]) {
+    writeFileSync(join(folder, "meta.yaml"), text);
+    const previous = snapshot(root);
+    const prepared = await library.preparePublication(folder);
+    assert.equal(prepared.manifest.version, version);
+    assert.equal((await library.readPublishableRelease(folder)).manifest.version, version);
+    assert.equal((await library.preparePublication(folder, { org: "acme", license: "Apache-2.0" })).manifest.license, "Apache-2.0");
+    // The stand-in stores versions as directory names. Exercise the full
+    // HTTP path and receipt beyond the filesystem's component limit.
+    if (version === boundaryVersion) {
+      registry.script.answer(`/api/v1/packages/acme/kit/${encodeURIComponent(version)}`, {
+        status: 201, body: { org: "acme", name: "kit", version, checksum: library.sha256Hex(prepared.archive) },
+      });
+    }
+    assert.equal((await library.publishRelease(client, folder)).version, version);
+    assert.deepEqual(snapshot(root), previous, "valid preview and upload preserve source, requests and lock");
+  }
+  assert.equal(uploads, 2, "core string tags and exactly 256 ASCII bytes each permit publication");
+});
+
 test("environments-86: packed resolution rejects a verified manifest disagreeing with the index", async () => {
   const registry = await startStandinRegistry({ dir: join(scratch, "mismatch-registry") });
   registries.push(registry);

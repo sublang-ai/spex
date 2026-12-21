@@ -20,14 +20,14 @@ export interface PackageRelease {
   files: ReleaseFile[];
 }
 
-function readManifest(bytes: Buffer | undefined, issues: Issue[]) {
+function readManifest(bytes: Buffer | undefined, issues: Issue[], publication = false) {
   function refuse(message: string, rule = "manifest"): null {
     issues.push({ path: "meta.yaml", rule, message });
     return null;
   }
   if (!bytes) return refuse("file is missing — add the package manifest", "missing-manifest");
   if (!isUtf8(bytes)) return refuse("expected UTF-8 YAML");
-  const { value, issue, doc } = readPackageYaml(bytes.toString("utf8"));
+  const { value, issue, doc } = readPackageYaml(bytes.toString("utf8"), publication);
   if (issue) return refuse(issue.message, issue.rule);
   if (!value || typeof value !== "object" || Array.isArray(value)) return refuse("expected a YAML mapping");
   try {
@@ -83,21 +83,24 @@ export class ReleaseLayoutError extends FormatError {
 /** Validate a complete inventory, including support entries. Capture
  * exclusions belong to the folder reader, never to this check. */
 export function validateRelease(
-  data: Contents, expectedName?: string, directories: Iterable<string> = [], issues: Issue[] = [],
+  data: Contents, expectedName?: string, directories: Iterable<string> = [], issues: Issue[] = [], publication = false,
 ): ReleaseManifest {
-  return validateInventory(data.get("meta.yaml"), [...data.keys()], expectedName, data, directories, issues);
+  return validateInventory(data.get("meta.yaml"), [...data.keys()], expectedName, data, directories, issues, publication);
 }
 
 /** Resolution has the verified manifest and file names only. Installation
  * supplies the bytes as well, so both enforce the same layout. */
 export function validateInventory(
   metadata: Buffer | undefined, paths: string[], expectedName?: string,
-  data?: Contents, directories: Iterable<string> = [], issues: Issue[] = [],
+  data?: Contents, directories: Iterable<string> = [], issues: Issue[] = [], publication = false,
 ): ReleaseManifest {
-  const read = readManifest(metadata, issues);
+  const read = readManifest(metadata, issues, publication);
   const raw = read?.raw;
   const parsed = read && parseReleaseFields(read.raw, read.versionSource);
   if (parsed) issues.push(...parsed.issues);
+  if (publication && parsed?.manifest && Buffer.byteLength(parsed.manifest.version) > 256) {
+    issues.push({ path: "meta.yaml", rule: "version", message: "version exceeds 256 ASCII bytes — shorten the version in meta.yaml" });
+  }
   // Validate independent paths even when a field in the manifest failed.
   const name = isKebabName(raw?.name) ? raw.name : undefined;
   const org = raw?.org;
@@ -105,7 +108,7 @@ export function validateInventory(
   if (name && expectedName !== undefined && expectedName !== `${org}/${name}`) {
     issues.push({ path: "meta.yaml", rule: "name", message: `package name ${org}/${name} differs from ${expectedName}` });
   }
-  issues.push(...inventoryIssues(name, parsed?.manifest?.main ?? [], paths, language, data, directories, parsed?.manifest?.org));
+  issues.push(...inventoryIssues(name, parsed?.manifest?.main ?? [], paths, language, data, directories, parsed?.manifest?.org, publication));
   if (!parsed?.manifest) throw new FormatError(issues);
   if (issues.length) throw new ReleaseLayoutError(issues, `${parsed.manifest.org}/${parsed.manifest.name}`);
   return parsed.manifest;
@@ -124,7 +127,7 @@ export function playbookModuleCandidates(folder: string, id: string): string[] {
 /** Locks and version records carry names before any payload is available. */
 export function inventoryIssues(
   name: string | undefined, main: string[], paths: string[], language?: string,
-  data?: Contents, directories: Iterable<string> = [], org?: string,
+  data?: Contents, directories: Iterable<string> = [], org?: string, publication = false,
 ): Issue[] {
   const files = new Set(paths);
   const issues = portablePathIssues(paths);
@@ -198,7 +201,7 @@ export function inventoryIssues(
       if (!files.has(file)) {
         issues.push({ path: file, rule: "skill-md", message: "missing SKILL.md" });
       } else if (skill) {
-        const { name, problem } = skillFrontmatter(skill.toString("utf8"));
+        const { name, problem } = skillFrontmatter(skill.toString("utf8"), publication);
         if (name !== id) issues.push({ path: file, rule: "skill-md", message: problem ?? `SKILL.md name differs from ${id}` });
       }
     } else if (!files.has(`${path}/${id}.md`)
@@ -233,14 +236,16 @@ export function serializeManifest(manifest: ReleaseManifest): string {
 }
 
 export async function readReleaseFolder(dir: string, expectedName?: string): Promise<PackageRelease> {
-  const { manifest, files } = await readReleaseFolderData(dir, expectedName);
+  const { manifest, files } = await readReleaseFolderData(dir, { expectedName });
   return { manifest, files };
 }
 
 /** Read and check a release folder, reading each file once: the
  * manifest, every check and each digest come from the bytes of that one
  * reading, which a caller may use as they are (environments-93). */
-export async function readReleaseFolderData(dir: string, expectedName?: string): Promise<PackageRelease & { data: Map<string, Buffer> }> {
+export async function readReleaseFolderData(
+  dir: string, options: { expectedName?: string; publication?: boolean } = {},
+): Promise<PackageRelease & { data: Map<string, Buffer> }> {
   const { data, files, issues, directories } = await captureFolder(dir, 3);
-  return { manifest: validateRelease(data, expectedName, directories, issues), files, data };
+  return { manifest: validateRelease(data, options.expectedName, directories, issues, options.publication), files, data };
 }

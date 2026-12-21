@@ -37,6 +37,7 @@ import {
   isPathRequest,
   isRegistrySource,
   lockStaleness,
+  parseRequirement,
   packageRoot,
   installedDir,
   readRequestsFile,
@@ -811,6 +812,10 @@ export function editLines(root: string, settled: Settled, { prior, name, request
   }
   lines.push(...missingPathLines(settled), ...leftToAppLines(root, settled));
   if (lines.length === 0) lines.push("Nothing changed.");
+  if (request && "version" in request && kept && isRegistrySource(kept.source)
+    && request.version !== kept.source.version && parseRequirement(request.version).op === "exact") {
+    lines.push(`${name}: exact matching ignores build metadata. Requested ${request.version}, selected ${kept.source.version}.`);
+  }
   if (request) lines.push(...sameVersionSpecs(settled, changes, name));
   return lines;
 }

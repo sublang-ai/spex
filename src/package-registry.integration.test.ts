@@ -1129,6 +1129,12 @@ test("cli-18: main paths and retired dependency mode give corrections before reg
   }
   writeFileSync(file, stringify({ ...meta, dependencies: { "acme/base": "^0.1.0" } }));
   const before = snapshot(f.dir);
+  const unlisted = await run(f, "publish", "acme/tool", "--dry-run");
+  assert.equal(unlisted.code, 0, unlisted.stderr);
+  assert.match(unlisted.stdout, /Files \(dry run, nothing published\):/);
+  assert.match(unlisted.stderr, /acme\/base@\^0\.1\.0.*missing or private/);
+  assert.deepEqual(snapshot(f.dir), before);
+  seed(f, "acme/base", "0.1.0");
   assert.match(await ok(f, "publish", "acme/tool", "--dry-run"), /Files \(dry run, nothing published\):/);
   assert.deepEqual(snapshot(f.dir), before, "the corrected preview leaves the release unchanged");
 });

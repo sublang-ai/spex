@@ -20,8 +20,9 @@ Task 11 corrected F08, F06 and F12 and verified export source selection, placeme
 Task 12 corrected F16, F07, F11 and F37 and verified skill warnings, inferred descriptions, spec naming and translation repairs.
 Task 13 corrected F30 and verified dependency fallback warnings, exact add recovery and terminal access denials.
 Task 14 corrected F29 and F31 and verified conflict origins, requiring chains and exact version advice.
+Task 15 corrected F09, F10 and F15 and verified publication checks, build metadata advice and citation and dependency notices.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 15–25, independent review of the complete change and delivery remain pending.
+Tasks 16–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -68,7 +69,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 12. [x] F16, F07, F11, F37 — Address missing skill descriptions, Markdown in inferred descriptions, basename advice and translation ID differences on refresh [[cli-23](../packages/cli.md#cli-23)].
 13. [x] F30 — Report skipped releases on dependency-only index `404 not_found` and verify the exact add offered after bare add fails. Keep `403 forbidden` terminal, even with a usable older release ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [[cli-13](../packages/cli.md#cli-13)]).
 14. [x] F29, F31 — Show conflict origins and requiring chains, point to the correct request or folder and test suggestions against the requested line, prereleases and the complete graph [[cli-18](../packages/cli.md#cli-18)].
-15. [ ] F09, F10, F15 — Compare publication preview and upload for YAML tags, version length, build metadata and unavailable dependencies. Explain exact matching and what citations imply without inferring dependencies [[cli-9](../packages/cli.md#cli-9)] [[environments-42](../packages/environments.md#environments-42)].
+15. [x] F09, F10, F15 — Compare publication preview and upload for YAML tags, version length, build metadata and unavailable dependencies. Explain exact matching and what citations imply without inferring dependencies [[cli-9](../packages/cli.md#cli-9)] [[environments-42](../packages/environments.md#environments-42)].
 16. [ ] F13, F14, F54 — Clarify publication source selection, empty folders, path requests, mistaken arguments and how to raise a version after refresh or a duplicate refusal [[cli-9](../packages/cli.md#cli-9)].
 17. [ ] F20, F21, F53 — Identify the colliding alias and show how to take a waiting spec while preserving local edits [[cli-6](../packages/cli.md#cli-6)].
 18. [ ] F23, F57 — Report actual repairs and placements in add, install and list, including the first placement after scaffolding [[environments-92](../packages/environments.md#environments-92)].
@@ -335,6 +336,16 @@ The package guide and the packed command and registry tests cover both correctio
 | --- | --- |
 | F29 | `resolve.ts` traces indirect requirements and checks remaining branches after failure. Resolver tests cover both diamond branches and a missing leaf [[environments-5](../packages/environments.md#environments-5)] [[environments-20](../packages/environments.md#environments-20)]. `settle.ts`, `environment.ts` and `versions.ts` now show the request, distinguish an inferred caret, group all six `m1` releases and direct the reader to the publisher of `xy`, the `missb` request or `loc/meta.yaml`. The local missing-dependency control already named the manifest. Fixing the folder worked for add and install. Both diamond refusals named `l` and `r` and the exact correction installed. |
 | F31 | `versions.ts` ranks pins separately from the version listing and checks each proposed correction with the other requests intact. Main suggested `2.0.0` for all three ranges. The candidate's suggestions for `~1.3.0`, `~2.1.0` and `^3.0.0` installed `1.2.0`, the labeled `2.1.0-rc.1` prerelease and the labeled change of major to `2.0.0`. A competing request ruled out the preferred pin and the next compatible release installed with the alias preserved. |
+
+### Task 15 results for publication and citations
+
+All three findings remained on `ce080fb7`. #505 changed add reporting and export source discovery. #509 improved YAML diagnostics and preview sizes and explained upload-only checks. The package guide now covers the following cases.
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F09 | The publication readers in `release.ts` and `archive.ts` enforce core YAML tags in manifests and skill front matter and the 256-byte version limit [[environments-59](../packages/environments.md#environments-59)]. Both commands refused `!!binary` and a 306-byte version locally without writes or registry requests. The repaired tag and a 256-byte version published. Packed library and CLI tests include a nested tag, a 257-byte version and a tagged skill [[environments-63](../packages/environments.md#environments-63)] [[cli-16](../packages/cli.md#cli-16)]. |
+| F10 | Signed-in preview and upload in `publish.ts` warned that `0.3.0+b2` ties `0.3.0+b1` [[cli-9](../packages/cli.md#cli-9)]. The range selected `+b2`. Exact add saved `+b1` and `settle.ts` explained why the lock and list kept `+b2` [[cli-2](../packages/cli.md#cli-2)]. Matching still ignores build metadata [[environments-4](../packages/environments.md#environments-4)]. The packed test also covers the opposite index order [[cli-16](../packages/cli.md#cli-16)]. |
+| F15 | `export.ts` named the cited peer without fetching it or changing dependencies [[cli-23](../packages/cli.md#cli-23)] [[environments-42](../packages/environments.md#environments-42)]. Adding the peer restored the waiting link. In `publish.ts`, signed-in preview and upload warned about the unlisted dependency and still succeeded. Consumer add refused without writes and worked after the dependency was published. Tests cover authored dependencies, missing matches and failed index checks [[cli-26](../packages/cli.md#cli-26)] [[cli-16](../packages/cli.md#cli-16)]. |
 
 ### Review and delivery after implementation
 

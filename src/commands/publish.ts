@@ -15,10 +15,16 @@ import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import {
+  compareVersions,
   FormatError,
   isPackageName,
+  matchingVersions,
   packageNameRefusal,
+  parseRequirement,
   publicationIssues,
+  RegistryError,
+  type RegistryClient,
+  type ReleaseManifest,
 } from "../lib/environment/index.js";
 import { capturePublication } from "../lib/environment/archive.js";
 import { manifestMapping, readReleaseFolderData, ReleaseLayoutError } from "../lib/environment/release.js";
@@ -57,6 +63,41 @@ function legacySibling(folder: string, original: string, held: string): boolean 
     const [org, name] = held.split("/");
     return raw?.format === 2 && raw.org === org && raw.name === name;
   } catch { return false; }
+}
+
+/** Read indexes only after the rights check. These hints share one
+ * time budget and never decide whether the registry accepts the upload. */
+async function publicationAdvice(client: RegistryClient, registry: string, manifest: ReleaseManifest): Promise<void> {
+  const pkg = `${manifest.org}/${manifest.name}`;
+  const { version, dependencies } = manifest;
+  const names = Object.keys(dependencies);
+  if (version.includes("+")) names.unshift(pkg);
+  if (!names.length) return;
+  const signal = AbortSignal.timeout(3000);
+  for (const name of names) {
+    let versions;
+    try {
+      signal.throwIfAborted();
+      versions = (await client.index(name, signal)).versions;
+    } catch (error) {
+      if (error instanceof RegistryError && error.status === 404 && error.code === "not_found") {
+        if (name !== pkg) console.error(`Warning: dependency ${name}@${dependencies[name]} may be missing or private at ${registry}. Check the name and access before consumers install it.`);
+      } else {
+        console.error(`Warning: could not check ${name} at ${registry}. Retry the dry run to check the listed versions.`);
+      }
+      continue;
+    }
+    if (name === pkg) {
+      const tie = versions.find((entry) => entry.version !== version && compareVersions(entry.version, version) === 0);
+      if (tie) console.error(`Warning: ${pkg} ${version} has the same precedence as ${tie.version}. Matching ignores build metadata, even for exact requests. Raise the patch version to distinguish the releases.`);
+      continue;
+    }
+    const requirement = parseRequirement(dependencies[name]!);
+    const { compatible } = matchingVersions(versions, [requirement]);
+    if (!compatible.some((entry) => !entry.suppressed && (!entry.yanked || requirement.op === "exact"))) {
+      console.error(`Warning: dependency ${name}@${requirement.raw} has no matching active format 3 release at ${registry}. Check dependencies in meta.yaml or publish a compatible version.`);
+    }
+  }
 }
 
 export const publish: Command = async (args) => {
@@ -105,7 +146,7 @@ export const publish: Command = async (args) => {
     error instanceof ReleaseLayoutError && error.packageName !== name
       ? another(error.packageName) : releaseRefusal(path, error.issues);
 
-  const { manifest, files, data } = await readReleaseFolderData(folder).catch((error: unknown) => {
+  const { manifest, files, data } = await readReleaseFolderData(folder, { publication: true }).catch((error: unknown) => {
     if (error instanceof FormatError) throw invalidRelease(error);
     throw new Refusal(error instanceof Error ? error.message : String(error));
   });
@@ -130,6 +171,7 @@ export const publish: Command = async (args) => {
   console.log(`Publishing ${held}@${manifest.version} to ${registryName}`);
   if (dryRun) {
     for (const warning of skillDescriptionWarnings(path, data)) console.error(warning);
+    if (signedIn) await publicationAdvice(env.registryClientAt(instance), registryName, manifest);
     if (!signedIn) console.log(`Org not checked — sign in to ${registryName} with ${login} to check publishing rights`);
     const total = files.reduce((sum, file) => sum + file.size, 0);
     console.log([
@@ -151,6 +193,7 @@ export const publish: Command = async (args) => {
     const uploading = `${captured.manifest.org}/${captured.manifest.name}`;
     if (uploading !== name) throw another(uploading);
     for (const warning of skillDescriptionWarnings(path, uploadingFiles)) console.error(warning);
+    await publicationAdvice(env.registryClientAt(instance), registryName, captured.manifest);
     version = captured.manifest.version;
     await registry.publish(name, version, captured.archive);
   } catch (error) {
