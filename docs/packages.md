@@ -378,6 +378,9 @@ Spex suggests a close match when it finds only one. For example,
   alone and names any file it could not restore. Installed packages
   may already be in place. Review any reported edits, close programs
   using the destination and check write access before retrying.
+  Spex checks the requirements together, with no fixed limit on the
+  number of versions it can try. A conflict can come from dependencies
+  several steps away from the package you requested.
   If no version fits your request, Spex explains why and shows
   available versions. Even if you requested just one package, Spex
   suggests a version only after checking that its dependencies and

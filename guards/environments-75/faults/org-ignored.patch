@@ -3,17 +3,17 @@ Plants a name check that compares only the package's own name and not its org, a
 diff --git a/src/commands/publish.ts b/src/commands/publish.ts
 --- a/src/commands/publish.ts
 +++ b/src/commands/publish.ts
-@@ -120,5 +120,5 @@
-   }
+@@ -185,5 +185,5 @@
+   });
    const held = `${manifest.org}/${manifest.name}`;
 -  if (held !== name) throw another(held);
 +  if (manifest.name !== name.split("/")[1]) throw another(held);
    const missing = publicationIssues(manifest);
    if (missing.length > 0) throw new Refusal(`${path} cannot be published: ${issuesText(missing)} — add it to its meta.yaml`);
-@@ -158,5 +158,5 @@
-     const captured = await preparePublication(folder);
+@@ -226,5 +226,5 @@
+     const { prepared: captured, data: uploadingFiles } = await capturePublication(folder);
      const uploading = `${captured.manifest.org}/${captured.manifest.name}`;
 -    if (uploading !== name) throw another(uploading);
 +    if (captured.manifest.name !== name.split("/")[1]) throw another(uploading);
-     version = captured.manifest.version;
-     await registry.publish(name, version, captured.archive);
+     for (const warning of skillDescriptionWarnings(path, uploadingFiles)) console.error(warning);
+     await publicationAdvice(env.registryClientAt(instance), registryName, captured.manifest);

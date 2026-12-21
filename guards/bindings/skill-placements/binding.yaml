@@ -79,6 +79,8 @@ commands:
 # The mark that tells a placed skill folder from the reader's, and the
 # removal of placed folders (review.md).
 sinks: [PLACED_MARK, removeExports]
-# The unit test of placement and removal (review.md).
+# Export filters the marker from an in-memory copy. The test exercises
+# placement and removal (review.md).
 apart:
+  - src/commands/export.ts
   - src/lib/environment/exports.test.ts

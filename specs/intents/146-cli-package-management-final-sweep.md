@@ -5,7 +5,7 @@
 
 ## Status
 
-In progress (2026-12-20).
+Completed (2026-12-21).
 Task 1 established the baseline for all 54 findings.
 Task 2 corrected F26 and verified both dependency graphs.
 Task 3 corrected F01, F02 and F35 and verified publication and placement in both languages.
@@ -30,8 +30,9 @@ Task 21 corrected F22 and completed F36, verifying request review and upgrades f
 Task 22 completed F38 and corrected F42, verifying read failures and project selection from child folders.
 Task 23 corrected F39 and F40 and verified migration arguments, destination spelling and warnings about discarded comments.
 Task 24 corrected F58 and F61 and verified account errors and sign-out with and without confirmed revocation.
+Task 25 corrected F56 and verified the full set of findings.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Task 25, independent review of the complete change and delivery remain pending.
+Independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -44,8 +45,8 @@ Preserve unrelated work and leave the registry implementation, releases and tags
 - [x] Baseline evidence for every finding and subcase, identifying what pull requests #505 and #509 fixed or changed (task 1).
 - [x] The high-severity resolver correction with both graph regressions (task 2).
 - [x] All 17 medium findings accounted for, including install integrity and the upgrade path (tasks 3–10).
-- [ ] All 36 low findings accounted for, including fallback, export source selection and recovery advice (tasks 11–25).
-- [ ] Final evidence for each disposition, corresponding spec, regression test and affected documentation on the delivery candidate (task 25).
+- [x] All 36 low findings accounted for, including fallback, export source selection and recovery advice (tasks 11–25).
+- [x] Final evidence for each disposition, corresponding spec, regression test and affected documentation on the delivery candidate (task 25).
 
 ## Tasks
 
@@ -88,7 +89,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 22. [x] F38, F42 — Diagnose unreadable requests, locks and migration inputs by path. Prevent a directory named `spex.yaml` from silently selecting a parent project [[cli-1](../packages/cli.md#cli-1)].
 23. [x] F39, F40 — Cover missing, empty and invalid migration arguments, displayed destinations and the treatment of manifest comments [[cli-24](../packages/cli.md#cli-24)].
 24. [x] F58, F61 — Distinguish unexpected server replies from connection failures and local sign-out from confirmed remote revocation [[cli-11](../packages/cli.md#cli-11)] [[cli-13](../packages/cli.md#cli-13)].
-25. [ ] F56 — Correct the misplaced beta note, reconcile the changelog and guides with the patch, and complete the verification below. Account for all 54 IDs and subcases, including the baseline differences, in the final report.
+25. [x] F56 — Correct the misplaced beta note, reconcile the changelog and guides with the patch, and complete the verification below. Account for all 54 IDs and subcases, including the baseline differences, in the final report.
 
 ## Verification
 
@@ -352,7 +353,7 @@ All three findings remained on `ce080fb7`. #505 changed add reporting and export
 
 | Finding | Correction and evidence |
 | --- | --- |
-| F09 | The publication readers in `release.ts` and `archive.ts` enforce core YAML tags in manifests and skill front matter and the 256-byte version limit [[environments-59](../packages/environments.md#environments-59)]. Both commands refused `!!binary` and a 306-byte version locally without writes or registry requests. The repaired tag and a 256-byte version published. Packed library and CLI tests include a nested tag, a 257-byte version and a tagged skill [[environments-63](../packages/environments.md#environments-63)] [[cli-16](../packages/cli.md#cli-16)]. |
+| F09 | The publication readers in `release.ts` and `archive.ts` enforce core YAML tags in manifests and skill front matter and the 256-byte version limit [[environments-1](../packages/environments.md#environments-1)]. Both commands refused `!!binary` and a 306-byte version locally without writes or registry requests. The repaired tag and a 256-byte version published. Packed library and CLI tests include a nested tag, a 257-byte version and a tagged skill [[environments-63](../packages/environments.md#environments-63)] [[cli-16](../packages/cli.md#cli-16)]. |
 | F10 | Signed-in preview and upload in `publish.ts` warned that `0.3.0+b2` ties `0.3.0+b1` [[cli-9](../packages/cli.md#cli-9)]. The range selected `+b2`. Exact add saved `+b1` and `settle.ts` explained why the lock and list kept `+b2` [[cli-2](../packages/cli.md#cli-2)]. Matching still ignores build metadata [[environments-4](../packages/environments.md#environments-4)]. The packed test also covers the opposite index order [[cli-16](../packages/cli.md#cli-16)]. |
 | F15 | `export.ts` named the cited peer without fetching it or changing dependencies [[cli-23](../packages/cli.md#cli-23)] [[environments-42](../packages/environments.md#environments-42)]. Adding the peer restored the waiting link. In `publish.ts`, signed-in preview and upload warned about the unlisted dependency and still succeeded. Consumer add refused without writes and worked after the dependency was published. Tests cover authored dependencies, missing matches and failed index checks [[cli-26](../packages/cli.md#cli-26)] [[cli-16](../packages/cli.md#cli-16)]. |
 
@@ -440,6 +441,22 @@ Both findings reproduced on `ce080fb7` and `25dd4fde`. #505 changed package read
 | --- | --- |
 | F58 | `lib/git-host.ts` checks device, token and account replies before retrying or clearing a sign-in [[git-host-31](../packages/git-host.md#git-host-31)]. Login and whoami now use the same HTTP status and version guidance as search and add, which already handled the static server correctly [[cli-13](../packages/cli.md#cli-13)]. Packed tests compare dropped connections, malformed replies and defined service errors [[cli-17](../packages/cli.md#cli-17)]. Bad refresh replies preserve the pair [[git-host-32](../packages/git-host.md#git-host-32)]. |
 | F61 | `commands/logout.ts` reports remote sign-out only after a final HTTP 204. Unconfirmed revocation still clears the local sign-in and exits 1 with the selected service's device link [[cli-11](../packages/cli.md#cli-11)]. Packed tests cover a lost connection, refusal, unexpected HTTP 200, refresh followed by confirmation, separate registry and Space state and repeat logout [[cli-17](../packages/cli.md#cli-17)]. |
+
+### Task 25 results for release notes and final verification
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F56 | The beta.2 sentence interrupted the fixes in both the beta.3 tag and `ce080fb7`. Neither #505 nor #509 removed it. The unreleased list in `CHANGELOG.md` now keeps the entries together and describes package recovery, resolution, publication and sign-out. The repository changelog check in `scripts/release-notes.test.mjs` rejects detached beta qualifications [[release-6](../packages/release.md#release-6)] [[release-28](../packages/release.md#release-28)]. |
+
+The 54 baseline rows and the dispositions above cover one high, 17 medium and 36 low findings.
+The final check matched the report IDs to these tasks and their regression evidence, including the cases partly changed by earlier batches.
+The replay used both resolver graphs, isolated registry, folder and Git projects, and local failure fixtures.
+It checked successful remedies and preserved state on refusals, with the documented exception for local sign-out when revocation is unconfirmed.
+The README, package guide and upgrade guide were checked with the published clients and the candidate [[documentation-5](../packages/documentation.md#documentation-5)].
+The publication format checks for F09 sit with the other release fields, leaving the approved rule for capturing a named release unchanged.
+The placement guard distinguishes filtering a marker from an export copy from changing an agent folder.
+Refreshed the publication and sign-out fault patches and checked that they still reproduce the forbidden cases [[environments-75](../packages/environments.md#environments-75)] [[storage-67](../packages/storage.md#storage-67)].
+The final task commit records the tested tree, commands and results.
 
 ### Review and delivery after implementation
 

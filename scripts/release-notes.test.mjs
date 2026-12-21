@@ -41,6 +41,14 @@ function fixture(t) {
 }
 const published = (tag, day) => ({ tag_name: tag, published_at: `2026-11-${day}T00:00:00Z`, draft: false });
 
+test("release-28: beta qualifications stay with the unreleased fixes they describe", () => {
+  const source = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
+  const pending = source.split(/^## \[Unreleased\]\s*$/m)[1]?.split(/^## /m)[0];
+  assert.ok(pending, "expected an Unreleased section");
+  const fixes = pending.split(/^### Fixed\s*$/m)[1]?.split(/^### /m)[0] ?? "";
+  assert.doesNotMatch(fixes, /^(?![-\s]).*\b\d+\.\d+\.\d+-beta\.\d+\b/m);
+});
+
 test("release-28: curated notes belong only to the exact version and links use the tagged tree", () => {
   const release = parseTag("cli-v1.2.3");
   const notes = releaseNotes({ changelog, release, repository, generated: "fallback must not leak" });

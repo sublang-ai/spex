@@ -3,30 +3,14 @@ Restores the behavior before the fix that checks the name of the release publish
 diff --git a/src/commands/publish.ts b/src/commands/publish.ts
 --- a/src/commands/publish.ts
 +++ b/src/commands/publish.ts
-@@ -19,5 +19,5 @@
-   isPackageName,
-   packageNameRefusal,
--  preparePublication,
-+  publishRelease,
-   publicationIssues,
-   readReleaseFolder,
-@@ -151,17 +151,9 @@
-   }
-   const registry = env.registryAt(instance);
--  let version = manifest.version;
-   try {
--    // The release uploaded is the one captured here, its name checked
--    // again, so a meta.yaml rewritten since it was read sends nothing
--    // naming another package (environments-59, environments-74).
--    const captured = await preparePublication(folder);
--    const uploading = `${captured.manifest.org}/${captured.manifest.name}`;
+@@ -226,9 +226,8 @@
+     const { prepared: captured, data: uploadingFiles } = await capturePublication(folder);
+     const uploading = `${captured.manifest.org}/${captured.manifest.name}`;
 -    if (uploading !== name) throw another(uploading);
--    version = captured.manifest.version;
+     for (const warning of skillDescriptionWarnings(path, uploadingFiles)) console.error(warning);
+     await publicationAdvice(env.registryClientAt(instance), registryName, captured.manifest);
+     version = captured.manifest.version;
 -    await registry.publish(name, version, captured.archive);
-+    await publishRelease(registry, folder);
++    await registry.publish(uploading, version, captured.archive);
    } catch (error) {
      if (error instanceof FormatError) throw invalidRelease(error);
--    throw await env.registryRefusal(error, { origin: instance, scope: "registry", operation: "publish", version });
-+    throw await env.registryRefusal(error, { origin: instance, scope: "registry", operation: "publish", version: manifest.version });
-   }
-   // The package's page at the registry.

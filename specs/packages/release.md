@@ -41,7 +41,7 @@ When assembling release notes, the release workflow shall use a non-empty exact-
 
 #### release-6
 
-Changelog entries shall be grouped under these headings (in order): `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`.
+Changelog entries shall appear under `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` and `Security` in that order, with any note about an affected beta kept within the entry for the fix it describes.
 
 ### Release Process
 
@@ -291,7 +291,10 @@ When the smoke runs against the installed tarball, it shall assert that `--full`
 
 #### release-28
 
-When the release-notes integration suite runs the actual notes command over isolated Git histories and published-release records, the suite shall verify exact-version curated notes with pinned repository links, same-channel published ancestor commit ranges, exclusion of drafts/unpublished tags/unrelated branches and stale `[Unreleased]` text, empty ranges, first releases, omission of GitHub merge branch names and rejection of a tag naming another revision [[release-5](#release-5)] [[release-16](#release-16)], as well as channel titles, beta identity and npm distribution tags [[release-11](#release-11)] [[release-7](#release-7)].
+When the release-notes integration suite runs, it shall check the repository changelog and the notes command against these cases:
+
+- In the repository's unreleased fixes, no note about an affected beta stands outside the entry it describes [[release-6](#release-6)].
+- Run the command over isolated Git histories and published-release records to verify exact-version curated notes with pinned repository links, same-channel published ancestor commit ranges, exclusion of drafts/unpublished tags/unrelated branches and stale `[Unreleased]` text, empty ranges, first releases, omission of GitHub merge branch names and rejection of a tag naming another revision [[release-5](#release-5)] [[release-16](#release-16)], as well as channel titles, beta identity and npm distribution tags [[release-11](#release-11)] [[release-7](#release-7)].
 
 ### CLI Publication Coverage
 

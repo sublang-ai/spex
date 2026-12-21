@@ -181,9 +181,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   failures, report actual repairs and show the selected spec language.
   Search keeps control characters out of results. Publish rejects
   invalid UTF-8 in the manifest before uploading.
-
-These bugs affected 8.0.0-beta.2.
-
+- Dependency resolution no longer stops after 20,000 trials. Spex
+  finds a compatible set or shows which packages require conflicting
+  versions. If a missing or private dependency forces an older choice,
+  Spex names the release it skipped.
+- Install checks the dependencies and versions in a lock before
+  replacing packages. Add refuses sources inside `.spex/` and restores
+  requests and the lock if a file blocks placement.
+- Update shows Git commit moves and skills placed or removed. Update
+  and list explain when a saved range keeps a newer release out.
+  For an edited spec, Spex explains how to save your changes and take
+  the waiting version.
+- Export asks you to choose between differing source copies and keeps
+  placement markers out of the release. Export and publication check
+  translations, local citations and skill metadata before shipping.
+- During a [format 3 upgrade](docs/upgrading.md#spec-package-format-3),
+  search and sign-in commands work before you convert the project.
+  Migration warns when rewriting the manifest will drop comments.
+- Login and whoami distinguish invalid HTTP replies from connection
+  failures. If the service doesn't confirm revocation, logout removes
+  the local sign-in and gives you a link to sign out the device.
 - `spex verify` names each forbidden case your code already carries out
   and the sequence that shows it. Kept faults get no credit for those
   cases. A fault is caught only by a violation absent from the run on
@@ -207,7 +224,6 @@ These bugs affected 8.0.0-beta.2.
   direct citations when it lists an agent's revisions.
 - `spex verify` applies the same publication rules to immediate and
   late revisions, reporting one prohibited path per agent command.
-
 - `spex verify` no longer credits a proof replaced during loading or
   writes a new model record when a cited item changes during a check.
 - `spex verify` reruns the model check and proofs if the model it loads
@@ -233,11 +249,8 @@ These bugs affected 8.0.0-beta.2.
   account puts the earlier pair back and revokes the new one only while
   the new one is still stored, leaving a sign-in or sign-out another
   process made meanwhile as it is.
-- Signing a pair out, as `spex logout` and that rollback do, still asks
-  the Space to revoke it when its access token is near expiry and the
-  refresh is refused or unanswered: the revocation goes with the stored
-  token instead of being skipped, so a rolled-back sign-in is no longer
-  left unrevoked.
+- If a sign-in is near expiry and refresh fails, logout and rollback
+  still ask the service to revoke it using the stored access token.
 - `spex scaffold --update` no longer overwrites a seed file you save
   while it runs: it replaces a seed only while the file still holds the
   bytes it judged to be a bundled version, and creates a missing seed
