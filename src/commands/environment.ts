@@ -28,12 +28,14 @@ import {
   gitSource,
   installRegistryOrder,
   IncompatibleReleasesError,
+  isInsidePath,
   isPathRequest,
   LegacyLockError,
   LegacyRequestsError,
   LockError,
   MissingDependencyError,
   parseLock,
+  parseRegistrySettings,
   parseRequests,
   RegistryClient,
   RegistryError,
@@ -190,12 +192,29 @@ export function incompatibleReleases(name: string, releases: IncompatibleRelease
 }
 
 function requestGuidance(error: LegacyRequestsError): Refusal {
-  if (error.format === 2 && !error.candidates.length) return new Refusal("spex.yaml still uses select — fix the package name, then review main and remove select");
+  const guide = "Upgrade steps: https://github.com/sublang-ai/spex/blob/main/docs/upgrading.md#spec-package-format-3";
+  if (error.format === 2 && !error.candidates.length) return new Refusal(`spex.yaml still uses select — fix the package name, then review main and remove select\n${guide}`);
   const causes = error.format === 1
     ? ["spex.yaml uses format 1 — review main in each candidate's meta.yaml, remove select, convert alias keys to public paths, update sources, set format: 2, then spex update"]
     : error.candidates.map(({ name }) => `${name}: spex.yaml still uses select — compare it with main in the candidate's meta.yaml, remove select, then spex update`);
-  const locations = error.candidates.map(({ name, location }) => `${name}: review main in the candidate's meta.yaml ${location}`);
-  return new Refusal([...causes, ...locations].join("\n"));
+  const locations = error.candidates.map(({ name, location, folder }) => {
+    const review = `${name}: review main in meta.yaml ${location}`;
+    if (folder === undefined || !isInsidePath(folder)) return review;
+    const source = /^[\w./-]+$/.test(folder) ? folder : JSON.stringify(folder);
+    return `${review}. If ${source} uses format 2, run spex migrate ${source} <new-folder> and review the copy.`;
+  });
+  return new Refusal([...causes, ...locations, guide].join("\n"));
+}
+
+/** Missing settings select the default registry. An unreadable file
+ * or invalid address must never silently send a request elsewhere. */
+export function registrySettings(file: string): Pick<Requests, "registry"> | null {
+  try {
+    const { bytes } = readVersioned(file);
+    return bytes === null ? null : parseRegistrySettings(bytes.toString("utf8"));
+  } catch (error) {
+    throw inputRefusal(error, file);
+  }
 }
 
 /** Use the same recovery for read-only inspection and changes. */

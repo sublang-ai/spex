@@ -133,6 +133,10 @@ the other fields. `spex search` and `spex add` use that choice.
 `spex publish --registry <url>` selects a destination for that command.
 `spex login --registry <url>` signs in at an address without changing
 the project's configuration.
+During a [format 1 upgrade](upgrading.md#review-requests-and-replace-the-old-lock),
+you can still run `spex login`, `spex whoami`, `spex logout` and
+`spex search <query>` with the project's registry before converting
+the package requests.
 
 Each request installs the entire package and all its dependencies.
 Spex chooses one version of each package that satisfies every requirement.

@@ -522,25 +522,38 @@ require('node:module').syncBuiltinESMExports();
 
 const commands: string[][] = [
   ["add", "acme/current"], ["remove", "acme/old"], ["install"], ["update"], ["list"],
-  ["search", "old"], ["export", "acme/kit"], ["publish", "acme/kit"],
+  ["export", "acme/kit"], ["publish", "acme/kit"], ["publish", "acme/kit", "--dry-run"],
 ];
 
 for (const format of [1, 2]) {
-  test(`cli-28 R16: format ${format}${format === 2 ? " with select" : ""} refuses every package command before lookup and locates reader-chosen candidates`, async () => {
+  test(`cli-28 R16: format ${format}${format === 2 ? " with select" : ""} allows discovery but requires review before using packages`, async () => {
     const root = folder("request-review");
     environment(root, {
       "acme/old": { version: "^1.0.0", select: ["old"], alias: { old: "old-alias" } },
       "acme/folder": { path: "vendor/folder", select: [] },
       "acme/git": { git: "https://example.invalid/acme/git", rev: "old-revision", path: "release", select: [] },
     }, format);
+    legacy(join(root, "vendor/folder"));
     standingFiles(root);
+    const before = snapshot(root);
+    registry.script.clearRequests();
+    const found = await run(root, ["search", "current"]);
+    assert.equal(found.code, 0, found.stderr);
+    assert.match(found.stdout, /acme\/current .*1\.0\.0/);
+    assert.doesNotMatch(found.stdout, /1\.9\.0/);
+    assert.deepEqual(registry.script.received.map(({ path }) => path), ["/api/v1/search", "/api/v1/packages/acme/current"],
+      "only the search result needs an index, independent of the old requests");
+    assert.deepEqual(snapshot(root), before);
     for (const args of commands) {
       registry.script.clearRequests();
       const ran = await refused(root, args, [
         format === 1 ? /spex\.yaml uses format 1/ : /acme\/old: spex\.yaml still uses select/,
         /main/, /meta\.yaml/, /remove select/, /spex update/,
-        /acme\/folder/, /reader.chosen folder/i, /acme\/git/, /reader.chosen Git revision/i,
+        /acme\/folder.*folder you choose/, /spex migrate vendor\/folder <new-folder>/,
+        /acme\/git.*Git revision you choose/, /version you choose/,
+        /https:\/\/github\.com\/sublang-ai\/spex\/blob\/main\/docs\/upgrading\.md#spec-package-format-3/,
       ]);
+      assert.doesNotMatch(ran.stderr, /reader-chosen|through the IDE|No candidate version|spex migrate release /);
       assert.ok(ran.stderr.includes(`${registry.url}/acme/old/<version>/meta.yaml`), "registry guidance leaves <version> literal without choosing or looking up a version");
       if (format === 1) {
         assert.match(ran.stderr, /convert alias keys to public paths/);
@@ -551,6 +564,32 @@ for (const format of [1, 2]) {
     }
   });
 }
+
+test("cli-28: changing only the request format identifies the package with the old alias key", async () => {
+  const root = folder("old-alias");
+  const packages = { "acme/current": { version: "^1.0.0", alias: { current: "hello" } }, "acme/other": { path: "other" } };
+  environment(root, packages, 1);
+  await refused(root, ["list"], [/convert alias keys to public paths/]);
+  environment(root, packages);
+  await refused(root, ["update"], [/acme\/current: alias key "current" must be spec, skills\/<id> or playbooks\/<id>/]);
+  const found = await run(root, ["search", "current"]);
+  assert.equal(found.code, 0, found.stderr);
+  assert.match(found.stdout, /acme\/current/);
+});
+
+test("cli-28: registry-only commands refuse invalid settings before contacting a service", async () => {
+  const root = folder("invalid-settings");
+  for (const [text, cause] of [
+    [`format: 1\nregistry: ${registry.url}/\npackages: {}\n`, /registry ends in a slash/],
+    [`format: 1\nregistry: ${registry.url}\nregistry: ${registry.url}\n`, /repeated key "registry"/],
+    [`format: 99\nregistry: ${registry.url}\n`, /from a newer Spex/],
+  ] as const) {
+    put(root, { "spex.yaml": text });
+    for (const args of [["search", "current"], ["login"], ["whoami"], ["logout"]]) {
+      await refused(root, args, [cause]);
+    }
+  }
+});
 
 test("cli-18: incompatible request and lock formats refuse even explicit update", async () => {
   const root = folder("unknown-formats");

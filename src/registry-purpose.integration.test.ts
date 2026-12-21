@@ -175,6 +175,38 @@ test("cli-17: the packed CLI and shared clients isolate registry purpose at the 
     mkdirSync(other);
     const manifest = "format: 2\nregistry: http://127.0.0.1:9\npackages: {}\n";
     writeFileSync(join(other, "spex.yaml"), manifest);
+    await t.test("cli-17: default account commands read only the nearest format 1 registry", async () => {
+      const legacy = join(other, "legacy");
+      const nested = join(legacy, "nested");
+      mkdirSync(nested, { recursive: true });
+      const lock = "format: 1\npackages: {}\n";
+      writeFileSync(join(legacy, "spex.lock"), lock);
+      for (const packages of ["  a/b: {path: missing, select: [skills/old]}\n", "  {}\n"]) {
+        const text = `format: 1\nregistry: ${origin}\nspace: https://private.example\npackages:\n${packages}`;
+        writeFileSync(join(legacy, "spex.yaml"), text);
+        const start = requests.length;
+        for (const command of ["login", "whoami", "logout"] as const) {
+          const result = await runCli(entry, home, nested, command);
+          assert.equal(result.code, 0, result.out);
+          if (command === "login") {
+            assert.match(result.out, /^Signed in at Registry as @reader\.$/m);
+            assert.ok(await registry.read());
+          } else {
+            assert.equal(result.out, command === "whoami" ? "Registry  Registry  @reader\n" : "Signed out at Registry.\n");
+          }
+          assert.equal(readFileSync(join(legacy, "spex.yaml"), "utf8"), text, "account commands preserve legacy selections");
+          assert.equal(readFileSync(join(legacy, "spex.lock"), "utf8"), lock, "account commands leave the legacy lock alone");
+          assert.equal(readFileSync(join(other, "spex.yaml"), "utf8"), manifest, "the nearer project selects the registry");
+          assert.deepEqual(await space.read(), spacePair);
+          assert.equal(readFileSync(join(home, "home.yaml"), "utf8"), storedHome);
+        }
+        assert.equal(await registry.read(), null);
+        const received = requests.slice(start);
+        assert.ok(received.some(({ path }) => path === "/api/v1/whoami?scope=registry"));
+        assert.ok(received.every(({ path }) => path === "/api/v1/registry" || path === "/api/v1/whoami?scope=registry" || path.startsWith("/api/v1/auth/")), "accounts need no package metadata or Space API");
+        assert.ok(received.filter(({ path }) => path.startsWith("/api/v1/auth/")).every(({ body }) => body.scope === "registry"));
+      }
+    });
     for (const [code, cause] of [["access_denied", "denied"], ["expired_token", "expired"]] as const) {
       deviceRefusal = code;
       const flow = await client.startDeviceSignIn();

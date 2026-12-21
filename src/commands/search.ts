@@ -7,14 +7,14 @@
 // newest first.
 
 import { compareVersions, isVersion } from "../lib/environment/index.js";
-import { Environment } from "./environment.js";
+import { Environment, registrySettings } from "./environment.js";
 import { parsed, terminalText, type Command } from "./run.js";
 
 export const search: Command = async (args) => {
   const { positionals } = parsed("search", args, {}, { min: 1, max: Infinity });
   const query = positionals.join(" ");
   const env = new Environment();
-  const target = env.registryOf(env.readRequests()?.requests ?? null);
+  const target = env.registryOf(registrySettings(env.requestsFile));
   let found;
   try {
     found = await env.registryAt(target.origin).search(query);

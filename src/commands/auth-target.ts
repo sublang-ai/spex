@@ -2,24 +2,20 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 import { dirname, join } from "node:path";
-import { environmentRegistry, readRequestsFile, type Requests } from "../lib/environment/requests.js";
+import { environmentRegistry } from "../lib/environment/requests.js";
 import type { HomeFile, HomeInstance } from "../lib/home-file.js";
 import type { AuthScope } from "../lib/git-host.js";
 import { canonicalOrigin, OriginRefused } from "../lib/instance.js";
-import { inputRefusal } from "./environment.js";
+import { registrySettings } from "./environment.js";
 import { addressRefusal, defaultInstance, namedInstance } from "./home.js";
 import { Refusal } from "./run.js";
 
 /** The `spex.yaml` nearest the current folder, null where none stands;
  * one that does not read refuses the command (cli-13). */
-function nearestRequests(): Requests | null {
+function nearestRegistrySettings() {
   for (let dir = process.cwd(); ; dir = dirname(dir)) {
-    const file = join(dir, "spex.yaml");
-    let read;
-    try { read = readRequestsFile(file); }
-    catch (error) { throw inputRefusal(error, file); }
-    if (read) return read.requests;
-    if (dirname(dir) === dir) return null;
+    const settings = registrySettings(join(dir, "spex.yaml"));
+    if (settings !== null || dirname(dir) === dir) return settings;
   }
 }
 
@@ -30,7 +26,7 @@ export function authTarget(home: HomeFile | null, values: { space?: string; regi
   if (values.space !== undefined) return { target: namedInstance(home, values.space), scope: "space" };
   let origin = values.registry;
   if (origin === undefined) {
-    origin = environmentRegistry(nearestRequests(), { origin: defaultInstance(home).origin, instances: home?.instances ?? [] }).origin;
+    origin = environmentRegistry(nearestRegistrySettings(), { origin: defaultInstance(home).origin, instances: home?.instances ?? [] }).origin;
   }
   return { target: { origin: registryOption(origin), clientId: "spex" }, scope: "registry" };
 }

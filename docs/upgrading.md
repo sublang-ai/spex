@@ -56,13 +56,19 @@ Published versions and checksums stay immutable.
 
 Format 3 installs every package and dependency whole and exposes each one's `main` entries.
 An old per-entry selection could therefore add commands or adopt a spec as project law if discarded without review.
-Commands refuse format 1 requests and any remaining `select` before changing the environment.
+Commands that use the package requests refuse format 1 and any remaining `select` until you review them.
+
+You can run `spex login`, `spex whoami`, `spex logout` and `spex search <query>` before editing `spex.yaml`.
+They use its `registry` setting or the public registry if you omit it, leaving requests and the lock untouched.
+Search lists compatible versions of public packages. For a private package, sign in and check the versions with its publisher.
 
 1. Choose a format 3 candidate for each package and review its `meta.yaml`.
+   For a local format 2 package, [convert the folder](#convert-a-release-folder) first and review the new copy.
    Read it in the source folder, at the chosen Git revision or at the registry's raw file address, such as `https://spex.sublang.ai/<org>/<pkg>/<version>/meta.yaml`.
    Fill in `<version>` with the candidate you chose. The recovery guidance does no version lookup.
 2. Compare each old selection with the candidate's `main`, including public entries from dependencies, and decide whether to adopt them.
 3. Remove every `select`. Convert alias keys to public paths such as `skills/check` or `playbooks/review`.
+   For example, if the package exposes `skills/greet`, change `alias: {greet: hello}` to `alias: {skills/greet: hello}`.
    A `spec` alias names only the global spec skill and leaves project spec paths unchanged.
 4. Update registry requirements to compatible published releases, folder paths to reviewed format 3 copies and Git revisions to migrated releases.
 5. Set `format: 2` in `spex.yaml`, then run `spex update` explicitly.

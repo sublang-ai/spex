@@ -102,7 +102,7 @@ test("format 2 filesystem edits preserve comments and qualified aliases, and ref
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test("legacy inputs reject before edit callbacks, preserve both files and give reader-chosen candidate guidance", async () => {
+test("legacy inputs reject before edit callbacks, preserve both files and explain how to choose a version", async () => {
   const root = scratch();
   try {
     const file = join(root, "spex.yaml");
@@ -110,7 +110,7 @@ test("legacy inputs reject before edit callbacks, preserve both files and give r
     const old = "format: 1\npackages:\n  acme/tool:\n    version: ^1.0.0\n    select: []\n";
     writeFileSync(file, old);
     let called = false;
-    await assert.rejects(editRequests(file, () => { called = true; }), /reader-chosen.*<version>.*meta.yaml/);
+    await assert.rejects(editRequests(file, () => { called = true; }), /<version>\/meta.yaml.*version you choose/);
     assert.equal(called, false);
     assert.equal(readFileSync(file, "utf8"), old);
     await assert.rejects(writeRequests(file, { format: 2, packages: {} }), LegacyRequestsError);
