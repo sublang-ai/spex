@@ -438,7 +438,11 @@ applet route. Their installed files provide no execution isolation.
   A first export can use an empty `spex-packages/<org>/<pkg>/` folder.
   An existing folder with any contents needs a format 3 `meta.yaml`.
 - Each `--skill` folder needs a `SKILL.md` whose frontmatter `name` is an
-  Agent Skills name. It lands at `skills/<name>/`.
+  Agent Skills name. It lands at `skills/<name>/`. If export reports
+  invalid YAML, fix the indicated line in `SKILL.md`, counting the
+  opening `---` as line 1. Quote a description containing `: `, for
+  example `description: "Greet: say hello"`. The `--description` flag
+  sets the package description and cannot repair a skill.
 - Add playbooks and applets by hand in the release folder. For example,
   add `playbooks/review/review.md` or `applets/report/index.html` and list
   `playbooks/review` or `applets/report` in `main` in `meta.yaml`.
@@ -530,7 +534,8 @@ for refusals, old requests and locks, and republication.
 - A migrated copy beside the original keeps the package's name. Review
   the copy and replace the format 2 folder with it before publishing.
   Use a new version for republication.
-- For other name mismatches, correct `org` and `name` in `meta.yaml`.
+- For other name mismatches, check the selected folder and correct
+  `org` and `name` in `meta.yaml` before fixing the layout.
   Keep spec filenames, headings and item IDs consistent with `name`.
   To keep the manifest's name, move the release to the matching
   `spex-packages/<org>/<pkg>/` or rename the key of its path request in

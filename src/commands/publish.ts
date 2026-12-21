@@ -24,7 +24,7 @@ import {
   type ReleaseFile,
   type ReleaseManifest,
 } from "../lib/environment/index.js";
-import { manifestMapping } from "../lib/environment/release.js";
+import { manifestMapping, ReleaseLayoutError } from "../lib/environment/release.js";
 import { registryOption } from "./auth-target.js";
 import { managedSource } from "../lib/environment/source-path.js";
 import { Environment, isDirectory, missingRequestedFolder, releaseRefusal, requestedPath } from "./environment.js";
@@ -95,16 +95,6 @@ export const publish: Command = async (args) => {
     throw new Refusal(`no folder for ${name} at ${path} — spex export ${name} --spec <file> | --skill <folder> builds one`);
   }
 
-  let manifest: ReleaseManifest;
-  let files: ReleaseFile[];
-  try {
-    const release = await readReleaseFolder(folder);
-    manifest = release.manifest;
-    files = release.files;
-  } catch (error) {
-    if (error instanceof FormatError) throw releaseRefusal(path, error.issues);
-    throw new Refusal(error instanceof Error ? error.message : String(error));
-  }
   // A folder whose meta.yaml names another package uploads nothing
   // (environments-74).
   const another = (held: string): Refusal => {
@@ -114,6 +104,20 @@ export const publish: Command = async (args) => {
     }
     return env.releaseNameRefusal("publish", requests, name, held, override);
   };
+  const invalidRelease = (error: FormatError): Refusal =>
+    error instanceof ReleaseLayoutError && error.packageName !== name
+      ? another(error.packageName) : releaseRefusal(path, error.issues);
+
+  let manifest: ReleaseManifest;
+  let files: ReleaseFile[];
+  try {
+    const release = await readReleaseFolder(folder);
+    manifest = release.manifest;
+    files = release.files;
+  } catch (error) {
+    if (error instanceof FormatError) throw invalidRelease(error);
+    throw new Refusal(error instanceof Error ? error.message : String(error));
+  }
   const held = `${manifest.org}/${manifest.name}`;
   if (held !== name) throw another(held);
   const missing = publicationIssues(manifest);
@@ -157,7 +161,7 @@ export const publish: Command = async (args) => {
     version = captured.manifest.version;
     await registry.publish(name, version, captured.archive);
   } catch (error) {
-    if (error instanceof FormatError) throw releaseRefusal(path, error.issues);
+    if (error instanceof FormatError) throw invalidRelease(error);
     throw await env.registryRefusal(error, { origin: instance, scope: "registry", operation: "publish", version });
   }
   // The package's page at the registry.

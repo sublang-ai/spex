@@ -53,7 +53,7 @@ export function readPackageYaml(text: string) {
         },
       });
     }
-    return { issue: { rule: "yaml", message: `${cause} at line ${line}, column ${col}` } };
+    return { code: error.code, issue: { rule: "yaml", message: `${cause} at line ${line}, column ${col}` } };
   }
   try {
     return { doc, value: doc.toJS() as unknown };

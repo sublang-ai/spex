@@ -38,6 +38,7 @@ import {
   type ReleaseManifest,
 } from "../lib/environment/index.js";
 import { captureFolderSync } from "../lib/environment/capture.js";
+import { skillFrontmatter } from "../lib/environment/format.js";
 import { validateRelease } from "../lib/environment/release.js";
 import { inspectPackageSpec } from "../lint.js";
 import { actualPath, Environment, isDirectory, releaseRefusal, requestedPath } from "./environment.js";
@@ -118,77 +119,6 @@ function parseExport(args: string[]): ExportOptions {
   };
 }
 
-// -- SKILL.md frontmatter ------------------------------------------------
-
-/** Plain YAML scalars the core schema reads as no string: a skill named
- * so would be refused by the core's reader. */
-const NON_STRING = /^(?:~|null|Null|NULL|true|True|TRUE|false|False|FALSE|[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+|[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/;
-
-/** A plain value YAML refuses in a block mapping, so the core's reader
- * reads no frontmatter at all. */
-const REFUSED = Symbol("refused");
-
-interface Frontmatter {
-  name?: string;
-  description?: string;
-  /** The field whose unquoted value YAML refuses (`: ` inside it). */
-  unreadable?: "name" | "description";
-}
-
-/** The top-level string fields of a SKILL.md's YAML frontmatter that
- * matter here — `name` and `description` — read from the common YAML
- * forms: plain, single- or double-quoted, and `|` or `>` blocks. Retain
- * the presence of a non-string name for diagnostics. Find frontmatter
- * as a release's readers do, from the text's first character: nothing
- * before `---`, a byte order mark included, is skipped. */
-export function skillFrontmatter(text: string): Frontmatter {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
-  if (!match) return {};
-  const lines = match[1]!.split(/\r?\n/);
-  const out: Frontmatter = {};
-  for (let i = 0; i < lines.length; i++) {
-    const field = /^(name|description)[ \t]*:(?:[ \t]+(.*)|)$/.exec(lines[i]!);
-    if (!field) continue;
-    const key = field[1] as "name" | "description";
-    // The value's continuation: the lines indented below its key.
-    const rest: string[] = [];
-    while (i + 1 < lines.length && (/^[ \t]/.test(lines[i + 1]!) || lines[i + 1]!.trim() === "")) rest.push(lines[++i]!);
-    while (rest.length && rest[rest.length - 1]!.trim() === "") rest.pop();
-    const value = scalar((field[2] ?? "").trim(), rest);
-    if (value === REFUSED) out.unreadable ??= key;
-    else if (value !== undefined || key === "name") out[key] = value;
-  }
-  return out;
-}
-
-function scalar(head: string, rest: string[]): string | undefined | typeof REFUSED {
-  const block = /^([|>])[-+]?[1-9]?(?:[ \t]+#.*)?$/.exec(head);
-  if (block) {
-    const indent = Math.min(...rest.filter((line) => line.trim()).map((line) => /^[ \t]*/.exec(line)![0].length));
-    const body = rest.map((line) => line.slice(Math.min(indent, line.length)));
-    if (block[1] === "|") return body.join("\n").trim() || undefined;
-    return body.join("\n").split(/\n[ \t]*\n/).map((p) => p.split("\n").map((l) => l.trim()).join(" ")).join("\n").trim() || undefined;
-  }
-  // A nested mapping is no string.
-  if (head === "" && rest[0] !== undefined && /^[ \t]+[^ \t#'"][^:]*:(?:[ \t]|$)/.test(rest[0])) return undefined;
-  const joined = [head, ...rest.map((line) => line.trim())].filter((part) => part !== "").join(" ");
-  if (joined.startsWith('"')) {
-    const end = /^"((?:[^"\\]|\\.)*)"[ \t]*(?:#.*)?$/.exec(joined);
-    if (!end) return undefined;
-    // An escaped space is a space; a tab stands as it is.
-    try { return JSON.parse(`"${end[1]!.replace(/\\(?=[ \t])/g, "").replace(/\t/g, "\\t")}"`) as string; } catch { return undefined; }
-  }
-  if (joined.startsWith("'")) {
-    const end = /^'((?:[^']|'')*)'[ \t]*(?:#.*)?$/.exec(joined);
-    return end ? end[1]!.replace(/''/g, "'") : undefined;
-  }
-  const plain = joined.replace(/[ \t]+#.*$/, "").trim();
-  if (!plain || NON_STRING.test(plain) || /^[[{&*!|>%@`]/.test(plain)) return undefined;
-  // `key: value: more` is no YAML: the whole frontmatter is refused.
-  if (/:[ \t]/.test(plain) || plain.endsWith(":")) return REFUSED;
-  return plain;
-}
-
 // -- the spec's Intent ---------------------------------------------------
 
 /** The first paragraph under a spec's Intent heading, its lines joined. */
@@ -260,8 +190,8 @@ function readSkill(folder: string, label: string): SkillSource {
   if (text.startsWith("﻿"))
     refuse(`${label}: its SKILL.md begins with a byte order mark, which hides its name — save it as UTF-8 without one`);
   const frontmatter = skillFrontmatter(text);
-  if (frontmatter.unreadable)
-    refuse(`${label}: its SKILL.md's ${frontmatter.unreadable} holds ": " unquoted, so its name cannot be read — put the value in quotes`);
+  if (frontmatter.problem)
+    refuse(`${label.replace(/\/$/, "")}/SKILL.md: ${frontmatter.problem} — fix the skill, then retry`);
   if (frontmatter.name === undefined || !isName(frontmatter.name)) {
     const cause = !Object.hasOwn(frontmatter, "name") ? "has no name field"
       : frontmatter.name === undefined ? "needs a text value for name"

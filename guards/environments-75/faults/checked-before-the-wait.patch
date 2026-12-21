@@ -10,7 +10,7 @@ diff --git a/src/commands/publish.ts b/src/commands/publish.ts
 +  publishRelease,
    publicationIssues,
    readReleaseFolder,
-@@ -145,17 +145,9 @@
+@@ -151,17 +151,9 @@
    }
    const registry = env.registryAt(instance);
 -  let version = manifest.version;
@@ -25,7 +25,7 @@ diff --git a/src/commands/publish.ts b/src/commands/publish.ts
 -    await registry.publish(name, version, captured.archive);
 +    await publishRelease(registry, folder);
    } catch (error) {
-     if (error instanceof FormatError) throw releaseRefusal(path, error.issues);
+     if (error instanceof FormatError) throw invalidRelease(error);
 -    throw await env.registryRefusal(error, { origin: instance, scope: "registry", operation: "publish", version });
 +    throw await env.registryRefusal(error, { origin: instance, scope: "registry", operation: "publish", version: manifest.version });
    }

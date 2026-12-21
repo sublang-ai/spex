@@ -11,7 +11,7 @@ import { captureFolder, captureFolderSync } from "./capture.js";
 import { parseAddress } from "./citations.js";
 import {
   FormatError, isKebabName, isLanguageTag, isSkillName, parseReleaseFields, parseReleaseManifest, portablePathIssues,
-  ROOT_FILES, skillFrontmatterName, type Issue, type ReleaseFile, type ReleaseManifest,
+  ROOT_FILES, skillFrontmatter, type Issue, type ReleaseFile, type ReleaseManifest,
 } from "./format.js";
 import { readPackageYaml } from "./yaml.js";
 
@@ -72,6 +72,14 @@ function checkSpec(path: string, bytes: Buffer, name: string, issues: Issue[], o
   return ids.sort();
 }
 
+/** Keep the identity from this capture so publication can explain a
+ * mismatch even when the layout is invalid for that identity. */
+export class ReleaseLayoutError extends FormatError {
+  constructor(issues: Issue[], readonly packageName: string) {
+    super(issues);
+  }
+}
+
 /** Validate a complete inventory, including support entries. Capture
  * exclusions belong to the folder reader, never to this check. */
 export function validateRelease(
@@ -98,7 +106,8 @@ export function validateInventory(
     issues.push({ path: "meta.yaml", rule: "name", message: `package name ${org}/${name} differs from ${expectedName}` });
   }
   issues.push(...inventoryIssues(name, parsed?.manifest?.main ?? [], paths, language, data, directories, parsed?.manifest?.org));
-  if (!parsed?.manifest || issues.length) throw new FormatError(issues);
+  if (!parsed?.manifest) throw new FormatError(issues);
+  if (issues.length) throw new ReleaseLayoutError(issues, `${parsed.manifest.org}/${parsed.manifest.name}`);
   return parsed.manifest;
 }
 
@@ -178,8 +187,11 @@ export function inventoryIssues(
       if (native.has(`playbooks/${id}`)) issues.push({ path, rule: "shared-id", message: `skill and playbook share id ${id}` });
       const file = `${path}/SKILL.md`;
       const skill = data?.get(file);
-      if (!files.has(file) || (skill && skillFrontmatterName(skill.toString("utf8")) !== id)) {
-        issues.push({ path: file, rule: "skill-md", message: `missing SKILL.md or its name differs from ${id}` });
+      if (!files.has(file)) {
+        issues.push({ path: file, rule: "skill-md", message: "missing SKILL.md" });
+      } else if (skill) {
+        const { name, problem } = skillFrontmatter(skill.toString("utf8"));
+        if (name !== id) issues.push({ path: file, rule: "skill-md", message: problem ?? `SKILL.md name differs from ${id}` });
       }
     } else if (!files.has(`${path}/${id}.md`)
       && !playbookModuleCandidates(path, id).some((file) => files.has(file.split(sep).join("/")))) {

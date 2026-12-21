@@ -22,7 +22,7 @@ When reading a release from a folder, Git, the registry or a built-in seed, the 
 | `README.md`, `LICENSE` | optional files |
 | `spec/<pkg>.md` | the optional spec with the package basename, the sections of [[meta-30](../meta.md#meta-30)], its item ids and release citations [[environments-42](#environments-42)] |
 | `spec/<pkg>.<tag>.md` | a translation with the same package identifier in its title, section rules, item ids and citation rules as the original, one per BCP 47 tag [[3]] distinct from the original's declared language, comparing tags without regard to case |
-| `skills/<id>/` | a regular `SKILL.md` at the folder root whose Agent Skills `name` [[1]] equals `<id>`, and its companions |
+| `skills/<id>/` | a regular `SKILL.md` at the folder root whose valid YAML front matter declares an Agent Skills `name` [[1]] equal to `<id>`, and its companions |
 | `playbooks/<id>/` | a regular `<id>.md` source at the folder root or a regular registry module at a lookup path [[environments-84](#environments-84)] or both, and their companions |
 | `applets/<id>/` | a static application with a regular `index.html` at its root, refused by id if absent ([DR-161](../decisions/161-an-applet-is-a-page-the-ide-serves.md)) |
 
