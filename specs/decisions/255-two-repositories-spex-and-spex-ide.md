@@ -54,7 +54,7 @@ The packaged app must identify the exact published CLI it carries, which a local
 - Each repository derives its version from its own tags ([DR-220](220-tags-own-release-versions.md)). The CLI uses `cli-v*` and the app uses `app-v*`.
 - A numbered CLI beta (`cli-vX.Y.Z-beta.N`) publishes under `next` on npm and as a GitHub prerelease. A stable CLI release publishes under `latest`.
 - An adoption pull request in `spex-ide` updates the version range, lock and spec references. Its checks resolve every cited item at the adopted tag.
-- A breaking CLI release needs a published beta first, and the stable CLI tag names that beta's commit.
+- A breaking CLI release takes a new major version. A beta before it is optional, and the stable tag may name any commit that passes the release's full validation ([DR-199](199-release-gated-full-validation.md)).
 - The CLI's release never waits on `spex-ide`. The IDE validates an adoption with its own full checks, journeys and packaged desktop included, and moves to a stable CLI release when it is ready.
 - A stable app release locks a stable CLI release. A beta app release may lock a CLI prerelease.
 - For joint development, `spex-ide` can install a locally packed CLI tarball without saving it.
@@ -96,7 +96,10 @@ The packaged app must identify the exact published CLI it carries, which a local
   One package with declared exports already serves both hosts.
 - **Gating the stable CLI release on an IDE adoption.**
   It made the core's release depend on the IDE's pull requests and CI, against the one-way dependency, and held every other consumer to one consumer's schedule.
-  The major version and the beta announce a break; each consumer adopts it on its own schedule.
+  The major version announces a break; each consumer adopts it on its own schedule.
+- **Requiring a stable release to name a published beta's commit.**
+  No versioning standard requires it, and it held fixes merged after the last beta back from a stable release until another beta.
+  Full validation of the exact tagged tree already checks what is published.
 
 ## Consequences
 

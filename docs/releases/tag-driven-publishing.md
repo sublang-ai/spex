@@ -9,7 +9,7 @@ Prepare the [CLI release checks](../release-smoke.md). The workflow derives the 
 
 Select a source commit reachable from protected `main` that already contains the artifact gate. A tag on an older revision runs the workflow from that revision and can miss the gate. Bring old-line fixes through protected history with the gate before tagging a new public release. The workflow checks the source signature and the exact prepared notes. Put AI attribution only in commit trailers using the actual model and role. [Git workflow](../../specs/packages/git.md), [Workflow triggers](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
 
-A breaking change to the executable or a declared export takes a new major version. Publish its beta first. The stable CLI tag must name the same source commit as a published beta. The release does not wait on `sublang-ai/spex-ide` or any other consumer: each adopts the new major on its own schedule.
+A breaking change to the executable or a declared export takes a new major version. A beta first is optional, for consumers who want to try the release early. The stable tag can name any commit on `main`; the release's full validation checks that exact tree. The release does not wait on `sublang-ai/spex-ide` or any other consumer: each adopts the new major on its own schedule.
 
 To check a version in a temporary checkout, run:
 

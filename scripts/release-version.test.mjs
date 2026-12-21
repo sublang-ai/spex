@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { parseTag, prepareVersion, verifyVersion, requireUnpublished } from "./release-version.mjs";
-import { verifyPromotion } from "./release-promotion.mjs";
 import { verifyNpm } from "./release-artifacts.mjs";
 
 const script = resolve(import.meta.dirname, "release-version.mjs");
@@ -114,16 +113,4 @@ test("release-46: inspect a real npm tarball rather than trusting the source man
   writeFileSync(join(pkg, "dist/leak.test.js"), "test");
   pack();
   assert.throws(() => verifyNpm(root, release, [{ filename: file }]), /contains tests/);
-});
-
-test("breaking stable CLI promotion needs a same-source published beta and no consumer", () => {
-  const releases = ["cli-v6.0.0", "cli-v7.0.0-beta.1"].map(tag_name => ({ tag_name, published_at: "2026-12-05T00:00:00Z" }));
-  const sha = "a".repeat(40);
-  const input = { release: parseTag("cli-v7.0.0"), releases, commitFor: () => sha };
-  verifyPromotion(input);
-  assert.throws(() => verifyPromotion({ ...input, commitFor: tag => tag.includes("beta") ? "another" : sha }), /on the same commit/);
-  assert.throws(() => verifyPromotion({ ...input, releases: [releases[0]] }), /on the same commit/);
-  assert.throws(() => verifyPromotion({ ...input, releases: [releases[0], { ...releases[1], draft: true }] }), /on the same commit/);
-  assert.throws(() => verifyPromotion({ ...input, releases: [releases[0], { ...releases[1], published_at: null }] }), /on the same commit/);
-  verifyPromotion({ ...input, release: parseTag("cli-v6.1.0"), releases: [releases[0]] });
 });
