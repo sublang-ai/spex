@@ -293,7 +293,7 @@ When the smoke runs against the installed tarball, it shall assert that `--full`
 
 When the release-notes integration suite runs, it shall check the repository changelog and the notes command against these cases:
 
-- In the repository's unreleased fixes, no note about an affected beta stands outside the entry it describes [[release-6](#release-6)].
+- In the `Fixed` list of every changelog section, including `[Unreleased]`, each note about an affected beta stays with the entry it describes [[release-6](#release-6)].
 - Run the command over isolated Git histories and published-release records to verify exact-version curated notes with pinned repository links, same-channel published ancestor commit ranges, exclusion of drafts/unpublished tags/unrelated branches and stale `[Unreleased]` text, empty ranges, first releases, omission of GitHub merge branch names and rejection of a tag naming another revision [[release-5](#release-5)] [[release-16](#release-16)], as well as channel titles, beta identity and npm distribution tags [[release-11](#release-11)] [[release-7](#release-7)].
 
 ### CLI Publication Coverage

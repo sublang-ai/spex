@@ -596,11 +596,13 @@ applet route. Their installed files provide no execution isolation.
   Update the translation and rerun export. A failed refresh leaves
   the previous release files in place.
   Run `spex publish <org>/<pkg> --dry-run` to check every translation.
-  Export, publication preview and upload check translated structure and
-  same-file citation targets before shipping. Ordinary release reads
-  and offline migration still accept localized headings and dangling
-  item references in existing releases. Ordinary section links such as
-  `[[verification](#verification)]` can remain in published specs.
+  With the [unreleased source build](#install-the-package-cli), export,
+  publication preview and upload check translated structure and same-file
+  item citations. Reading or migrating an existing release still accepts
+  localized headings and dangling item references. Section links such as
+  `[[Verification](#verification)]` are preserved. For a heading named
+  “Step 2”, use `[Step 2](#step-2)`. Spex reads `[[step-2](#step-2)]`
+  as a citation to an item named `step-2`.
 - A leading UTF-8 byte order mark is optional. Spex omits it from
   the exported original and placed copies in every language. Publishing
   preserves the bytes of the spec files in the release folder.

@@ -284,6 +284,7 @@ While the placement record, a file at a path a provided spec takes, a selected p
 When the library builds a release's `spec/<pkg>.md` from a project's spec file [[cli-23](cli.md#cli-23)], it shall write the file with LF line endings and each citation rewritten for the release, where an address `spex:<org>/<pkg>#<id>` cites another release's spec item and stands only inside a release — `spex-packages/`, the registry, `.spex/` ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)):
 
 - Omit a leading UTF-8 byte order mark and each leading placement marker [[environments-41](#environments-41)] with its separating blank line from the release copy.
+- An enclosed link in a release is an item citation if its label has the form `<pkg>-<N>`, with a lowercase kebab-case package name and a positive integer. Preserve same-file section links with other labels, such as `[[Verification](#verification)]`, as written.
 - a relative citation into the same file becomes a same-file citation, `[[<id>](#<id>)]`;
 - a relative citation whose target file is `<pkg>.md` of exactly one package under development with `spec/<pkg>.md` under `spex-packages/`, or the placed spec of a package installed by this environment by the placement record [[environments-41](#environments-41)], becomes `[[<id>](spex:<org>/<pkg>#<id>)]`, that package's; one `<pkg>.md` two packages under development claim is removed as below, the warning naming both;
 - For a citation rewritten to a package address, warn with the citing item and target if the placed or development spec is available and lacks the cited item. Keep the address without fetching the package or adding a dependency. The link waits for placement of the cited spec [[environments-41](#environments-41)].
@@ -306,7 +307,7 @@ When an install runs in a project's environment, the package manager shall keep 
 When validating a release for initial export, export refresh [[cli-23](cli.md#cli-23)], preview or publication [[environments-59](#environments-59)], the package manager shall enforce spec authoring validity in every original and translation before writing or uploading:
 
 - Check each spec's title and sections with the localized headings accepted by the linter [[lint-5](lint.md#lint-5)], in addition to release item identity and citation forms [[environments-1](#environments-1)].
-- For an enclosed item citation whose label has the form `<pkg>-<N>`, with a positive integer `<N>`, require a same-file target or a release address naming this package to name an item defined in that file. Refuse a missing item by file and id. Section links such as `[[verification](#verification)]` are not item citations.
+- For an item citation [[environments-42](#environments-42)] pointing to the same file or a release address naming this package, require an item defined in that file. Refuse a missing item by file and id.
 
 #### environments-95
 
@@ -514,6 +515,7 @@ When an integration suite reads release folders, it shall verify the following f
 
 - Reject invalid UTF-8 in `meta.yaml` by file and encoding, but accept a correctly encoded U+FFFD in a description [[environments-1](#environments-1)].
 - Read localized translated titles and sections beyond the linter's catalog, including French headings, and dangling same-file item citations in originals and translations without authoring checks, preserving all release bytes [[environments-1](#environments-1)].
+- Read a same-file section link whose label differs in case from its anchor and verify its bytes are unchanged [[environments-1](#environments-1)] [[environments-42](#environments-42)].
 - Replace an item ID in one translation and check the refusal lists the old ID as missing and the replacement as extra [[environments-1](#environments-1)].
 - Check distinct causes for absent `meta.yaml`, missing or null `format`, quoted `"3"`, formats 1, 2 and 4, and missing or numeric `version: 1.0`. Check the spelling of the number and distinguish malformed, original and repeated translation tags, including case-only differences in an inventory [[environments-1](#environments-1)].
 - Supply a spec filename in `main` and a dependency with `version` and `mode`. Check the allowed entry forms and the dependency's requirement without the wrapper [[environments-1](#environments-1)].

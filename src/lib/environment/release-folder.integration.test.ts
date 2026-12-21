@@ -267,6 +267,7 @@ test("environments-19: ordinary reads retain localized translations and dangling
     ["missing translated item", spec, spec + "\n[[kit-9](#kit-9)]"],
     ["self address", spec + "\n[[kit-9](spex:acme/kit#kit-9)]", spec],
     ["section link", spec + "\n[[verification](#verification)]", spec],
+    ["capitalized section label", spec + "\n[[Verification](#verification)]", spec],
   ]) await t.test(label, async () => {
     const files = { "spec/kit.md": original, "spec/kit.fr.md": translated };
     const dir = fixture({ main: ["spec"] }, files);
