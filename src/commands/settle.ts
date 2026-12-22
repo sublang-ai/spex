@@ -16,7 +16,7 @@
 // package providing a spec where that spec stands in `specs/` with the
 // packages its links wait for (cli-6, environments-41, DR-174).
 
-import { existsSync, lstatSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync, statSync, unlinkSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 
 import {
@@ -336,10 +336,16 @@ function writeFailure(root: string, error: unknown): WriteProblem | null {
   const denied = cause?.code === "EACCES" || cause?.code === "EPERM" || cause?.code === "EROFS";
   if (!cause || (!denied && !["ENOTDIR", "ENOENT", "EEXIST"].includes(cause.code ?? ""))) return null;
   const action = cause.code === "EPERM" ? "close programs using it and check write access" : "make the folder writable";
+  // Skill placement writes where links resolve, as the real path names
+  // it; on Windows that also expands a short (8.3) name in the root.
+  let real = root;
+  try { real = realpathSync.native(root); } catch { /* the root as given */ }
+  const outside = (file: string): boolean => isAbsolute(file) || file === ".." || file.startsWith("../");
   for (const path of [cause.dest, cause.path]) {
     if (!path) continue;
-    const file = shown(root, path);
-    if (isAbsolute(file) || file === ".." || file.startsWith("../")) continue;
+    let file = shown(root, path);
+    if (outside(file) && real !== root) file = shown(real, path);
+    if (outside(file)) continue;
     const target = file === ".spex" || file.startsWith(".spex/") ? ".spex/"
       : file.replace(/\.[0-9a-f-]{36}\.tmp$/i, "").replace(/\/\.spex-staging-.*$/, "/");
     const problem = placementBlocker(root, cause.syscall === "mkdir" ? target : dirname(target));
