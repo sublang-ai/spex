@@ -50,6 +50,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.git/info/exclude`, so Git no longer reports it. Hosts that compile
   can write the same entries with the exported
   `compilerHistoryExcludes`, passing every path source's together.
+- The `guard` skill takes the drafters' and provers' inputs from
+  `spex guard bundle` instead of assembling them by hand or from a
+  `spex verify --output` run. It needs a CLI with that command.
 
 ## [9.0.0] - 2026-12-23
 

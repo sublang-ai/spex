@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=b853c941f907773e6685cf35b4d755bfeabe5e3dd0294f29b49607ddfd4c110d own=4b2c757db5633e7c966ea1be4badbf149691daca240b88a1ea6b507bec3cb7a0 -->
+<!-- skill-atlas:source sha256=ca4b552561d2a337c21ebebcd09c55cf8e34379aa6b42beffa3d8dd94feb21c3 own=af94a745c844c50055ceebcc2c213e01d85f6b85f6e12f9f74469c7c34c34a55 -->
 > 本文件是 `prerequisites.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 前提条件
@@ -10,7 +10,7 @@
 | 工具 | 检查（与 Spex 的检查方式相同） | 谁需要它 |
 | --- | --- | --- |
 | Node 22.15 或更新版本 | `node --version` | `spex` 命令 |
-| `spex` | 路径上的 `spex`，否则用项目的 `node_modules/.bin/spex`：它的 `--version`，以及 `verify --help` 列出 `--full`、`--revise` 和 `--output` | 每一步 |
+| `spex` | 路径上的 `spex`，否则用项目的 `node_modules/.bin/spex`：它的 `--version`，`verify --help` 列出 `--full`、`--revise` 和 `--output`，以及 `guard bundle --help` 列出 `--provers` | 每一步 |
 | Java 11 或更高版本 | 设置了 `JAVA_HOME` 且该文件存在时用 `"$JAVA_HOME/bin/java"`，否则用路径上的 `java`，以 `<java> -XX:-UsePerfData -version` 运行：它必须以状态 0 结束，并打印 11 或更高的 `version "…"`，`1.8…` 算作 8 | `spex verify` |
 | 证明系统 | 对一个文件的**证明系统检查**：`SPEX_TLAPM` 的值去掉两端空格后，作为从项目根目录出发的路径，绝不在路径上查找，指向一个文件；该文件以 `--version` 和以 `--where` 运行时都以状态 0 结束，并在标准输出上打印一行非空内容；且 `--where` 打印的第一行指向一个已存在的文件夹 | 实际检查证明 |
 

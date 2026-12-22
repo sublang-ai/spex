@@ -1143,6 +1143,8 @@ Fresh drafters draft all translations again without seeing earlier drafts, how t
 After the first draft or a draft from changed inputs, the skill allows at most one redraft per guard while the inputs stay the same, whatever the reason.
 If another redraft would be needed, the agent keeps the drafts, reports the finding, any sequence and its reading of the code or item to you and stops.
 
+The agent tells changed inputs from unchanged ones by the `Facts:` digest [`spex guard bundle`](#bundles-for-the-drafting-agents) prints.
+
 For example, suppose a difference reveals a missing event.
 Adding it to the declaration gives the drafters new information.
 If the new drafts misread the code, fresh drafters can try once more on those inputs.
@@ -1150,6 +1152,7 @@ Calling a later finding a misreading of the item gives no further attempt.
 A change to the declared code itself gives the drafters new information even if the declaration stays the same.
 So does a change to the items or the words of a case.
 The drafters never see the case steps in `guard.yaml`.
+Adding a declared value changes nothing a translation may rest on, so it renews no redraft.
 
 ## Keeping a run's files
 
@@ -1276,7 +1279,7 @@ Options
 [Set up the CLI and the `guard` skill together](guard-quickstart.md), then ask your agent to guard a behavior.
 
 With you, it writes the rule and the cases.
-It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently.
+It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently, each from the same [bundle](#bundles-for-the-drafting-agents).
 It models what the code does and leaves it to Spex to find whether that keeps the rule.
 Once the cases pass, [the translations agree](#where-translations-differ) and the model passes its check, the agent writes the binding, its review note and a fault for every forbidden case, and has the proofs written only once your code matches the model.
 At a failed proof step it checks for overlapping `CASE` arms with different results.
