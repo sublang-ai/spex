@@ -151,8 +151,8 @@ When preparing a CLI release, the maintainer shall run the smoke over the build,
 
 When the installed smoke runs [[release-20](#release-20)], it shall exercise the commands needed by the guard skill [[agent-skills-13](agent-skills.md#agent-skills-13)]:
 
-- Check the installed `verify` help for `--full`, `--revise` and `--keep` and the installed `guard bundle` help for `--provers` [[cli-21](cli.md#cli-21)].
-- With `SPEX_TLAPM` set, approve a fixture guard [[guards-16](guards.md#guards-16)], verify it by name in full with retained statements [[guards-41](guards.md#guards-41)], write its provers' bundle [[guards-91](guards.md#guards-91)], then verify it again on deliberately faulty code without `--revise` [[guards-17](guards.md#guards-17)].
+- Check the installed `verify` help for `--full`, `--revise` and `--keep`, the installed `guard bundle` help for `--provers` and the installed `guard` help for `guard read` [[cli-21](cli.md#cli-21)].
+- With `SPEX_TLAPM` set, approve a fixture guard [[guards-16](guards.md#guards-16)], verify it by name in full with retained statements [[guards-41](guards.md#guards-41)], write its provers' bundle [[guards-91](guards.md#guards-91)], read it with `spex guard read` [[guards-94](guards.md#guards-94)], then verify it again on deliberately faulty code without `--revise` [[guards-17](guards.md#guards-17)].
 
 #### release-24
 
@@ -285,7 +285,7 @@ When a release candidate tarball is inspected via `npm pack --dry-run`, the insp
 
 #### release-62
 
-When the smoke runs against the installed tarball, it shall assert that `--full`, `--revise`, `--keep` and `--provers` appear in help and, with the proof system configured, that the named guard passes, its proof statements and check record exist, the provers' bundle holds the same statements and the same guard fails with `Violated on the code` after the fault is applied [[release-61](#release-61)].
+When the smoke runs against the installed tarball, it shall assert that `--full`, `--revise`, `--keep`, `--provers` and `guard read` appear in help and, with the proof system configured, that the named guard passes, its proof statements and check record exist, the provers' bundle holds the same statements, `spex guard read` gives the guard as approved with each part of its check record `same`, and the same guard fails with `Violated on the code` after the fault is applied [[release-61](#release-61)].
 
 ### Release Workflow
 

@@ -5,9 +5,9 @@
 
 From a clean checkout, run `npm ci` and `npm run smoke`. The smoke builds and lints the CLI, installs its tarball in a temporary npm prefix, and exercises fresh English and Chinese scaffolds, upgrades, and legacy-tree diagnostics through the installed executable. On failure its output names the retained working directory.
 
-The smoke also checks the installed CLI for the `guard` skill's `--full` and `--keep` options and its `spex guard bundle` command.
+The smoke also checks the installed CLI for the `guard` skill's `--full` and `--keep` options and its `spex guard bundle` and `spex guard read` commands.
 With [Java and `SPEX_TLAPM` configured](guards.md#what-spex-verify-needs), as in full CI, it approves and checks a fixture guard in a temporary project.
-It checks the retained proof statements and check record and that `spex guard bundle --provers` writes the same statements, then applies a fault and requires a code violation.
+It checks the retained proof statements and check record, that `spex guard bundle --provers` writes the same statements and that `spex guard read` gives the guard as approved and unchanged since its check, then applies a fault and requires a code violation.
 
 Run `npm run smoke:migration` with a configured coding agent to check a real migration. `npm run smoke:migration -- --self-check` exercises the migration gates on fixtures. Record the live outcome when preparing the tag.
 
