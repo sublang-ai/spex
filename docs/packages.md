@@ -369,7 +369,8 @@ Spex suggests a close match when it finds only one. For example,
   `--path` together, a folder outside this project or holding no
   `meta.yaml` of that package, and a package the registry does not list
   to you are each refused before anything is written.
-  If a write is denied, a file or broken link blocks a placement folder,
+  If a write is denied, a file blocks a skill folder,
+  a broken link prevents creating `specs/packages`,
   or the installed folder is busy, `add` or `remove` restores `spex.yaml`
   and `spex.lock`. It removes either file if it created it, leaves concurrent edits
   alone and names any file it could not restore. Installed packages
@@ -502,9 +503,9 @@ Spex suggests a close match when it finds only one. For example,
   or move the link aside. Then retry the failed command. If `add`
   restored your previous requests, repeat the `add` to save the new one.
 
-  If a project file blocks placement, move the named file outside
-  `specs/`, then run `spex install`. This also applies when a file
-  occupies the path needed for the `specs/packages` folder.
+  If a project file blocks placement, including a regular file at
+  `specs/packages`, the command succeeds with `spec not placed`.
+  Move the named file outside `specs/`, then run `spex install`.
   A project with no `specs/` reads `spec needs specs/ — spex scaffold, then spex install`.
   If a copy was deleted or hasn't been placed yet, including in a fresh
   clone, `spec not placed yet` means `spex install` can place it.
