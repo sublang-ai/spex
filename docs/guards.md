@@ -1342,7 +1342,7 @@ Tools written in JavaScript can call the same reader as `readGuards(root)` from 
 
 [Set up the CLI and the `guard` skill together](guard-quickstart.md), then ask your agent to guard a behavior.
 
-With you, it writes the rule and the cases.
+With you, it writes the rule and the cases, after [reading your guards](#reading-guards-from-other-tools) to see which of them a change to an item or a shared file would touch.
 It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently, each from the same [bundle](#bundles-for-the-drafting-agents).
 It models what the code does and leaves it to Spex to find whether that keeps the rule.
 Once the cases pass, [the translations agree](#where-translations-differ) and the model passes its check, the agent writes the binding, its review note and a fault for every forbidden case, and has the proofs written only once your code matches the model.

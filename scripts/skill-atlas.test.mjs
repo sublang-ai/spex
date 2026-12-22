@@ -3721,16 +3721,12 @@ describe('the repository\'s skills', () => {
     assert.match(proofs, /Start once Step 5 shows that the code matches the model\. While the rule is broken, on the model or on the code, or a case fails, have no proofs written/);
     assert.match(items, /Reuse an existing requirement or write a supporting behavior item only if leaving it out would make the outcome ambiguous/);
     assert.match(items, /Cite it directly in the rule[^\n]*guard item focused on one rule/);
-    assert.match(items, /Before splitting or editing an item or changing a shared file, call `readGuards\(root\)` from `@sublang\/spex\/guards`/);
-    assert.match(items, /from the project root\.\s+```sh\s+node --input-type=module -e [^\n]*from "@sublang\/spex\/guards"[^\n]*readGuards\(process\.cwd\(\)\)/);
-    assert.match(items, /If the import is unavailable[^\n]*`npx`[^\n]*inspect by hand before and after edits/);
-    assert.match(items, /`guards\/<guard>\/guard\.yaml`[^\n]*binding and declaration[^\n]*guard item, its rule[^\n]*direct citations[^\n]*approval and check records/);
-    assert.match(items, /Report the manual inspection, possible dependencies and any approval or digest comparisons you cannot establish/);
+    assert.match(items, /Before splitting or editing an item or changing a shared file, inspect the guards: run `spex guard read` from the project root and keep what it prints in a file outside the project\.\s+It prints one entry for every guard as JSON, read as `spex verify` loads a guard, and it checks nothing\./);
     assert.match(items, /`item\?\.id`, `rule\?\.id` and each `id` in `cited`/);
     assert.match(items, /Never trim citations to preserve approval/);
     assert.match(items, /Before changing shared files[^\n]*each `binding` and its declaration/);
     assert.match(items, /After editing items or shared files at any step, repeat the inspection before `spex verify` can rewrite check records/);
-    assert.match(items, /Compare all guards[^\n]*Tell the person which guards need attention and why/);
+    assert.match(items, /Compare all guards with the earlier reading\. The same files print the same bytes, so the two outputs compare as text\.[^\n]*Tell the person which guards need attention and why/);
     for (const field of ['approval.state', 'approval.changed', 'approval.added', 'approval.gone', 'checked.model', 'checked.code', 'checked.versions', 'checked.unreadable', 'problems']) {
       assert.ok(items.includes('`' + field + '`'), `inspect ${field} before verification`);
     }
@@ -3768,6 +3764,11 @@ describe('the repository\'s skills', () => {
     assert.match(translations, /\bis given the items, the declaration, the declaration in TLA\+, the form of a translation and the declared code, and nothing else, and sees no other Drafter's work\b/, 'a drafter is given the items, the declaration, the declaration in TLA+, the form and the declared code, none seeing another\'s');
     assert.match(translations, /\bthe translations were not independent\b/, 'the third step says when the report names the translations as not independent');
     const text = fs.readFileSync(guard.file, 'utf8');
+    assert.match(guardZh, /在拆分或编辑条目、改动共用文件之前，先检查各个守卫：在项目根目录运行 `spex guard read`，把它打印的内容保存到项目之外的一个文件里。\s+它以 JSON 为每个守卫打印一个条目，读取方式与 `spex verify` 加载守卫时相同，不做任何检查。/);
+    for (const instructions of [text, guardZh]) {
+      assert.doesNotMatch(instructions, /readGuards|@sublang\/spex\/guards|inspect by hand|manual inspection|手动检查/, 'no import of the library and no inspection by hand');
+    }
+    assert.match(guardZh, /逐个守卫与先前的读取结果比较。文件相同时打印的字节也相同，所以两次输出可以按文本比较。/);
     const reference = (name) => fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8');
     assert.match(translations, /Use fresh Drafters for every redraft/);
     assert.match(translations, /Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project\.\s+Keep that folder[^\n]*out of the Drafters' inputs[\s\S]*Run `spex guard bundle <guard> <folder>`/);
@@ -4234,15 +4235,15 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /a later run, on that commit and without `--revise`, checks it/, 'for the run that follows to check');
     assert.match(text, /\bWithout subagents\b[^.]*\bthe translations were not independent\b/, 'guard names the fallback without subagents');
     assert.match(text, /\bWhen an item of the guard changes\b[^\n]*\bDraft the translations and their proofs again, from Step 3[^\n]*\bbefore you ask for approval\b/, 'a changed item has the translations and their proofs drafted again');
-    assert.match(String(guard.frontmatter.compatibility), /\bRequires the spex command with guard bundle, verify\b/, 'the compatibility field says the skill needs the spex command with guard bundle');
+    assert.match(String(guard.frontmatter.compatibility), /\bRequires the spex command with guard bundle, guard read, verify\b/, 'the compatibility field says the skill needs the spex command with guard bundle and guard read');
     assert.match(String(guard.frontmatter.compatibility), /\bJava 11 or later\b/, 'and Java');
     assert.match(text, /`spex verify --help` for `--full`, `--revise` and `--output`[^\n]*`npx @sublang\/spex verify --help`/);
-    assert.match(text, /`spex guard bundle --help` for `--provers`[^\n]*`npx @sublang\/spex guard bundle --help`[^\n]*\s+If an option or `spex guard bundle` is missing, report what is missing/);
-    assert.match(guardZh, /`spex guard bundle --help` 是否列出 `--provers`[^\n]*\s+若缺少任何一个选项或没有 `spex guard bundle`，报告缺少什么/);
+    assert.match(text, /`spex guard --help` for `bundle` with `--provers` and for `read`[^\n]*`npx @sublang\/spex guard --help`[^\n]*\s+If an option or a command under `spex guard` is missing, report what is missing/);
+    assert.match(guardZh, /`spex guard --help` 是否列出带 `--provers` 的 `bundle` 和 `read`[^\n]*\s+若缺少任何一个选项或 `spex guard` 下的任何一个命令，报告缺少什么/);
     assert.match(text, /A CLI without `--revise` calls the agent `SPEX_AGENT` names unasked/, 'what a CLI without --revise does');
     assert.match(guardZh, /`--full`、`--revise` 和 `--output`[^\n]*没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理/);
     assert.match(text, /`spex --version` or `npx @sublang\/spex --version`/);
-    assert.match(text, /If an option or `spex guard bundle` is missing, report what is missing[^\n]*Stop without switching builds/);
+    assert.match(text, /If an option or a command under `spex guard` is missing, report what is missing[^\n]*Stop without switching builds/);
     for (const instructions of [text, guardZh]) {
       assert.doesNotMatch(instructions, /@sublang\/spex@(?:latest|next)|node \/path\/to\/spex|git -C \/path\/to\/spex/);
     }
@@ -4251,7 +4252,7 @@ describe('the repository\'s skills', () => {
     assert.match(text, /CLI upgrade alone does not require.*matching model digest in a supported record format/);
     assert.match(guardZh, /仅升级 CLI 无需重新检查模型和证明.*记录格式受支持且模型摘要相符/);
     assert.match(text, /project cannot trust a check record[^\n]*`spex verify --full <guard>`/);
-    assert.match(instep, /do not switch builds[^\n]*commit what you revised[^\n]*proofs await a compatible CLI/);
+    assert.match(instep, /do not switch builds[^\n]*If it has no `spex guard bundle` or `spex guard read`, commit what you revised[^\n]*report what awaits a compatible CLI/);
     assert.match(String(guard.frontmatter.compatibility), /fresh proof check needs [^.]*\bSPEX_TLAPM\b/);
     assert.match(String(guard.frontmatter.compatibility), /reuse accepted proofs from the check record without TLAPM/);
 

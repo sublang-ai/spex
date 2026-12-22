@@ -2,7 +2,7 @@
 name: guard
 description: 与用户一起起草或加强 Spex 守卫。当用户要求保护某项行为、按规则或守卫 ID 继续完善守卫、要求在测试中使用探针、扩展守卫的驱动模块、重新起草守卫或让守卫跟上代码变更时使用。守卫把已批准的用例与独立起草的 TLA+ 转译和经过检查的证明结合起来。通过驱动模块、仅在测试中启用的探针或两者一起验证实际代码。只需检查时运行 spex verify。
 license: Apache-2.0
-compatibility: 需要支持 guard bundle、verify --full、--revise、--output 和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
+compatibility: 需要支持 guard bundle、guard read、verify --full、--revise、--output 和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
   version: "4.1.0"
@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=60073d414a03a883adc7eb45c8fe4854553639d0a802af36b85168b904c552c3 own=2cefc3aaf2b75c2c0a47be739eea9826b7c1d8d7fbf10747e8ced8d0a6dce4ae -->
+<!-- skill-atlas:source sha256=bdcdfcb3cbd101e6dedb82e1aeb13d890f5171f794570370ed8ad3194c92acdf own=de49826baceaf836a6f6f575a7c23c821dbc882b0625f949479b1ddfdf014c2b -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -49,10 +49,10 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 ## 前提条件
 
 在步骤 1 之前，按 [references/prerequisites.zh-CN.md](references/prerequisites.zh-CN.md) 所述检查一次这些工具，并提议安装缺少的工具。只安装用户在本次对话中同意安装的东西。
-在项目根目录下，用前提条件检查确定的构建以 `spex verify`、`spex approve` 和 `spex guard bundle` 运行命令：路径上的 `spex`、项目的 `node_modules/.bin/spex`，或者仅在用户同意获取它时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行，并以 `npx @sublang/spex@<version>` 固定为它第一次运行报告的版本。
+在项目根目录下，用前提条件检查确定的构建以 `spex verify`、`spex approve`、`spex guard bundle` 和 `spex guard read` 运行命令：路径上的 `spex`、项目的 `node_modules/.bin/spex`，或者仅在用户同意获取它时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行，并以 `npx @sublang/spex@<version>` 固定为它第一次运行报告的版本。
 每次运行 `spex verify` 都设置 `SPEX_REPORT=all`：否则它在终端里只打印简短报告，缺少你需要的序列和假设。
-起草前检查 `spex verify --help` 是否列出 `--full`、`--revise` 和 `--output`，以及 `spex guard bundle --help` 是否列出 `--provers`。使用 `npx` 时，检查 `npx @sublang/spex verify --help` 和 `npx @sublang/spex guard bundle --help`。没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理。
-若缺少任何一个选项或没有 `spex guard bundle`，报告缺少什么以及 `spex --version` 或 `npx @sublang/spex --version` 的输出。就此停止，不要切换构建。
+起草前检查 `spex verify --help` 是否列出 `--full`、`--revise` 和 `--output`，以及 `spex guard --help` 是否列出带 `--provers` 的 `bundle` 和 `read`。使用 `npx` 时，检查 `npx @sublang/spex verify --help` 和 `npx @sublang/spex guard --help`。没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理。
+若缺少任何一个选项或 `spex guard` 下的任何一个命令，报告缺少什么以及 `spex --version` 或 `npx @sublang/spex --version` 的输出。就此停止，不要切换构建。
 若项目无法信任某份检查记录，运行 `spex verify --full <guard>`。
 由 `spex verify --revise` 调用 `SPEX_AGENT` 指名的代理时，确保代理路径下的 `spex` 命令指向选定的构建。
 仅升级 CLI 无需重新检查模型和证明。只要记录格式受支持且模型摘要相符，Spex 就能复用检查结果。
@@ -95,18 +95,10 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 
 ### 步骤 1：与用户一起编写条目
 
-在拆分或编辑条目、改动共用文件之前，以项目根目录为参数，调用 `@sublang/spex/guards` 的 `readGuards(root)`。
-如果 Spex 是项目的依赖，在项目根目录运行以下命令。
+在拆分或编辑条目、改动共用文件之前，先检查各个守卫：在项目根目录运行 `spex guard read`，把它打印的内容保存到项目之外的一个文件里。
+它以 JSON 为每个守卫打印一个条目，读取方式与 `spex verify` 加载守卫时相同，不做任何检查。
 
-```sh
-node --input-type=module -e 'import { readGuards } from "@sublang/spex/guards"; console.log(JSON.stringify(readGuards(process.cwd())))'
-```
-
-如果无法导入（例如只通过 `npx` 运行时），就在编辑前后手动检查。
-逐个阅读 `guards/<guard>/guard.yaml`、对应的绑定和声明、守卫条目、规则、两个条目直接引用的条目，以及批准记录和检查记录。
-在报告中说明做了手动检查、可能存在的依赖关系以及哪些批准或摘要比对无法确定。
-
-使用 `readGuards` 时，检查每个守卫的 `item?.id`、`rule?.id` 以及 `cited` 中的每个 `id`，看有没有该条目的 ID，即使条目来自另一个包也要检查。
+检查每个守卫的 `item?.id`、`rule?.id` 以及 `cited` 中的每个 `id`，看有没有该条目的 ID，即使条目来自另一个包也要检查。
 绝不为了保留批准而删减引用。变更共用文件之前，查看各个 `binding` 及其声明，找出使用这些文件的守卫，包括复制的文件、代码、探针和测试。
 
 逐个用例检查读者做判断所需的条件，例如费用属于哪笔还款，或写入何时生效。
@@ -124,8 +116,8 @@ node --input-type=module -e 'import { readGuards } from "@sublang/spex/guards"; 
 绝不在条目中提及本守卫自身的模型、转译或证明。不解释本守卫如何检查规则。不写绑定的事件名、参数和值的记号。
 守卫以守卫条目的 ID 命名。
 在任何步骤编辑条目或共用文件之后，在 `spex verify` 可能改写检查记录之前，再次检查。
-逐个守卫与先前的读取结果比较。告诉用户哪些守卫需要处理，以及原因。遇到不完整的条目时，先核对文件，再排除依赖关系。
-可以使用 `readGuards` 时，查看以下字段。
+逐个守卫与先前的读取结果比较。文件相同时打印的字节也相同，所以两次输出可以按文本比较。告诉用户哪些守卫需要处理，以及原因。遇到不完整的条目时，先核对文件，再排除依赖关系。
+查看以下字段。
 
 - 查看 `approval.state` 和 `approval.changed`、`approval.added`、`approval.gone` 中的输入标签。没有批准记录时，全部输入都算新增。
 - 查看 `checked.model`、`checked.code` 和 `checked.faults`。每项各自比较一个摘要。`none` 表示记录中没有可供比较的对应部分，`unknown` 表示未能完整读取守卫。检查 `problems` 和 `checked.unreadable`。无法读取的检查记录视为不存在。
@@ -457,7 +449,7 @@ TLC 找到了一个序列，在它之后，模型给出了一个规则禁止的�
 如果代码改变了而模型没有，并且给了 `spex verify --revise`，`spex verify` 就先运行变量 `SPEX_AGENT` 指名的代理命令，并给它一段文字，指名守卫和它的规则，要求执行技能的这一部分。`SPEX_AGENT` 只指名命令：不加 `--revise` 时，不会调用任何代理。
 用户也可以要求这样做。从未通过的守卫则应按[之后的变更](#之后的变更)所述完成。
 这一部分独立于那六个步骤。让守卫跟上变更时，绝不运行 `spex approve`。
-若是 `spex verify` 启动了你，即使缺少某项功能也不要切换构建。若它没有 `spex guard bundle`，遵守下文的限制，提交已修订的内容并报告转译和证明工作尚待兼容的 CLI。
+若是 `spex verify` 启动了你，即使缺少某项功能也不要切换构建。若它没有 `spex guard bundle` 或 `spex guard read`，遵守下文的限制，提交已修订的内容并报告哪些工作尚待兼容的 CLI。
 涉及共用文件时，按步骤 1 只读检查，报告其他受影响的守卫。只验证自己的守卫。
 
 阅读变更后的代码，然后修订变更所要求的东西，仅此而已：
