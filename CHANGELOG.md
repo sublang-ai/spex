@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to prove. It runs no tool and writes nothing in your project. See
   [Bundles for the drafting agents](docs/guards.md#bundles-for-the-drafting-agents).
 
+### Changed
+
+- The `guard` skill takes the drafters' and provers' inputs from
+  `spex guard bundle` instead of assembling them by hand or from a
+  `spex verify --keep` run. It needs a CLI with that command.
+
 ### Fixed
 
 - Dependency resolution no longer stops after 20,000 trials. Spex

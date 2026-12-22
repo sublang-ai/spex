@@ -2,15 +2,15 @@
 name: guard
 description: 与用户一起起草或加强 Spex 守卫。当用户要求保护某项行为、按规则或守卫 ID 继续完善守卫、要求在测试中使用探针、扩展守卫的驱动模块、重新起草守卫或让守卫跟上代码变更时使用。守卫把已批准的用例与独立起草的 TLA+ 转译和经过检查的证明结合起来。通过驱动模块、仅在测试中启用的探针或两者一起验证实际代码。只需检查时运行 spex verify。
 license: Apache-2.0
-compatibility: 需要支持 verify --full、--revise、--keep（包括证明陈述）和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
+compatibility: 需要支持 guard bundle、verify --full、--revise、--keep 和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "3.14.0"
+  version: "3.15.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=e98c550842bd991c625e8a2abb6958581d68ac972204eeee588b3f5fe30da315 own=bc8a49baf90debb8c0c604e764f0fe7e15414d439c07f222f403ddb50e917ebb -->
+<!-- skill-atlas:source sha256=220f5c8381b2681025f4c223c2ae5a47fdb7740e8766e507b08784e49a5867f6 own=50c5c8e6d2dfd1b5d0f2f0a010e0c5cadef0010bc23147b42e3852e045be6275 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -49,9 +49,9 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 ## 前提条件
 
 在步骤 1 之前，按 [references/prerequisites.zh-CN.md](references/prerequisites.zh-CN.md) 所述检查一次这些工具，并提议安装缺少的工具。只安装用户在本次对话中同意安装的东西。
-在项目根目录下，用前提条件检查确定的构建以 `spex verify` 和 `spex approve` 运行命令：路径上的 `spex`、项目的 `node_modules/.bin/spex`，或者仅在用户同意获取它时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行，并以 `npx @sublang/spex@<version>` 固定为它第一次运行报告的版本。
-起草前检查 `spex verify --help` 是否列出 `--full`、`--revise` 和 `--keep`。使用 `npx` 时，检查 `npx @sublang/spex verify --help`。没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理。
-若缺少任何一个选项，报告缺少的选项以及 `spex --version` 或 `npx @sublang/spex --version` 的输出。就此停止，不要切换构建。
+在项目根目录下，用前提条件检查确定的构建以 `spex verify`、`spex approve` 和 `spex guard bundle` 运行命令：路径上的 `spex`、项目的 `node_modules/.bin/spex`，或者仅在用户同意获取它时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行，并以 `npx @sublang/spex@<version>` 固定为它第一次运行报告的版本。
+起草前检查 `spex verify --help` 是否列出 `--full`、`--revise` 和 `--keep`，以及 `spex guard bundle --help` 是否列出 `--provers`。使用 `npx` 时，检查 `npx @sublang/spex verify --help` 和 `npx @sublang/spex guard bundle --help`。没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理。
+若缺少任何一个选项或没有 `spex guard bundle`，报告缺少什么以及 `spex --version` 或 `npx @sublang/spex --version` 的输出。就此停止，不要切换构建。
 若项目无法信任某份检查记录，运行 `spex verify --full <guard>`。
 由 `spex verify --revise` 调用 `SPEX_AGENT` 指名的代理时，确保代理路径下的 `spex` 命令指向选定的构建。
 仅升级 CLI 无需重新检查模型和证明。只要记录格式受支持且模型摘要相符，Spex 就能复用检查结果。
@@ -86,7 +86,7 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 每个文件的形式都在 [references/formats.zh-CN.md](references/formats.zh-CN.md) 中，并以一个守卫为例从头走了一遍。
 在步骤 1 之前先读它。
 起草时，不加 `--revise`，运行 `spex verify <guard>`，这样只检查这个守卫，也不会调用其他代理。
-`spex verify --full` 只留给以下情形：用户要求的比较，或检查记录会让运行跳过的证明陈述；证明未被接受后的重新检查；改动了检查记录的任何摘要都不涵盖的测试或辅助文件后，重新试验留存缺陷；项目无法信任的记录。
+`spex verify --full` 只留给以下情形：用户要求、而检查记录会让运行跳过的比较；证明未被接受后的重新检查；改动了检查记录的任何摘要都不涵盖的测试或辅助文件后，重新试验留存缺陷；项目无法信任的记录。
 一旦转译或证明文件有变化，Spex 就会重新检查模型和证明。
 若对代码必须提供的保证有争议，先[与用户明确保证的内容](#违规或对保证有争议)。
 若代码看起来违反了规则，继续起草。按代码现状建模，选择能让 TLC 探索这条路径的事件和声明值。
@@ -170,9 +170,10 @@ node --input-type=module -e 'import { readGuards } from "@sublang/spex/guards"; 
 Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和声明的代码，别无其他，也看不到其他 Drafter 的成果。
 守卫要有两份或更多转译才能通过：把各自独立起草的转译相互比较，才能发现没有用例能显示出来的对条目或对代码的误读，而单独一份转译没有可比较的对象。
 
-每次重新起草前，把将要交给 Drafter 的输入与上一次为这个守卫交给他们的输入比较。
-看他们读到的事实有无变化，包括声明的代码本身、声明以及条目（含用例的文字）。
-`guard.yaml` 中的步骤不在他们的输入之内。
+每次重新起草前，把 `spex guard bundle` 现在打印的 `Facts:` 摘要与上一次为这个守卫交给 Drafter 的文件包所打印的摘要比较。
+摘要相同即输入不变。Spex 计入声明的代码本身，声明的集合、事件、字段和注释，以及条目（含用例的文字）。
+`guard.yaml` 中的步骤和已声明的值不计入摘要。
+每次起草都记下这个摘要。不知道上一次的摘要时，按输入不变处理。
 首次起草或根据变化后的输入起草后，只要输入不变，无论出于什么原因，全部转译最多重新起草一次。
 换个结果、问题或引文都不会多一次机会。
 如果还需要重新起草，保留草稿。
@@ -180,18 +181,18 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 
 每次重新起草都要用全新的 Drafter。
 重新起草全部转译前，把这个守卫已有的全部转译和证明文件移到项目外的一个新文件夹。
-该文件夹要与 `--keep` 文件夹分开，也不要把它交给 Drafter。
+该文件夹要与文件包分开，也不要把它交给 Drafter。
 即使只剩一份转译，或是因为批准所涵盖的输入或声明中的集合、事件有变而重新起草，也要这样做。
 仅增加已声明的值或仅编写证明无需重新起草转译。
 由原 Drafter 改正形式、编写证明或重新运行检查都不消耗这一次机会，也不会让它恢复。
 
-现在取得 TLA+ 形式的声明，即 Spex 从 `binding.yaml` 生成的文件 `Declaration.tla`。
-运行 `spex verify --keep <folder> <guard>`，用一个项目之外的文件夹。
-守卫此时没有转译，所以这次运行不需要 Java，并以 `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more` 结束；它把该文件留在 `<folder>/<guard>/Declaration.tla`。
-任何其他的 `Cannot be checked` 行都指出了条目、声明或守卫文件中要先改正的东西。
+现在让 Spex 写出 Drafter 的输入。
+运行 `spex guard bundle <guard> <folder>`，用一个项目之外的新文件夹或空文件夹。
+它写出条目、声明的 `values` 和 `events`、TLA+ 形式的声明（即 Spex 从 `binding.yaml` 生成的文件 `Declaration.tla`），并在 `code/` 中各自的路径下写出声明的每个代码文件，全部只读，同时打印 `Facts:` 摘要。它不运行任何工具，不需要 Java，也不读取转译。
+`cannot be read — <cause>` 行指出了条目、声明或守卫文件中要先改正的东西。
 然后把 [references/drafter-prompt.zh-CN.md](references/drafter-prompt.zh-CN.md) 中的提示词按该文件所示填好后发给每一个 Drafter，并带上它那份转译的名字（默认为 `a`、`b`，再依次用 `c` 等）。
-如果宿主支持，就在项目外把同样的完整输入放在一个只读文件包中供每个 Drafter 读取。否则，在提示词中直接给出全部输入。
-在各自的路径下给出声明的每个代码文件。绝不用摘要或节选代替，也不为适应篇幅而缩小 `code` 的范围。
+如果宿主支持，就让每个 Drafter 读取项目外这个只读文件包中同样的完整输入。否则，在提示词中按各自的路径直接给出其中的每个文件。
+绝不用摘要或节选代替，也不为适应篇幅而缩小 `code` 的范围。
 不要向任何 Drafter 展示守卫文件、其他转译或你自己对答案的看法。
 要求 `CASE` 的各分支互斥且覆盖所有输入。默认分支用 `OTHER`，优先级用嵌套的 `IF`。TLA+ 不给第一个条件为真的分支优先权。如果重叠分支给出不同结果，TLC 的检查可能通过，而依赖第一个结果的证明却可能失败。
 
@@ -203,7 +204,7 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 ### 步骤 4：裁定每一个区分序列
 
 运行 `spex verify <guard>`。如果显示 `Not run again: the model check and the proofs, …`，说明检查记录已有模型检查结果，证明也已被接受。
-这时，如果只剩一份转译，就回到步骤 3。否则，既然记录表明证明已被接受，除非需要步骤 5 的陈述或要重新比较，就进入步骤 6。
+这时，如果只剩一份转译，就回到步骤 3。否则，既然记录表明证明已被接受，除非要重新比较，就进入步骤 6。
 如果检查记录让这次运行跳过了比较，而你需要重新比较，就运行 `spex verify --full <guard>`。
 阅读报告中的以下几行（见 [references/results.zh-CN.md](references/results.zh-CN.md)）：
 
@@ -252,7 +253,7 @@ Drafter 只能看到 `binding.yaml` 中的这两部分。
 3. 按他们的回答，照上表裁定这个差异：如果用例能展示这个回答，就加一个用例，把它的平实文字写进守卫条目、放在一个新标签之下，并把它的各步写进守卫文件；如果没有用例能展示，就改写条目。
 
 无论由代码还是由用户裁定，裁定后都回到步骤 3。
-如可重新起草，重新生成 `Declaration.tla`，由全新的 Drafter 重新起草每份转译。
+如可重新起草，写出新的文件包，由全新的 Drafter 重新起草每份转译。
 输入中不要包含分歧的经过或审查说明。
 不要把你自己的答案、先前的转译或它们如何作答的说明交给他们。
 绝不要为了让转译一致而编辑它。
@@ -315,11 +316,9 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 这些陈述只依赖 TLA+ 形式的声明对其集合所作的假定，所以证明的内容对任意值都成立。
 证明文件的形式和这些陈述见 [references/formats.zh-CN.md](references/formats.zh-CN.md)。
 
-1. 用项目之外的文件夹运行一次 `spex verify --keep <folder> <guard>`。只有在检查记录会使这次运行跳过证明检查、而你又需要陈述时，才加上 `--full`。证明检查一开始，`<folder>/<guard>/statements/` 中就有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<name>.tla`。即使没有证明文件或 TLAPM 也能取得这些文件。不要为了取得陈述而创建占位文件或覆盖已有的证明。
-   若报告显示 `Proofs: accepted` 或 `Proofs: not accepted`，却缺少任何一份陈述，报告 CLI 版本和缺少的陈述。就此停止，不要联系任何 Prover。
-   此条不适用于 `Proofs: not checked` 或 `Not run again:`。自动修订时遵循下文的说明。
+1. 用项目之外的新文件夹或空文件夹运行一次 `spex guard bundle --provers <guard> <folder>`。之后 `<folder>/statements/` 中就有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<name>.tla`，这次运行还会指出按名字顺序的第一份转译。即使没有证明文件、Java 或 TLAPM，无论检查记录中有什么，都能取得这些文件。不要为了取得陈述而创建占位文件或覆盖已有的证明。
 2. 对每个缺少的证明文件，从同一个文件夹取材，填好 [references/prover-prompt.zh-CN.md](references/prover-prompt.zh-CN.md) 中的提示词，发给 Prover。多个 Prover 可以并行工作。如果 Prover 没有给出证明而是报告了问题，按下文处理。把收到的证明文件原样保存，项目要求的文件头加在它的 `---- MODULE <name>_proofs ----` 那一行之下。
-3. 如果证明没有变化，就阅读保留文件的那次运行的 `Proofs:` 行；若显示 `Not run again:`，即使没有 TLAPM 也进入步骤 6。
+3. 如果证明没有变化，就阅读步骤 4 那次运行的 `Proofs:` 行；若显示 `Not run again:`，即使没有 TLAPM 也进入步骤 6。
    添加或更正证明后，运行 `spex verify <guard>`，并阅读它的 `Proofs:` 行。
    Spex 按名字顺序检查文件，遇到第一个失败就停止。
 
@@ -460,7 +459,7 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 如果代码改变了而模型没有，并且给了 `spex verify --revise`，`spex verify` 就先运行变量 `SPEX_AGENT` 指名的代理命令，并给它一段文字，指名守卫和它的规则，要求执行技能的这一部分。`SPEX_AGENT` 只指名命令：不加 `--revise` 时，不会调用任何代理。
 用户也可以要求这样做。
 这一部分独立于那六个步骤。让守卫跟上变更时，绝不运行 `spex approve`。
-若是 `spex verify` 启动了你，即使缺少某项功能也不要切换构建。若它没输出所需的陈述，遵守下文的限制，提交已修订的内容并报告证明工作尚待兼容的 CLI。
+若是 `spex verify` 启动了你，即使缺少某项功能也不要切换构建。若它没有 `spex guard bundle`，遵守下文的限制，提交已修订的内容并报告转译和证明工作尚待兼容的 CLI。
 涉及共用文件时，按步骤 1 只读检查，报告其他受影响的守卫。只验证自己的守卫。
 
 阅读变更后的代码，然后修订变更所要求的东西，仅此而已：

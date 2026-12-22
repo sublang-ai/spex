@@ -17,12 +17,13 @@ Text in angle brackets is filled in by the lead.
 | Placeholder | Holds |
 | --- | --- |
 | `<name>` | The translation's name, which is its file's and the one its opening line, `---- MODULE <name> ----`, gives: `a`, `b`, `c` and so on, another for each Drafter |
-| `<rule-item>` | The rule's whole text, from its heading |
-| `<guard-item>` | The guard item's whole text, from its heading, with every case |
-| `<cited-items>` | The whole text of every other item those two cite, or `none` |
-| `<declaration>` | The `values` and `events` of `binding.yaml` with their comments, and nothing else of that file |
-| `<code>` | The **declared code**. Give every file at or under a `code` path in full, each under its path. If `code` is omitted or empty, use `files` instead. Always exclude probes, even under named folders |
-| `<declaration-in-tla>` | The declaration in TLA+: the whole file `Declaration.tla` that `spex verify --keep` left, as [formats.md](formats.md) says |
+| `<bundle>` | The folder `spex guard bundle <guard> <bundle>` wrote in Step 3, which holds every input below but `<format>` |
+| `<rule-item>` | `rule.md`: the rule's whole text, from its heading |
+| `<guard-item>` | `guard-item.md`: the guard item's whole text, from its heading, with every case |
+| `<cited-items>` | Every file of `cited/`: the whole text of every other item those two cite, or `none` where the bundle has no such folder |
+| `<declaration>` | `declaration.yaml`: the `values` and `events` of `binding.yaml` with their comments, and nothing else of that file |
+| `<code>` | The **declared code**: every file under the bundle's `code/`, in full, each under its path. Spex puts there the files the declaration's `code` names, or its `files` where `code` is omitted or empty, without the probes |
+| `<declaration-in-tla>` | `Declaration.tla`: the declaration in TLA+, as [formats.md](formats.md) says |
 | `<format>` | The section *A translation* of [formats.md](formats.md), word for word |
 | `<translation>` | The Drafter's translation as it was saved |
 | `<cause>` | Every `Cannot be checked` line `spex verify` printed that names this translation, each with the lines printed under it |
@@ -32,7 +33,7 @@ A Drafter is an independent agent: it drafts from the items, the declaration, th
 
 ## Draft a translation
 
-Where the host supports it, put only the following inputs in a read-only bundle outside the project. Give every Drafter the path to the same bundle. Otherwise quote all the inputs inline.
+Where the host supports it, give the inputs in the read-only bundle outside the project: name every Drafter the path of each file in the same bundle in place of its text, and quote the format. Otherwise quote all the inputs inline, every file of the bundle whole.
 Never substitute summaries or excerpts or narrow `code` to fit.
 
 > Rule: <rule-item>

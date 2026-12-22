@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=065b0f8a4241144b17b1eeda0233204b6c416704aaba355e31dac1c39e2e9482 own=bd311638892a60d5ab8486e061a099072bef17b1e140a9655a5fe32308eacac6 -->
+<!-- skill-atlas:source sha256=3ca34396ab760a8ef8028947e9b9d2cc06c48041068f2d018ddb8f37503aa571 own=5411579d86bb2a362fec33938e39d7fee2ccf63a32a97a7164180154ef56c9dc -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -35,6 +35,7 @@
 - [保留工具运行过的东西](#保留工具运行过的东西)
 - [命令如何结束](#命令如何结束)
 - [spex approve 打印什么](#spex-approve-打印什么)
+- [spex guard bundle 写出什么](#spex-guard-bundle-写出什么)
 
 ## 一次运行做什么
 
@@ -1317,8 +1318,7 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 
 对于还没有转译的守卫，这次运行到不了 TLC，也不需要 Java。
 它以 `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more` 结束，并留下 `<folder>/<guard>/`，其中有 `spex-verify.txt` 和 `Declaration.tla`，即 TLA+ 形式的声明。
-步骤 3 从那里取得它交给各个 Drafter 的文件（见 [formats.md](formats.zh-CN.md)）。
-步骤 5 从一次运行的 `statements/` 中取得每份转译的陈述。如果检查记录会使这次运行跳过证明检查，就加上 `--full`。
+步骤 3 和步骤 5 改从 `spex guard bundle` 取得 TLA+ 形式的声明和陈述，它什么都不运行（见 [spex guard bundle 写出什么](#spex-guard-bundle-写出什么)）。
 留存缺陷取自记录时，不会留下 `records-<fault>`、`lines-<fault>` 或 `sequences-<fault>.txt`：要保留它们，就加上 `--full`。
 
 ## 命令如何结束
@@ -1439,3 +1439,25 @@ Approved lock-9 — commit guards/lock-9/approval.json.
 ```
 
 这种审阅是给之前批准过该守卫的人看的；代用户批准之前，它绝不能代替向用户完整展示每一项输入。
+
+## spex guard bundle 写出什么
+
+`spex guard bundle [--provers] <guard> <folder>` 把 Drafter 或 Prover 要读的东西写进项目之外的一个新文件夹或空文件夹。
+它不检查任何守卫，既不运行 TLC，也不运行证明系统或代码，不在项目中写入任何东西。
+每个文件都是只读的；已有内容的文件夹会被拒绝：它不替换任何东西。
+
+| 运行 | 写入 `<folder>` | 打印 |
+| --- | --- | --- |
+| `spex guard bundle <guard> <folder>`，有无转译均可 | `rule.md`、`guard-item.md`，这两个条目引用的其他每个条目各一个 `cited/<id>.md`，含 `binding.yaml` 的 `values` 和 `events` 及其注释的 `declaration.yaml`，`Declaration.tla`，以及规则所依赖代码的每个文件各一个 `code/<path>` | `Drafters' bundle of <guard>: <folder>`、`Rule: <id>`、`Guard item: <id>`、`Cited items: <ids>` 或 `none`、`Code: <n> files`、`Facts: <digest>` |
+| `spex guard bundle --provers <guard> <folder>`，至少有一份转译 | 同样的三类条目文件，以及 `statements/`，其中有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<n>.tla` | `Provers' bundle of <guard>: <folder>`、`Translations: <names>`、`First in name order: <name>` |
+
+`Facts:` 摘要随以下内容变化：规则、守卫条目及其用例、这两者引用的条目，声明的集合、事件、参数或效果字段，其 `values` 或 `events` 中的注释，以及规则所依赖的代码。
+`guard.yaml` 中的步骤、已声明的值、转译、证明文件、留存缺陷以及不属于规则所依赖代码的文件都不改变它。
+
+| 标准错误上的行，退出状态 `1` | 下一步 |
+| --- | --- |
+| `spex guard bundle: <guard> cannot be read — <cause>` | 改正原因在条目、声明或守卫文件中指出的东西。使用 `--provers` 时，没有转译的守卫还没有可证明的东西 |
+| `spex guard bundle: <name> is no guard under guards/` | 给出守卫条目的 ID |
+| `spex guard bundle: <folder>: the folder lies in the project — name a folder outside it` | 指定项目之外的文件夹 |
+| `spex guard bundle: <folder>: the folder is not empty — name a new or empty folder` | 指定一个新文件夹：先前的文件包保持原样 |
+| `spex: unknown command guard — …` | 这个 CLI 没有 `spex guard bundle`：报告它的版本并停止，见前提条件 |

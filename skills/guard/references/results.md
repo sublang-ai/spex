@@ -33,6 +33,7 @@ Where a block is cut short, what is shown is a run of its lines as printed.
 - [Keeping what the tools ran](#keeping-what-the-tools-ran)
 - [How the command ends](#how-the-command-ends)
 - [What spex approve prints](#what-spex-approve-prints)
+- [What spex guard bundle writes](#what-spex-guard-bundle-writes)
 
 ## What a run does
 
@@ -1315,8 +1316,7 @@ Offer it to the person where they want to see what was checked.
 
 For a guard that has no translation yet, the run reaches no TLC and needs no Java.
 It ends `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more`, and leaves `<folder>/<guard>/` with `spex-verify.txt` and `Declaration.tla`, the declaration in TLA+.
-That is where Step 3 takes the file it gives the Drafters ([formats.md](formats.md)).
-Step 5 takes every translation's statements from `statements/` in one run. Add `--full` if a check record would skip the proof check.
+Steps 3 and 5 take the declaration in TLA+ and the statements from `spex guard bundle` instead, which runs nothing ([What spex guard bundle writes](#what-spex-guard-bundle-writes)).
 Where the kept faults were taken from the record, no `records-<fault>`, `lines-<fault>` or `sequences-<fault>.txt` is left: add `--full` to keep them.
 
 ## How the command ends
@@ -1437,3 +1437,25 @@ Approved lock-9 — commit guards/lock-9/approval.json.
 ```
 
 This review is for the person who approved the guard before; it never replaces showing the person every input in full before a delegated approval.
+
+## What spex guard bundle writes
+
+`spex guard bundle [--provers] <guard> <folder>` writes what the Drafters or the Provers read, into a new or empty folder outside the project.
+It checks no guard, runs neither TLC, nor the proof system, nor the code, and writes nothing in the project.
+Every file is read-only, and a folder that holds anything is refused: nothing is replaced.
+
+| Run | Writes in `<folder>` | Prints |
+| --- | --- | --- |
+| `spex guard bundle <guard> <folder>`, with or without a translation | `rule.md`, `guard-item.md`, `cited/<id>.md` for each other item those two cite, `declaration.yaml` with the `values` and `events` of `binding.yaml` and their comments, `Declaration.tla`, and `code/<path>` for each file of the code the rule depends on | `Drafters' bundle of <guard>: <folder>`, `Rule: <id>`, `Guard item: <id>`, `Cited items: <ids>` or `none`, `Code: <n> files`, `Facts: <digest>` |
+| `spex guard bundle --provers <guard> <folder>`, with a translation or more | the same three kinds of item files, and `statements/` with `Declaration.tla`, every translation and each translation's `SpexStatements_<n>.tla` | `Provers' bundle of <guard>: <folder>`, `Translations: <names>`, `First in name order: <name>` |
+
+The `Facts:` digest changes with the rule, the guard item with its cases, an item either cites, a set, an event, a param or an effect field of the declaration, a comment of its `values` or `events`, and the code the rule depends on.
+It stays the same with the steps in `guard.yaml`, a declared value, a translation, a proof file, a kept fault and a file that is no code the rule depends on.
+
+| Line on standard error, exit `1` | Next |
+| --- | --- |
+| `spex guard bundle: <guard> cannot be read — <cause>` | Correct what the cause names in the items, the declaration or the guard file. With `--provers`, a guard with no translation has nothing to prove yet |
+| `spex guard bundle: <name> is no guard under guards/` | Give the guard item's ID |
+| `spex guard bundle: <folder>: the folder lies in the project — name a folder outside it` | Name a folder outside the project |
+| `spex guard bundle: <folder>: the folder is not empty — name a new or empty folder` | Name a new folder: an earlier bundle is kept as it was |
+| `spex: unknown command guard — …` | The CLI has no `spex guard bundle`: report its version and stop, as in the prerequisites |
