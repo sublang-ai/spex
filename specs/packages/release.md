@@ -161,7 +161,8 @@ When the installed CLI smoke runs, it shall install the archive it is given, or 
 
 When the installed smoke runs [[release-20](#release-20)], it shall exercise the commands needed by the guard skill [[agent-skills-13](agent-skills.md#agent-skills-13)]:
 
-- Check the installed `verify` help for `--full`, `--revise` and `--output`, the installed `guard bundle` help for `--provers` and the installed `guard` help for `guard read` [[cli-21](cli.md#cli-21)].
+- Check the installed `verify` help for `--full`, `--revise` and `--output`, the installed `guard bundle` help for `--provers` and the installed `guard` help for `guard read` and `guard tools` [[cli-21](cli.md#cli-21)].
+- Run `spex guard tools` [[guards-106](guards.md#guards-106)] for its three tools' lines, the proof system's naming `SPEX_TLAPM` where that is set.
 - With `SPEX_TLAPM` set, approve a fixture guard [[guards-16](guards.md#guards-16)], verify it by name in full with retained statements [[guards-41](guards.md#guards-41)], write its provers' bundle [[guards-101](guards.md#guards-101)], read it with `spex guard read` [[guards-104](guards.md#guards-104)], then verify it again on deliberately faulty code without `--revise` [[guards-17](guards.md#guards-17)].
 
 #### release-24
@@ -310,7 +311,8 @@ When the smoke runs with a given archive, it shall verify the CLI installed from
 
 - The archive installed is the one given, and the smoke packs none [[release-20](#release-20)].
 - The documented fresh and upgrading user journeys succeed through the installed `spex` [[release-20](#release-20)].
-- `--full`, `--revise` and `--output` appear in the installed `verify` help, `--provers` in the installed `guard bundle` help, and `guard read` in the installed `guard` help [[release-61](#release-61)].
+- `--full`, `--revise` and `--output` appear in the installed `verify` help, `--provers` in the installed `guard bundle` help, and `guard read` and `guard tools` in the installed `guard` help [[release-61](#release-61)].
+- `spex guard tools` prints a line for Java, for TLC and for the proof system and, with the proof system configured, the proof system's line names `SPEX_TLAPM` [[release-61](#release-61)].
 - With the proof system configured, the named guard passes, its proof statements and check record exist, the provers' bundle holds the same statements, `spex guard read` gives the guard as approved with each part of its check record `same`, and the same guard fails with `Violated on the code` after the fault is applied [[release-61](#release-61)].
 
 ### Release Workflow

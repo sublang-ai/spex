@@ -183,9 +183,19 @@ try {
     exec("spex", ["guard", "bundle", "--help"], { cwd: scratch }).stdout.includes("--provers"),
     "installed spex lacks guard bundle --provers required by the guard skill",
   );
+  const group = exec("spex", ["guard", "--help"], { cwd: scratch }).stdout;
+  for (const name of ["read", "tools"]) {
+    assert(group.includes(`\n  guard ${name} `), `installed spex lacks guard ${name} required by the guard skill`);
+  }
+  // Whatever the machine holds, the command names each tool and exits 0.
+  const found = exec("spex", ["guard", "tools"], { cwd: scratch }).stdout.split("\n");
   assert(
-    exec("spex", ["guard", "--help"], { cwd: scratch }).stdout.includes("\n  guard read "),
-    "installed spex lacks guard read required by the guard skill",
+    found[0].startsWith("Java: ") && found[1].startsWith("TLC: ") && found[2].startsWith("Proof system: "),
+    `spex guard tools does not name Java, TLC and the proof system:\n${found.join("\n")}`,
+  );
+  assert(
+    !env.SPEX_TLAPM || /^Proof system: \S.*, from SPEX_TLAPM$/.test(found[2]),
+    `spex guard tools does not find the proof system SPEX_TLAPM names:\n${found[2]}`,
   );
   // Full CI provides TLAPM. Reuse only the fixture files from the build,
   // exercising the installed CLI for every command, including approval.
