@@ -45,7 +45,7 @@ node --test --test-timeout=600000 --import=@sublang/spex/testing/exit-guard \
 
 On macOS the baseline reproduced all three broken-link failures.
 `planSpecs` now follows links when checking the parent directly, retaining the Windows file check and letting a missing target reach the existing folder creation and rollback path.
-The reporting rule [[environments-92](../packages/environments.md#environments-92)], CLI matrix [[cli-18](../packages/cli.md#cli-18)] and `docs/packages.md` distinguish the two cases.
+The placement rules [[environments-41](../packages/environments.md#environments-41)] [[environments-97](../packages/environments.md#environments-97)], CLI matrix [[cli-18](../packages/cli.md#cli-18)] and `docs/packages.md` distinguish the two cases.
 Build and lint passed, and the existing tests above passed all 11 checks with no skips, including the six input cases, concurrent edits to either input and the individual spec link.
 The regular-file case also passed with Windows' `ENOENT` simulated in place of `ENOTDIR` for reads of `specs/packages/base.md` during add, list and install.
 The three guards tracking `exports.ts` passed with all 14 kept faults caught and 16 forbidden cases reproduced.
