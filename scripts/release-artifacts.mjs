@@ -16,6 +16,10 @@ export function verifyNpm(root, release, packed) {
   const file = join(root, entry.filename);
   const names = execFileSync("tar", ["-tzf", file], { encoding: "utf8" }).split("\n");
   assert(!names.some(name => /\.test\.(js|d\.ts)$/.test(name)), "tarball contains tests");
+  // What the `files` field of package.json is to let through, folders aside (release-12).
+  const runtime = /^package\/(package\.json|README\.md|LICENSE|scripts\/test-exit-guard\.mjs|scaffold\/.+|dist\/.+\.(js|d\.ts))$/;
+  const extra = names.filter(name => name && !name.endsWith("/") && !runtime.test(name));
+  assert.equal(extra.length, 0, `tarball contains files not needed at runtime: ${extra.join(", ")}`);
   const manifest = JSON.parse(execFileSync("tar", ["-xOf", file, "package/package.json"], { encoding: "utf8" }));
   assert.equal(manifest.name, "@sublang/spex");
   assert.equal(manifest.version, release.version, "packed version differs from tag");

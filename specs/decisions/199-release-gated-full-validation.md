@@ -11,7 +11,7 @@ Amended by [DR-220](220-tags-own-release-versions.md), [DR-228](228-ci-keeps-its
 
 ## Context
 
-Running the CLI suite and the guards on a pull request takes over half an hour, yet cannot establish that the package works on every supported platform.
+Running the whole CLI suite on a pull request takes over half an hour, most of it in the guard tool's own integration tests, yet cannot establish that the package works on every supported platform.
 A release has to check that anyway.
 Where pushing a tag starts the release, a failed check leaves the tag behind, so finding out first takes a trial tag and a second full run.
 Tests in a checkout can miss files omitted from a package, and a scripted test cannot show whether an agent can follow a migration prompt.
@@ -20,10 +20,11 @@ Tests in a checkout can miss files omitted from a package, and a scripted test c
 
 ### Pull requests
 
-Give every pull request to `main` the same minimal checks, whatever it changes: the build, the spec lint, the script tests and Skill Atlas in a browser.
-Keep the skill checks among them because merging ships the skills ([DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md)) and only a comparison with `main` shows that a changed skill's version rose ([DR-249](249-a-skills-version-rises-with-its-content.md)).
+On every pull request to `main` run only the build, the spec lint, the script tests, the CLI tests and each guard whose scope of code the change affects ([DR-265](265-checks-follow-what-a-change-can-affect.md)).
+Run the guard tool's own integration tests only when the change reaches that tool [[release-43](../packages/release.md#release-43)].
+Keep the skill checks among the script tests because merging ships the skills ([DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md)) and only a comparison with `main` shows that a changed skill's version rose ([DR-249](249-a-skills-version-rises-with-its-content.md)).
 Report them as the one `checks` result of the merge gate ([DR-145](145-merge-on-green.md)).
-Leave the CLI suite, the other platforms and the guards to the full checks.
+Leave the full verification of every guard, the other platforms and everything else to the full checks.
 
 ### Full checks
 
@@ -46,7 +47,7 @@ Give the outcome when starting the release, which records it with the tag.
 
 ## Consequences
 
-- A regression in the CLI or a guard can reach `main` unless the author's local checks find it, but it cannot be published.
+- A regression that these checks do not reach, such as one on another platform, can reach `main` unless the author's local checks find it, but it cannot be published.
 - A failed check leaves no tag and nothing published, so the same version can be released once `main` is repaired.
 - A publication step that fails after the checks can be run again with the same package. If npm accepted the package while the step reported a failure, a person has to finish the release.
 - GitHub may refuse to let the workflow tag a commit if the workflow files on `main` have changed since. Nothing is published then, and a newer commit can be released.

@@ -216,18 +216,18 @@ When selecting checks for `npm run prepush`, the repository shall select reduced
 
 #### release-34
 
-When CI validates a pull request to `main` or runs the full checks, for a release [[release-18](#release-18)] or on request [[release-48](#release-48)], it shall run the checks of that invocation, whatever paths changed ([DR-199](../decisions/199-release-gated-full-validation.md)):
+When CI validates a pull request to `main` or runs the full checks, for a release [[release-18](#release-18)] or on request [[release-48](#release-48)], it shall run the checks of that invocation ([DR-199](../decisions/199-release-gated-full-validation.md)):
 
 | Invocation | Where | Checks |
 | --- | --- | --- |
-| Pull request | Linux with Node 22 | Build the CLI, lint the specs, run `npm run test:scripts` and exercise Skill Atlas in Chromium. |
+| Pull request | Linux with Node 22 | Build the CLI, lint the specs and run `npm run test:scripts`, the CLI tests that `npm run test:affected` selects [[release-43](#release-43)] and the guards that `npm run verify:affected` selects [[release-65](#release-65)]. |
 | Full checks | Once, before the others | Build the CLI, pack its archive and check the archive's contents [[release-13](#release-13)]. |
 | Full checks | Linux and macOS with Node 22 and 24, Windows with Node 22 | Lint the specs and run the CLI suite (`npm test`) on the files of that archive, its tests of the installed package installing that archive. |
 | Full checks | Linux and macOS with Node 22 | Exercise Skill Atlas in Chromium. |
 | Full checks | Linux with Node 22 | Run `npm run test:scripts`, `spex verify --full`, which reuses no check record [[guards-63](guards.md#guards-63)], and the installed CLI smoke [[release-20](#release-20)] on that archive. |
 
 - Run the guard checks [[guards-17](guards.md#guards-17)] with Java for TLC [[guards-9](guards.md#guards-9)] and without `--revise` [[guards-70](guards.md#guards-70)].
-- Give the guard checks, the smoke and the CLI suite on Linux with Node 22 the configured proof system [[guards-47](guards.md#guards-47)].
+- Give the guard checks, the smoke and the CLI tests on Linux with Node 22 the configured proof system [[guards-47](guards.md#guards-47)].
 
 #### release-44
 
@@ -264,16 +264,25 @@ When the CLI's test suite runs through its runner, the runner shall report every
 
 #### release-43
 
-When a contributor runs `npm run test:affected` after building, the local runner shall select tests by changes since the merge base with `origin/main`, including uncommitted and nonignored new files [[release-51](#release-51)]:
+When `npm run test:affected` runs after a build, for a contributor or a pull request's checks [[release-34](#release-34)], the runner shall select tests by changes since the merge base with `origin/main`, including uncommitted and nonignored new files [[release-51](#release-51)]:
 
 - Run every `*.test.js` under `dist/` outside `dist/guards/` on every change.
-- Include the tests under `dist/guards/` exactly when a change touches `src/guards/`, `src/lib/`, `specs/packages/guards.md`, `src/cli.ts`, `src/commands/run.ts`, `src/commands/home.ts`, `src/lint.ts`, `src/resolve-base.ts`, `src/append-agent-specs.ts`, `src/copy-templates.ts`, `src/bundled-scaffold.ts` or `src/markdown.ts`.
+- Include the tests under `dist/guards/` exactly when a change touches `src/guards/`, `src/lib/`, `specs/packages/guards.md`, `src/cli.ts`, `src/commands/run.ts`, `src/commands/home.ts`, `src/lint.ts`, `src/resolve-base.ts`, `src/append-agent-specs.ts`, `src/copy-templates.ts`, `src/bundled-scaffold.ts`, `src/markdown.ts`, `package-lock.json`, which sets the parsers the guard tool runs, or `skills/guard-history/scripts/`, which one of those tests runs on the built CLI.
+
+#### release-65
+
+When `npm run verify:affected` runs after a build, for a contributor or a pull request's checks [[release-34](#release-34)], the repository shall run `spex verify` [[guards-17](guards.md#guards-17)], without `--full` or `--revise`, on exactly the guards of the working folder whose scope of code the change since the merge base with `origin/main` affects ([DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md)):
+
+- A guard's scope of code is the code its rule depends on [[guards-3](guards.md#guards-3)].
+- The change affects it where the digest of that code, as a check record takes it [[guards-75](guards.md#guards-75)], differs from the merge base's, or cannot be taken of either, as where the merge base has no such guard.
+- Where it affects no guard, the command says so and succeeds without running `spex verify`.
+- Where the merge base cannot be found or read, the command fails.
 
 ### CI Downloads
 
 #### release-49
 
-When a job of the full checks [[release-34](#release-34)] runs the CLI suite, the installed smoke or guards, its workflow shall restore the pinned TLC jar from a cache keyed by OS and pinned release [[guards-9](guards.md#guards-9)], name a digest-verified copy in `SPEX_TLC_JAR`, remove an invalid cached copy and fetch the pinned release after a miss, reserving npm cache saves for jobs that install dependencies.
+When a CI job [[release-34](#release-34)] runs the CLI tests, the installed smoke or guards, its workflow shall restore the pinned TLC jar from a cache keyed by OS and pinned release [[guards-9](guards.md#guards-9)], name a digest-verified copy in `SPEX_TLC_JAR`, remove an invalid cached copy and fetch the pinned release after a miss, reserving npm cache saves for jobs that install dependencies.
 
 #### release-50
 
@@ -327,8 +336,8 @@ When the release suite exercises CLI versions against publication fixtures, it s
 When the repository-system audit drives isolated workflow fixtures, it shall verify the merge gate and its local checks:
 
 - Before a push, eligible skill and documentation changes, including README diagrams in `docs/assets/`, select reduced checks. Mixed changes, renames across the boundary, links, executable files, guard inputs and empty or uncertain comparisons select standard checks [[release-63](#release-63)].
-- Every pull request gets the same build, spec lint, script and Chromium tests and no other check, whatever it changes [[release-34](#release-34)].
-- The full checks pack one archive, run the lint and the CLI suite on it across the platform matrix, and run the script tests, `spex verify --full` without `--revise` and the installed smoke once on Linux with Node 22, covering every check of a pull request [[release-34](#release-34)].
+- Every pull request gets the build, the spec lint, the script tests, `npm run test:affected`, `npm run verify:affected` and no other check, whatever it changes [[release-34](#release-34)].
+- The full checks pack one archive, run the lint and the CLI suite on it across the platform matrix, exercise Skill Atlas in Chromium on Linux and macOS with Node 22, and run the script tests, `spex verify --full` without `--revise` and the installed smoke once on Linux with Node 22, covering every check of a pull request [[release-34](#release-34)].
 - A newer head supersedes the old one [[release-30](#release-30)].
 - The `checks` job, its steps and the full checks carry no condition or tolerance that lets a pull request's check be skipped or fail unnoticed [[release-44](#release-44)].
 - Merge-on-green requires both gates, waits for a late or pending artifact result, and stops after bounded retries if it stays missing [[release-29](#release-29)].
@@ -336,6 +345,7 @@ When the repository-system audit drives isolated workflow fixtures, it shall ver
 - Cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)].
 - A leaked test resource fails by file name [[release-51](#release-51)].
 - In a checkout with CLI and guard tests, check local selection for command, shared and guard inputs, including new, staged and committed files [[release-43](#release-43)].
+- In a checkout with guards, a change to a file of a guard's code, a binding that names other code, a new guard and code that cannot be read select that guard, whether committed or not. A change to any other file, a check record included, selects none, and no selection runs no `spex verify`. A failed `spex verify` or a missing merge base fails the command [[release-65](#release-65)].
 - Pre-push includes committed, staged, unstaged and nonignored untracked changes in selection [[release-63](#release-63)] and keeps conflict, build, lint and browser type checks alongside either script tests without proof setup or plain `spex verify` without `--revise` [[release-35](#release-35)].
 - The local Linux test command reproduces the CI environment [[release-32](#release-32)].
 

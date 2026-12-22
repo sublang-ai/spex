@@ -113,4 +113,12 @@ test("release-46: inspect a real npm tarball rather than trusting the source man
   writeFileSync(join(pkg, "dist/leak.test.js"), "test");
   pack();
   assert.throws(() => verifyNpm(root, release, [{ filename: file }]), /contains tests/);
+  rmSync(join(pkg, "dist/leak.test.js"));
+  for (const source of ["dist/cli.js.map", "src/cli.ts"]) {
+    mkdirSync(join(pkg, "src"), { recursive: true });
+    writeFileSync(join(pkg, source), "source");
+    pack();
+    assert.throws(() => verifyNpm(root, release, [{ filename: file }]), new RegExp(`not needed at runtime: package/${source}`));
+    rmSync(join(pkg, source));
+  }
 });

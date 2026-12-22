@@ -1,27 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
+# The checks of a pull request (release-34, DR-199). Started by hand on a
+# branch, it runs the full checks of a release too (release-48).
 name: CI
 on:
   pull_request:
     branches: [main]
-  workflow_call:
-    inputs:
-      full:
-        type: boolean
-        default: false
-      channel:
-        type: string
-        default: cli
-      release-tag:
-        type: string
-        default: ''
   workflow_dispatch:
-    inputs:
-      full:
-        description: Run the CLI release platform matrix and verify guards in full
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -31,121 +17,38 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  plan:
+  # A merge requires this job by its name (release-29).
+  checks:
     runs-on: ubuntu-latest
-    outputs:
-      include: ${{ steps.select.outputs.include }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        if: github.event_name == 'pull_request'
         with:
-          # The tested merge and both parents. The test jobs fetch full history.
-          fetch-depth: 2
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        if: github.event_name == 'pull_request'
-        with:
-          node-version: 22
-      - name: Select required jobs
-        id: select
-        shell: bash
-        env:
-          FULL: ${{ inputs.full }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [[ "$FULL" == true ]]; then
-            include='[{"os":"ubuntu-latest","node":22},{"os":"ubuntu-latest","node":24},{"os":"macos-latest","node":22},{"os":"macos-latest","node":24},{"os":"windows-latest","node":22}]'
-          elif [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
-            include='[{"os":"ubuntu-latest","node":22}]'
-          else
-            # A change to the selector cannot qualify itself for fewer checks.
-            scope=standard
-            if git diff --quiet "$BASE_SHA" "$GITHUB_SHA" -- scripts/ci-scope.mjs; then
-              scope=$(node scripts/ci-scope.mjs pr "$BASE_SHA" "$GITHUB_SHA")
-            fi
-            if [[ "$scope" == docs ]]; then
-              include='[{"os":"ubuntu-latest","node":22,"suite":"docs"}]'
-            else
-              include='[{"os":"ubuntu-latest","node":22,"suite":"cli"},{"os":"ubuntu-latest","node":22,"suite":"guards"}]'
-            fi
-          fi
-          echo "Selected jobs: $include"
-          echo "include=$include" >> "$GITHUB_OUTPUT"
-
-  test:
-    needs: plan
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.include) }}
-    runs-on: ${{ matrix.os }}
-    steps:
-      - name: Check the requested channel
-        if: inputs.channel != ''
-        shell: bash
-        env:
-          CHANNEL: ${{ inputs.channel }}
-        run: test "$CHANNEL" = cli
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
+          # The skill versions and the selections below compare with main.
           fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: ${{ matrix.node }}
+          node-version: 22
           cache: npm
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
-        if: matrix.suite != 'docs'
         with:
           distribution: temurin
           java-version: '21'
       - uses: ./.github/actions/download-caches
-        if: matrix.suite != 'docs'
-      - name: Prepare release version
-        if: inputs.release-tag != ''
-        env:
-          RELEASE_TAG: ${{ inputs.release-tag }}
-        run: node scripts/release-version.mjs prepare --channel=cli
       - run: npm ci
       - run: npm run build
       - run: node dist/cli.js lint
-        if: matrix.suite != 'guards'
       - name: Fetch the proof system
-        if: matrix.suite != 'docs' && runner.os == 'Linux' && matrix.node == 22
-        shell: bash
         run: |
           proof=$(bash scripts/proof-system.sh "$RUNNER_TEMP/tlapm")
           printf '%s\n' "SPEX_TLAPM=$proof" >> "$GITHUB_ENV"
-      - run: npm test
-        if: matrix.suite != 'docs' && matrix.suite != 'guards'
       - name: Test skills, CI and release scripts
-        if: matrix.suite != 'guards' && runner.os == 'Linux' && matrix.node == 22
         run: npm run test:scripts
-      - name: Verify repository guards
-        if: runner.os == 'Linux' && matrix.node == 22 && !inputs.full && github.event_name != 'pull_request'
-        run: node dist/cli.js verify
-      - name: Verify the guards, those with changed check records in full
-        if: runner.os == 'Linux' && matrix.node == 22 && !inputs.full && github.event_name == 'pull_request' && matrix.suite == 'guards'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/guard-records.mjs "$BASE_SHA" "$GITHUB_SHA"
-      - name: Verify repository guards in full
-        if: runner.os == 'Linux' && matrix.node == 22 && inputs.full
-        run: node dist/cli.js verify --full
-      - name: Skill Atlas in Chromium
-        if: matrix.suite != 'guards' && runner.os != 'Windows' && matrix.node == 22
-        run: |
-          npx --no-install playwright install --with-deps chromium
-          npm run test:skill-atlas
-      - name: Test installing the CLI tarball
-        if: inputs.full && runner.os == 'Linux' && matrix.node == 22
-        run: npm run smoke
+      # The guard tool's own tests run only when the change reaches it.
+      - name: Test the CLI
+        run: npm run test:affected
+      - name: Verify the guards whose code the change affects
+        run: npm run verify:affected
 
-  checks:
-    if: always()
-    needs: [plan, test]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Require the plan and every selected job
-        env:
-          PLAN_RESULT: ${{ needs.plan.result }}
-          TEST_RESULT: ${{ needs.test.result }}
-        run: test "$PLAN_RESULT" = success && test "$TEST_RESULT" = success
+  full:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/full-checks.yml

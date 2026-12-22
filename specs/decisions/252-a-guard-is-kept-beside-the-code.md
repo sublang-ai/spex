@@ -85,11 +85,11 @@ Use fixed tool options independent of environment overrides and fresh folders ou
 ### This repository
 
 Run `spex verify` before a push except for the changes covered by the reduced checks of [DR-264](264-checks-for-skills-and-documentation.md).
-Run no guard on a pull request.
+On a pull request run `spex verify` on each guard whose scope of code the change affects ([DR-265](265-checks-follow-what-a-change-can-affect.md)).
 Run `spex verify --full` in the full checks of a release or a maintainer's request ([DR-199](199-release-gated-full-validation.md)) so publication depends on a fresh model check and proof of every guard, whatever its committed check record says.
 Give no `--revise` in these checks and bring guards in step before pushing.
 The full checks run the repository's guards once on Linux with Node 22, and maintainers can request them separately for tool or installation changes [[release-34](../packages/release.md#release-34)].
-Fetch the proof system there before CLI tests so they exercise real proof acceptance and rejection even when every guard can reuse its proofs.
+In CI fetch the proof system before the CLI tests on Linux with Node 22 so they exercise real proof acceptance and rejection even when every guard can reuse its proofs.
 The guard integration suites run real TLC on the machine's Java and fail with an error naming Java if it is missing.
 They check proofs with the proof system `SPEX_TLAPM` names.
 Where it names none, they check that a fresh run of the proof step reports the proofs as not accepted for lack of a proof system.

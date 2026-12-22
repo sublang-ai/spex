@@ -10,15 +10,17 @@ In progress (2026-12-22).
 ## Intent
 
 Make the workflows, scripts, tests and guides do what [DR-199](../decisions/199-release-gated-full-validation.md) and [DR-220](../decisions/220-tags-own-release-versions.md) decide.
-A pull request runs only the minimal checks.
+A pull request runs only the minimal checks: the build, the spec lint, the script tests, the CLI tests and each guard whose scope of code the change affects.
+The guard tool's own integration tests run on a pull request only when the change reaches that tool.
 A release is started by hand, builds once, checks that package in full and only then tags and publishes it.
 The specs were settled in `ae3a5788` and `13e930ec`, before this record.
+They left the CLI tests and the guards out of a pull request's checks because the request did, and task 3 corrects them.
 
 ## Deliverables
 
 - [x] The project's own package request is at format 2 with `sublang/playbooks` 21.0.0, in its own commit.
-- [ ] Every pull request runs the same minimal checks under the unchanged name `checks` [[release-34](../packages/release.md#release-34)] [[release-44](../packages/release.md#release-44)].
-- [ ] One definition of the full checks serves a release and a manual start of the CI workflow, building the package once [[release-34](../packages/release.md#release-34)] [[release-48](../packages/release.md#release-48)].
+- [x] Every pull request runs the minimal checks under the unchanged name `checks`, the CLI tests and the guards its change affects among them [[release-34](../packages/release.md#release-34)] [[release-43](../packages/release.md#release-43)] [[release-44](../packages/release.md#release-44)] [[release-65](../packages/release.md#release-65)].
+- [x] One definition of the full checks serves a release and a manual start of the CI workflow, building the package once [[release-34](../packages/release.md#release-34)] [[release-48](../packages/release.md#release-48)].
 - [ ] `release.yml` starts only by hand and tags and publishes only the package its full checks passed on [[release-8](../packages/release.md#release-8)] [[release-18](../packages/release.md#release-18)].
 - [ ] The guides describe the new checks and releases ([DR-263](../decisions/263-documentation-follows-the-source.md)).
 - [ ] The full checks have passed on GitHub, on every supported platform, for this change.
@@ -31,8 +33,11 @@ If a task shows a spec to be wrong or incomplete, correct the spec in the same c
 2. [x] Let the installed-package tests take a given archive.
    - `scripts/cli-smoke.mjs` and `installPackedCli` in `src/testing/packed-cli.test.ts` install the archive they are given and pack one only without it [[release-20](../packages/release.md#release-20)] [[release-34](../packages/release.md#release-34)].
    - Cover the smoke's half as [[release-62](../packages/release.md#release-62)] asks.
-3. [ ] Separate the full checks from the pull request's checks.
+3. [x] Separate the full checks from the pull request's checks.
+   - Correct the specs first: a pull request runs the CLI tests and each guard whose scope of code the change affects ([DR-199](../decisions/199-release-gated-full-validation.md), [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-264](../decisions/264-checks-for-skills-and-documentation.md), [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md)).
+   - Skill Atlas in Chromium moves to the full checks, since the agreed list of a pull request's checks does not hold it.
    - Add a reusable workflow for the full checks: one build, then the platform matrix and the Linux-only checks on its archive [[release-34](../packages/release.md#release-34)] [[release-49](../packages/release.md#release-49)].
+   - Add `npm run verify:affected`, which selects the guards [[release-65](../packages/release.md#release-65)], and use `npm run test:affected` for the CLI tests [[release-43](../packages/release.md#release-43)].
    - Reduce `ci.yml` to the unconditional `checks` job, with a manual start that also calls the full checks [[release-44](../packages/release.md#release-44)] [[release-48](../packages/release.md#release-48)].
    - Point the validation in `release.yml` at the full checks, so that it keeps working until task 4.
    - Remove `scripts/guard-records.mjs` with its tests and the pull request mode of `scripts/ci-scope.mjs` [[release-63](../packages/release.md#release-63)].
@@ -55,12 +60,13 @@ If a task shows a spec to be wrong or incomplete, correct the spec in the same c
 
 | The request asks for | Where it is met |
 | --- | --- |
-| Minimal pull request checks | Task 3 |
+| Minimal pull request checks, with the CLI tests and each guard whose scope of code the change affects | Task 3 |
+| The guard tool's own integration tests on a pull request only when the change reaches that tool | Task 3 |
 | One manual release for a commit on `main` and a version, building once and checking that package on every platform before the tag, npm and GitHub | Tasks 2, 3 and 4 |
 | A pushed tag starts nothing, and a failed check leaves no tag and publishes nothing | Task 4 |
-| The release covers what pull requests skip | Task 3, proved in task 6 |
+| The release covers what pull requests skip, the full verification of every guard and the other platforms among it | Task 3, proved in task 6 |
 | `release.yml` and the required check names stay, and no repository setting changes | Tasks 3 and 4 |
-| Specs settled first | Done in `ae3a5788` and `13e930ec` |
+| Specs settled first | `ae3a5788` and `13e930ec`, corrected in task 3 |
 | Documentation | Task 5 |
 | `spex.yaml` and `spex.lock` in a separate commit | Task 1 |
 | Only affected tests locally, full suites on CI | Verification |
@@ -94,6 +100,19 @@ npx --yes -p node@22 -c 'npm run test:affected'
 - Pack the build once, then run the smoke and one installed-package suite, `dist/package-build.integration.test.js`, with that archive given. Both pass and pack nothing.
 - Run `npm run smoke` without an archive. It passes.
 
+### Task 3
+
+```sh
+npx --yes -p node@22 -c 'npm run test:affected'
+npx --yes -p node@22 -c 'npm run verify:affected'
+```
+
+- Neither runs the guard tool's own tests nor a guard here, since this change reaches neither that tool nor a guard's code.
+- In a copy of the repository outside the project, commit a comment in `src/lib/environment/agent-folders.ts`, which only the guard `environments-77` names as its code, and run `npm run verify:affected` with Java and the proof system.
+  It verifies that guard alone, and it passes.
+- In such a copy, pack the build and unpack the archive and the compiled tests over a checkout without a build, as the full checks do.
+  `spex lint` and an installed-package suite pass there.
+
 ### Before the push in task 6
 
 ```sh
@@ -112,7 +131,7 @@ gh run list --repo sublang-ai/spex --workflow ci.yml --event workflow_dispatch -
 gh run watch <run> --repo sublang-ai/spex --exit-status
 ```
 
-- Every job succeeds and none is skipped: the pull request's checks, the single build, the CLI suite on Linux and macOS with Node 22 and 24 and on Windows with Node 22, `spex verify --full` and the installed smoke.
+- Every job succeeds and none is skipped: the pull request's checks, the single build, the CLI suite on Linux and macOS with Node 22 and 24 and on Windows with Node 22, Skill Atlas in Chromium on Linux and macOS, the script tests, `spex verify --full` and the installed smoke.
 - The logs show the suites and the smoke installing the archive of that single build.
 - The files the run tested are those of the final commit, apart from this record.
 

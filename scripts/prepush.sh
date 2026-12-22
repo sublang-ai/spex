@@ -15,7 +15,7 @@ if git grep -nE "$pattern" -- ':!scripts/prepush.sh' > /dev/null 2>&1; then
 fi
 npm run -s build
 node dist/cli.js lint
-scope=$(node scripts/ci-scope.mjs local)
+scope=$(node scripts/ci-scope.mjs)
 if [[ "$scope" == docs ]]; then
   npm run test:scripts
 else

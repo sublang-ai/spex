@@ -67,12 +67,10 @@ jobs:
 
   validate:
     needs: prepare
-    uses: ./.github/workflows/ci.yml
+    uses: ./.github/workflows/full-checks.yml
     permissions:
       contents: read
     with:
-      full: true
-      channel: cli
       release-tag: ${{ inputs.tag || github.ref_name }}
 
   release:

@@ -9,7 +9,9 @@ const { readdirSync } = require("fs");
 const { join, sep } = require("path");
 const { execFileSync } = require("child_process");
 
-// Local selection only (release-43). Guards also use shared CLI inputs.
+// For a contributor and a pull request's checks (release-43): the guard
+// tool's own tests run only when a change reaches it, through its sources,
+// the CLI modules it shares, its dependencies or the skill script they test.
 function affectedTests() {
   const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
   const base = git("merge-base", "origin/main", "HEAD").trim();
@@ -17,6 +19,7 @@ function affectedTests() {
     "src/guards", "src/lib", "specs/packages/guards.md", "src/cli.ts",
     "src/commands/run.ts", "src/commands/home.ts", "src/lint.ts", "src/resolve-base.ts",
     "src/append-agent-specs.ts", "src/copy-templates.ts", "src/bundled-scaffold.ts", "src/markdown.ts",
+    "package-lock.json", "skills/guard-history/scripts",
   ];
   const guards = git("diff", "--name-only", "--no-renames", base, "--", ...inputs)
     || git("ls-files", "--others", "--exclude-standard", "--", ...inputs);
