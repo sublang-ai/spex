@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+name: Use the packed CLI
+description: Lay the archive the full checks packed, and its compiled tests, over the checkout
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      with:
+        name: packed-cli
+        path: ${{ runner.temp }}/packed-cli
+    - shell: bash
+      run: |
+        packed="$RUNNER_TEMP/packed-cli"
+        archive="$packed/$(cd "$packed" && ls sublang-spex-*.tgz)"
+        # Read from standard input: tar takes a Windows path's colon for a host.
+        tar -xzf - --strip-components=1 < "$archive"
+        tar -xzf - < "$packed/compiled-tests.tgz"
+        # The smoke and the tests of the installed package install this archive.
+        printf 'SPEX_TEST_ARCHIVE=%s\n' "$archive" >> "$GITHUB_ENV"

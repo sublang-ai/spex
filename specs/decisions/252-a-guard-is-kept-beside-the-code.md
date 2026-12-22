@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-12-20).
+Accepted (2026-11-25); revised (2026-12-22).
 Amends [DR-145](145-merge-on-green.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md).
 Amended by [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-264](264-checks-for-skills-and-documentation.md), [DR-265](265-checks-follow-what-a-change-can-affect.md).
 
@@ -84,14 +84,12 @@ Use fixed tool options independent of environment overrides and fresh folders ou
 
 ### This repository
 
-Trust a committed check record here only where the pull request leaves it as its base holds it.
-On a pull request run `spex verify --full` on each guard whose check record the pull request adds, changes or removes, and on every guard where that comparison is uncertain, requiring the record that run writes to hold the committed parts and digests ([DR-265](265-checks-follow-what-a-change-can-affect.md)).
-Run `spex verify` before a push and on the other guards of pull requests to `main` except for the changes covered by the reduced checks of [DR-264](264-checks-for-skills-and-documentation.md).
-Also run it on a request without full validation.
-Run `spex verify --full` on a request for full validation and in release validation on the prepared tree ([DR-199](199-release-gated-full-validation.md)) so publication depends on a fresh model check and proof of every guard.
+Run `spex verify` before a push except for the changes covered by the reduced checks of [DR-264](264-checks-for-skills-and-documentation.md).
+On a pull request run `spex verify` on each guard the change affects ([DR-265](265-checks-follow-what-a-change-can-affect.md)).
+Run `spex verify --full` in the full checks of a release or a maintainer's request ([DR-199](199-release-gated-full-validation.md)) so publication depends on a fresh model check and proof of every guard, whatever its committed check record says.
 Give no `--revise` in these checks and bring guards in step before pushing.
-When selected, CI checks the repository's guards once on Linux with Node 22, and maintainers can request full validation separately for tool or installation changes [[release-34](../packages/release.md#release-34)].
-Fetch the proof system there before CLI tests so they exercise real proof acceptance and rejection even when every guard can reuse its proofs.
+The full checks run the repository's guards once on Linux with Node 22, and maintainers can request them separately for tool or installation changes [[release-34](../packages/release.md#release-34)].
+In CI fetch the proof system before the CLI tests on Linux with Node 22 so they exercise real proof acceptance and rejection even when every guard can reuse its proofs.
 The guard integration suites run real TLC on the machine's Java and fail with an error naming Java if it is missing.
 They check proofs with the proof system `SPEX_TLAPM` names.
 Where it names none, they check that a fresh run of the proof step reports the proofs as not accepted for lack of a proof system.

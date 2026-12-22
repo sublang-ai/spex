@@ -8,14 +8,14 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { parseTag, prepareVersion, verifyVersion, requireUnpublished } from "./release-version.mjs";
+import { parseTag, parseVersion, prepareVersion, verifyVersion, requireUnpublished } from "./release-version.mjs";
 import { verifyNpm } from "./release-artifacts.mjs";
 
 const script = resolve(import.meta.dirname, "release-version.mjs");
 const json = (file, value) => writeFileSync(file, JSON.stringify(value, null, 2) + "\n");
 const load = file => JSON.parse(readFileSync(file, "utf8"));
 function fixture(t) {
-  const root = mkdtempSync(join(tmpdir(), "spex-tag-version-"));
+  const root = mkdtempSync(join(tmpdir(), "spex-release-version-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const manifest = { name: "@sublang/spex", version: "0.0.0-dev", dependencies: { external: "^1.2.3" } };
   json(join(root, "package.json"), manifest);
@@ -25,11 +25,11 @@ function fixture(t) {
   return root;
 }
 
-test("release-46: tag-only preparation changes exactly the channel's version metadata and is idempotent", t => {
-  for (const tag of ["cli-v5.0.1", "cli-v6.0.0-beta.1"]) {
+test("release-46: preparation changes exactly the root version metadata and is idempotent (release-16)", t => {
+  for (const version of ["5.0.1", "6.0.0-beta.1"]) {
     const root = fixture(t);
     const before = load(join(root, "package-lock.json"));
-    const release = parseTag(tag);
+    const release = parseVersion(version);
     prepareVersion(root, release);
     verifyVersion(root, release);
     const after = load(join(root, "package-lock.json"));
@@ -40,21 +40,23 @@ test("release-46: tag-only preparation changes exactly the channel's version met
     const bytes = readFileSync(join(root, "package-lock.json"));
     prepareVersion(root, release);
     assert.deepEqual(readFileSync(join(root, "package-lock.json")), bytes);
-    const cli = spawnSync(process.execPath, [script, "verify", `--root=${root}`], { env: { ...process.env, GITHUB_REF_NAME: tag }, encoding: "utf8" });
+    const cli = spawnSync(process.execPath, [script, "verify", `--root=${root}`, `--version=${version}`], { encoding: "utf8" });
     assert.equal(cli.status, 0, cli.stderr);
   }
 });
 
-test("release-46: malformed tags/channel mismatches fail before changing files", t => {
+test("release-46: a malformed or missing version and incomplete metadata fail before changing files (release-16)", t => {
   const root = fixture(t);
   const before = readFileSync(join(root, "package-lock.json"));
-  for (const tag of ["cli-v01.2.3", "cli-v1.2", "cli-v1.2.3-beta.0", "cli-v1.2.3-beta.01", "cli-v1.2.3-rc.1", "app-v1.2.3", "cli-v1.2.3+meta", "cli-v1.2.3\nBAD=1", "cli-v1.2.3\n", "../v1.2.3"]) {
-    assert.throws(() => parseTag(tag), /Invalid release tag/);
-    assert.notEqual(spawnSync(process.execPath, [script, "prepare", `--root=${root}`, `--tag=${tag}`]).status, 0);
+  for (const version of ["01.2.3", "1.2", "1.2.3-beta.0", "1.2.3-beta.01", "1.2.3-rc.1", "v1.2.3", "cli-v1.2.3", "1.2.3+meta", "1.2.3\nBAD=1", "1.2.3\n", "../1.2.3", ""]) {
+    assert.throws(() => parseVersion(version), /Invalid release version/);
+    assert.notEqual(spawnSync(process.execPath, [script, "prepare", `--root=${root}`, `--version=${version}`]).status, 0);
   }
-  assert.notEqual(spawnSync(process.execPath, [script, "prepare", `--root=${root}`, "--tag=cli-v1.2.3", "--channel=app"]).status, 0);
+  // Only the option says the version: no tag or ref of the run stands in for it.
+  const env = { ...process.env, GITHUB_REF_NAME: "cli-v1.2.3", RELEASE_TAG: "cli-v1.2.3" };
+  assert.notEqual(spawnSync(process.execPath, [script, "prepare", `--root=${root}`], { env }).status, 0);
   assert.deepEqual(readFileSync(join(root, "package-lock.json")), before);
-  const release = parseTag("cli-v1.2.3");
+  const release = parseVersion("1.2.3");
   for (const breakMetadata of [
     (manifest, _lock) => { delete manifest.version; },
     (_manifest, lock) => { delete lock.version; },
@@ -76,27 +78,36 @@ test("release-46: malformed tags/channel mismatches fail before changing files",
   const lock = load(join(root, "package-lock.json"));
   delete lock.packages[""];
   json(join(root, "package-lock.json"), lock);
-  assert.throws(() => prepareVersion(root, parseTag("cli-v1.2.3")), /locked root package/);
+  assert.throws(() => prepareVersion(root, parseVersion("1.2.3")), /locked root package/);
   assert.equal(load(join(root, "package.json")).version, "0.0.0-dev");
 });
 
-test("release-46: real HTTP registry preflight refuses existing versions and network failures", async t => {
+test("release-46: a version with a tag, a GitHub release or an npm version is refused, as is a failed lookup (release-16)", async t => {
   const server = createServer((req, res) => {
     res.statusCode = req.url.endsWith("/1.2.3") ? 200 : req.url.endsWith("/1.2.4") ? 404 : 503;
     res.end("{}");
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => { server.closeAllConnections(); server.close(); });
-  const options = { releases: [], registry: `http://127.0.0.1:${server.address().port}` };
-  await assert.rejects(requireUnpublished(parseTag("cli-v1.2.3"), options), /npm version already exists/);
-  await requireUnpublished(parseTag("cli-v1.2.4"), options);
-  await assert.rejects(requireUnpublished(parseTag("cli-v1.2.5"), options), /503/);
-  await assert.rejects(requireUnpublished(parseTag("cli-v1.2.3"), { releases: [{ tag_name: "cli-v1.2.3", draft: true }] }), /Release already exists/);
+  t.after(() => { if (server.listening) { server.closeAllConnections(); server.close(); } });
+  const options = { tags: ["cli-v1.2.3-beta.1", "other-v1.2.4"], releases: [], registry: `http://127.0.0.1:${server.address().port}` };
+  await assert.rejects(requireUnpublished(parseVersion("1.2.3"), options), /npm version already exists/);
+  await requireUnpublished(parseVersion("1.2.4"), options);
+  await assert.rejects(requireUnpublished(parseVersion("1.2.5"), options), /503/);
+  await assert.rejects(requireUnpublished(parseVersion("1.2.4"), { ...options, releases: [{ tag_name: "cli-v1.2.4", draft: true }] }), /Release already exists/);
+  await assert.rejects(requireUnpublished(parseVersion("1.2.4"), { ...options, tags: ["cli-v1.2.4"] }), /Tag already exists/);
+  server.closeAllConnections();
+  await new Promise(resolve => server.close(resolve));
+  await assert.rejects(requireUnpublished(parseVersion("1.2.4"), options), /fetch failed/);
+});
+
+test("release-46: a published tag names its release, other tags none", () => {
+  assert.deepEqual(parseTag("cli-v1.2.3-beta.4"), { version: "1.2.3-beta.4", beta: true, tag: "cli-v1.2.3-beta.4", title: "Spex CLI v1.2.3-beta.4", distTag: "next" });
+  for (const tag of ["v1.2.3", "app-v1.2.3", "cli-v1.2", "cli-v1.2.3-rc.1"]) assert.throws(() => parseTag(tag));
 });
 
 test("release-46: inspect a real npm tarball rather than trusting the source manifest", { skip: process.platform === "win32" }, t => {
   const root = fixture(t);
-  const release = parseTag("cli-v1.2.3");
+  const release = parseVersion("1.2.3");
   prepareVersion(root, release);
   const pkg = join(root, "packed/package");
   mkdirSync(join(pkg, "dist"), { recursive: true });
@@ -106,11 +117,26 @@ test("release-46: inspect a real npm tarball rather than trusting the source man
   const pack = () => assert.equal(spawnSync("tar", ["-czf", join(root, file), "-C", join(root, "packed"), "package"]).status, 0);
   pack();
   assert.equal(verifyNpm(root, release, [{ filename: file }]), file);
+  // The command the full checks run, on a good archive and below on a bad one.
+  json(join(root, "packed.json"), [{ filename: file }]);
+  const command = () => spawnSync(process.execPath, [resolve(import.meta.dirname, "release-artifacts.mjs"), "npm", `--root=${root}`, `--pack=${join(root, "packed.json")}`, "--version=1.2.3"], { encoding: "utf8" });
+  assert.equal(command().status, 0);
   json(join(pkg, "package.json"), { name: "@sublang/spex", version: "9.9.9", bin: { spex: "dist/cli.js" } });
   pack();
   assert.throws(() => verifyNpm(root, release, [{ filename: file }]), /packed version/);
+  const refused = command();
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /packed version/);
   json(join(pkg, "package.json"), { name: "@sublang/spex", version: release.version, bin: { spex: "dist/cli.js" } });
   writeFileSync(join(pkg, "dist/leak.test.js"), "test");
   pack();
   assert.throws(() => verifyNpm(root, release, [{ filename: file }]), /contains tests/);
+  rmSync(join(pkg, "dist/leak.test.js"));
+  for (const source of ["dist/cli.js.map", "src/cli.ts"]) {
+    mkdirSync(join(pkg, "src"), { recursive: true });
+    writeFileSync(join(pkg, source), "source");
+    pack();
+    assert.throws(() => verifyNpm(root, release, [{ filename: file }]), new RegExp(`not needed at runtime: package/${source}`));
+    rmSync(join(pkg, source));
+  }
 });

@@ -72,6 +72,7 @@
     "test": "node scripts/run-tests.cjs",
     "test:affected": "node scripts/run-tests.cjs affected",
     "test:integration": "node scripts/run-tests.cjs \"\\.integration\\.test\\.js$\"",
+    "verify:affected": "node scripts/affected-guards.mjs",
     "test:scripts": "node --test scripts/*.test.mjs",
     "prepush": "bash scripts/prepush.sh",
     "smoke": "npm run build && node dist/cli.js lint && node scripts/cli-smoke.mjs",

@@ -252,8 +252,7 @@ It fails if a tested run breaks the rule, the code no longer fits the model, or 
 Run `spex verify --full` before a release and when you change how you install or pin TLC or the proof system.
 A full run checks every guard from scratch.
 
-This repository [checks its own guards](guards) without an agent and runs full verification for releases.
-[Pull requests limited to selected documentation and skill files](#development) skip guard verification.
+This repository [checks its own guards](guards) without an agent: the ones a pull request affects before it merges, and all of them in full for every release.
 [Guard your first rule](docs/guard-quickstart.md) is the whole path on one page, from finding a rule to CI, and [Guards](docs/guards.md) explains guards in full.
 
 ### Check a guard against past defects
@@ -287,8 +286,9 @@ After building, `npm run test:affected` runs all tests outside the guard suite. 
 Run `npm run prepush` before pushing. It builds the CLI, lints the specs, checks for conflicts and type-checks the browser tests.
 For [eligible documentation and skill changes](specs/packages/release.md#release-63) it runs the script tests. For other changes it runs `spex verify`.
 
-CI builds, lints and runs the script and Chromium tests on every pull request.
-If the change extends beyond those paths or the comparison is incomplete, CI also runs `npm test` and `spex verify` in parallel.
+Every pull request builds the CLI, lints the specs and runs the script tests, `npm run test:affected` and `npm run verify:affected`.
+The last runs `spex verify` on each guard whose own files or protected code changed since the branch left `main`.
+The other platforms, the browser tests and the full verification of every guard run [for each release](docs/releases/publishing-the-cli.md#full-checks).
 
 `npm install --global "$(npm pack --silent)"` installs your build as
 `spex`.

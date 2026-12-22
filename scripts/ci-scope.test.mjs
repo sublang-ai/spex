@@ -23,7 +23,7 @@ function fixture(t, files = {}) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
   const options = { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] };
   const git = (...args) => execFileSync("git", args, options).trim();
-  const expect = (scope, ...args) => assert.equal(execFileSync(process.execPath, [script, ...args], options), scope + "\n", args.join(" "));
+  const expect = scope => assert.equal(execFileSync(process.execPath, [script], options), scope + "\n");
   const write = (path, contents = "new") => {
     mkdirSync(dirname(join(cwd, path)), { recursive: true });
     writeFileSync(join(cwd, path), contents);
@@ -40,18 +40,13 @@ function fixture(t, files = {}) {
   for (const [path, contents] of Object.entries(files)) write(path, contents);
   const base = commit();
   git("update-ref", "refs/remotes/origin/main", base);
-  const merge = () => {
-    const head = git("commit-tree", git("write-tree"), "-p", base, "-p", "HEAD", "-m", "merge");
-    git("update-ref", "HEAD", head);
-    return head;
-  };
-  return { cwd, git, write, commit, base, merge, expect };
+  return { cwd, git, write, commit, base, expect };
 }
 
 test("release-33: skill consolidation with translations, moved references, docs, decisions and Atlas tests", t => {
   const records = tracked.filter(path => /^guards\/[^/]+\/approval\.json$/.test(path));
   assert.ok(records.length > 0);
-  const { cwd, write, commit, base, merge, expect } = fixture(t, {
+  const { cwd, write, commit, base, expect } = fixture(t, {
     "skills/rule-miner/SKILL.md": "old",
     "skills/rule-miner/references/ranking.zh-CN.md": "translation",
     ...Object.fromEntries(records.map(path => [path, readFileSync(join(root, path))])),
@@ -62,86 +57,68 @@ test("release-33: skill consolidation with translations, moved references, docs,
     "skills/guard-candidates/references/ranking.md", "specs/decisions/261-candidates.md", "specs/map.md", skillsSpec]) write(path);
   renameSync(join(cwd, "skills/rule-miner/references/ranking.zh-CN.md"), join(cwd, "skills/guard-candidates/references/ranking.zh-CN.md"));
   rmSync(join(cwd, "skills/rule-miner/SKILL.md"));
-  const topic = commit();
-  expect("docs", "local");
-  expect("standard", "pr", base, topic);
-  const head = merge();
-  expect("standard", "pr", topic, head);
-  expect("standard", "pr", base, topic);
-  expect("standard", "pr", "", head);
-  expect("standard", "unknown");
-  // CI has just the merge and its two parents.
-  write(".git/shallow", `${base}\n${topic}\n`);
-  expect("docs", "pr", base, head);
-  expect("standard", "local");
+  commit();
+  expect("docs");
+  write(".git/shallow", `${base}\n`);
+  expect("standard");
 });
 
-test("release-33: README diagrams get reduced checks locally and on the tested merge", t => {
+test("release-33: README diagrams get reduced checks", t => {
   const light = "docs/assets/formal-verification-light.svg";
   const dark = "docs/assets/formal-verification-dark.svg";
-  const { write, base, commit, merge, expect } = fixture(t, { [light]: "old" });
+  const { write, commit, expect } = fixture(t, { [light]: "old" });
   write(light);
-  expect("docs", "local");
+  expect("docs");
   write("README.md");
   write(dark);
   commit();
-  expect("docs", "local");
-  expect("docs", "pr", base, merge());
+  expect("docs");
   write("src/cli.ts");
-  expect("standard", "local");
+  expect("standard");
   commit();
-  expect("standard", "pr", base, merge());
+  expect("standard");
 });
 
 test("release-33: moving an SVG out of a fixture still needs standard checks", t => {
   const source = "src/__fixtures__/example.svg";
-  const { cwd, write, base, commit, merge, expect } = fixture(t, { [source]: "old" });
+  const { cwd, write, commit, expect } = fixture(t, { [source]: "old" });
   write("docs/assets/guide.md");
   renameSync(join(cwd, source), join(cwd, "docs/assets/example.svg"));
-  expect("standard", "local");
+  expect("standard");
   commit();
-  expect("standard", "pr", base, merge());
-});
-
-test("release-33: inspect the tested merge, including changes absent from the topic", t => {
-  const { git, write, commit, base, merge, expect } = fixture(t);
-  write("docs/guide.md");
-  commit();
-  write("src/cli.ts");
-  git("add", "src/cli.ts");
-  expect("standard", "pr", base, merge());
+  expect("standard");
 });
 
 test("release-33: renaming code into docs and changing a Markdown file's mode require standard checks", t => {
-  const { cwd, git, base, commit, merge, expect } = fixture(t, { "src/fixture.md": "old", "README.md": "old" });
+  const { cwd, git, commit, expect } = fixture(t, { "src/fixture.md": "old", "README.md": "old" });
   renameSync(join(cwd, "src/fixture.md"), join(cwd, "CHANGELOG.md"));
   commit();
-  expect("standard", "pr", base, merge());
+  expect("standard");
   git("update-ref", "refs/remotes/origin/main", "HEAD");
   git("update-index", "--chmod=+x", "README.md");
-  expect("standard", "local");
+  expect("standard");
 });
 
 test("release-33: a symlink named like a guide is ineligible even before staging", { skip: process.platform === "win32" }, t => {
-  const { cwd, base, write, commit, merge, expect } = fixture(t, { "README.md": "old" });
+  const { cwd, write, commit, expect } = fixture(t, { "README.md": "old" });
   symlinkSync("README.md", join(cwd, "CHANGELOG.md"));
-  expect("standard", "local");
+  expect("standard");
   write("docs/guide.md");
   commit();
-  expect("standard", "pr", base, merge());
+  expect("standard");
 });
 
-test("release-33: no changes or missing history cannot select reduced checks", t => {
-  const { git, base, write, commit, merge, expect } = fixture(t);
-  expect("standard", "local");
+test("release-33: no changes or a missing base cannot select reduced checks", t => {
+  const { git, write, commit, expect } = fixture(t);
+  expect("standard");
   commit();
-  expect("standard", "pr", base, merge());
+  expect("standard");
   git("update-ref", "-d", "refs/remotes/origin/main");
   write("README.md");
-  expect("standard", "local");
+  expect("standard");
 });
 
-test("release-33: a local comparison with two merge bases is ambiguous", t => {
+test("release-33: a comparison with two merge bases is ambiguous", t => {
   const { git, base, write, commit, expect } = fixture(t);
   const left = commit();
   const right = git("commit-tree", "HEAD^{tree}", "-p", base, "-m", "right");
@@ -149,27 +126,27 @@ test("release-33: a local comparison with two merge bases is ambiguous", t => {
   git("update-ref", "HEAD", combine(left, right));
   git("update-ref", "refs/remotes/origin/main", combine(right, left));
   write("README.md");
-  expect("standard", "local");
+  expect("standard");
 });
 
 test("release-33: inspect untracked, unstaged, staged and committed paths even where changes cancel", t => {
   const { git, write, commit, expect } = fixture(t, { "src/cli.ts": "old", ".gitignore": "ignored\n" });
   write("ignored");
   write("docs/new.md");
-  expect("docs", "local");
+  expect("docs");
   commit();
   write("src/cli.ts");
-  expect("standard", "local");
+  expect("standard");
   git("add", "src/cli.ts");
   write("src/cli.ts", "old");
-  expect("standard", "local");
+  expect("standard");
   git("commit", "-m", "code");
   git("add", "src/cli.ts");
-  expect("standard", "local");
+  expect("standard");
   commit();
-  expect("docs", "local");
+  expect("docs");
   write("skills/skill-atlas/scripts/atlas.mjs");
-  expect("standard", "local");
+  expect("standard");
 });
 
 test("release-33: a guard's own item, a citation or an unreadable approval bars the skills spec", t => {
@@ -181,10 +158,10 @@ test("release-33: a guard's own item, a citation or an unreadable approval bars 
     ["guards-82", JSON.stringify({ ...valid, extra: true })],
     ["guards-82", JSON.stringify({ ...valid, inputs: { ...valid.inputs, "item guards-81": [digest] } })],
   ]) {
-    const { write, base, commit, merge, expect } = fixture(t, { [`guards/${guard}/approval.json`]: record });
+    const { write, commit, expect } = fixture(t, { [`guards/${guard}/approval.json`]: record });
     write(skillsSpec);
     commit();
-    expect("standard", "pr", base, merge());
+    expect("standard");
   }
 });
 
@@ -230,6 +207,7 @@ test("release-33: affected tests include guards for changes to guard and shared 
     "src/lib/environment/format.ts", "specs/packages/guards.md", "src/cli.ts",
     "src/commands/run.ts", "src/commands/home.ts", "src/lint.ts", "src/resolve-base.ts",
     "src/append-agent-specs.ts", "src/copy-templates.ts", "src/bundled-scaffold.ts", "src/markdown.ts",
+    "package-lock.json", "skills/guard-history/scripts/replay.mjs",
   ]) {
     write(path);
     check(true);

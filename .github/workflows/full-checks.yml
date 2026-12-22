@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# The full checks of a release or a manual start of CI (release-34,
+# DR-199): one build and one archive, then every check on that archive.
+name: Full checks
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version the package takes, none for the source's own
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Prepare release version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node scripts/release-version.mjs prepare --version="$VERSION"
+      - run: npm ci
+      - run: npm run build
+      - name: Pack the CLI and check the archive
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir packed
+          npm pack --ignore-scripts --json > packed.json
+          source=$(node -p 'require("./package.json").version')
+          node scripts/release-artifacts.mjs npm --pack=packed.json --version="${VERSION:-$source}"
+          mv sublang-spex-*.tgz packed/
+          # The archive leaves the tests out: the other jobs run these.
+          find dist -name '*.test.js' -print0 | tar -czf packed/compiled-tests.tgz --null --files-from=-
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: packed-cli
+          path: packed
+          if-no-files-found: error
+
+  cli:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, node: 22 }
+          - { os: ubuntu-latest, node: 24 }
+          - { os: macos-latest, node: 22 }
+          - { os: macos-latest, node: 24 }
+          - { os: windows-latest, node: 22 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: ./.github/actions/download-caches
+      - name: Prepare release version
+        if: inputs.version != ''
+        # PowerShell, the default on Windows, reads $VERSION as its own variable.
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node scripts/release-version.mjs prepare --version="$VERSION"
+      - run: npm ci
+      - uses: ./.github/actions/packed-cli
+      - run: node dist/cli.js lint
+      - name: Fetch the proof system
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        shell: bash
+        run: |
+          proof=$(bash scripts/proof-system.sh "$RUNNER_TEMP/tlapm")
+          printf '%s\n' "SPEX_TLAPM=$proof" >> "$GITHUB_ENV"
+      - run: npm test
+
+  skill-atlas:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Prepare release version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node scripts/release-version.mjs prepare --version="$VERSION"
+      - run: npm ci
+      - name: Skill Atlas in Chromium
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          npm run test:skill-atlas
+
+  linux:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: ./.github/actions/download-caches
+      - name: Prepare release version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node scripts/release-version.mjs prepare --version="$VERSION"
+      - run: npm ci
+      - uses: ./.github/actions/packed-cli
+      - name: Fetch the proof system
+        run: |
+          proof=$(bash scripts/proof-system.sh "$RUNNER_TEMP/tlapm")
+          printf '%s\n' "SPEX_TLAPM=$proof" >> "$GITHUB_ENV"
+      - name: Test skills, CI and release scripts
+        run: npm run test:scripts
+      - name: Verify every guard in full
+        run: node dist/cli.js verify --full
+      - name: Test installing the packed CLI
+        run: node scripts/cli-smoke.mjs
