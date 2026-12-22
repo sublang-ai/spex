@@ -67,6 +67,7 @@ When a maintainer starts the release workflow by hand for a commit, a version an
 When the release workflow publishes to npm, it shall use the `--provenance` flag for supply chain security and authenticate via npm OIDC trusted publishing:
 
 - provenance generates a signed attestation linking the package to its source repository and build;
+- npm's trusted publisher is bound to the file name of the workflow a maintainer starts, so that workflow stays `.github/workflows/release.yml`;
 - static npm tokens are not used.
 
 #### release-10
@@ -124,7 +125,7 @@ The released package's `package.json` shall keep the published tarball to runtim
 
 #### release-13
 
-Where the release workflow validates the package, it shall verify that the tarball contains no test files and no source files that are not required at runtime.
+When the full checks pack the archive [[release-34](#release-34)], they shall verify that it contains no test files and no source files that are not required at runtime.
 
 #### release-14
 
@@ -201,7 +202,7 @@ Repository workflows and composite actions shall pin each external action and re
 
 #### release-30
 
-When a push reaches a pull request's branch, the CI workflow shall cancel the run of the head that push supersedes and run the new head once regardless of changed paths, while preserving explicitly requested and release validation runs ([DR-145](../decisions/145-merge-on-green.md), [DR-199](../decisions/199-release-gated-full-validation.md)).
+When a push reaches a pull request's branch, the CI workflow shall cancel the run of the head that push supersedes and run the new head once regardless of changed paths, while preserving explicitly requested runs ([DR-145](../decisions/145-merge-on-green.md), [DR-199](../decisions/199-release-gated-full-validation.md)).
 
 #### release-63
 
@@ -290,11 +291,16 @@ When a CLI change breaks the executable or a declared export, the release shall 
 
 #### release-23
 
-When a release candidate tarball is inspected via `npm pack --dry-run`, the inspection shall find no test files and no source files that are not required at runtime in the file list, asserting the runtime-files hygiene of the `files` field [[release-12](#release-12)] and the workflow's package validation [[release-13](#release-13)].
+When a release candidate tarball is inspected via `npm pack --dry-run`, the inspection shall find no test files and no source files that are not required at runtime in the file list, asserting the runtime-files hygiene of the `files` field [[release-12](#release-12)] and the full checks' verification of the archive [[release-13](#release-13)].
 
 #### release-62
 
-When the smoke runs against the installed tarball, it shall assert that `--full`, `--revise` and `--keep` appear in help and, with the proof system configured, that the named guard passes, its proof statements and check record exist and the same guard fails with `Violated on the code` after the fault is applied [[release-61](#release-61)].
+When the smoke runs with a given archive, it shall verify the CLI installed from it:
+
+- The archive installed is the one given, and the smoke packs none [[release-20](#release-20)].
+- The documented fresh and upgrading user journeys succeed through the installed `spex` [[release-20](#release-20)].
+- `--full`, `--revise` and `--keep` appear in the installed `verify` help [[release-61](#release-61)].
+- With the proof system configured, the named guard passes, its proof statements and check record exist, and the same guard fails with `Violated on the code` after the fault is applied [[release-61](#release-61)].
 
 ### Release Workflow
 
@@ -345,14 +351,15 @@ When maintainers audit release repairs, the repository audit shall verify that e
 
 When the repository-system audit reads the release workflow and the full checks it calls, the suite shall verify the path from the request to publication:
 
-- A manual start with the commit, the version and the migration outcome is the only trigger [[release-8](#release-8)].
+- A manual start with the commit, the version and the migration outcome is the only trigger [[release-8](#release-8)], and the workflow so started is `.github/workflows/release.yml` [[release-9](#release-9)].
 - The full checks run on the run's own commit with identical metadata preparation [[release-16](#release-16)], without a mutable-ref override, a conditional bypass or polling of a prior run [[release-18](#release-18)].
 - The tag depends on their success, npm on the tag and the GitHub release on npm [[release-8](#release-8)]. The tag names the released commit and carries the migration outcome [[release-19](#release-19)].
 - The jobs after the checks build, pack and test nothing [[release-18](#release-18)]. They publish the archive the checks passed on, bypassing the standalone publication lifecycle [[release-12](#release-12)], and attach it to the GitHub release [[release-11](#release-11)].
+- Publication to npm is public [[release-10](#release-10)], with provenance and through OIDC without an npm token [[release-9](#release-9)].
 
 #### release-46
 
-When release metadata and artifact checks run over isolated fixtures and the actual CLI tarball, the suite shall verify idempotent root manifest and lock preparation, unchanged dependencies, refusal of an invalid version and incomplete metadata, existing tags, releases and npm versions, lookup errors and the packed archive's version [[release-16](#release-16)].
+When release metadata and artifact checks run over isolated fixtures and the actual CLI tarball, the suite shall verify idempotent root manifest and lock preparation, unchanged dependencies, refusal of an invalid version and incomplete metadata, existing tags, releases and npm versions, lookup errors [[release-16](#release-16)] and the packed archive's version [[release-2](#release-2)] [[release-16](#release-16)].
 
 #### release-47
 
