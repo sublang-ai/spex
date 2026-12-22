@@ -941,14 +941,18 @@ function planSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, rem
     };
     return [source.name, found] as const;
   }));
-  // Something other than a folder at specs/packages blocks every spec
-  // under it. Windows reads a path under a file as absent (ENOENT), not
-  // as ENOTDIR, so the parent is checked itself.
+  // A file at specs/packages blocks every spec under it. Windows reads a
+  // path under a file as absent (ENOENT), not as ENOTDIR, so the parent
+  // is checked itself. A link there is left to the write, whose failure
+  // names a broken link or one to a file.
   const parent = `${SPECS}/packages`;
-  const parentBlocks = standingDigest(root, parent) !== null && !isDirectory(join(root, parent));
+  const parentDigest = standingDigest(root, parent);
+  const parentBlocks = parentDigest !== null && parentDigest !== NOT_A_FILE;
   for (const [name, { path, digest, recorded, marker }] of candidates) {
     if (parentBlocks || digest === NOT_A_FILE || (digest !== null && recorded === null && marker?.name !== name)) {
-      blocked.set(name, { path: parentBlocks ? parent : path });
+      // ENOTDIR means the obstacle is the parent, not the spec file.
+      const underParent = parentBlocks || (digest === NOT_A_FILE && !isDirectory(join(root, parent)));
+      blocked.set(name, { path: underParent ? parent : path });
       continue;
     }
     const other = elsewhere.get(basename(path))?.find((file) => file !== path && !gone.has(file) && markerOf(file)?.name !== name);
