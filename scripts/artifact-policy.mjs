@@ -46,7 +46,7 @@ function aiCredit(line) {
     placeholderCredit(author) || namedAgent(author);
 }
 
-function textViolations(text, allowCredit) {
+function textViolations(text, allowCredit, allowFooter = false) {
   const errors = [];
   for (const [index, line] of lines(text).entries()) {
     const mark = (reason) => errors.push(`line ${index + 1} has ${reason}`);
@@ -57,7 +57,7 @@ function textViolations(text, allowCredit) {
     if (sessionLink.test(line)) mark("an agent session link");
     const creditedAgent = (prefix) => prefix && namedAgent(content.slice(prefix[0].length));
     const placeholderRole = roleCredit && placeholderCredit(content.slice(roleCredit[0].length));
-    if (creditedAgent(attribution) || creditedAgent(roleCredit) || placeholderRole) mark("an AI attribution footer");
+    if (!allowFooter && (creditedAgent(attribution) || creditedAgent(roleCredit) || placeholderRole)) mark("an AI attribution footer");
     if (!allowCredit && aiCredit(line)) mark("an AI co-author credit");
   }
   return errors;
@@ -147,7 +147,8 @@ function pullRequestText(label, title, body) {
   }
   return [
     ...prefixed(`${label} title`, textViolations(title, false)),
-    ...prefixed(`${label} description`, textViolations(body ?? "", false)),
+    // A description enters no commit or release; agent tools add footers to it (DR-145).
+    ...prefixed(`${label} description`, textViolations(body ?? "", false, true)),
   ];
 }
 
