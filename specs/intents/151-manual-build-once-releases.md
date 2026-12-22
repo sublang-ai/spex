@@ -16,7 +16,7 @@ The specs were settled in `ae3a5788` and `13e930ec`, before this record.
 
 ## Deliverables
 
-- [ ] The project's own package request is at format 2 with `sublang/playbooks` 21.0.0, in its own commit.
+- [x] The project's own package request is at format 2 with `sublang/playbooks` 21.0.0, in its own commit.
 - [ ] Every pull request runs the same minimal checks under the unchanged name `checks` [[release-34](../packages/release.md#release-34)] [[release-44](../packages/release.md#release-44)].
 - [ ] One definition of the full checks serves a release and a manual start of the CI workflow, building the package once [[release-34](../packages/release.md#release-34)] [[release-48](../packages/release.md#release-48)].
 - [ ] `release.yml` starts only by hand and tags and publishes only the package its full checks passed on [[release-8](../packages/release.md#release-8)] [[release-18](../packages/release.md#release-18)].
@@ -27,7 +27,7 @@ The specs were settled in `ae3a5788` and `13e930ec`, before this record.
 
 If a task shows a spec to be wrong or incomplete, correct the spec in the same commit.
 
-1. [ ] Commit the owner's pending changes to `spex.yaml` and `spex.lock` as they stand, with nothing else but this record's progress.
+1. [x] Commit the owner's pending changes to `spex.yaml` and `spex.lock` as they stand, with nothing else but this record's progress.
 2. [ ] Let the installed-package tests take a given archive.
    - `scripts/cli-smoke.mjs` and `installPackedCli` in `src/testing/packed-cli.test.ts` install the archive they are given and pack one only without it [[release-20](../packages/release.md#release-20)] [[release-34](../packages/release.md#release-34)].
    - Cover the smoke's half as [[release-62](../packages/release.md#release-62)] asks.
