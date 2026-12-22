@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-05); revised (2026-12-21).
+Accepted (2026-12-05); revised (2026-12-22).
 Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-220](220-tags-own-release-versions.md), [DR-253](253-a-test-file-that-outlives-its-tests-fails-by-name.md).
 
 ## Context
@@ -51,10 +51,10 @@ The packaged app must identify the exact published CLI it carries, which a local
 
 ### Releasing and adopting
 
-- Each repository derives its version from its own tags ([DR-220](220-tags-own-release-versions.md)). The CLI uses `cli-v*` and the app uses `app-v*`.
-- A numbered CLI beta (`cli-vX.Y.Z-beta.N`) publishes under `next` on npm and as a GitHub prerelease. A stable CLI release publishes under `latest`.
+- Each repository versions its own releases, the CLI when a release is started ([DR-220](220-tags-own-release-versions.md)). The CLI's tags are `cli-v*` and the app's are `app-v*`.
+- A numbered CLI beta (`X.Y.Z-beta.N`) publishes under `next` on npm and as a GitHub prerelease. A stable CLI release publishes under `latest`.
 - An adoption pull request in `spex-ide` updates the version range, lock and spec references. Its checks resolve every cited item at the adopted tag.
-- A breaking CLI release takes a new major version. A beta before it is optional, and the stable tag may name any commit that passes the release's full validation ([DR-199](199-release-gated-full-validation.md)).
+- A breaking CLI release takes a new major version. A beta before it is optional, and a stable release may take any commit on `main` that passes the release's full checks ([DR-199](199-release-gated-full-validation.md)).
 - The CLI's release never waits on `spex-ide`. The IDE validates an adoption with its own full checks, journeys and packaged desktop included, and moves to a stable CLI release when it is ready.
 - A stable app release locks a stable CLI release. A beta app release may lock a CLI prerelease.
 - For joint development, `spex-ide` can install a locally packed CLI tarball without saving it.
@@ -62,7 +62,7 @@ The packaged app must identify the exact published CLI it carries, which a local
 ### Checks
 
 - Each repository protects its own `main` behind one `checks` result and merges on green.
-- The CLI's one package follows [DR-199](199-release-gated-full-validation.md) for pull requests and full release validation. Its TLC cache belongs here ([DR-228](228-ci-keeps-its-downloads.md)).
+- The CLI's one package follows [DR-199](199-release-gated-full-validation.md) for pull requests and releases. Its TLC cache belongs here ([DR-228](228-ci-keeps-its-downloads.md)).
 - `spex-ide` selects suites by affected workspace and lints documentation-only changes with the installed CLI. It runs its own full validation before an app release.
 - A test goes with the side whose rule it checks.
   That the core holds no copy of the library, and that the example's `meta.md` matches the scaffold's, are checked in `spex-ide` against the installed package.
@@ -99,7 +99,7 @@ The packaged app must identify the exact published CLI it carries, which a local
   The major version announces a break; each consumer adopts it on its own schedule.
 - **Requiring a stable release to name a published beta's commit.**
   No versioning standard requires it, and it held fixes merged after the last beta back from a stable release until another beta.
-  Full validation of the exact tagged tree already checks what is published.
+  The full checks of the exact commit and package already cover what is published.
 
 ## Consequences
 

@@ -5,18 +5,17 @@
 
 ## Status
 
-Accepted (2026-12-18).
+Accepted (2026-12-18); revised (2026-12-22).
 Amends [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md).
 
 ## Context
 
-Four problems with `spex verify` as it stood:
+Three problems with `spex verify` as it stood:
 
 | Problem | What happened |
 | --- | --- |
 | Kept faults repeat | A plain run reused the model check and proofs from the check record but tried every kept fault again, which took most of the run. |
 | A variable calls the agent | `SPEX_AGENT` both named an agent and asked for it, so a shell that set it in advance turned a check into a run that edits files and does not pass. |
-| A record is taken on trust | A pull request could commit a check record that only its author's machine had produced. |
 | Unlisted code is unseen | Code that performs a guarded effect outside the code a binding lists writes no record line, so no check on the code could find it. |
 
 ## Decision
@@ -71,31 +70,15 @@ So an agent that brings a guard in step keeps every sink and explains each path 
 
 The `guard` skill places a probe at the sink where it can, so that each caller a test runs is observed ([DR-256](256-what-a-guard-models-and-observes.md)).
 
-### 4. This repository's CI reproduces changed records
-
-On a pull request:
-
-| Guard | Run |
-| --- | --- |
-| Its check record is added, changed or removed by the pull request | `spex verify --full` |
-| Every guard, where that comparison is uncertain | `spex verify --full` |
-| The others | `spex verify` |
-
-- Each full run starts without the committed record, since it judges the files and not what a record claims of them.
-- Where the pull request commits a record, the check fails unless the full run writes one with the same parts and digests.
-- A removed record needs no such comparison.
-
-CI then reproduces each new or changed record before it reaches `main`.
-A later change can leave a record stale, and a run reuses only the parts whose digests still match ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)).
-
 ## Consequences
 
 Gaps that remain:
 
 | Gap | What bounds it |
 | --- | --- |
+| A plain run takes a committed check record on trust, though only its author's machine may have produced it. | `--full` reuses no record, and every release of this repository runs it ([DR-199](199-release-gated-full-validation.md)). |
 | A kept fault's result also depends on tests and helpers outside the digests, so a change there can stop a fault being caught. | Found at the next `--full`, which every release runs. |
 | Code that reaches the effect without a sink's text, or that no test runs, stays unseen. | A project's own linter can forbid the first. |
 | A sink's text in a comment or a string is matched too. | Settled by listing the file under `code` or `apart`. |
-| A pull request that leaves a stale record repeats the checks it would have skipped. | Ends when a later change commits the record. |
+| A change that leaves a stale record makes later plain runs repeat the checks it would have saved. | Ends when a later change commits the record. |
 | The proof system stays a rolling build ([DR-252](252-a-guard-is-kept-beside-the-code.md)), so a new build can first fail at a release with no change to a guard. | Not bounded here. |

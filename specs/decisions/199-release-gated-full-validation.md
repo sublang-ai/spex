@@ -5,29 +5,49 @@
 
 ## Status
 
-Accepted (2026-11-02); revised (2026-12-14).
+Accepted (2026-11-02); revised (2026-12-22).
 Amends [DR-145](145-merge-on-green.md).
-Amended by [DR-220](220-tags-own-release-versions.md), [DR-228](228-ci-keeps-its-downloads.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md), [DR-264](264-checks-for-skills-and-documentation.md).
+Amended by [DR-220](220-tags-own-release-versions.md), [DR-228](228-ci-keeps-its-downloads.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
 
 ## Context
 
-The CLI is one package and even Markdown can be test input, as in scaffold fixtures.
-Running the whole platform matrix on every change delays merges, yet a passing pull request cannot establish that the tree prepared for publication works on every supported platform.
+Running the CLI suite and the guards on a pull request takes over half an hour, yet cannot establish that the package works on every supported platform.
+A release has to check that anyway.
+Where pushing a tag starts the release, a failed check leaves the tag behind, so finding out first takes a trial tag and a second full run.
 Tests in a checkout can miss files omitted from a package, and a scripted test cannot show whether an agent can follow a migration prompt.
 
 ## Decision
 
-On every pull request to `main`, build the package, lint its specs and run the checks selected under [DR-264](264-checks-for-skills-and-documentation.md).
-Report one `checks` result to the merge gate ([DR-145](145-merge-on-green.md)), successful only if selection and every selected job succeed.
+### Pull requests
 
-Reserve the full platform matrix for publication and explicit requests.
-Neither a push to `main` nor a schedule triggers validation.
-Publication depends directly on a fresh full run across the supported platforms and Node versions on the exact tagged tree prepared for release ([DR-220](220-tags-own-release-versions.md)).
+Give every pull request to `main` the same minimal checks, whatever it changes: the build, the spec lint, the script tests and Skill Atlas in a browser.
+Keep the skill checks among them because merging ships the skills ([DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md)) and only a comparison with `main` shows that a changed skill's version rose ([DR-249](249-a-skills-version-rises-with-its-content.md)).
+Report them as the one `checks` result of the merge gate ([DR-145](145-merge-on-green.md)).
+Leave the CLI suite, the other platforms and the guards to the full checks.
 
-For stable and beta releases, exercise fresh installs and upgrades through the packed CLI installed in an isolated prefix.
-Separately, have a real coding agent migrate a legacy project using the installed CLI's prompt ([DR-022](022-prompt-based-migration.md)) and record the outcome with the tag.
+### Full checks
+
+Define the full checks once, covering everything a pull request skips and everything it runs.
+Build and pack the package once and check the commit and that package on every supported platform.
+Run them for a release, or on a branch when a maintainer asks, which publishes nothing.
+Neither a push to `main` nor a schedule runs them.
+
+### Releases
+
+A maintainer starts a release by hand for a commit on `main` and a version ([DR-220](220-tags-own-release-versions.md)); nothing else starts one.
+Require the commit to be the one the run itself is on, because npm's provenance names that commit as the source.
+Only after every full check has passed, create the tag, then publish the package that was checked to npm and GitHub.
+Create the tag first because it claims the version and can be removed, while npm never takes a version twice.
+Accept no earlier run in place of the release's own checks.
+
+Exercise fresh installs and upgrades through the packed CLI installed in an isolated prefix.
+Before starting a release, have a real coding agent migrate a legacy project using the installed CLI's prompt ([DR-022](022-prompt-based-migration.md)).
+Give the outcome when starting the release, which records it with the tag.
 
 ## Consequences
 
-Platform regressions can reach `main` but block publication.
-The installed CLI can be tested without disturbing the developer's working tree.
+- A regression in the CLI or a guard can reach `main` unless the author's local checks find it, but it cannot be published.
+- A failed check leaves no tag and nothing published, so the same version can be released once `main` is repaired.
+- A publication step that fails after the checks can be run again with the same package. If npm accepted the package while the step reported a failure, a person has to finish the release.
+- GitHub may refuse to let the workflow tag a commit if the workflow files on `main` have changed since. Nothing is published then, and a newer commit can be released.
+- A commit from before this decision keeps its own release workflow, so a `cli-v` tag pushed there still starts a release.

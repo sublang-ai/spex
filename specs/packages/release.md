@@ -17,7 +17,7 @@ The project shall follow Semantic Versioning [[1]]: `MAJOR.MINOR.PATCH` where MA
 
 #### release-2
 
-The version in the released CLI package's `package.json` shall equal the `cli-v` tag's version, injected during release preparation rather than requiring a version-only source commit [[release-16](#release-16)] ([DR-220](../decisions/220-tags-own-release-versions.md)).
+The version in the released CLI package's `package.json` shall equal the version its release was started for, injected during release preparation rather than requiring a version-only source commit [[release-16](#release-16)] ([DR-220](../decisions/220-tags-own-release-versions.md)).
 
 ### Changelog
 
@@ -47,13 +47,20 @@ Changelog entries shall appear under `Added`, `Changed`, `Deprecated`, `Removed`
 
 #### release-7
 
-When a CLI release tag is pushed, the workflow shall publish `@sublang/spex` to npm under `latest` for `cli-vMAJOR.MINOR.PATCH` and under `next` for `cli-vMAJOR.MINOR.PATCH-beta.N` ([DR-056](../decisions/056-release-naming.md), [DR-255](../decisions/255-two-repositories-spex-and-spex-ide.md)).
+When a release publishes `@sublang/spex` to npm, the workflow shall publish it under `latest` for a version `MAJOR.MINOR.PATCH` and under `next` for `MAJOR.MINOR.PATCH-beta.N` ([DR-056](../decisions/056-release-naming.md), [DR-255](../decisions/255-two-repositories-spex-and-spex-ide.md)).
 
 #### release-8
 
-When a release tag is pushed, the release workflow shall prepare the tag's version [[release-16](#release-16)], validate and build that prepared tree [[release-18](#release-18)], verify the actual distributable's version against the tag, and publish only that verified artifact with the prepared notes [[release-5](#release-5)]:
+When a maintainer starts the release workflow by hand for a commit, a version and the outcome of the live migration smoke [[release-24](#release-24)], the workflow shall release that commit in the following order, each step only once the one before has succeeded ([DR-199](../decisions/199-release-gated-full-validation.md)):
 
-- the CLI inspects the real packed archive and publishes that archive, without repacking the package.
+1. Check the request [[release-16](#release-16)], then prepare the notes [[release-5](#release-5)] and check them with the source commit [[release-55](#release-55)].
+2. Run the full checks, which build and pack the package once [[release-18](#release-18)].
+3. Create the release tag [[release-19](#release-19)].
+4. Publish the archive the full checks passed on to npm [[release-7](#release-7)].
+5. Create the GitHub release with that archive [[release-11](#release-11)].
+
+- No other event starts a release, a pushed tag included.
+- Running a failed step from 3 on again takes the same archive and repeats no step that succeeded.
 
 #### release-9
 
@@ -68,15 +75,15 @@ When the release workflow publishes a scoped package, it shall use `--access pub
 
 #### release-11
 
-When the release workflow completes publishing, it shall create a GitHub release with the prepared notes [[release-5](#release-5)] and the channel's title ([DR-056](../decisions/056-release-naming.md)):
+When the release workflow has published to npm, it shall create a GitHub release for the release tag [[release-19](#release-19)] with the prepared notes [[release-5](#release-5)], the published archive attached and the channel's title ([DR-056](../decisions/056-release-naming.md)):
 
 - CLI: `Spex CLI vMAJOR.MINOR.PATCH` for a stable release, `Spex CLI vMAJOR.MINOR.PATCH-beta.N` for a GitHub prerelease.
 
 #### release-55
 
-When preparing a CLI release, the workflow shall pass the artifact policy on the source commit [[git-8](git.md#git-8)] and exact prepared notes before publication [[release-8](#release-8)]:
+When preparing a CLI release, the workflow shall pass the artifact policy on the source commit [[git-8](git.md#git-8)] and exact prepared notes before the full checks [[release-18](#release-18)]:
 
-- For publication require the source to be reachable from protected `main`, where the repository admits commits through the pull-request gate [[release-29](#release-29)].
+- Require the source to be the commit the workflow's own run is on, which npm's provenance names [[release-9](#release-9)], and to be reachable from protected `main`, where the repository admits commits through the pull-request gate [[release-29](#release-29)].
 - Reject AI credits and prohibited agent-session links, metadata fields, and AI attribution footers in the notes [[git-7](git.md#git-7)].
 
 #### release-56
@@ -92,19 +99,19 @@ When a regular public release has shipped, maintainers shall preserve its source
 
 #### release-18
 
-When a release tag is pushed, its release workflow shall require a successful reusable CI invocation with `full: true` and its `cli` channel on the exact tagged tree with only deterministic release-version metadata preparation [[release-16](#release-16)] before publishing to npm or creating a release [[release-34](#release-34)] [[release-44](#release-44)] ([DR-199](../decisions/199-release-gated-full-validation.md)):
+When a release has been prepared, its workflow shall run the full checks [[release-34](#release-34)] on the released commit with only the deterministic release-version preparation [[release-16](#release-16)], permitting the release tag and any publication only if every one of them succeeds ([DR-199](../decisions/199-release-gated-full-validation.md)):
 
-- publication depends directly on that invocation; failed, cancelled or skipped validation permits no publication;
-- no prior CI run, local result or reduced pull-request result substitutes for that invocation;
-- downstream release jobs retain package builds and validation but do not repeat the test suites that invocation completed.
+- a failed, cancelled or skipped check leaves no tag and publishes nothing;
+- no prior CI run, local result or pull-request result substitutes for them;
+- what follows them builds and packs nothing and repeats no check.
 
 #### release-19
 
-The CLI release workflow shall retain the `cli-v` tag namespace, accepting stable versions and numbered betas [[release-7](#release-7)]; historical `vMAJOR.MINOR.PATCH` CLI tags remain release-history evidence and their URLs stay valid.
+When the full checks of a release have succeeded [[release-18](#release-18)], the workflow shall create the tag `cli-v<version>` at the released commit, for a stable version or a numbered beta [[release-7](#release-7)], with the given outcome of the live migration smoke [[release-24](#release-24)] in its message; historical `vMAJOR.MINOR.PATCH` CLI tags remain release-history evidence and their URLs stay valid.
 
 #### release-48
 
-When a maintainer dispatches a CLI release check with a valid unused candidate tag, the workflow shall run version preparation, full platform validation and the packed artifact checks with a runner-local tag; publication requires pushing the real tag.
+When a maintainer starts the CI workflow by hand on a branch, it shall run the full checks [[release-34](#release-34)] on that branch's commit, creating no tag and publishing nothing.
 
 ### Package Hygiene
 
@@ -113,7 +120,7 @@ When a maintainer dispatches a CLI release check with a valid unused candidate t
 The released package's `package.json` shall keep the published tarball to runtime files and gate publishing on a green build:
 
 - the `files` field excludes test files and build artifacts not required at runtime from the published tarball, keeping every module its `exports` field names;
-- the `prepublishOnly` script builds and runs tests for standalone publication; the release workflow may bypass that lifecycle only after its full validation succeeds [[release-18](#release-18)] and it explicitly builds the same tagged CLI package.
+- the `prepublishOnly` script builds and runs tests for standalone publication; the release workflow may bypass that lifecycle only to publish the archive its full checks have passed on [[release-18](#release-18)].
 
 #### release-13
 
@@ -127,25 +134,27 @@ The published package shall include a `README.md` that documents what the tool d
 
 #### release-15
 
-When preparing a new public release tag, the developer/agent shall select an intended committed and pushed source revision containing the artifact publication gate [[release-55](#release-55)] and the full channel validation required before publication [[release-18](#release-18)], without requiring a version-only PR, merge commit or prior CI run for that revision ([DR-220](../decisions/220-tags-own-release-versions.md)).
+When choosing what to release, the developer/agent shall select an intended commit on `main` that contains the release workflow [[release-8](#release-8)] and the artifact publication gate [[release-55](#release-55)], without requiring a version-only PR, merge commit or prior CI run for that commit ([DR-220](../decisions/220-tags-own-release-versions.md)):
+
+- start the workflow on `main` for its newest commit, or on a branch that points at an earlier one.
 
 #### release-16
 
-When preparing any release job that installs, validates or builds source, the release tooling shall take the version solely from a valid channel tag and set only the root package manifest and corresponding lockfile versions before installation, consistently across reusable CI and packaging jobs ([DR-220](../decisions/220-tags-own-release-versions.md)):
+When preparing a release or any job that installs, validates or builds its source, the release tooling shall take the version solely from the one the release was started for and set only the root package manifest and corresponding lockfile versions before installation, consistently across jobs ([DR-220](../decisions/220-tags-own-release-versions.md)):
 
-- CLI tags prepare the root package manifest and its lock entry;
+- a version is `MAJOR.MINOR.PATCH` or `MAJOR.MINOR.PATCH-beta.N`;
 - source versions remain development defaults; no dependency resolution, lifecycle hooks, source commits or write-back occurs;
-- malformed tags, channel mismatches and incomplete package metadata fail before preparation writes;
-- an existing GitHub release, including a draft, or existing CLI npm version blocks publication without overwriting it; registry lookup errors block publication;
-- the target tag must resolve to the checked-out source revision before notes are assembled.
+- a malformed version and incomplete package metadata fail before preparation writes;
+- an existing `cli-v` tag of the version, GitHub release, including a draft, or npm version blocks the release without overwriting it; lookup errors block the release;
+- the packed archive must carry the version.
 
 #### release-17
 
-When preparing a release tag, the developer/agent shall verify that the tarball contains only production files (e.g., via `npm pack --dry-run`).
+When preparing a release, the developer/agent shall verify that the tarball contains only production files (e.g., via `npm pack --dry-run`).
 
 #### release-20
 
-When preparing a CLI release, the maintainer shall run the smoke over the build, the spec lint and the installed user pass: pack the release into an isolated prefix and exercise the documented fresh and upgrading user journeys through its `spex` executable, retaining the scratch directory of a failed stage and running the full release validation independently [[release-18](#release-18)].
+When the installed CLI smoke runs, it shall install the archive it is given, or without one the archive it packs after the build and the spec lint, into an isolated prefix and exercise the documented fresh and upgrading user journeys through its `spex` executable, retaining the scratch directory of a failed stage.
 
 #### release-61
 
@@ -156,11 +165,11 @@ When the installed smoke runs [[release-20](#release-20)], it shall exercise the
 
 #### release-24
 
-When preparing a CLI release tag, the developer/agent shall run the live migration smoke (`npm run smoke:migration`) — a real coding agent migrating the bundled previous-generation fixture with the packed CLI's printed prompt ([DR-022](../decisions/022-prompt-based-migration.md)) — and record its outcome with the tag:
+When preparing to start a CLI release, the developer/agent shall run the live migration smoke (`npm run smoke:migration`) — a real coding agent migrating the bundled previous-generation fixture with the packed CLI's printed prompt ([DR-022](../decisions/022-prompt-based-migration.md)) — and give its outcome when starting the release, which records it with the tag [[release-19](#release-19)]:
 
 - the run gates on `spex lint` clean, every fixture item surviving under its new id, intent-record checkbox states preserved, and no `compositions/` directory remaining;
 - a provider-side failure may be retried or waived with the reason recorded;
-- a failure of the CLI, the prompt-driven migration, or the gates blocks the tag.
+- a failure of the CLI, the prompt-driven migration, or the gates blocks the release.
 
 ### Merging into Main
 
@@ -196,10 +205,9 @@ When a push reaches a pull request's branch, the CI workflow shall cancel the ru
 
 #### release-63
 
-When selecting checks for a pull request or `npm run prepush`, the repository shall select reduced checks exactly for a complete, nonempty set of eligible changes and standard checks otherwise ([DR-264](../decisions/264-checks-for-skills-and-documentation.md)):
+When selecting checks for `npm run prepush`, the repository shall select reduced checks exactly for a complete, nonempty set of eligible changes and standard checks otherwise ([DR-264](../decisions/264-checks-for-skills-and-documentation.md)):
 
-- For a pull request, compare its base commit with the merge commit under test, checking that the base is the first of its two parents.
-- Before a push, require a non-shallow checkout and compare `HEAD` with its unique merge base with local `origin/main`. Include staged, unstaged and nonignored untracked changes separately so one cannot hide another.
+- Require a non-shallow checkout and compare `HEAD` with its unique merge base with local `origin/main`. Include staged, unstaged and nonignored untracked changes separately so one cannot hide another.
 - Include additions, deletions and both sides of renames. Require nonexecutable regular files (Git mode `100644`) on each side where present.
 - Eligible paths are `README.md`, `CHANGELOG.md`, `specs/map.md`, `specs/packages/agent-skills.md`, `scripts/skill-atlas.test.mjs`, `.svg` files directly in `docs/assets/`, and `.md` files directly in `specs/decisions/` or anywhere under `docs/` or `skills/`.
 - Match case exactly. Each path component starts with an ASCII letter or digit and contains only ASCII letters, digits, periods, hyphens and underscores.
@@ -207,21 +215,22 @@ When selecting checks for a pull request or `npm run prepush`, the repository sh
 
 #### release-34
 
-When validating any pull request to `main`, a release or a revision checked on request, CI shall build the CLI, lint the specs, run `npm run test:scripts` and exercise Skill Atlas in Chromium, with further checks by invocation ([DR-264](../decisions/264-checks-for-skills-and-documentation.md)):
+When CI validates a pull request to `main` or runs the full checks, for a release [[release-18](#release-18)] or on request [[release-48](#release-48)], it shall run the checks of that invocation, whatever paths changed ([DR-199](../decisions/199-release-gated-full-validation.md)):
 
-| Invocation | Additional checks |
-| --- | --- |
-| Pull request with reduced checks [[release-63](#release-63)] | None. Omit Java, TLC and proof system setup. |
-| Other pull request | Run the CLI suite (`npm test`) and the guard checks in parallel on separate runners: `spex verify --full` on each guard whose check record [[guards-75](guards.md#guards-75)] the pull request adds, changes or removes, by the comparison of [[release-63](#release-63)], or on every guard where that comparison is uncertain, each such guard's committed record first removed from the working folder so that the run writes its own [[guards-76](guards.md#guards-76)], failing where the pull request commits a record and that run writes none or one that differs from it in a part or a digest, and `spex verify` on the others ([DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md)). |
-| Request without full validation | Run the CLI suite and `spex verify` on the same runner. |
-| Release or request for full validation | Run the CLI suite on each supported platform and Node version, `spex verify --full` and the installed CLI smoke [[release-20](#release-20)]. |
+| Invocation | Where | Checks |
+| --- | --- | --- |
+| Pull request | Linux with Node 22 | Build the CLI, lint the specs, run `npm run test:scripts` and exercise Skill Atlas in Chromium. |
+| Full checks | Once, before the others | Build the CLI, pack its archive and check the archive's contents [[release-13](#release-13)]. |
+| Full checks | Linux and macOS with Node 22 and 24, Windows with Node 22 | Lint the specs and run the CLI suite (`npm test`) on the files of that archive, its tests of the installed package installing that archive. |
+| Full checks | Linux and macOS with Node 22 | Exercise Skill Atlas in Chromium. |
+| Full checks | Linux with Node 22 | Run `npm run test:scripts`, `spex verify --full`, which reuses no check record [[guards-63](guards.md#guards-63)], and the installed CLI smoke [[release-20](#release-20)] on that archive. |
 
-- Run selected repository guard checks [[guards-17](guards.md#guards-17)] once on Linux with Node 22, Java for TLC [[guards-9](guards.md#guards-9)], the configured proof system [[guards-47](guards.md#guards-47)] and no `--revise` [[guards-70](guards.md#guards-70)].
-- Plain `spex verify` validates the code, reusing model checks, proofs and kept faults where the committed record permits [[guards-62](guards.md#guards-62)]. With `--full` reuse nothing [[guards-63](guards.md#guards-63)].
+- Run the guard checks [[guards-17](guards.md#guards-17)] with Java for TLC [[guards-9](guards.md#guards-9)] and without `--revise` [[guards-70](guards.md#guards-70)].
+- Give the guard checks, the smoke and the CLI suite on Linux with Node 22 the configured proof system [[guards-47](guards.md#guards-47)].
 
 #### release-44
 
-When a CI invocation reaches its final result, its `checks` job shall always evaluate job selection and the resulting test matrix [[release-34](#release-34)], requiring success of both the selection and every job in a nonempty matrix, with no substitute for a selected suite ([DR-199](../decisions/199-release-gated-full-validation.md)).
+When the CI workflow runs for a pull request or by hand, its `checks` job shall run without a condition and succeed only if every check of a pull request [[release-34](#release-34)] has run and succeeded ([DR-199](../decisions/199-release-gated-full-validation.md)).
 
 #### release-35
 
@@ -263,7 +272,7 @@ When a contributor runs `npm run test:affected` after building, the local runner
 
 #### release-49
 
-Where reduced checks [[release-63](#release-63)] do not apply, when a job installs dependencies or runs guards, its workflow shall restore the pinned TLC jar from a cache keyed by OS and pinned release [[guards-9](guards.md#guards-9)], name a digest-verified copy in `SPEX_TLC_JAR`, remove an invalid cached copy and fetch the pinned release after a miss, reserving npm cache saves for jobs that install dependencies.
+When a job of the full checks [[release-34](#release-34)] runs the CLI suite, the installed smoke or guards, its workflow shall restore the pinned TLC jar from a cache keyed by OS and pinned release [[guards-9](guards.md#guards-9)], name a digest-verified copy in `SPEX_TLC_JAR`, remove an invalid cached copy and fetch the pinned release after a miss, reserving npm cache saves for jobs that install dependencies.
 
 #### release-50
 
@@ -294,15 +303,15 @@ When the smoke runs against the installed tarball, it shall assert that `--full`
 When the release-notes integration suite runs, it shall check the repository changelog and the notes command against these cases:
 
 - In the `Fixed` list of every changelog section, including `[Unreleased]`, each note about an affected beta stays with the entry it describes [[release-6](#release-6)].
-- Run the command over isolated Git histories and published-release records to verify exact-version curated notes with pinned repository links, same-channel published ancestor commit ranges, exclusion of drafts/unpublished tags/unrelated branches and stale `[Unreleased]` text, empty ranges, first releases, omission of GitHub merge branch names and rejection of a tag naming another revision [[release-5](#release-5)] [[release-16](#release-16)], as well as channel titles, beta identity and npm distribution tags [[release-11](#release-11)] [[release-7](#release-7)].
+- Run the command over isolated Git histories and published-release records to verify exact-version curated notes with pinned repository links, same-channel published ancestor commit ranges, exclusion of drafts/unpublished tags/unrelated branches and stale `[Unreleased]` text, empty ranges, first releases, omission of GitHub merge branch names and refusal of a version whose tag exists [[release-5](#release-5)] [[release-16](#release-16)], as well as channel titles, beta identity and npm distribution tags [[release-11](#release-11)] [[release-7](#release-7)].
 
 ### CLI Publication Coverage
 
 #### release-54
 
-When the release suite exercises CLI tags against publication fixtures, it shall verify the following outcomes:
+When the release suite exercises CLI versions against publication fixtures, it shall verify the following outcomes:
 
-- A numbered beta publishes under npm’s `next` tag as a GitHub prerelease, and a stable tag publishes under `latest` as a regular release [[release-7](#release-7)] [[release-11](#release-11)].
+- A numbered beta publishes under npm’s `next` tag as a GitHub prerelease, and a stable version publishes under `latest` as a regular release [[release-7](#release-7)] [[release-11](#release-11)].
 - A breaking stable release passes with no published beta and without consulting any other repository [[release-52](#release-52)].
 
 ### Merge Gate
@@ -311,11 +320,11 @@ When the release suite exercises CLI tags against publication fixtures, it shall
 
 When the repository-system audit drives isolated workflow fixtures, it shall verify the merge gate and its local checks:
 
-- Eligible skill and documentation changes, including README diagrams in `docs/assets/`, select reduced checks. Mixed changes, renames across the boundary, links, executable files, guard inputs and empty or uncertain comparisons select standard checks [[release-63](#release-63)].
-- Every pull request selects the build, spec lint, script and Chromium tests. Standard checks add parallel CLI and guard checks. Reduced checks omit guard tools [[release-34](#release-34)].
-- Manual and release validation ignore paths. Full validation includes the platform matrix, installed smoke and `spex verify --full`. Each selected guard check runs once on Linux with Node 22 and no `--revise`. A pull request runs `spex verify --full` on each guard whose check record it adds, changes or removes, on every guard where that comparison is uncertain, and plain `spex verify` on the others, each full run starting without the committed record, and the check fails where a committed record differs in a part or a digest from the one the full run writes, or the run writes none, a removed record being compared with nothing [[release-34](#release-34)].
+- Before a push, eligible skill and documentation changes, including README diagrams in `docs/assets/`, select reduced checks. Mixed changes, renames across the boundary, links, executable files, guard inputs and empty or uncertain comparisons select standard checks [[release-63](#release-63)].
+- Every pull request gets the same build, spec lint, script and Chromium tests and no other check, whatever it changes [[release-34](#release-34)].
+- The full checks pack one archive, run the lint and the CLI suite on it across the platform matrix, and run the script tests, `spex verify --full` without `--revise` and the installed smoke once on Linux with Node 22, covering every check of a pull request [[release-34](#release-34)].
 - A newer head supersedes the old one [[release-30](#release-30)].
-- `checks` requires a successful selection and successful nonempty matrix, rejecting failure, cancellation, a skip or a missing result for either [[release-44](#release-44)].
+- The `checks` job, its steps and the full checks carry no condition or tolerance that lets a pull request's check be skipped or fail unnoticed [[release-44](#release-44)].
 - Merge-on-green requires both gates, waits for a late or pending artifact result, and stops after bounded retries if it stays missing [[release-29](#release-29)].
 - Every external `uses` reference in a workflow job, job step or composite action names a full commit SHA [[release-64](#release-64)].
 - Cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)].
@@ -326,7 +335,7 @@ When the repository-system audit drives isolated workflow fixtures, it shall ver
 
 #### release-59
 
-When the artifact policy integration suite exercises workflow entry points with GitHub fixtures, it shall verify that the trusted job covers every open main-targeting PR sharing the head even after the triggering PR moves, closes or retargets, checks all pages of the commit range and rejects unverified private-repository commits [[release-58](#release-58)], a description may carry an AI attribution footer that its title may not [[release-58](#release-58)], the local merge gate refuses prohibited description text added after a passing status [[release-29](#release-29)], admitted ancestry, a checked source and prepared notes gate publication [[release-55](#release-55)], and a prohibited footer in a published release is reported after an edit event or manual audit [[release-56](#release-56)].
+When the artifact policy integration suite exercises workflow entry points with GitHub fixtures, it shall verify that the trusted job covers every open main-targeting PR sharing the head even after the triggering PR moves, closes or retargets, checks all pages of the commit range and rejects unverified private-repository commits [[release-58](#release-58)], a description may carry an AI attribution footer that its title may not [[release-58](#release-58)], the local merge gate refuses prohibited description text added after a passing status [[release-29](#release-29)], the run's own commit, admitted ancestry, a checked source and prepared notes gate the full checks and publication [[release-55](#release-55)], and a prohibited footer in a published release is reported after an edit event or manual audit [[release-56](#release-56)].
 
 #### release-60
 
@@ -334,15 +343,20 @@ When maintainers audit release repairs, the repository audit shall verify that e
 
 #### release-45
 
-When the repository-system audit reads the CLI release workflow and its reusable validation dependency, the suite shall verify that it invokes full validation with its channel on the exact tagged tree with identical metadata preparation [[release-16](#release-16)], without a mutable-ref override or conditional bypass, and that publication depends on successful validation, with no prior-run polling or downstream repetition of the completed suites [[release-18](#release-18)], while the CLI explicitly builds before bypassing the standalone publication lifecycle [[release-12](#release-12)].
+When the repository-system audit reads the release workflow and the full checks it calls, the suite shall verify the path from the request to publication:
+
+- A manual start with the commit, the version and the migration outcome is the only trigger [[release-8](#release-8)].
+- The full checks run on the run's own commit with identical metadata preparation [[release-16](#release-16)], without a mutable-ref override, a conditional bypass or polling of a prior run [[release-18](#release-18)].
+- The tag depends on their success, npm on the tag and the GitHub release on npm [[release-8](#release-8)]. The tag names the released commit and carries the migration outcome [[release-19](#release-19)].
+- The jobs after the checks build, pack and test nothing [[release-18](#release-18)]. They publish the archive the checks passed on, bypassing the standalone publication lifecycle [[release-12](#release-12)], and attach it to the GitHub release [[release-11](#release-11)].
 
 #### release-46
 
-When release metadata and artifact checks run over isolated fixtures and the actual CLI tarball, the suite shall verify idempotent root manifest and lock preparation, unchanged dependencies, invalid-tag and incomplete-metadata refusal, duplicate releases, existing npm versions and registry errors [[release-16](#release-16)], and verify the published tarball version [[release-8](#release-8)].
+When release metadata and artifact checks run over isolated fixtures and the actual CLI tarball, the suite shall verify idempotent root manifest and lock preparation, unchanged dependencies, refusal of an invalid version and incomplete metadata, existing tags, releases and npm versions, lookup errors and the packed archive's version [[release-16](#release-16)].
 
 #### release-47
 
-When workflow audits inspect branch verification, the suite shall assert an explicit dispatch input, validated runner-local candidate tag without pushing it, shared packaging/artifact validation and actual tag-push-only publication effects [[release-48](#release-48)].
+When workflow audits inspect the CI workflow, the suite shall assert that a manual start calls the same full checks as a release and that no job it reaches can create a tag or publish [[release-48](#release-48)].
 
 ## References
 
