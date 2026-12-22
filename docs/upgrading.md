@@ -153,7 +153,12 @@ It checks the available specs, guards and project evidence before recommending r
 - A credential write may now throw `CredentialsBusy` (code
   `credentials_busy`) where another process holds the credential file
   for longer than a second; nothing was changed, and the write may be
-  tried again.
+  tried again. A call that needs a refresh, or that the service refused,
+  may throw it too, where another process keeps that sign-in's refresh
+  lock for 45 seconds.
+- Library consumers: a `CredentialStore` of your own keeps working. If
+  several processes share it, give it `withRefreshLock` so that they
+  take turns to refresh, as they do with `fileCredentialStore()`.
 - Library consumers: `install()` in `@sublang/spex/environment`, handed
   no `registries`, no longer asks its `registry` about a package the
   lock records from another registry. Hand `registries` that map each
