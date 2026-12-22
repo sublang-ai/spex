@@ -206,10 +206,14 @@ function specUsage(): string {
 /** The commands a usage line names: its leading words, up to its first
  * argument. */
 function namesOfLine(line: string): string[] {
+  const words = line.trim().split(/\s{2,}/)[0]!.split(" ");
   const names: string[] = [];
-  for (const word of line.trim().split(/\s{2,}/)[0]!.split(" ")) {
-    if (!/^[a-z]+,?$/.test(word)) break;
-    names.push(word.replace(",", ""));
+  let at = 0;
+  while (at < words.length && /^[a-z]+,$/.test(words[at]!)) names.push(words[at++]!.slice(0, -1));
+  if (at < words.length && /^[a-z]+$/.test(words[at]!)) {
+    // A command under a group is named by its two words.
+    const grouped = names.length === 0 && /^[a-z]+$/.test(words[at + 1] ?? "");
+    names.push(grouped ? `${words[at]} ${words[at + 1]}` : words[at]!);
   }
   return names;
 }
@@ -232,6 +236,7 @@ const COMMAND_HELP: Record<string, { aliases?: string[]; options: string[] }> = 
   lint: { options: [] },
   verify: { options: ["--full", "--revise", "--keep <folder>"] },
   approve: { options: ["--full"] },
+  "guard bundle": { options: ["--provers"] },
 };
 
 /** Run the CLI in an empty folder with a home not yet made, and check
@@ -503,6 +508,12 @@ describe("CLI integration", () => {
       [["bogus"], "spex: unknown command bogus \u2014 spex --help\n"],
       [["help", "bogus"], "spex: unknown command bogus \u2014 spex --help\n"],
       [["--bogus"], "spex: unknown option --bogus \u2014 spex --help\n"],
+      [["bundle"], "spex: unknown command bundle \u2014 spex --help\n"],
+      [["guard", "bogus"], "spex: unknown command guard bogus \u2014 spex guard --help\n"],
+      [["help", "guard", "bogus"], "spex: unknown command guard bogus \u2014 spex guard --help\n"],
+      [["guard", "--bogus"], "spex: unknown option guard --bogus \u2014 spex guard --help\n"],
+      [["guard", "bundel"], "spex: unknown command guard bundel \u2014 did you mean guard bundle?\n"],
+      [["guard", "BUNDLE", "--help"], "spex: unknown command guard BUNDLE \u2014 did you mean guard bundle?\n"],
     ] as const) {
       const result = run([...args]);
       assert.equal(result.exitCode, 1, `[cli-13] spex ${args.join(" ")} exits 1`);
@@ -531,7 +542,8 @@ describe("CLI integration", () => {
     const known = Object.entries(COMMAND_HELP).flatMap(([name, { aliases = [] }]) => [name, ...aliases]).sort();
     assert.deepEqual(known, named, "[cli-21] the test covers every command the usage names");
     for (const [name, { aliases = [], options }] of Object.entries(COMMAND_HELP)) {
-      const forms = [[name, "--help"], [name, "-h"], ["help", name], ...aliases.flatMap((alias) => [[alias, "--help"], ["help", alias]])];
+      const words = name.split(" ");
+      const forms = [[...words, "--help"], [...words, "-h"], ["help", ...words], ...aliases.flatMap((alias) => [[alias, "--help"], ["help", alias]])];
       let first: string | undefined;
       for (const args of forms) {
         quietly(args, (result) => {
@@ -553,6 +565,23 @@ describe("CLI integration", () => {
         `[cli-21] ${name}'s help lists every option it takes`,
       );
       for (const row of rows) assert.match(row, /^ {2}\S.*\S {2,}\S/, `[cli-21] ${name}'s option row ${JSON.stringify(row)} says what it does`);
+    }
+  });
+
+  // cli-21: a group prints its own commands' lines of the usage.
+  it("guard, guard --help, guard -h and help guard print the lines of the commands under it", () => {
+    const lines = specUsage().split("\n").filter((line) => line.startsWith("  guard "));
+    assert.ok(lines.length > 0, "the usage names a command under guard");
+    for (const args of [["guard"], ["guard", "--help"], ["guard", "-h"], ["help", "guard"], ["help", "guard", "--help"]]) {
+      quietly(args, (result) => {
+        assert.equal(result.exitCode, 0, `[cli-21] spex ${args.join(" ")} exits 0: ${result.stderr}`);
+        assert.equal(result.stderr, "");
+        assert.equal(
+          result.stdout,
+          ["Usage: spex guard <command> [options]", "", "Guards", ...lines, "", "Options", "  -h, --help  Show this help", ""].join("\n"),
+          `[cli-21] spex ${args.join(" ")} prints the group's help`,
+        );
+      });
     }
   });
 

@@ -200,6 +200,8 @@ spex verify --revise            # have the agent SPEX_AGENT names bring guards i
 spex verify --keep ../kept      # also leave every file TLC ran on
 spex approve lock-9             # record your approval of the rule and its cases
 spex approve --full lock-9      # the same, printing the whole review even where little changed
+spex guard bundle lock-9 ../in  # write what the agents drafting the guard's translations read
+spex guard bundle --provers lock-9 ../pf  # write what the agents writing its proofs read
 ```
 
 With guard names on the command line, Spex checks each guard once, in the order you first name it.
@@ -1056,13 +1058,84 @@ The drafters never see the case steps in `guard.yaml`.
 Anyone can then run each step again with the standard TLA+ tools, without Spex.
 Where the binding has probes, it also leaves each file of lines your tests wrote, and `sequences.txt`, which lists each sequence and whether it is whole.
 The folder must lie outside your project: a run copies the folders its binding names as they stand, and would test kept output as code.
-For a guard that has no translation yet, the run needs no Java, and leaves `spex-verify.txt` and the declaration in TLA+, `Declaration.tla`, for the drafters.
+For a guard that has no translation yet, the run needs no Java, and leaves `spex-verify.txt` and the declaration in TLA+, `Declaration.tla`.
 
 Once the run reaches the proof check, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each.
-You can draft all missing proofs in any order from that one run, even with no proof files or TLAPM installed.
 Spex needs TLAPM to check the proofs and stops at the first failure in name order.
-Use `spex verify --full --keep <folder> <guard>` if a check record would skip the proof check.
+To hand an agent the declaration in TLA+ or the statements, [write a bundle](#bundles-for-the-drafting-agents) instead: it needs no run.
 Where the kept faults were taken from the record, no fault's copy ran and none of its files are left: add `--full` to keep them.
+
+## Bundles for the drafting agents
+
+The agents that draft a guard read the same few things every time, and Spex works each of them out by rule.
+`spex guard bundle` writes them into a folder for the `guard` skill to hand over, so the agent that leads the draft assembles nothing by hand.
+It checks no guard, runs neither TLC, the proof system nor your code, and needs no Java.
+
+```console
+$ spex guard bundle lock-9 ../bundles/lock-9
+Drafters' bundle of lock-9: /…/bundles/lock-9
+Rule: lock-3
+Guard item: lock-9
+Cited items: lock-4
+Code: 1 file
+Facts: feff4416f622d2ea1bf1b979ef42fa6b251e6f681ec449a788bdabdbbd574487
+```
+
+```text
+../bundles/lock-9/
+  rule.md            the rule, lock-3
+  guard-item.md      the guard item with its cases, lock-9
+  cited/lock-4.md    each other item those two cite
+  declaration.yaml   the values and events of binding.yaml, with their comments
+  Declaration.tla    the declaration in TLA+
+  code/src/lock.mjs  each file of the code the rule depends on
+```
+
+The first line gives the folder's full path, shortened here.
+This is all a drafter is given but the form of a translation, which the skill adds.
+The command works with or without translations, so a redraft needs no special run.
+
+`Facts:` is one digest of what a translation may rest on: the items, the declaration in TLA+, the comments of `values` and `events`, and the code.
+The case steps in `guard.yaml`, the declared values, the translations, the proofs and the kept faults are no part of it.
+Equal digests mean the drafters would read the same facts, which is how the skill applies its [redraft limit](#when-to-redraft).
+
+With `--provers` it writes what the agents that write the proofs read:
+
+```console
+$ spex guard bundle --provers lock-9 ../bundles/lock-9-proofs
+Provers' bundle of lock-9: /…/bundles/lock-9-proofs
+Translations: a, b
+First in name order: a
+```
+
+```text
+../bundles/lock-9-proofs/
+  rule.md, guard-item.md, cited/lock-4.md
+  statements/
+    Declaration.tla
+    a.tla, b.tla              every translation
+    SpexStatements_a.tla      what the proofs of a must show
+    SpexStatements_b.tla      what the proofs of b must show
+```
+
+The statements are the files a [kept run](#keeping-a-runs-files) leaves once it reaches the proof check, byte for byte, without the run.
+
+The folder must be new or empty and lie outside your project.
+A bundle replaces nothing, and its files are read-only so that every agent of one draft reads the same bytes.
+The command writes nothing in your project.
+
+```text
+Usage: spex guard bundle [--provers] <guard> <folder>
+
+Guards
+  guard bundle [--provers] <guard> <folder>             Write what a guard's drafters or provers are given
+
+Options
+  <guard>     The guard, by name
+  <folder>    A new or empty folder outside the project to write the bundle in
+  --provers   Write the provers' bundle, the translations with the statements to prove, not the drafters'
+  -h, --help  Show this help
+```
 
 ## Drafting a guard
 

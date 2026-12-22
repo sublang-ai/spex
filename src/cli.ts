@@ -37,6 +37,12 @@ const GUARDS: Record<string, (args: string[]) => Promise<number>> = {
   approve: async (args) => (await import("./guards/commands.js")).approve(args),
 };
 
+/** The commands under `spex guard` (guards-92), which check no guard
+ * and write nothing in the project. */
+const GUARD: Record<string, (args: string[]) => Promise<number>> = {
+  bundle: async (args) => (await import("./guards/bundle.js")).bundle(args),
+};
+
 /** Print what was asked on standard output and exit 0 (cli-21). */
 function say(text: string): void {
   process.stdout.write(`${text}\n`);
@@ -45,8 +51,9 @@ function say(text: string): void {
 
 /** Refuse a word naming no command, on one line, in the form a command's
  * own refusal takes (cli-30). */
-function unknown(word: string): void {
-  process.stderr.write(`spex: ${word.startsWith("-") ? "unknown option" : "unknown command"} ${word} \u2014 ${unknownHint(word)}\n`);
+function unknown(word: string, group?: string): void {
+  const named = group === undefined ? word : `${group} ${word}`;
+  process.stderr.write(`spex: ${word.startsWith("-") ? "unknown option" : "unknown command"} ${named} \u2014 ${unknownHint(word, group)}\n`);
   process.exitCode = 1;
 }
 
@@ -84,8 +91,21 @@ async function main(): Promise<void> {
   if (command === "help") {
     const asked = args[1];
     if (asked === undefined || asked === "--help" || asked === "-h") return say(USAGE);
+    const under = asked === "guard" ? args[2] : undefined;
+    if (under !== undefined && under !== "--help" && under !== "-h") {
+      return Object.hasOwn(GUARD, under) ? say(commandHelp(`guard ${under}`)!) : unknown(under, "guard");
+    }
     const help = commandHelp(asked);
     return help === undefined ? unknown(asked) : say(help);
+  }
+  if (command === "guard") {
+    // The commands under `spex guard`: alone it prints what they are.
+    const under = args[1];
+    if (under === undefined || under === "--help" || under === "-h") return say(commandHelp("guard")!);
+    if (!Object.hasOwn(GUARD, under)) return unknown(under, "guard");
+    if (asksHelp(args.slice(2))) return say(commandHelp(`guard ${under}`)!);
+    process.exitCode = await GUARD[under]!(args.slice(2));
+    return;
   }
   const known = Object.hasOwn(COMMANDS, command) || Object.hasOwn(OWN, command) || Object.hasOwn(GUARDS, command);
   const named = known ? commandNamed(command) : undefined;

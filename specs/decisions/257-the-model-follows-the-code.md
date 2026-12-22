@@ -7,6 +7,7 @@
 
 Accepted (2026-12-10); revised (2026-12-14).
 Amends [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md).
+Amended by [DR-268](268-spex-gives-the-agents-what-it-derives.md).
 
 ## Context
 
@@ -40,7 +41,7 @@ Cases test particular readings, while independent translations can expose other 
 Start with two independent drafters by default, the minimum for comparison, or more if the person requests them up front.
 Each extra reading costs a full draft and proof.
 Never vote on a difference or drop a translation to save work.
-Give each agent only the items, declaration, declaration in TLA+, translation form and complete declared code.
+Give each agent only the items, declaration, declaration in TLA+ and complete declared code, as `spex guard bundle` writes them ([DR-268](268-spex-gives-the-agents-what-it-derives.md)), and the translation form.
 Show it no other draft, earlier translation, answer from the skill or account of previous answers.
 Without subagents, draft in separate passes from those inputs alone and disclose the lack of independence in the report and a comment on each translation's first line so later readers see it.
 Agreement then shows only that one agent read the inputs consistently.
@@ -70,7 +71,7 @@ Keep both readings from the drafters.
 For each redraft have fresh drafters replace all translations under the same independence rules.
 If case failures leave fewer than two translations, use at least three fresh drafters on the next permitted redraft so another failure can leave a pair.
 After the first draft or a draft from changed facts, allow at most one redraft per guard on unchanged facts for any reason, since chance agreement could hide a breach.
-Count changes in the facts the drafters receive, including the wording of the items and cases, the declaration and the declared code itself [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
+Count changes in the facts the drafters receive by the digest `spex guard bundle` prints ([DR-268](268-spex-gives-the-agents-what-it-derives.md)): the wording of the items and cases, the declaration without its declared values and the declared code itself [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
 If another redraft on those facts would be needed, keep the drafts, report the finding, any sequence and unresolved question and the reading of the code or item to the person, and stop drafting.
 Leave existing guards drafted from the items alone in place until their models are next drafted.
 
