@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-10-23); revised (2026-12-14).
+Accepted (2026-10-23); revised (2026-12-22).
 Amended by [DR-199](199-release-gated-full-validation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-264](264-checks-for-skills-and-documentation.md).
 
 ## Context
@@ -19,6 +19,7 @@ Running superseded heads delays the result that matters.
 - Require signed commits and protect `main` with the CI `checks` result ([DR-199](199-release-gated-full-validation.md)) and an independent `artifact-policy` result on the pull request head.
 - Request auto-merge when ready. Create the merge commit as soon as both checks pass, even if `main` has advanced. Resolve conflicts on the branch and check the new head.
 - Where branch protection is unavailable, `npm run merge-on-green` waits for the latest results on that head and rechecks the pull request text before merging.
+- Allow AI attribution footers in a pull request description. The description enters no commit or release, and agent tools add such a footer on every edit, so rejecting it blocks merges without protecting history. Titles, which become merge commit messages, and the rest of the description keep the release notes' rules.
 - Run CI once per pull request head. A new head cancels its predecessor's run alone. Check introduced commits and current pull request text separately so metadata edits leave CI running.
 - Keep a base branch while any pull request targets it. Deleting it can close the dependent pull requests.
 - Before pushing, check for conflict markers, lint the specs, build the package, run the script tests or check the guards according to [DR-264](264-checks-for-skills-and-documentation.md) and type-check the browser tests.

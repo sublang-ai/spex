@@ -42,7 +42,7 @@ if (files.length === 0) {
 // guard does the same for a file that outlives its tests; no
 // --test-force-exit, which loses the results a file has not yet reported
 // (DR-253). Ten minutes a file on every host: the packed-command
-// integration file starts many native CLI processes, which Windows
+// integration files start many native CLI processes, which Windows
 // private-storage checks slow past three minutes, and the guards' files
 // run real TLC and the proof system side by side, which on a loaded
 // runner took the slowest of them and the packed-command file past three

@@ -181,7 +181,7 @@ When a pull request opens, reopens, receives a new head, is edited or closes, th
 - Run trusted code from the default branch without executing pull-request code or rerunning package validation.
 - For `main`, serialize updates to `artifact-policy` per head, including the prior head after a move and the existing head after a close or retarget, and evaluate every open pull request that currently shares that head and targets `main`.
 - For other base branches use a pull-request-specific status for the open pull request.
-- Check the applicable pull requests' current titles and descriptions for the same prohibited material as prepared notes [[release-55](#release-55)] and every introduced commit for allowed AI attribution [[git-4](git.md#git-4)] [[git-7](git.md#git-7)].
+- Check the applicable pull requests' current titles and descriptions for the same prohibited material as prepared notes [[release-55](#release-55)], except that a description may carry AI attribution footers ([DR-145](../decisions/145-merge-on-green.md)), and every introduced commit for allowed AI attribution [[git-4](git.md#git-4)] [[git-7](git.md#git-7)].
 - Use the native signed-commit ruleset in public repositories [[release-29](#release-29)] and require GitHub verification of every introduced commit in private repositories [[git-8](git.md#git-8)].
 
 ### CI
@@ -326,7 +326,7 @@ When the repository-system audit drives isolated workflow fixtures, it shall ver
 
 #### release-59
 
-When the artifact policy integration suite exercises workflow entry points with GitHub fixtures, it shall verify that the trusted job covers every open main-targeting PR sharing the head even after the triggering PR moves, closes or retargets, checks all pages of the commit range and rejects unverified private-repository commits [[release-58](#release-58)], the local merge gate refuses a footer added after a passing status [[release-29](#release-29)], admitted ancestry, a checked source and prepared notes gate publication [[release-55](#release-55)], and a prohibited footer in a published release is reported after an edit event or manual audit [[release-56](#release-56)].
+When the artifact policy integration suite exercises workflow entry points with GitHub fixtures, it shall verify that the trusted job covers every open main-targeting PR sharing the head even after the triggering PR moves, closes or retargets, checks all pages of the commit range and rejects unverified private-repository commits [[release-58](#release-58)], a description may carry an AI attribution footer that its title may not [[release-58](#release-58)], the local merge gate refuses prohibited description text added after a passing status [[release-29](#release-29)], admitted ancestry, a checked source and prepared notes gate publication [[release-55](#release-55)], and a prohibited footer in a published release is reported after an edit event or manual audit [[release-56](#release-56)].
 
 #### release-60
 
