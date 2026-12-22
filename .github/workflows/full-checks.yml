@@ -7,8 +7,8 @@ name: Full checks
 on:
   workflow_call:
     inputs:
-      release-tag:
-        description: Tag whose version the package takes, none for the source's own
+      version:
+        description: Version the package takes, none for the source's own
         type: string
         default: ''
 
@@ -25,20 +25,20 @@ jobs:
           node-version: 22
           cache: npm
       - name: Prepare release version
-        if: inputs.release-tag != ''
+        if: inputs.version != ''
         env:
-          RELEASE_TAG: ${{ inputs.release-tag }}
-        run: node scripts/release-version.mjs prepare --channel=cli
+          VERSION: ${{ inputs.version }}
+        run: node scripts/release-version.mjs prepare --version="$VERSION"
       - run: npm ci
       - run: npm run build
       - name: Pack the CLI and check the archive
         env:
-          RELEASE_TAG: ${{ inputs.release-tag }}
+          VERSION: ${{ inputs.version }}
         run: |
           mkdir packed
           npm pack --ignore-scripts --json > packed.json
-          version=$(node -p 'require("./package.json").version')
-          node scripts/release-artifacts.mjs npm --pack=packed.json --tag="${RELEASE_TAG:-cli-v$version}"
+          source=$(node -p 'require("./package.json").version')
+          node scripts/release-artifacts.mjs npm --pack=packed.json --version="${VERSION:-$source}"
           mv sublang-spex-*.tgz packed/
           # The archive leaves the tests out: the other jobs run these.
           find dist -name '*.test.js' -print0 | tar -czf packed/compiled-tests.tgz --null --files-from=-
@@ -74,10 +74,12 @@ jobs:
           java-version: '21'
       - uses: ./.github/actions/download-caches
       - name: Prepare release version
-        if: inputs.release-tag != ''
+        if: inputs.version != ''
+        # PowerShell, the default on Windows, reads $VERSION as its own variable.
+        shell: bash
         env:
-          RELEASE_TAG: ${{ inputs.release-tag }}
-        run: node scripts/release-version.mjs prepare --channel=cli
+          VERSION: ${{ inputs.version }}
+        run: node scripts/release-version.mjs prepare --version="$VERSION"
       - run: npm ci
       - uses: ./.github/actions/packed-cli
       - run: node dist/cli.js lint
@@ -103,10 +105,10 @@ jobs:
           node-version: 22
           cache: npm
       - name: Prepare release version
-        if: inputs.release-tag != ''
+        if: inputs.version != ''
         env:
-          RELEASE_TAG: ${{ inputs.release-tag }}
-        run: node scripts/release-version.mjs prepare --channel=cli
+          VERSION: ${{ inputs.version }}
+        run: node scripts/release-version.mjs prepare --version="$VERSION"
       - run: npm ci
       - name: Skill Atlas in Chromium
         run: |
@@ -130,10 +132,10 @@ jobs:
           java-version: '21'
       - uses: ./.github/actions/download-caches
       - name: Prepare release version
-        if: inputs.release-tag != ''
+        if: inputs.version != ''
         env:
-          RELEASE_TAG: ${{ inputs.release-tag }}
-        run: node scripts/release-version.mjs prepare --channel=cli
+          VERSION: ${{ inputs.version }}
+        run: node scripts/release-version.mjs prepare --version="$VERSION"
       - run: npm ci
       - uses: ./.github/actions/packed-cli
       - name: Fetch the proof system

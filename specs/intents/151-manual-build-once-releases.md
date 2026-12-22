@@ -21,7 +21,7 @@ They left the CLI tests and the guards out of a pull request's checks because th
 - [x] The project's own package request is at format 2 with `sublang/playbooks` 21.0.0, in its own commit.
 - [x] Every pull request runs the minimal checks under the unchanged name `checks`, the CLI tests and the guards its change affects among them [[release-34](../packages/release.md#release-34)] [[release-43](../packages/release.md#release-43)] [[release-44](../packages/release.md#release-44)] [[release-65](../packages/release.md#release-65)].
 - [x] One definition of the full checks serves a release and a manual start of the CI workflow, building the package once [[release-34](../packages/release.md#release-34)] [[release-48](../packages/release.md#release-48)].
-- [ ] `release.yml` starts only by hand and tags and publishes only the package its full checks passed on [[release-8](../packages/release.md#release-8)] [[release-18](../packages/release.md#release-18)].
+- [x] `release.yml` starts only by hand and tags and publishes only the package its full checks passed on [[release-8](../packages/release.md#release-8)] [[release-18](../packages/release.md#release-18)].
 - [ ] The guides describe the new checks and releases ([DR-263](../decisions/263-documentation-follows-the-source.md)).
 - [ ] The full checks have passed on GitHub, on every supported platform, for this change.
 
@@ -44,7 +44,7 @@ If a task shows a spec to be wrong or incomplete, correct the spec in the same c
    - Bring the audits up to [[release-33](../packages/release.md#release-33)] and [[release-47](../packages/release.md#release-47)].
    - Boss then added a guard's own files, such as its model, translations, proofs, binding, kept faults or records, to what selects the guard.
      Settle that in the specs, `npm run verify:affected` and its tests, in a second commit [[release-65](../packages/release.md#release-65)].
-4. [ ] Start releases by hand.
+4. [x] Start releases by hand.
    - Rewrite `release.yml` in place for the commit, version and migration outcome it is given, with the tag, npm and GitHub steps after the full checks [[release-8](../packages/release.md#release-8)] [[release-11](../packages/release.md#release-11)] [[release-19](../packages/release.md#release-19)] [[release-55](../packages/release.md#release-55)].
    - Have the version, notes and archive scripts take a version and refuse one already used, without needing its tag [[release-16](../packages/release.md#release-16)].
    - Remove the pushed-tag trigger and the trial tag.
@@ -117,6 +117,17 @@ npx --yes -p node@22 -c 'npm run verify:affected'
   It verifies that guard alone, checking its model and proofs afresh, and it passes.
 - In such a copy, pack the build and unpack the archive and the compiled tests over a checkout without a build, as the full checks do.
   `spex lint` and an installed-package suite pass there.
+
+### Task 4
+
+```sh
+npx --yes -p node@22 -c 'node --test scripts/release-*.test.mjs'
+```
+
+- In a copy of the repository outside the project, run the `package` job's own steps with an unused version, `8.1.0-beta.1`.
+  The archive carries that version, and only the root version in `package.json` and `package-lock.json` changes.
+- In that copy, `npm publish --dry-run` accepts the archive with the workflow's own path and flags, `--provenance` aside.
+- `node scripts/release-notes.mjs notes` refuses 8.0.0 and prepares notes for 8.1.0 from what GitHub and npm really hold, writing nothing to either.
 
 ### Before the push in task 6
 

@@ -1,36 +1,50 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
+# A release, started by hand and by nothing else (release-8, DR-199). It
+# checks the request, runs the full checks on the package they build once,
+# and only then tags the commit and publishes that package. npm's trusted
+# publisher is bound to this file's name (release-9).
 name: Release
+run-name: Release ${{ inputs.version }}
 
 on:
-  push:
-    tags:
-      - "cli-v*"
   workflow_dispatch:
     inputs:
-      tag:
-        description: Candidate release tag to validate without publishing
+      commit:
+        description: Full SHA of the commit on main to release, which is the one this run is on
+        type: string
+        required: true
+      version:
+        description: Version to release, X.Y.Z or X.Y.Z-beta.N
+        type: string
+        required: true
+      migration:
+        description: Outcome of the live migration smoke, or why it was waived
         type: string
         required: true
 
 permissions: {}
 
 env:
-  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+  VERSION: ${{ inputs.version }}
 
+# A second start for a version waits, then finds the version already used.
 concurrency:
-  group: cli-release-${{ github.ref }}
+  group: cli-release-${{ inputs.version }}
   cancel-in-progress: false
 
 jobs:
   prepare:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      # GitHub lists draft releases only to a token that can write.
+      contents: write
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      title: ${{ steps.version.outputs.title }}
       beta: ${{ steps.version.outputs.beta }}
+      dist-tag: ${{ steps.version.outputs.distTag }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -38,30 +52,30 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - name: Require admitted source ancestry for publication
-        if: github.event_name == 'push'
-        run: git merge-base --is-ancestor HEAD refs/remotes/origin/main
-      - name: Create local candidate tag for branch validation
-        if: github.event_name == 'workflow_dispatch'
-        shell: bash
+      - name: Check the request
+        env:
+          COMMIT: ${{ inputs.commit }}
+          MIGRATION: ${{ inputs.migration }}
         run: |
-          set -euo pipefail
-          node scripts/release-version.mjs check --tag="$RELEASE_TAG" --channel=cli
-          git -c tag.gpgsign=false tag "$RELEASE_TAG" "$GITHUB_SHA"
-      - name: Prepare version from tag
+          fail() { echo "::error::$1"; exit 1; }
+          # npm's provenance names the run's own commit as the source.
+          [[ "$COMMIT" == "$GITHUB_SHA" ]] || fail "This run is on $GITHUB_SHA, not on the commit to release. Start it on a branch that points at that commit."
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main || fail "$GITHUB_SHA is not on main."
+          [[ "$MIGRATION" =~ [^[:space:]] ]] || fail "Give the outcome of the live migration smoke."
+      - name: Read the version
         id: version
-        run: node scripts/release-version.mjs prepare --channel=cli
-      - name: Generate release notes and reject duplicate versions
+        run: node scripts/release-version.mjs check --version="$VERSION"
+      - name: Prepare the notes and refuse a version already used
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/release-notes.mjs notes --tag="$RELEASE_TAG" --repository="$GITHUB_REPOSITORY" --out=release-notes.md
-      - name: Check release source and prepared notes
+        run: node scripts/release-notes.mjs notes --version="$VERSION" --repository="$GITHUB_REPOSITORY" --out=release-notes.md
+      - name: Check the source commit and the prepared notes
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/artifact-policy.mjs release-file "$(git rev-parse HEAD)" release-notes.md
+        run: node scripts/artifact-policy.mjs release-file "$GITHUB_SHA" release-notes.md
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: cli-release-notes
+          name: release-notes
           path: release-notes.md
           if-no-files-found: error
 
@@ -71,65 +85,70 @@ jobs:
     permissions:
       contents: read
     with:
-      release-tag: ${{ inputs.tag || github.ref_name }}
+      version: ${{ inputs.version }}
 
-  release:
+  # Each step from here on is a job of its own, so that one that failed can
+  # run again with the same archive while those that succeeded do not.
+  tag:
     needs: [prepare, validate]
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      id-token: write
-
     steps:
-      # Full history + tags: the file-history audit (SCAF-21) checks
-      # the manifest against every released tag; a shallow tag
-      # checkout would make historical entries look unreleased.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
+      - name: Create the release tag
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          TITLE: ${{ needs.prepare.outputs.title }}
+          MIGRATION: ${{ inputs.migration }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag --annotate --cleanup=whitespace --message="$TITLE" --message="Live migration smoke: $MIGRATION" "$TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
 
+  npm:
+    needs: [prepare, tag]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
-          cache: npm
-
       - name: Upgrade npm for OIDC support
         run: npm install -g npm@11.8.0
-
-      - name: Prepare version from tag
-        run: node scripts/release-version.mjs prepare --channel=cli
-      - uses: ./.github/actions/download-caches
-      - run: npm ci
-      - run: npm run build
-      - name: Pack the validated CLI
-        run: npm pack --ignore-scripts --json > packed.json
-      - name: Verify the actual tarball version and contents
-        id: packed
-        run: node scripts/release-artifacts.mjs npm --pack=packed.json
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: cli-release-notes
-          path: notes
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: verified-cli-tarball
-          path: ${{ steps.packed.outputs.tarball }}
-          if-no-files-found: error
+          name: packed-cli
+          path: packed
       - name: Publish to npm
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/cli-v')
-        # Full validation already passed for this tagged tree; its CLI build
-        # above supplies the tarball without repeating prepublishOnly's tests.
         env:
-          TARBALL: ${{ steps.packed.outputs.tarball }}
-          NPM_TAG: ${{ needs.prepare.outputs.beta == 'true' && 'next' || 'latest' }}
-        run: npm publish "$TARBALL" --tag "$NPM_TAG" --provenance --access public --ignore-scripts
+          DIST_TAG: ${{ needs.prepare.outputs.dist-tag }}
+        # The full checks passed on this archive, so prepublishOnly, which
+        # would build and test again, does not run.
+        run: npm publish "./packed/sublang-spex-$VERSION.tgz" --tag "$DIST_TAG" --provenance --access public --ignore-scripts
 
-      - name: Create GitHub release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/cli-v')
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+  github:
+    needs: [prepare, npm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: Spex CLI v${{ needs.prepare.outputs.version }}
-          prerelease: ${{ needs.prepare.outputs.beta == 'true' }}
-          body_path: notes/release-notes.md
+          name: packed-cli
+          path: packed
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-notes
+          path: notes
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          TITLE: ${{ needs.prepare.outputs.title }}
+          BETA: ${{ needs.prepare.outputs.beta }}
+        run: gh release create "$TAG" "packed/sublang-spex-$VERSION.tgz" --verify-tag --title "$TITLE" --notes-file notes/release-notes.md --prerelease="$BETA"

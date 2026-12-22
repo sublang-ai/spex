@@ -6,8 +6,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseTag, requireUnpublished } from "./release-version.mjs";
-export { parseTag } from "./release-version.mjs";
+import { parseTag, parseVersion, requireUnpublished } from "./release-version.mjs";
 
 /**
  * The lines of a changelog section, its heading and the next section's
@@ -55,9 +54,8 @@ export function pinLinks(text, repository, tag) {
 export function generatedChanges(root, release, repository, releases) {
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   const commit = git("rev-parse", "HEAD");
-  if (git("rev-parse", `refs/tags/${release.tag}^{commit}`) !== commit) throw new Error("Release tag does not name the checked-out commit");
-  const published = releases.filter(item => !item.draft && item.published_at && item.tag_name !== release.tag)
-    .filter(item => { try { const candidate = parseTag(item.tag_name); return candidate.channel === release.channel && (release.channel !== "cli" || release.beta || !candidate.beta); } catch { return false; } })
+  const published = releases.filter(item => !item.draft && item.published_at)
+    .filter(item => { try { const { beta } = parseTag(item.tag_name); return release.beta || !beta; } catch { return false; } })
     .sort((a, b) => b.published_at.localeCompare(a.published_at));
   const previous = published.find(item => spawnSync("git", ["merge-base", "--is-ancestor", `refs/tags/${item.tag_name}`, "HEAD"], { cwd: root, stdio: "ignore" }).status === 0);
   const log = previous ? git("log", "--reverse", "--format=%H%x09%s", `${previous.tag_name}..HEAD`, "--") : "";
@@ -82,14 +80,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const [command, ...args] = process.argv.slice(2);
     const options = Object.fromEntries(args.map(arg => { const match = /^--([a-z]+)=(.*)$/.exec(arg); if (!match) throw new Error(`Unknown argument: ${arg}`); return [match[1], match[2]]; }));
-    if (command !== "notes") throw new Error("Use notes --tag=... --repository=... --out=...");
-    const release = parseTag(options.tag ?? "");
+    if (command !== "notes") throw new Error("Use notes --version=... --repository=... --out=...");
+    const release = parseVersion(options.version ?? "");
     const repository = options.repository;
     if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository ?? "")) throw new Error("Invalid repository");
     const root = resolve(options.root ?? ".");
-    const listReleases = repo => execFileSync("gh", ["api", `repos/${repo}/releases?per_page=100`, "--paginate", "--jq", ".[] | {tag_name, draft, published_at} | @json"], { encoding: "utf8" }).split("\n").filter(Boolean).map(line => JSON.parse(line));
+    // Every page, as a list of pages. Drafts are among them for a token that can write.
+    const listReleases = repo => JSON.parse(execFileSync("gh", ["api", `repos/${repo}/releases?per_page=100`, "--paginate", "--slurp"], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })).flat();
     const releases = options.releases ? JSON.parse(readFileSync(options.releases, "utf8")) : listReleases(repository);
-    await requireUnpublished(release, { releases, ...(options.registry ? { registry: options.registry } : {}) });
+    // What the remote holds now, whichever tags this clone has.
+    const tags = execFileSync("git", ["ls-remote", "--tags", "--refs", "origin"], { cwd: root, encoding: "utf8" }).split("\n").map(line => line.split("\trefs/tags/")[1]);
+    await requireUnpublished(release, { tags, releases, ...(options.registry ? { registry: options.registry } : {}) });
     const generated = generatedChanges(root, release, repository, releases);
     let changelog = "";
     try { changelog = readFileSync(join(root, "CHANGELOG.md"), "utf8"); }
