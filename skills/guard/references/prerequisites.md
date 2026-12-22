@@ -8,7 +8,7 @@ Check the tools once, before Step 1, from the project's root. Change and fetch n
 | Tool | Check, as Spex checks it | Needed by |
 | --- | --- | --- |
 | Node 22.15 or newer | `node --version` | the `spex` command |
-| `spex` | `spex` on the path, else the project's `node_modules/.bin/spex`: its `--version`, `verify --help` listing `--full`, `--revise` and `--keep`, and `guard bundle --help` listing `--provers` | every step |
+| `spex` | `spex` on the path, else the project's `node_modules/.bin/spex`: its `--version`, `verify --help` listing `--full`, `--revise` and `--keep`, and `guard --help` listing `bundle` with `--provers` and `read` | every step |
 | Java 11 or later | `"$JAVA_HOME/bin/java"` where `JAVA_HOME` is set and that file exists, else `java` on the path, run as `<java> -XX:-UsePerfData -version`: it must end with status 0 and print `version "…"` of 11 or later, `1.8…` counting as 8 | `spex verify` |
 | The proof system | The **proof-system check** of a file: `SPEX_TLAPM`'s value, trimmed and taken as a path from the project's root, never looked up on the path, names a file; that file run with `--version` and with `--where` ends with status 0 and prints a nonempty line on standard output; and the first line `--where` prints names an existing folder | a fresh proof check |
 

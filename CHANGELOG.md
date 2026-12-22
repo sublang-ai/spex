@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `guard` skill takes the drafters' and provers' inputs from
   `spex guard bundle` instead of assembling them by hand or from a
   `spex verify --keep` run. It needs a CLI with that command.
+- The `guard` skill reads the guards a change touches with
+  `spex guard read`, wherever the CLI runs, instead of importing the
+  library or inspecting each guard's files by hand.
 
 ### Fixed
 

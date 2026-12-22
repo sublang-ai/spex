@@ -2,10 +2,10 @@
 name: guard
 description: Drafts or strengthens a Spex guard with a person. Use when asked to protect a behavior, resume a guard by rule or guard ID, require test probes, extend a guard's driver, redraft a guard, or bring it in step after a code change. A guard pairs approved cases with independent TLA+ translations and checked proofs. It validates real code through a driver, test-only probes, or both. For checks alone run spex verify.
 license: Apache-2.0
-compatibility: Requires the spex command with guard bundle, verify --full, --revise, --keep and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
+compatibility: Requires the spex command with guard bundle, guard read, verify --full, --revise, --keep and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.15.0"
+  version: "3.16.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -47,9 +47,9 @@ A guard gets one result, the highest row found:
 ## Prerequisites
 
 Before Step 1, check the tools once and offer to install what is missing, as [references/prerequisites.md](references/prerequisites.md) says. Install only what the person agrees to in this conversation.
-Run the commands from the project's root as `spex verify`, `spex approve` and `spex guard bundle` with the build the prerequisites settled: `spex` on the path, the project's `node_modules/.bin/spex`, or, only where the person agreed to fetch it, `npx @sublang/spex verify` and `npx @sublang/spex approve`, pinned as `npx @sublang/spex@<version>` to the version its first run reports.
-Check `spex verify --help` for `--full`, `--revise` and `--keep` before drafting, and `spex guard bundle --help` for `--provers`. With `npx`, check `npx @sublang/spex verify --help` and `npx @sublang/spex guard bundle --help`. A CLI without `--revise` calls the agent `SPEX_AGENT` names unasked.
-If an option or `spex guard bundle` is missing, report what is missing and the output of `spex --version` or `npx @sublang/spex --version`. Stop without switching builds.
+Run the commands from the project's root as `spex verify`, `spex approve`, `spex guard bundle` and `spex guard read` with the build the prerequisites settled: `spex` on the path, the project's `node_modules/.bin/spex`, or, only where the person agreed to fetch it, `npx @sublang/spex verify` and `npx @sublang/spex approve`, pinned as `npx @sublang/spex@<version>` to the version its first run reports.
+Check `spex verify --help` for `--full`, `--revise` and `--keep` before drafting, and `spex guard --help` for `bundle` with `--provers` and for `read`. With `npx`, check `npx @sublang/spex verify --help` and `npx @sublang/spex guard --help`. A CLI without `--revise` calls the agent `SPEX_AGENT` names unasked.
+If an option or a command under `spex guard` is missing, report what is missing and the output of `spex --version` or `npx @sublang/spex --version`. Stop without switching builds.
 If the project cannot trust a check record, run `spex verify --full <guard>`.
 When `spex verify --revise` calls the agent `SPEX_AGENT` names, make the chosen build available as `spex` on the agent's path.
 A CLI upgrade alone does not require a fresh model check or proofs. Spex can reuse a matching model digest in a supported record format.
@@ -93,18 +93,10 @@ If TLC finds no breach, exercise that path in Step 6 or explain what the check m
 
 ### Step 1: Write the items with the person
 
-Before splitting or editing an item or changing a shared file, call `readGuards(root)` from `@sublang/spex/guards` with the project root.
-Where Spex is a dependency, run this from the project root.
+Before splitting or editing an item or changing a shared file, inspect the guards: run `spex guard read` from the project root and keep what it prints in a file outside the project.
+It prints one entry for every guard as JSON, read as `spex verify` loads a guard, and it checks nothing.
 
-```sh
-node --input-type=module -e 'import { readGuards } from "@sublang/spex/guards"; console.log(JSON.stringify(readGuards(process.cwd())))'
-```
-
-If the import is unavailable, as it can be with `npx` alone, inspect by hand before and after edits.
-Read every `guards/<guard>/guard.yaml`, its binding and declaration, the guard item, its rule, both items' direct citations and the approval and check records.
-Report the manual inspection, possible dependencies and any approval or digest comparisons you cannot establish.
-
-With `readGuards`, look for the ID in every entry's `item?.id`, `rule?.id` and each `id` in `cited`, even in another package.
+Look for the ID in every entry's `item?.id`, `rule?.id` and each `id` in `cited`, even in another package.
 Never trim citations to preserve approval. Before changing shared files, check which guards use them by reading each `binding` and its declaration, including copied files, code, probes and tests.
 
 Check what a reader needs to decide each case, such as which payment owns a fee or when a write takes effect.
@@ -122,8 +114,8 @@ Use a term such as model, translation, proof, TLC or TLA+ in an item only if it 
 Never refer to this guard's own model, translations or proofs. Leave out how this guard checks the rule. Keep the binding's event names, params and value notation out of the items.
 The guard is named by the guard item's ID.
 After editing items or shared files at any step, repeat the inspection before `spex verify` can rewrite check records.
-Compare all guards with the earlier reading. Tell the person which guards need attention and why. Check incomplete entries against the files before ruling out a dependency.
-Use these fields when `readGuards` is available.
+Compare all guards with the earlier reading. The same files print the same bytes, so the two outputs compare as text. Tell the person which guards need attention and why. Check incomplete entries against the files before ruling out a dependency.
+Read these fields.
 
 - Read `approval.state` and the input labels in `approval.changed`, `approval.added` and `approval.gone`. With no approval record all inputs count as added.
 - Inspect `checked.model`, `checked.code` and `checked.faults`. Each compares a digest. `none` means no recorded part to compare, `unknown` means the guard could not be read whole. Check `problems` and `checked.unreadable`. An unreadable check record counts as absent.
@@ -457,7 +449,7 @@ A change to the code a rule depends on can leave its guard behind: the model no 
 Where the code changed and the model did not, and `spex verify --revise` is given, `spex verify` runs the agent's command the variable `SPEX_AGENT` names first, with text that names the guard and its rule and asks for this part of the skill. `SPEX_AGENT` only names the command: without `--revise`, no agent is called.
 A person may ask for it too.
 This part stands apart from the six steps. Never run `spex approve` when bringing a guard in step.
-When `spex verify` started you, do not switch builds even if a feature is missing. If it has no `spex guard bundle`, commit what you revised so far under the restrictions below and report that the translations and proofs await a compatible CLI.
+When `spex verify` started you, do not switch builds even if a feature is missing. If it has no `spex guard bundle` or `spex guard read`, commit what you revised so far under the restrictions below and report what awaits a compatible CLI.
 For shared files, use Step 1's read-only inspection and report other affected guards. Verify only your own guard.
 
 Read the changed code, then revise what the change requires, and only that:
