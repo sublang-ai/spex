@@ -55,6 +55,7 @@ Guards
   approve [--full] <guard>                              Record your approval of a guard's rule and cases
   guard bundle [--provers] <guard> <folder>             Write what a guard's drafters or provers are given
   guard read                                            Print each guard's items, cases, files and state as JSON
+  guard tools                                           Say how spex verify would find Java, TLC and the proof system
 
 spex --version · spex <command> --help · Home: $SPEX_HOME or ~/.spex`;
 
@@ -175,6 +176,10 @@ const HELP: Readonly<Record<string, Help>> = {
   },
   "guard read": {
     usage: "spex guard read",
+    options: [],
+  },
+  "guard tools": {
+    usage: "spex guard tools",
     options: [],
   },
 };

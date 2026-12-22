@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   check records. It is what `readGuards` returns, without an import,
   and it checks nothing. See
   [Reading guards from other tools](docs/guards.md#reading-guards-from-other-tools).
+- `spex guard tools` says how `spex verify` would find Java, TLC and
+  the proof system: the version of each, or the cause a run would
+  give. It downloads nothing and checks no guard. See
+  [What `spex verify` needs](docs/guards.md#what-spex-verify-needs).
 
 ### Fixed
 

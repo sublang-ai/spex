@@ -5,7 +5,7 @@
 
 ## Intent
 
-This package defines guards as the `spex` command line checks them, under [DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md) as [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md) brings them to the command line and [DR-257](../decisions/257-the-model-follows-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md) and [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md) amend them: where a project keeps a guard, the items and files a guard is made of, the form of its translations and of their proofs, the approval a person records with `spex approve`, the check record in which `spex verify` keeps what the tools established of a guard, and what `spex verify` checks, validates, finds and reports, what it takes from a check record and the agent that brings a guard in step, under [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md), and the bundles `spex guard bundle` writes for the agents that draft a guard and the guards as `spex guard read` prints them, under [DR-270](../decisions/270-spex-gives-the-agents-what-it-derives.md).
+This package defines guards as the `spex` command line checks them, under [DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md) as [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md) brings them to the command line and [DR-257](../decisions/257-the-model-follows-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md) and [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md) amend them: where a project keeps a guard, the items and files a guard is made of, the form of its translations and of their proofs, the approval a person records with `spex approve`, the check record in which `spex verify` keeps what the tools established of a guard, and what `spex verify` checks, validates, finds and reports, what it takes from a check record and the agent that brings a guard in step, under [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md), and the bundles `spex guard bundle` writes for the agents that draft a guard, the guards as `spex guard read` prints them and the tools as `spex guard tools` finds them, under [DR-270](../decisions/270-spex-gives-the-agents-what-it-derives.md).
 A **guard** is a test item that `spex verify` carries out, together with the files under `guards/<its ID>/` that say how.
 The item is the **guard item**, and `guard.yaml` is the **guard file**.
 A guard checks one **behavior item**, the **rule**, on every change, has shown that it catches planted defects that do what each of its forbidden cases says, and its rule and cases change only with a person's approval.
@@ -1798,6 +1798,28 @@ When `spex verify` finds Java and TLC for a run [[guards-9](#guards-9)], it shal
 - its solvers are read once, from what the file prints on standard output run with `--config` and stopped after 60 seconds, as `<name> (<version>)` for each line `<name> version == "<version>"`, in the order printed, leaving out the line whose `<name>` is `SMT` and a solver already read, and none where that run cannot start, ends otherwise than with status 0 or prints no such line, which is no cause;
 - the proof system, and those three runs of it, are given Spex's own environment without any variable whose name starts with `TLAPM` in any letter case, through which `tlapm` takes options, and each run on a proof file also `TMPDIR`, `TMP` and `TEMP` naming its run's `tmp` folder [[guards-40](#guards-40)], where its solvers write.
 
+#### guards-106
+
+When `spex guard tools` runs, the CLI shall print on standard output how `spex verify` would find Java, TLC and the proof system now, one line for each in that order and a line of its solvers under a proof system that is found, finding each as a run does [[guards-9](#guards-9)] [[guards-47](#guards-47)] but downloading nothing, checking no guard and writing no file, and exit `0` whatever it finds ([DR-270](../decisions/270-spex-gives-the-agents-what-it-derives.md)):
+
+| Line | Where |
+| --- | --- |
+| `Java: <version>, on the path` | Java is found as the `java` on `PATH` |
+| `Java: <version>, from JAVA_HOME` | Java is found as `$JAVA_HOME/bin/java` |
+| `Java: none — <cause>` | a run would give `<cause>` for Java [[guards-9](#guards-9)] |
+| `TLC: 2.19, the pinned copy, from SPEX_TLC_JAR` | `SPEX_TLC_JAR` names a file whose SHA-256 is the pinned one |
+| `TLC: not the pinned copy, from SPEX_TLC_JAR` | `SPEX_TLC_JAR` names a file with another SHA-256 |
+| `TLC: none — <cause>` | `SPEX_TLC_JAR` names no file, `<cause>` being a run's [[guards-9](#guards-9)] |
+| `TLC: 2.19, the pinned copy, in the Spex home` | `SPEX_TLC_JAR` is not set and the jar under the Spex home [[guards-9](#guards-9)] holds the pinned SHA-256 |
+| `TLC: 2.19, not downloaded yet — spex verify downloads it where it first needs TLC` | `SPEX_TLC_JAR` is not set and the Spex home holds no jar with the pinned SHA-256 |
+| `Proof system: <version>, from SPEX_TLAPM`, and under it `its solvers: <solver>, <solver> …`, or `its solvers: it names none`, indented by two spaces | the proof system is found, its solvers as a result names them [[guards-47](#guards-47)] |
+| `Proof system: none — <cause>` | no proof system is found, `<cause>` being a run's [[guards-47](#guards-47)] |
+
+- an option or another word after the command is refused with status `1` and nothing on standard output: `spex guard tools: unknown option <option>` or `unexpected argument <word>`, and the usage line `Usage: spex guard tools`, on standard error;
+- the command runs Java with `-XX:-UsePerfData -version` and the proof system with `--version`, `--where` and `--config`, as a run does, and no other program;
+- it reads no guard and needs no project, giving the same lines in any folder for the same environment;
+- no line changes the status: which tool is needed is not the command's to say, `spex approve` needing none, a run needing Java and TLC, and only a fresh proof check needing the proof system [[guards-46](#guards-46)].
+
 #### guards-40
 
 When `spex verify` runs TLC, TLC's parser or the proof system, it shall make each run of TLC and of the proof system in a folder of its own, and the two runs of TLC's parser on one proof file in one folder they share, under a fresh folder `spex-verify-…` in the OS temp folder, a run of TLC holding the declaration in TLA+ [[guards-8](#guards-8)], the translations the run uses, the TLA+ file Spex generates for it and its `.cfg`, and a run on a proof file what its table below says, with these command lines and the run's folder as working folder, and count a run of TLC complete only by TLC's exit status and messages, with no state left ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
@@ -3256,6 +3278,16 @@ When the built CLI runs `spex guard read` in the fixture project of [[guards-29]
 - in a folder with no `guards/`, it prints `[]` and exits `0` [[guards-104](#guards-104)];
 - each of a word after the command and an unknown option is refused on standard error in the words of [[guards-104](#guards-104)] with the usage line, status `1` and nothing on standard output [[guards-104](#guards-104)];
 - on macOS and Linux, with a `guards/` folder the user may not list, the command exits `1` with what the system said on standard error and nothing on standard output [[guards-104](#guards-104)].
+
+#### guards-107
+
+When the built CLI runs `spex guard tools`, in the fixture project of [[guards-29](#guards-29)] and in folders with no `guards/`, the integration suite shall assert:
+
+- with the machine's Java, the suite's jar and the proof system `SPEX_TLAPM` names for the run of the suite, where it names one, the command exits `0` with nothing on standard error and prints the Java version, the jar as the pinned copy from `SPEX_TLC_JAR` and the proof system's version with its solvers, or its cause where none is named, each as the suite's own lookup of the tools finds them, the same lines in a folder with no `guards/`, and the project's files are as they were [[guards-106](#guards-106)];
+- with a `PATH` that holds no Java and no `JAVA_HOME`, the Java line gives `none` with a run's cause, and on macOS and Linux, with a `JAVA_HOME` whose `java` names version `1.8.0_292`, it gives `none` with the cause that it is too old, and with one that names `17.0.2`, that version `from JAVA_HOME`, each with status `0` [[guards-106](#guards-106)];
+- with `SPEX_TLC_JAR` naming no file, the TLC line gives `none` with a run's cause; naming a file of other bytes, `not the pinned copy`; and not set, with an empty Spex home, `not downloaded yet`, the home being left empty; and, where the suite's jar is the pinned one, naming it, `the pinned copy, from SPEX_TLC_JAR`, with a copy of it under the Spex home, `the pinned copy, in the Spex home`, and with other bytes there, `not downloaded yet` [[guards-106](#guards-106)];
+- with `SPEX_TLAPM` not set, and holding spaces alone, the proof-system line gives `none` with a run's cause, and naming no file, with that cause; and on macOS and Linux, naming a stand-in that prints a version, a folder that is there and two solvers beside `SMT`, the line gives that version `from SPEX_TLAPM` with the two solvers under it, one that prints no solver gives `it names none`, and one that ends with status 3 gives `none` with a run's cause [[guards-106](#guards-106)];
+- each of a word after the command and an unknown option is refused on standard error in the words of [[guards-106](#guards-106)] with the usage line, status `1` and nothing on standard output [[guards-106](#guards-106)].
 
 ## References
 

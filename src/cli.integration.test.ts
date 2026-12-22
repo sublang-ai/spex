@@ -238,6 +238,7 @@ const COMMAND_HELP: Record<string, { aliases?: string[]; options: string[] }> = 
   approve: { options: ["--full"] },
   "guard bundle": { options: ["--provers"] },
   "guard read": { options: [] },
+  "guard tools": { options: [] },
 };
 
 /** Run the CLI in an empty folder with a home not yet made, and check
@@ -516,6 +517,7 @@ describe("CLI integration", () => {
       [["guard", "bundel"], "spex: unknown command guard bundel \u2014 did you mean guard bundle?\n"],
       [["guard", "BUNDLE", "--help"], "spex: unknown command guard BUNDLE \u2014 did you mean guard bundle?\n"],
       [["guard", "raed"], "spex: unknown command guard raed \u2014 did you mean guard read?\n"],
+      [["guard", "tool"], "spex: unknown command guard tool \u2014 did you mean guard tools?\n"],
     ] as const) {
       const result = run([...args]);
       assert.equal(result.exitCode, 1, `[cli-13] spex ${args.join(" ")} exits 1`);

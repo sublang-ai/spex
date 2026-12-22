@@ -7,7 +7,7 @@
 
 Accepted (2026-11-25); revised (2026-12-23).
 Amends [DR-145](145-merge-on-green.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md).
-Amended by [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-264](264-checks-for-skills-and-documentation.md), [DR-265](265-checks-follow-what-a-change-can-affect.md), [DR-268](268-a-program-reads-a-guards-report-as-data.md).
+Amended by [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-264](264-checks-for-skills-and-documentation.md), [DR-265](265-checks-follow-what-a-change-can-affect.md), [DR-268](268-a-program-reads-a-guards-report-as-data.md), [DR-270](270-spex-gives-the-agents-what-it-derives.md).
 
 ## Context
 
@@ -78,7 +78,7 @@ Otherwise use a digest-checked copy of TLC 2.19 from TLA+ tools v1.7.4 [[1]] und
 Use only the proof system `SPEX_TLAPM` names [[guards-47](../packages/guards.md#guards-47)].
 Follow the community's use of the rolling `1.6.0-pre` build [[2]] [[3]] because pinning it would mean hosting a copy or relying on an older release upstream no longer tests.
 Explain missing tools, distinguishing inability to check without Java or TLC from inability to accept fresh proofs without a working proof system.
-Have the `guard` skill check Node, `spex`, Java and the proof system once before drafting, as `spex verify` would and fetching nothing, so a person who asks only for a guard learns what is missing before any work [[agent-skills-27](../packages/agent-skills.md#agent-skills-27)].
+Have the `guard` skill check Node, `spex`, Java and the proof system once before drafting, fetching nothing, with Java and the proof system as `spex guard tools` finds them ([DR-270](270-spex-gives-the-agents-what-it-derives.md)), so a person who asks only for a guard learns what is missing before any work [[agent-skills-27](../packages/agent-skills.md#agent-skills-27)].
 With the person's agreement in the conversation, and never where no person answers, the skill fetches Spex, installs Java through the machine's package manager or unpacks the rolling proof build into a new folder outside the project; Spex itself still installs and downloads no proof system.
 Use fixed tool options independent of environment overrides and fresh folders outside the project, sharing one only between the two parser runs on a proof file [[guards-40](../packages/guards.md#guards-40)].
 

@@ -203,6 +203,7 @@ spex approve --full lock-9      # the same, printing the whole review even where
 spex guard bundle lock-9 ../in  # write what the agents drafting the guard's translations read
 spex guard bundle --provers lock-9 ../pf  # write what the agents writing its proofs read
 spex guard read                 # print every guard's items, cases, files and state as JSON
+spex guard tools                # say how a run would find Java, TLC and the proof system
 ```
 
 With guard names on the command line, Spex checks each guard once, in the order you first name it.
@@ -251,6 +252,28 @@ A result names the version, and can change when that build is replaced.
 If the proof check runs with `SPEX_TLAPM` unset, the report reads `Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable` and the guard does not pass.
 Spex still tests your code.
 The result is `Inconclusive` unless the code reveals a higher-priority result.
+
+To see what a run would find, without checking a guard, ask Spex:
+
+```console
+$ spex guard tools
+Java: 21.0.13.1, from JAVA_HOME
+TLC: 2.19, the pinned copy, in the Spex home
+Proof system: 451dd89, from SPEX_TLAPM
+  its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+```
+
+It finds each tool the way `spex verify` does, with the same code, and downloads nothing.
+A tool that is not there reads `none` with the cause a run would give, and a TLC not downloaded yet says so:
+
+```text
+Java: none — Java was not found: spex verify runs TLC, which needs Java 11 or later — install one, or set JAVA_HOME to one
+TLC: 2.19, not downloaded yet — spex verify downloads it where it first needs TLC
+Proof system: none — no proof system: set SPEX_TLAPM to a tlapm executable
+```
+
+The command exits `0` whatever it finds, since which tool you need depends on what you run.
+To try a Java or a `tlapm` before you adopt it, set `JAVA_HOME` or `SPEX_TLAPM` for that one run, as in `SPEX_TLAPM=~/tlapm/bin/tlapm spex guard tools`.
 
 The `guard` skill checks Node, `spex`, Java and the proof system before it drafts, and offers to install what is missing: Java through your package manager and the build above outside your project.
 It installs only what you agree to in the conversation, and Spex itself still downloads no proof system.

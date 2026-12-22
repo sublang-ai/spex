@@ -37,11 +37,12 @@ const GUARDS: Record<string, (args: string[]) => Promise<number>> = {
   approve: async (args) => (await import("./guards/commands.js")).approve(args),
 };
 
-/** The commands under `spex guard` (guards-102, guards-104), which check
- * no guard and write nothing in the project. */
+/** The commands under `spex guard` (guards-102, guards-104, guards-106),
+ * which check no guard and write nothing in the project. */
 const GUARD: Record<string, (args: string[]) => Promise<number>> = {
   bundle: async (args) => (await import("./guards/bundle.js")).bundle(args),
   read: async (args) => (await import("./guards/read.js")).read(args),
+  tools: async (args) => (await import("./guards/tools.js")).tools(args),
 };
 
 /** Print what was asked on standard output and exit 0 (cli-21). */
