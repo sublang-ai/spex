@@ -7,9 +7,7 @@ The [changelog](../CHANGELOG.md) lists every change of each release.
 
 ## Spec package format 3
 
-Format 3 needs Spex 8. Run `npm install -g '@sublang/spex@^8.0.0-beta.4'` and check `spex --version`.
-This range accepts beta.4 and later 8.x releases, including stable 8.0.0 when available on npm.
-See [CLI setup](packages.md#install-the-package-cli) to build this revision for the unreleased fixes described below.
+Format 3 needs Spex 8. Run `npm install -g @sublang/spex` and check `spex --version`.
 
 **Upgrade the team together.** Before sharing the new files, update the CLI on developer machines and in CI, and use a compatible IDE.
 Package releases use format 3, while the project's `spex.yaml` and `spex.lock` both use format 2.
@@ -47,9 +45,8 @@ The converter skips Git metadata, `node_modules/`, `.DS_Store` and [excluded com
 | `artifacts` and `provides` | explicit public paths in `main` |
 
 Review the reported `main` list, every path mapping and the removed metadata.
-The report includes unchanged paths. This revision prints removed metadata as YAML and warnings on standard error.
-In 8.0.0-beta.4 the metadata is JSON and the warnings appear with the report on standard output.
-If the original `meta.yaml` contains comments, this revision warns that the rewrite drops them.
+The report includes unchanged paths. Removed metadata is printed as YAML and warnings go to standard error.
+If the original `meta.yaml` contains comments, Spex warns that the rewrite drops them.
 Copy any comments you need into `review/toolkit/meta.yaml` before replacing the original.
 The converter preserves the prior public entries, with support entries outside `main`.
 It rewrites no embedded references and runs no release code.
@@ -78,13 +75,11 @@ Format 3 installs every package and dependency whole and exposes each one's `mai
 An old per-entry selection could therefore add commands or adopt a spec as project law if discarded without review.
 Commands that use the package requests refuse format 1 and any remaining `select` until you review them.
 
-In this revision you can run `spex login`, `spex whoami`, `spex logout` and `spex search <query>` before editing `spex.yaml`.
+You can run `spex login`, `spex whoami`, `spex logout` and `spex search <query>` before editing `spex.yaml`.
 They use its `registry` setting or the public registry if you omit it, leaving requests and the lock untouched.
-With 8.0.0-beta.4, run discovery in a separate folder outside the old project.
-Give it a `spex.yaml` with `format: 2`, the same `registry` and `packages: {}`.
 Search lists compatible versions of public packages. For a private package, sign in and check the versions with its publisher.
 
-1. In this revision, run `spex list` for review instructions. With format 1 or a remaining `select`, it exits 1 without changing files or looking up versions.
+1. Run `spex list` for review instructions. With format 1 or a remaining `select`, it exits 1 without changing files or looking up versions.
    Review every package in format 1, or just those with `select` in format 2. Find the format 3 release you want to use.
    - **Registry** — Open the package link, choose a version and open its `meta.yaml`.
    - **Local folder** — If its `meta.yaml` says `format: 2`, [convert the folder](#convert-a-release-folder) from the project root and review the new copy.
@@ -117,7 +112,7 @@ If neither source serves the built-in release, it is left uninstalled while the 
 Earlier versions could record a file edited during verification as proved even though the proof covered the previous contents.
 Spex therefore rechecks each format 1 `guards/<guard>/checked.json` once, even if its digests match.
 
-Use a CLI that writes format 2 guard records, such as `@sublang/spex@8.0.0-beta.4`.
+Use Spex 8, which writes format 2 guard records.
 [Set up TLAPM](guards.md#what-spex-verify-needs), run `spex verify` and commit the resulting records after the guards pass.
 Changing the format alone requires no new approval.
 Do not edit the format number by hand.
@@ -144,6 +139,8 @@ Ask your agent to [find rules to guard](../README.md#find-rules-to-guard).
 It checks the available specs, guards and project evidence before recommending rules.
 
 ## From 7.x
+
+The refresh lock below, with `withRefreshLock`, is not in 8.0.0. Until the next release it needs a [source build](packages.md#install-the-package-cli).
 
 - Library consumers: `GitHostClient.signOutRefused` in
   `@sublang/spex/git-host` takes the credential pair a registry call
