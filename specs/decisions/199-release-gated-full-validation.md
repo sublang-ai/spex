@@ -20,7 +20,7 @@ Tests in a checkout can miss files omitted from a package, and a scripted test c
 
 ### Pull requests
 
-On every pull request to `main` run only the build, the spec lint, the script tests, the CLI tests and each guard whose scope of code the change affects ([DR-265](265-checks-follow-what-a-change-can-affect.md)).
+On every pull request to `main` run only the build, the spec lint, the script tests, the CLI tests and each guard the change affects ([DR-265](265-checks-follow-what-a-change-can-affect.md)).
 Run the guard tool's own integration tests only when the change reaches that tool [[release-43](../packages/release.md#release-43)].
 Keep the skill checks among the script tests because merging ships the skills ([DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md)) and only a comparison with `main` shows that a changed skill's version rose ([DR-249](249-a-skills-version-rises-with-its-content.md)).
 Report them as the one `checks` result of the merge gate ([DR-145](145-merge-on-green.md)).

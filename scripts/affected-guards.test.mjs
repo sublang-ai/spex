@@ -12,14 +12,16 @@ import test from "node:test";
 const root = join(import.meta.dirname, "..");
 
 const binding = (...code) => `format: 1\nevents: { tick: }\nfiles: [src]\ncode: [${code}]\ncommands: []\n`;
+const PROBED = `${binding("src/z.ts")}probes: [src/probe.ts, guards/bindings/last/probe.mjs]\ntests: [node, --test]\n`;
 const guard = (name, uses) => ({
   [`guards/${name}/guard.yaml`]: `format: 1\nbinding: ${uses}\nlimits: { seconds: 60 }\ncases: []\n`,
   [`guards/${name}/translations/a.tla`]: "---- MODULE a ----\n====\n",
 });
 
 // A branch whose guards `x` and `y` share a binding on src/shared.ts and
-// src/x/, and whose guard `z` has one on src/z.ts. The built CLI is the
-// project's, but for a stand-in `spex` that logs its arguments.
+// src/x/, and whose guard `z` has one on src/z.ts with a probe in the
+// binding's folder and one outside it. The built CLI is the project's, but
+// for a stand-in `spex` that logs its arguments.
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), "spex-affected-test-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
@@ -48,10 +50,12 @@ function fixture(t) {
   copyFileSync(join(root, "scripts/affected-guards.mjs"), join(cwd, "scripts/affected-guards.mjs"));
   symlinkSync(join(root, "dist/guards"), join(cwd, "dist/guards"), "junction");
   commit({
-    "src/shared.ts": "1", "src/x/one.ts": "1", "src/z.ts": "1", "src/other.ts": "1",
+    "src/shared.ts": "1", "src/x/one.ts": "1", "src/z.ts": "1", "src/other.ts": "1", "src/probe.ts": "1",
     "guards/bindings/both/binding.yaml": binding("src/shared.ts", "src/x"),
-    "guards/bindings/last/binding.yaml": binding("src/z.ts"),
+    "guards/bindings/last/binding.yaml": PROBED,
+    "guards/bindings/last/probe.mjs": "1",
     ...guard("x", "both"), ...guard("y", "both"), ...guard("z", "last"),
+    "guards/z/checked.json": "{}", "guards/z/approval.json": "{}",
   });
   git("update-ref", "refs/remotes/origin/main", "HEAD");
   const run = (vars = {}) => {
@@ -85,13 +89,50 @@ test("release-33: a change to a guard's code selects that guard, committed or no
   selects("x", "y");
 });
 
-test("release-33: a change outside every guard's code runs no spex verify (release-65)", t => {
+test("release-33: a change to a guard's own files selects that guard, committed or not (release-65)", t => {
+  const { cwd, git, write, commit, selects } = fixture(t);
+  // The files of a guard's folder, each alone.
+  for (const [path, contents] of Object.entries({
+    "guards/z/guard.yaml": guard("z", "last")["guards/z/guard.yaml"].replace("60", "61"),
+    "guards/z/translations/a.tla": "---- MODULE a ----\n\n====\n",
+    "guards/z/translations/b.tla": "---- MODULE b ----\n====\n",
+    "guards/z/proofs/a_proofs.tla": "",
+    "guards/z/faults/one.patch": "--- a/src/z.ts\n+++ b/src/z.ts\n@@ -1 +1 @@\n-1\n+2\n",
+    "guards/z/approval.json": "{ }",
+    "guards/z/checked.json": "{ }",
+    // The binding's folder and its probe among the project's files.
+    "guards/bindings/last/binding.yaml": `${PROBED}# note\n`,
+    "guards/bindings/last/binding.mjs": "",
+    "guards/bindings/last/probe.mjs": "2",
+    "guards/bindings/last/review.md": "",
+    "src/probe.ts": "2",
+  })) {
+    write({ [path]: contents });
+    selects("z");
+    git("add", "-A");
+    selects("z");
+    commit({});
+    selects("z");
+    git("reset", "-q", "--hard", "origin/main");
+    selects();
+  }
+  // A file taken away, a binding two guards share and two guards at once.
+  rmSync(join(cwd, "guards/z/checked.json"));
+  selects("z");
+  commit({ "guards/bindings/both/review.md": "" });
+  selects("x", "y", "z");
+  git("reset", "-q", "--hard", "origin/main");
+  commit({ "guards/x/checked.json": "{}", "guards/z/checked.json": "{ }" });
+  selects("x", "z");
+});
+
+test("release-33: a change to no guard's files or code runs no spex verify (release-65)", t => {
   const { commit, run } = fixture(t);
-  commit({ "src/other.ts": "2", "README.md": "2", "guards/z/checked.json": "{}", "guards/x/translations/b.tla": "", "guards/bindings/both/review.md": "2" });
+  commit({ "src/other.ts": "2", "README.md": "2", "guards/README.md": "2", "guards/bindings/unused/review.md": "2", "guards/z/.DS_Store": "2" });
   const { status, stdout, calls } = run();
   assert.equal(status, 0);
   assert.deepEqual(calls, []);
-  assert.match(stdout, /^No guard's code differs from [a-f0-9]{40}: none to verify\.$/m);
+  assert.match(stdout, /^No guard's files or code differ from [a-f0-9]{40}: none to verify\.$/m);
 });
 
 test("release-33: a new guard, a binding that names other code and unreadable code select the guard (release-65)", t => {

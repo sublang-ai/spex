@@ -46,7 +46,7 @@ jobs:
       # The guard tool's own tests run only when the change reaches it.
       - name: Test the CLI
         run: npm run test:affected
-      - name: Verify the guards whose code the change affects
+      - name: Verify the guards the change affects
         run: npm run verify:affected
 
   full:

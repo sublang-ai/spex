@@ -19,7 +19,7 @@ Some Markdown files supply scaffold fixtures or guard inputs, so the file extens
 Before a push, reduce the checks only for a narrow list of skill and documentation paths [[release-63](../packages/release.md#release-63)].
 Require a complete comparison and use the standard checks whenever the scope is uncertain.
 For eligible changes run the script tests, including the skill checks ([DR-249](249-a-skills-version-rises-with-its-content.md)), in place of the repository's guards.
-Do not reduce the checks this way in CI, where every pull request runs the CLI tests and the guards whose code it affects, and a release runs everything ([DR-199](199-release-gated-full-validation.md)).
+Do not reduce the checks this way in CI, where every pull request runs the CLI tests and the guards it affects, and a release runs everything ([DR-199](199-release-gated-full-validation.md)).
 
 ## Consequences
 

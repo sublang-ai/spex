@@ -70,13 +70,14 @@ So an agent that brings a guard in step keeps every sink and explains each path 
 
 The `guard` skill places a probe at the sink where it can, so that each caller a test runs is observed ([DR-256](256-what-a-guard-models-and-observes.md)).
 
-### 4. A pull request checks the guards whose code it affects
+### 4. A pull request checks the guards it affects
 
-A guard's scope of code is the code its rule depends on, as its binding names it.
-On a pull request this repository runs `spex verify` on each guard whose scope of code differs from the base's [[release-65](../packages/release.md#release-65)]:
+A pull request affects a guard where either of these differs from the base's, in the bytes of a file or in which files there are:
 
-- the bytes of a file in it, or which files it holds, as where a binding names other code;
-- all of it, where the base has no such guard.
+- the guard's own files, such as its model, translations, proofs, binding, kept faults or records;
+- its scope of code, which is the code its rule depends on, as its binding names it.
+
+On a pull request this repository runs the same `spex verify` on each guard it affects, a new guard among them, and leaves the full verification to the full checks ([DR-199](199-release-gated-full-validation.md)) [[release-65](../packages/release.md#release-65)].
 
 Compare with the base and not with the guard's check record, because an author who checks a change also commits the record that matches it.
 
@@ -87,7 +88,7 @@ Gaps that remain:
 | Gap | What bounds it |
 | --- | --- |
 | A plain run takes a committed check record on trust, though only its author's machine may have produced it. | `--full` reuses no record, and every release of this repository runs it ([DR-199](199-release-gated-full-validation.md)). |
-| A pull request that changes a guard's own files or items, or code outside its scope, does not run that guard. | `spex verify` before the push and `--full` at a release run every guard ([DR-252](252-a-guard-is-kept-beside-the-code.md)). |
+| A pull request that changes only a guard's items, or code outside its scope, does not run that guard. | `spex verify` before the push and `--full` at a release run every guard ([DR-252](252-a-guard-is-kept-beside-the-code.md)). |
 | A kept fault's result also depends on tests and helpers outside the digests, so a change there can stop a fault being caught. | Found at the next `--full`, which every release runs. |
 | Code that reaches the effect without a sink's text, or that no test runs, stays unseen. | A project's own linter can forbid the first. |
 | A sink's text in a comment or a string is matched too. | Settled by listing the file under `code` or `apart`. |

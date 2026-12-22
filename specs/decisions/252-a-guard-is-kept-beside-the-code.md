@@ -85,7 +85,7 @@ Use fixed tool options independent of environment overrides and fresh folders ou
 ### This repository
 
 Run `spex verify` before a push except for the changes covered by the reduced checks of [DR-264](264-checks-for-skills-and-documentation.md).
-On a pull request run `spex verify` on each guard whose scope of code the change affects ([DR-265](265-checks-follow-what-a-change-can-affect.md)).
+On a pull request run `spex verify` on each guard the change affects ([DR-265](265-checks-follow-what-a-change-can-affect.md)).
 Run `spex verify --full` in the full checks of a release or a maintainer's request ([DR-199](199-release-gated-full-validation.md)) so publication depends on a fresh model check and proof of every guard, whatever its committed check record says.
 Give no `--revise` in these checks and bring guards in step before pushing.
 The full checks run the repository's guards once on Linux with Node 22, and maintainers can request them separately for tool or installation changes [[release-34](../packages/release.md#release-34)].

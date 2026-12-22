@@ -10,7 +10,7 @@ In progress (2026-12-22).
 ## Intent
 
 Make the workflows, scripts, tests and guides do what [DR-199](../decisions/199-release-gated-full-validation.md) and [DR-220](../decisions/220-tags-own-release-versions.md) decide.
-A pull request runs only the minimal checks: the build, the spec lint, the script tests, the CLI tests and each guard whose scope of code the change affects.
+A pull request runs only the minimal checks: the build, the spec lint, the script tests, the CLI tests and each guard the change affects, through the guard's scope of code or its own files.
 The guard tool's own integration tests run on a pull request only when the change reaches that tool.
 A release is started by hand, builds once, checks that package in full and only then tags and publishes it.
 The specs were settled in `ae3a5788` and `13e930ec`, before this record.
@@ -42,6 +42,8 @@ If a task shows a spec to be wrong or incomplete, correct the spec in the same c
    - Point the validation in `release.yml` at the full checks, so that it keeps working until task 4.
    - Remove `scripts/guard-records.mjs` with its tests and the pull request mode of `scripts/ci-scope.mjs` [[release-63](../packages/release.md#release-63)].
    - Bring the audits up to [[release-33](../packages/release.md#release-33)] and [[release-47](../packages/release.md#release-47)].
+   - Boss then added a guard's own files, such as its model, translations, proofs, binding, kept faults or records, to what selects the guard.
+     Settle that in the specs, `npm run verify:affected` and its tests, in a second commit [[release-65](../packages/release.md#release-65)].
 4. [ ] Start releases by hand.
    - Rewrite `release.yml` in place for the commit, version and migration outcome it is given, with the tag, npm and GitHub steps after the full checks [[release-8](../packages/release.md#release-8)] [[release-11](../packages/release.md#release-11)] [[release-19](../packages/release.md#release-19)] [[release-55](../packages/release.md#release-55)].
    - Have the version, notes and archive scripts take a version and refuse one already used, without needing its tag [[release-16](../packages/release.md#release-16)].
@@ -61,6 +63,7 @@ If a task shows a spec to be wrong or incomplete, correct the spec in the same c
 | The request asks for | Where it is met |
 | --- | --- |
 | Minimal pull request checks, with the CLI tests and each guard whose scope of code the change affects | Task 3 |
+| The same `spex verify` for a guard whose own files the change touches, decided first and in one commit of its own | Task 3, its second commit |
 | The guard tool's own integration tests on a pull request only when the change reaches that tool | Task 3 |
 | One manual release for a commit on `main` and a version, building once and checking that package on every platform before the tag, npm and GitHub | Tasks 2, 3 and 4 |
 | A pushed tag starts nothing, and a failed check leaves no tag and publishes nothing | Task 4 |
@@ -107,9 +110,11 @@ npx --yes -p node@22 -c 'npm run test:affected'
 npx --yes -p node@22 -c 'npm run verify:affected'
 ```
 
-- Neither runs the guard tool's own tests nor a guard here, since this change reaches neither that tool nor a guard's code.
+- Neither runs the guard tool's own tests nor a guard here, since this change reaches neither that tool nor a guard's code or files.
 - In a copy of the repository outside the project, commit a comment in `src/lib/environment/agent-folders.ts`, which only the guard `environments-77` names as its code, and run `npm run verify:affected` with Java and the proof system.
   It verifies that guard alone, and it passes.
+- In another such copy, commit a comment in one of that guard's translations and run it again.
+  It verifies that guard alone, checking its model and proofs afresh, and it passes.
 - In such a copy, pack the build and unpack the archive and the compiled tests over a checkout without a build, as the full checks do.
   `spex lint` and an installed-package suite pass there.
 
