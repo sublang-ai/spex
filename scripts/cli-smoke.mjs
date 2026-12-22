@@ -174,6 +174,10 @@ try {
   for (const flag of ["--full", "--revise", "--keep"]) {
     assert(help.includes(flag), `installed spex verify lacks ${flag} required by the guard skill`);
   }
+  assert(
+    exec("spex", ["guard", "bundle", "--help"], { cwd: scratch }).stdout.includes("--provers"),
+    "installed spex lacks guard bundle --provers required by the guard skill",
+  );
   // Full CI provides TLAPM. Reuse only the fixture files from the build,
   // exercising the installed CLI for every command, including approval.
   if (env.SPEX_TLAPM) {
@@ -187,9 +191,15 @@ try {
     const pass = exec("spex", ["verify", "--full", "--keep", kept, GUARD], options);
     assert(pass.stdout.includes("1 of 1 guards pass."), pass.stdout);
     assert(existsSync(join(cwd, RECORD)), `missing ${RECORD}`);
+    const bundled = join(scratch, "bundled");
+    exec("spex", ["guard", "bundle", "--provers", GUARD, bundled], options);
     for (const name of ["a", "b"]) {
       const statement = join(kept, GUARD, "statements", `SpexStatements_${name}.tla`);
       assert(existsSync(statement), `missing ${statement}`);
+      assert(
+        readFileSync(join(bundled, "statements", `SpexStatements_${name}.tla`), "utf8") === readFileSync(statement, "utf8"),
+        `the provers' bundle and the kept run differ on SpexStatements_${name}.tla`,
+      );
     }
 
     git(cwd, "apply", FAULT_FILE);
