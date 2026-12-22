@@ -73,6 +73,7 @@ On macOS, the six simultaneous commands failed on the code at `4d23b5ce` with `s
 With the change, each group succeeds after one refresh request and the device stays signed in.
 
 - `fileCredentialStore` supplies the lock as `withRefreshLock`, and `GitHostClient` holds it for each refresh and each removal after a refused call.
+- A refresh ends after 30 seconds even where a client's `requestTimeoutMs` is longer, so a running refresh never outlasts its lock.
 - Every check above passed on a clean checkout of the committed content: 8 store tests, 15 process tests, 14 other credential and package tests, and the 4 command tests that refuse a stored sign-in.
 - Both guards passed in full, with all 8 kept faults caught and all 8 forbidden cases reproduced. Two kept faults follow the changed refusal lines. Only code and fault digests changed in the check records, and the approvals stand.
 - `docs/upgrading.md` and `CHANGELOG.md` describe the change. `docs/packages.md` needed no correction.

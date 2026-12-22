@@ -254,11 +254,15 @@ const CREDENTIAL_LOCK_WAIT_MS = 1000;
 /** A lock held this long belongs to a writer that stopped: the step it
  * guards is one synchronous read and write. */
 const CREDENTIAL_LOCK_STALE_MS = 10_000;
+/** The longest a refresh waits for its answer (git-host-43), whatever a
+ * client allows its other requests. */
+const REFRESH_REQUEST_TIMEOUT_MS = 30_000;
 /** How long a caller waits for a pair's refresh lock (storage-69): longer
  * than one refresh request may take. */
 const REFRESH_LOCK_WAIT_MS = 45_000;
-/** A refresh lock held this long belongs to a caller that stopped: longer
- * than a caller waits, so a running holder is never overtaken. */
+/** A refresh lock held this long belongs to a caller that stopped: a
+ * running one has ended its request and stored the answer well before,
+ * so it is never overtaken. */
 const REFRESH_LOCK_STALE_MS = 60_000;
 
 /** Another process held the credential file's lock, or a pair's refresh
@@ -459,7 +463,8 @@ export interface GitHostClientOptions {
   /** Called once the client has signed the device out on the host's
    * refusal; never on an explicit `signOut()`. */
   onSignedOut?: (cause: HostErrorKind) => void;
-  /** Bound on each host request; a request past it is unreachable. */
+  /** Bound on each host request; a request past it is unreachable. A
+   * refresh ends after 30 s even where this is longer. */
   requestTimeoutMs?: number;
   /** Called when an answer of 429 sets the instant the calls are held
    * until, with that instant in Unix milliseconds. */
@@ -1158,6 +1163,7 @@ export class GitHostClient {
   private async exchange(held: StoredCredential): Promise<{ answer: Answer; next: StoredCredential | null }> {
     const answer = await this.send("POST", "/api/v1/auth/token", {
       body: { scope: this.scope, grant_type: "refresh_token", refresh_token: held.refresh, client_id: this.clientId },
+      timeoutMs: REFRESH_REQUEST_TIMEOUT_MS,
     });
     return { answer, next: answer.status === 200 ? tokenFrom(answer, this.now()) : null };
   }
@@ -1228,8 +1234,8 @@ export class GitHostClient {
 
   /** One request to the host. A call carrying a signal, or asked to
    * wait, waits out the host's rate limit first; any other is refused
-   * while it holds. */
-  private async send(method: string, path: string, init: { body?: unknown; bearer?: string; beforeSend?: () => void; recovery?: ReadRecovery } & HostCallOptions): Promise<Answer> {
+   * while it holds. `timeoutMs` bounds it further than the client does. */
+  private async send(method: string, path: string, init: { body?: unknown; bearer?: string; timeoutMs?: number; beforeSend?: () => void; recovery?: ReadRecovery } & HostCallOptions): Promise<Answer> {
     if (init.signal !== undefined || init.wait === true) await this.waitOut(init.signal, init.recovery);
     else this.refuseWhileHeld();
     init.beforeSend?.();
@@ -1238,7 +1244,7 @@ export class GitHostClient {
     if (init.bearer !== undefined) headers.authorization = `Bearer ${init.bearer}`;
     let response: Response | undefined;
     let raw: string;
-    const timeout = AbortSignal.timeout(this.requestTimeoutMs);
+    const timeout = AbortSignal.timeout(Math.min(this.requestTimeoutMs, init.timeoutMs ?? this.requestTimeoutMs));
     const transport = init.recovery ? AbortSignal.any([timeout, init.recovery.signal]) : timeout;
     try {
       response = await this.fetchImpl(`${this.url}${path}`, {

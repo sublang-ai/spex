@@ -113,7 +113,8 @@ const PROCESS = `
   const say = (line) => console.log(JSON.stringify(line));
   const store = fileCredentialStore(home, origin, scope);
   const credentials = { ...store, withRefreshLock: (step) => { say("asks"); return store.withRefreshLock(step); } };
-  const client = new GitHostClient({ url: origin, label: "test", scope, credentials, now: () => Date.now() + ahead });
+  // A client that lets its requests take longer than a refresh may.
+  const client = new GitHostClient({ url: origin, label: "test", scope, credentials, requestTimeoutMs: 60_000, now: () => Date.now() + ahead });
   const tasks = {
     call: async () => (await client.me()).login,
     access: async () => (await client.accessCredential()).access,
