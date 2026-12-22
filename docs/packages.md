@@ -14,23 +14,14 @@ running Spex app. The behavior is specified in
 Use Node.js 22.15 or later. For an existing project, coordinate the
 [upgrade](upgrading.md#spec-package-format-3) before changing its files.
 
-Format 3 packages need Spex 8. Install the published compatible CLI:
+Format 3 packages need Spex 8:
 
 ```sh
-npm install -g '@sublang/spex@^8.0.0-beta.4'
+npm install -g @sublang/spex
 spex --version
 ```
 
-This selects a published Spex 8 release starting at 8.0.0-beta.4.
-It also accepts stable 8.x releases as npm publishes them. Check the
-installed version even if the default npm release still reports 7.x.
-Beta.4 supports search, installation, migration and publication.
 Registry workflows need a registry and releases that support format 3.
-The fixes under [Unreleased](../CHANGELOG.md#unreleased), including
-zero-major update notices, publication checks and search before converting
-old requests, need this source revision. [Build the CLI from the matching
-revision](guard-quickstart.md#use-a-source-checkout), stopping after
-`spex verify --help`, then return to your project for package commands.
 
 ## Use and publish packages
 
@@ -166,7 +157,7 @@ the other fields. `spex search` and `spex add` use that choice.
 `spex login --registry <url>` signs in at an address without changing
 the project's configuration.
 During a [format 1 upgrade](upgrading.md#review-requests-and-replace-the-old-lock),
-this revision lets you run `spex login`, `spex whoami`, `spex logout` and
+you can run `spex login`, `spex whoami`, `spex logout` and
 `spex search <query>` with the project's registry before converting
 the package requests.
 
@@ -597,9 +588,8 @@ applet route. Their installed files provide no execution isolation.
   Update the translation and rerun export. A failed refresh leaves
   the previous release files in place.
   Run `spex publish <org>/<pkg> --dry-run` to check every translation.
-  With the [unreleased source build](#install-the-package-cli), export,
-  publication preview and upload check translated structure and same-file
-  item citations. Reading or migrating an existing release still accepts
+  Export, publication preview and upload check translated structure and
+  same-file item citations. Reading or migrating an existing release still accepts
   localized headings and dangling item references. Section links such as
   `[[Verification](#verification)]` are preserved. For a heading named
   “Step 2”, use `[Step 2](#step-2)`. Spex reads `[[step-2](#step-2)]`

@@ -5,7 +5,8 @@
 
 ## Status
 
-Planned (2026-12-22).
+Implementation complete (2026-12-22).
+Independent review and delivery remain pending.
 
 ## Intent
 
@@ -14,12 +15,12 @@ The code published as 8.0.0 is the code on `main` at `cf2ff25e`, so no documente
 
 ## Deliverables
 
-- [ ] The three guides install the stable release and describe it without beta or source-build conditions [[documentation-1](../packages/documentation.md#documentation-1)] [[documentation-3](../packages/documentation.md#documentation-3)].
-- [ ] The upgrade guide keeps its migration steps from earlier releases [[documentation-4](../packages/documentation.md#documentation-4)].
+- [x] The three guides install the stable release and describe it without beta or source-build conditions [[documentation-1](../packages/documentation.md#documentation-1)] [[documentation-3](../packages/documentation.md#documentation-3)].
+- [x] The upgrade guide keeps its migration steps from earlier releases [[documentation-4](../packages/documentation.md#documentation-4)].
 
 ## Tasks
 
-1. [ ] Update the three guides in one commit, shortening them where a condition goes.
+1. [x] Update the three guides in one commit, shortening them where a condition goes.
    - `README.md`, "Use spec packages": the default install gives Spex 8. Drop the beta range, the 7.x default and the pointer to a source revision.
    - `docs/packages.md`: the same under "Install the package CLI", keeping that heading and the need for a registry that supports format 3.
      State search and sign-in before conversion and the translation checks as plain behavior.
@@ -87,6 +88,16 @@ Work in new folders outside the project, with `SPEX_HOME` naming an empty one.
 - In a project whose `spex.yaml` holds `format: 1` and a request, `spex search code` and `spex whoami` exit 0. `spex list` prints review instructions and exits 1. The file is unchanged.
 - Run `spex migrate` on a format 2 folder with one skill and a comment in `meta.yaml`.
   It exits 0, prints the removed metadata as YAML on standard output and warns on standard error that comments were dropped.
+
+### Results
+
+Run on the final files on macOS, with Node 22 for the script tests.
+
+| Check | Result |
+| --- | --- |
+| Repository checks | All pass, with 264 script tests. Only the three guides and this record differ from `cf2ff25e`. |
+| Wording | Only the heading "From 7.x" is left. Every relative link in the three guides resolves. |
+| The published release | Every procedure passes with 8.0.0 from npm. |
 
 ### Delivery
 
