@@ -812,7 +812,9 @@ test("cli-18: a placement blocker preserves concurrent edits while undoing the o
     const path = require("node:path");
     const mkdir = fs.mkdirSync;
     fs.mkdirSync = function(file, ...rest) {
-      if (path.resolve(file) === path.resolve(".claude/skills")) {
+      // Placement writes to the real path, which on Windows can differ
+      // from the working folder's short (8.3) form; match the ending.
+      if (/[\\\\/]\\.claude[\\\\/]skills$/.test(path.resolve(file))) {
         fs.writeFileSync(process.env.EDIT_INPUT, "concurrent edit");
       }
       return mkdir(file, ...rest);
