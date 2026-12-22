@@ -202,6 +202,7 @@ spex approve lock-9             # record your approval of the rule and its cases
 spex approve --full lock-9      # the same, printing the whole review even where little changed
 spex guard bundle lock-9 ../in  # write what the agents drafting the guard's translations read
 spex guard bundle --provers lock-9 ../pf  # write what the agents writing its proofs read
+spex guard read                 # print every guard's items, cases, files and state as JSON
 ```
 
 With guard names on the command line, Spex checks each guard once, in the order you first name it.
@@ -1273,6 +1274,69 @@ Options
   --provers   Write the provers' bundle, the translations with the statements to prove, not the drafters'
   -h, --help  Show this help
 ```
+
+## Reading guards from other tools
+
+`spex guard read` prints one entry for every guard under `guards/` as JSON, for an agent or a script that needs to know what your guards protect and how they stand.
+It reads a guard the way `spex verify` loads one, so the two never disagree on which items a guard has.
+It reads files alone: it checks nothing, runs neither Java nor your code, and writes nothing.
+
+```console
+$ spex guard read
+[
+  {
+    "name": "lock-9",
+    "item": { "id": "lock-9", "path": "specs/packages/lock.md", "line": 22 },
+    "rule": { "id": "lock-3", "path": "specs/packages/lock.md", "line": 12 },
+    "cited": [{ "id": "lock-4", "path": "specs/packages/lock.md", "line": 16 }],
+    "cases": [
+      {
+        "kind": "permitted",
+        "label": "a second taker waits",
+        "words": "ann takes the free lock and gets it, and bob takes it; the lock is refused, stays with ann, and bob waits",
+        "steps": [
+          { "event": "take", "params": { "who": "ann" }, "effect": { "granted": true } },
+          { "event": "take", "params": { "who": "bob" }, "effect": { "granted": false, "holder": "ann", "waiting": ["bob"] } }
+        ]
+      },
+      …
+    ],
+    "binding": { "name": "lock", "path": "guards/bindings/lock" },
+    "translations": [
+      { "name": "a", "path": "guards/lock-9/translations/a.tla", "proof": "guards/lock-9/proofs/a_proofs.tla" },
+      { "name": "b", "path": "guards/lock-9/translations/b.tla", "proof": "guards/lock-9/proofs/b_proofs.tla" }
+    ],
+    "faults": [{ "name": "grants-twice", "path": "guards/lock-9/faults/grants-twice.patch" }],
+    "approval": { "state": "approved", "changed": [], "added": [], "gone": [] },
+    "checked": {
+      "model": "same",
+      "code": "same",
+      "faults": "same",
+      "versions": { "spex": "5.0.0", "tlc": "2.19", "proofs": "451dd89" },
+      "unreadable": null
+    },
+    "problems": []
+  }
+]
+```
+
+The entry is shortened and folded here: the command prints every case, one value to a line.
+
+| Field | Says |
+| --- | --- |
+| `item`, `rule`, `cited` | the guard item, the rule it cites and the items those two cite, each by ID, file and heading line |
+| `cases` | each case with its kind, label and plain words, and its steps from `guard.yaml` |
+| `binding`, `translations`, `faults` | where the guard's files are |
+| `approval` | `approved`, `changed` or `none`, with the inputs that changed, were added or are gone since [the approval](#approving-a-guard) |
+| `checked` | for the model, the code and the kept faults, whether [the check record](#the-check-record) holds the digest the guard has now: `same`, `changed` or `none` |
+| `problems` | each error that kept a part of the guard from being read, in the words `spex verify` gives it |
+
+A guard that cannot be read whole still gives what could be read, with `unknown` for its approval and check states.
+The command exits `0` whatever the entries hold, since it judges no guard: only `spex verify` tells whether a guard passes, and `same` means the record matches, not that the guard passed.
+The same files print the same bytes, so two readings compare as text.
+Save one before a change to the specs or a shared file and one after, and the difference names the guards the change touched.
+
+Tools written in JavaScript can call the same reader as `readGuards(root)` from `@sublang/spex/guards`.
 
 ## Drafting a guard
 

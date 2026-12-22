@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   see. With `--provers` it writes the translations and the statements
   to prove. It runs no tool and writes nothing in your project. See
   [Bundles for the drafting agents](docs/guards.md#bundles-for-the-drafting-agents).
+- `spex guard read` prints every guard of the project as JSON: its
+  items, cases and files, and how it stands against its approval and
+  check records. It is what `readGuards` returns, without an import,
+  and it checks nothing. See
+  [Reading guards from other tools](docs/guards.md#reading-guards-from-other-tools).
 
 ### Fixed
 

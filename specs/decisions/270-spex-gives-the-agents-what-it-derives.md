@@ -6,7 +6,7 @@
 ## Status
 
 Accepted (2026-12-22).
-Amends [DR-257](257-the-model-follows-the-code.md).
+Amends [DR-257](257-the-model-follows-the-code.md), [DR-259](259-guard-relationships-are-read-not-marked.md).
 
 ## Context
 
@@ -18,6 +18,7 @@ The `guard` skill asks its lead agent for work whose result Spex already fixes b
 | The declaration in TLA+ | A `spex verify --output` run on a guard with no translation left it, and the run ended `Cannot be checked` [[guards-41](../packages/guards.md#guards-41)]. |
 | The statements to prove | An `--output` run that reached the proof check left them. Where the check record would skip that check, the run needed `--full`, which also validates the code and tries every kept fault. |
 | Unchanged facts | The lead compared what the drafters would receive with what they received last time to apply the redraft limit of [DR-257](257-the-model-follows-the-code.md). |
+| The guards a change touches | The lead called `readGuards` [[guards-73](../packages/guards.md#guards-73)] through a Node command, which finds the library only where the project depends on Spex, and otherwise read every guard's files by hand, without the digests that the approval and check states rest on. |
 
 A rule restated in prose can drift from the code: a review found the skill's Java and proof-system checks differing from what `spex verify` accepts.
 Each restated rule is also one more procedure an agent must carry out exactly through a long session.
@@ -25,7 +26,7 @@ The redraft limit left one question to the agent's reading: whether adding a dec
 
 ## Decision
 
-Where an agent needs a file, a set of files or a digest that Spex derives from a guard's files by fixed rules, Spex gives it on request.
+Where an agent needs a file, a set of files, a digest or a reading of the guards that Spex derives from a project's files by fixed rules, Spex gives it on request.
 The `guard` skill takes it from Spex instead of restating the rule.
 Judgment stays with the skill and the person: settling a difference, choosing the evidence, the events and the kept faults, telling code from what is held apart, and knowing when to ask.
 
@@ -46,6 +47,13 @@ Judgment stays with the skill and the person: settling a difference, choosing th
 
 - `spex guard bundle --provers <guard> <folder>` writes the items, the declaration in TLA+, every translation and each translation's statements, and names the first translation in name order [[guards-101](../packages/guards.md#guards-101)].
 - The statements are the files a `spex verify --output` run leaves, without the run.
+
+### The guards as other tools read them
+
+- `spex guard read` prints, for the current folder, what `readGuards` returns, as JSON [[guards-104](../packages/guards.md#guards-104)].
+- It is the one reader of [DR-259](259-guard-relationships-are-read-not-marked.md) reached from the command line, so the skill, a host and `spex verify` never read a guard differently, and the skill imports no library.
+- It prints every entry whole and takes no word that narrows them.
+- It exits `0` whatever the entries hold: a guard's problems are fields of its entry, and the command judges nothing.
 
 ### Where a bundle is written
 
@@ -71,12 +79,16 @@ Judgment stays with the skill and the person: settling a difference, choosing th
   It would change with a declared value, so the redraft limit would renew on a change that needs no redraft.
 - **Keeping the last digest in the check record.**
   The record holds what tools established, and a count of redrafts is the skill's discipline, not evidence.
+- **A shorter listing from `spex guard read`.**
+  The entries are the contract of [DR-259](259-guard-relationships-are-read-not-marked.md), and a second form would be a second contract to keep in step with it.
+  An agent keeps the output in a file and reads the fields it needs.
 
 ## Consequences
 
 The skill's instructions lose the rules the command applies, and stay about as long, since they now say what a bundle holds.
 The lead compares two digests and hands over a folder instead of assembling inputs.
 The provers' statements no longer depend on an `--output` run that reached the proof check.
+The lead reads the guards a change touches wherever the CLI runs, and inspects none by hand.
 Independence still rests on the skill, since Spex cannot see what an agent hands a drafter.
 The redraft limit holds across sessions only where the last digest is kept, and this decision keeps none.
 The CLI gains its first command group, and a skill release that uses it waits for a CLI release that has it.
