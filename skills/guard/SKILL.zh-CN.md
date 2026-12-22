@@ -2,15 +2,15 @@
 name: guard
 description: 与用户一起起草或加强 Spex 守卫。当用户要求保护某项行为、按规则或守卫 ID 继续完善守卫、要求在测试中使用探针、扩展守卫的驱动模块、重新起草守卫或让守卫跟上代码变更时使用。守卫把已批准的用例与独立起草的 TLA+ 转译和经过检查的证明结合起来。通过驱动模块、仅在测试中启用的探针或两者一起验证实际代码。只需检查时运行 spex verify。
 license: Apache-2.0
-compatibility: 需要支持 guard bundle、guard read、verify --full、--revise、--keep 和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
+compatibility: 需要支持 guard bundle、guard read、guard tools、verify --full、--revise、--keep 和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "3.16.0"
+  version: "3.17.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=53e782bbecd020f7f6775f4cbd60bc5b8480642cf2fab650d7eaca37a9671d69 own=a2930dfa6587a3079f07ad30bb29dea8e2653ead4bd6f3ad6dece441bb50e6a3 -->
+<!-- skill-atlas:source sha256=954d827aee358e5bf816d70032df62b5a12d277bab1abf861abe62b42c2b1c0f own=5529125032d0360e5c52477ae8fea6737572443643124ccc9de65b65e6a6bc51 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -49,8 +49,8 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 ## 前提条件
 
 在步骤 1 之前，按 [references/prerequisites.zh-CN.md](references/prerequisites.zh-CN.md) 所述检查一次这些工具，并提议安装缺少的工具。只安装用户在本次对话中同意安装的东西。
-在项目根目录下，用前提条件检查确定的构建以 `spex verify`、`spex approve`、`spex guard bundle` 和 `spex guard read` 运行命令：路径上的 `spex`、项目的 `node_modules/.bin/spex`，或者仅在用户同意获取它时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行，并以 `npx @sublang/spex@<version>` 固定为它第一次运行报告的版本。
-起草前检查 `spex verify --help` 是否列出 `--full`、`--revise` 和 `--keep`，以及 `spex guard --help` 是否列出带 `--provers` 的 `bundle` 和 `read`。使用 `npx` 时，检查 `npx @sublang/spex verify --help` 和 `npx @sublang/spex guard --help`。没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理。
+在项目根目录下，用前提条件检查确定的构建以 `spex verify`、`spex approve` 和 `spex guard` 下的命令运行命令：路径上的 `spex`、项目的 `node_modules/.bin/spex`，或者仅在用户同意获取它时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行，并以 `npx @sublang/spex@<version>` 固定为它第一次运行报告的版本。
+起草前检查 `spex verify --help` 是否列出 `--full`、`--revise` 和 `--keep`，以及 `spex guard --help` 是否列出带 `--provers` 的 `bundle`、`read` 和 `tools`。使用 `npx` 时，检查 `npx @sublang/spex verify --help` 和 `npx @sublang/spex guard --help`。没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理。
 若缺少任何一个选项或 `spex guard` 下的任何一个命令，报告缺少什么以及 `spex --version` 或 `npx @sublang/spex --version` 的输出。就此停止，不要切换构建。
 若项目无法信任某份检查记录，运行 `spex verify --full <guard>`。
 由 `spex verify --revise` 调用 `SPEX_AGENT` 指名的代理时，确保代理路径下的 `spex` 命令指向选定的构建。

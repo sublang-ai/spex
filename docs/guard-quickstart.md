@@ -7,7 +7,7 @@ The whole path on one page: find a rule worth guarding, have your agent draft it
 The [README](../README.md#how-to-guard-a-rule) shows the idea on a worked example, and [Guards](guards.md) is the full guide.
 
 > [!IMPORTANT]
-> Drafting and checking a guard requires `spex guard bundle`, `spex guard read` and `spex verify --full`, `--revise` and `--keep`.
+> Drafting and checking a guard requires `spex guard bundle`, `spex guard read`, `spex guard tools` and `spex verify --full`, `--revise` and `--keep`.
 > The CLI on npm can lag behind `main`. To follow `main`, [use the CLI and skill from one checkout](#use-a-source-checkout).
 
 ## Before you start

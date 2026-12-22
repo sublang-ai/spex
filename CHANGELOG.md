@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `guard` skill reads the guards a change touches with
   `spex guard read`, wherever the CLI runs, instead of importing the
   library or inspecting each guard's files by hand.
+- The `guard` skill asks `spex guard tools` about Java and the proof
+  system before it drafts, instead of restating how `spex verify`
+  finds and accepts them.
 
 ### Fixed
 

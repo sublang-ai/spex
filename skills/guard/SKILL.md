@@ -2,10 +2,10 @@
 name: guard
 description: Drafts or strengthens a Spex guard with a person. Use when asked to protect a behavior, resume a guard by rule or guard ID, require test probes, extend a guard's driver, redraft a guard, or bring it in step after a code change. A guard pairs approved cases with independent TLA+ translations and checked proofs. It validates real code through a driver, test-only probes, or both. For checks alone run spex verify.
 license: Apache-2.0
-compatibility: Requires the spex command with guard bundle, guard read, verify --full, --revise, --keep and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
+compatibility: Requires the spex command with guard bundle, guard read, guard tools, verify --full, --revise, --keep and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.16.0"
+  version: "3.17.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -47,8 +47,8 @@ A guard gets one result, the highest row found:
 ## Prerequisites
 
 Before Step 1, check the tools once and offer to install what is missing, as [references/prerequisites.md](references/prerequisites.md) says. Install only what the person agrees to in this conversation.
-Run the commands from the project's root as `spex verify`, `spex approve`, `spex guard bundle` and `spex guard read` with the build the prerequisites settled: `spex` on the path, the project's `node_modules/.bin/spex`, or, only where the person agreed to fetch it, `npx @sublang/spex verify` and `npx @sublang/spex approve`, pinned as `npx @sublang/spex@<version>` to the version its first run reports.
-Check `spex verify --help` for `--full`, `--revise` and `--keep` before drafting, and `spex guard --help` for `bundle` with `--provers` and for `read`. With `npx`, check `npx @sublang/spex verify --help` and `npx @sublang/spex guard --help`. A CLI without `--revise` calls the agent `SPEX_AGENT` names unasked.
+Run the commands from the project's root as `spex verify`, `spex approve` and the commands under `spex guard` with the build the prerequisites settled: `spex` on the path, the project's `node_modules/.bin/spex`, or, only where the person agreed to fetch it, `npx @sublang/spex verify` and `npx @sublang/spex approve`, pinned as `npx @sublang/spex@<version>` to the version its first run reports.
+Check `spex verify --help` for `--full`, `--revise` and `--keep` before drafting, and `spex guard --help` for `bundle` with `--provers`, for `read` and for `tools`. With `npx`, check `npx @sublang/spex verify --help` and `npx @sublang/spex guard --help`. A CLI without `--revise` calls the agent `SPEX_AGENT` names unasked.
 If an option or a command under `spex guard` is missing, report what is missing and the output of `spex --version` or `npx @sublang/spex --version`. Stop without switching builds.
 If the project cannot trust a check record, run `spex verify --full <guard>`.
 When `spex verify --revise` calls the agent `SPEX_AGENT` names, make the chosen build available as `spex` on the agent's path.

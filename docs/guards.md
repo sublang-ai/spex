@@ -274,7 +274,7 @@ Proof system: none — no proof system: set SPEX_TLAPM to a tlapm executable
 The command exits `0` whatever it finds, since which tool you need depends on what you run.
 To try a Java or a `tlapm` before you adopt it, set `JAVA_HOME` or `SPEX_TLAPM` for that one run, as in `SPEX_TLAPM=~/tlapm/bin/tlapm spex guard tools`.
 
-The `guard` skill checks Node, `spex`, Java and the proof system before it drafts, and offers to install what is missing: Java through your package manager and the build above outside your project.
+The `guard` skill checks Node and `spex` before it drafts, asks `spex guard tools` about Java and the proof system, and offers to install what is missing: Java through your package manager and the build above outside your project.
 It installs only what you agree to in the conversation, and Spex itself still downloads no proof system.
 
 If discovery fails, run the executable named by `SPEX_TLAPM` with `--version` and `--where` in the same environment.
