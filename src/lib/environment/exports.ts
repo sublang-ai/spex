@@ -941,11 +941,11 @@ function planSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, rem
     };
     return [source.name, found] as const;
   }));
-  // Something other than a folder at specs/packages blocks every spec
-  // under it. Windows reads a path under a file as absent (ENOENT), not
-  // as ENOTDIR, so the parent is checked itself.
+  // Windows reports a child of a file as absent, so check the parent
+  // itself. Follow links so a dangling link still fails at mkdir.
   const parent = `${SPECS}/packages`;
-  const parentBlocks = standingDigest(root, parent) !== null && !isDirectory(join(root, parent));
+  const parentStat = candidates.size > 0 ? statSync(join(root, parent), { throwIfNoEntry: false }) : undefined;
+  const parentBlocks = parentStat !== undefined && !parentStat.isDirectory();
   for (const [name, { path, digest, recorded, marker }] of candidates) {
     if (parentBlocks || digest === NOT_A_FILE || (digest !== null && recorded === null && marker?.name !== name)) {
       blocked.set(name, { path: parentBlocks ? parent : path });

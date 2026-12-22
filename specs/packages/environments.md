@@ -249,7 +249,7 @@ When placement [[environments-8](#environments-8)] succeeds, the package manager
 
 - each skill copy written or removed, by its placed name and the agent folders that address it [[environments-16](#environments-16)], excluding matching copies, absent folders and the reader's own skills [[environments-76](#environments-76)];
 - the paths of project spec copies it wrote and whether it changed any files, including the placement records [[environments-41](#environments-41)] [[environments-78](#environments-78)], Git exclusions [[environments-26](#environments-26)] and line-ending rules [[environments-44](#environments-44)];
-- for a blocked spec, the blocking path from the root, including a file where a folder is needed, and the package claiming the path if any [[environments-41](#environments-41)].
+- for a blocked spec, the blocking path from the root and the package claiming the path if any [[environments-41](#environments-41)]. A regular file at `specs/packages` blocks every spec under it. A broken link that prevents creating that folder is a placement failure.
 
 #### environments-76
 
