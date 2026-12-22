@@ -40,3 +40,13 @@ node dist/cli.js verify
 
 - The read tests compare the command's output with what the built package's `readGuards` returns for the same folder, byte for byte.
 - `spex verify` reports every guard of this repository as before the change, with no check record rewritten.
+
+### Results
+
+On macOS with Node 24.21, Java 21 and the proof system `290e5f0`.
+
+- Build and lint passed. With npm 11, `npm run test:affected` ran every test file: 1592 of 1601 tests passed, 9 were skipped and none failed, the 5 read tests among them. `npm run test:scripts` passed all 266.
+- `spex guard read` in this repository printed 13 entries, each `approved`. The four guards over `src/guards/` hold `same` for the model, the code and the kept faults, so no file they bind changed.
+- `spex verify` passed 13 of 13 guards.
+- The installed smoke passed on npm 11, `spex guard read` giving its fixture guard as approved with each part of its check record `same`.
+- In the documented lock example the command printed about 3.4 KB for the one guard, and in this repository 154 KB for 13 guards in 0.85 seconds.
