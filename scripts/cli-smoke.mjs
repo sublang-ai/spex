@@ -183,6 +183,10 @@ try {
     exec("spex", ["guard", "bundle", "--help"], { cwd: scratch }).stdout.includes("--provers"),
     "installed spex lacks guard bundle --provers required by the guard skill",
   );
+  assert(
+    exec("spex", ["guard", "--help"], { cwd: scratch }).stdout.includes("\n  guard read "),
+    "installed spex lacks guard read required by the guard skill",
+  );
   // Full CI provides TLAPM. Reuse only the fixture files from the build,
   // exercising the installed CLI for every command, including approval.
   if (env.SPEX_TLAPM) {
@@ -211,6 +215,12 @@ try {
         `the provers' bundle and the kept run differ on SpexStatements_${name}.tla`,
       );
     }
+    const [entry, ...others] = JSON.parse(exec("spex", ["guard", "read"], options).stdout);
+    assert(
+      others.length === 0 && entry.name === GUARD && entry.approval.state === "approved" &&
+        ["model", "code", "faults"].every((part) => entry.checked[part] === "same"),
+      `spex guard read does not give ${GUARD} as approved and unchanged since its check:\n${JSON.stringify(entry)}`,
+    );
 
     git(cwd, "apply", FAULT_FILE);
     const fail = spex(["verify", "--output", kept, GUARD], options);
