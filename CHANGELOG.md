@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The GitHub release of each CLI version includes the package published
+  to npm. A `cli-v` tag now appears only after that package has passed
+  every release check on Linux, macOS and Windows.
+
 ### Fixed
 
 - Dependency resolution no longer stops after 20,000 trials. Spex

@@ -22,7 +22,7 @@ They left the CLI tests and the guards out of a pull request's checks because th
 - [x] Every pull request runs the minimal checks under the unchanged name `checks`, the CLI tests and the guards its change affects among them [[release-34](../packages/release.md#release-34)] [[release-43](../packages/release.md#release-43)] [[release-44](../packages/release.md#release-44)] [[release-65](../packages/release.md#release-65)].
 - [x] One definition of the full checks serves a release and a manual start of the CI workflow, building the package once [[release-34](../packages/release.md#release-34)] [[release-48](../packages/release.md#release-48)].
 - [x] `release.yml` starts only by hand and tags and publishes only the package its full checks passed on [[release-8](../packages/release.md#release-8)] [[release-18](../packages/release.md#release-18)].
-- [ ] The guides describe the new checks and releases ([DR-263](../decisions/263-documentation-follows-the-source.md)).
+- [x] The guides describe the new checks and releases ([DR-263](../decisions/263-documentation-follows-the-source.md)).
 - [ ] The full checks have passed on GitHub, on every supported platform, for this change.
 
 ## Tasks
@@ -49,7 +49,7 @@ If a task shows a spec to be wrong or incomplete, correct the spec in the same c
    - Have the version, notes and archive scripts take a version and refuse one already used, without needing its tag [[release-16](../packages/release.md#release-16)].
    - Remove the pushed-tag trigger and the trial tag.
    - Bring the tests up to [[release-28](../packages/release.md#release-28)], [[release-45](../packages/release.md#release-45)], [[release-46](../packages/release.md#release-46)], [[release-54](../packages/release.md#release-54)] and [[release-59](../packages/release.md#release-59)], running the workflow's own shell steps against scratch repositories and stand-ins for `npm` and `gh`.
-5. [ ] Update the documentation.
+5. [x] Update the documentation.
    - Rewrite `docs/releases/tag-driven-publishing.md` under a name that fits, with its links, and `docs/release-smoke.md`.
    - Correct what `README.md`, `docs/guards.md` and `docs/guard-candidates/reference.md` say of this repository's CI, keeping the advice to other projects.
    - Note in `CHANGELOG.md` what a CLI user can notice.
@@ -128,6 +128,12 @@ npx --yes -p node@22 -c 'node --test scripts/release-*.test.mjs'
   The archive carries that version, and only the root version in `package.json` and `package-lock.json` changes.
 - In that copy, `npm publish --dry-run` accepts the archive with the workflow's own path and flags, `--provenance` aside.
 - `node scripts/release-notes.mjs notes` refuses 8.0.0 and prepares notes for 8.1.0 from what GitHub and npm really hold, writing nothing to either.
+
+### Task 5
+
+- Every link in the changed guides leads to a file and heading that exist, and nothing outside this record names the old release guide.
+- `gh workflow run --help` and the workflows' own inputs accept the documented commands, which are not run.
+- In a copy of the repository outside the project, the documented steps to build a version and to smoke a given archive work as written.
 
 ### Before the push in task 6
 

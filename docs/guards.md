@@ -686,7 +686,7 @@ A check record is a file in your repository: whoever can commit can write one, a
 A run that takes from it is as sound as the commit that holds it.
 Review changes to `checked.json` with the guard.
 If you cannot trust a proposed record, run `spex verify --full` before merging.
-This repository's CI does that for every pull request that adds, changes or removes a check record ([Set up CI](#set-up-ci)).
+This repository does that for every release, not on pull requests, so review a changed record with care ([Set up CI](#set-up-ci)).
 If a change to verification invalidates earlier evidence, Spex changes the record format so those checks run again.
 Run a full check from time to time because the proof system's rolling build can change even when your files stay the same.
 
@@ -905,11 +905,11 @@ It changes neither the code, the rule nor a case, and TLC then finds `Rule broke
 
 Run `spex verify` on every change after lint and tests, with Java, Node 22.15 or later, the proof system and `spex`.
 Run `spex verify --full` on the tree you intend to release and when you change how you install or pin TLC or the proof system.
-This repository checks guards on pull requests except for [selected documentation and skill changes](../specs/packages/release.md#release-63).
-It runs `spex verify --full` on each guard whose check record the pull request adds, changes or removes, and on every guard where that is uncertain, each starting without its committed record, and plain `spex verify` on the others.
-The check fails where the pull request commits a record and the full run writes none, or one that differs from it in a part or a digest, so that a record on `main` is one CI established.
-It checks all guards in full for releases.
-For a tool change in this repository, request a separate run of the CI workflow on the branch with `full` selected.
+
+This repository runs less on a pull request, because every release checks all guards in full.
+A pull request runs plain `spex verify` on each guard it affects: one whose own files, such as its translations, proofs, binding, kept faults or records, or the code its rule depends on changed since the branch left `main`.
+A change to an item alone, or to code outside every guard's scope, runs none.
+For a change to the guard tools in this repository, [run the full checks on the branch](releases/publishing-the-cli.md#full-checks).
 
 These GitHub Actions jobs assume your project installs `@sublang/spex` with `npm ci`, and runs on Linux.
 

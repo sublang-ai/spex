@@ -69,7 +69,7 @@ Two drafts stop no past defect and are not offered:
 Four guards stop no past defect.
 A search of the history by Claude Opus 5.5, checked independently by GPT-6.3 Astra, found no repaired defect that their rules forbid and their bindings observe.
 That says little about how much they matter: the history is short, and most of the defects above were found by drafting the guard itself.
-The guards stay in the repository, approved, for the loss each prevents: `spex verify` checks them on every pull request but one with reduced checks, which changes only the paths `release-63` names, such as documentation, decision records and the Markdown of skills, and in full on each one whose check record a pull request changes and for releases.
+The guards stay in the repository, approved, for the loss each prevents: `spex verify` checks each on every pull request that changes the guard's own files or the code its rule depends on, and all of them in full for every release.
 
 | Guard | The rule | The loss it prevents | Nearest repairs, and why they do not count |
 | --- | --- | --- | --- |
