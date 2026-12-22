@@ -163,12 +163,25 @@ export async function downloadJar(
   }
 }
 
+/** Where the jar of a run is, and whether it is there yet. */
+export type JarPlace = {
+  /** The jar, as an absolute path. */
+  jar: string;
+  /** Its bytes are the pinned release's, or will be once downloaded. */
+  pinned: boolean;
+  /** `SPEX_TLC_JAR` names it. */
+  named: boolean;
+  /** It is there to run; where not, a run downloads it first. */
+  there: boolean;
+};
+
 /**
- * Find the jar: the one `SPEX_TLC_JAR` names where it is set, else
- * the home's copy of the pinned release, downloaded once and checked
- * where the home has none. Throws a GuardError saying what to set.
+ * Look for the jar, fetching nothing: the one `SPEX_TLC_JAR` names
+ * where it is set, else the home's copy of the pinned release, there
+ * only where it holds the pinned bytes. Throws a GuardError saying
+ * what to set where the variable names no file.
  */
-export async function findJar(env: NodeJS.ProcessEnv = process.env): Promise<{ jar: string; pinned: boolean }> {
+export function lookJar(env: NodeJS.ProcessEnv = process.env): JarPlace {
   const named = env.SPEX_TLC_JAR?.trim();
   if (named) {
     const jar = resolve(named);
@@ -177,11 +190,21 @@ export async function findJar(env: NodeJS.ProcessEnv = process.env): Promise<{ j
         `SPEX_TLC_JAR names ${named}, which is no file — set it to a tla2tools.jar, or unset it for Spex to download TLC ${TLC_PIN.version}`,
       );
     }
-    return { jar, pinned: sha256(jar) === TLC_PIN.sha256 };
+    return { jar, pinned: sha256(jar) === TLC_PIN.sha256, named: true, there: true };
   }
   const jar = homeJar(env);
-  if (!isFile(jar) || sha256(jar) !== TLC_PIN.sha256) await downloadJar(TLC_PIN, jar, env);
-  return { jar, pinned: true };
+  return { jar, pinned: true, named: false, there: isFile(jar) && sha256(jar) === TLC_PIN.sha256 };
+}
+
+/**
+ * Find the jar: the one `SPEX_TLC_JAR` names where it is set, else
+ * the home's copy of the pinned release, downloaded once and checked
+ * where the home has none. Throws a GuardError saying what to set.
+ */
+export async function findJar(env: NodeJS.ProcessEnv = process.env): Promise<{ jar: string; pinned: boolean }> {
+  const { jar, pinned, there } = lookJar(env);
+  if (!there) await downloadJar(TLC_PIN, jar, env);
+  return { jar, pinned };
 }
 
 /** Find Java, the jar and the proof system. Throws a GuardError
