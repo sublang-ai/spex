@@ -43,6 +43,23 @@ The shared sign-in client shall bind each authorization, device, token, refresh 
 - sign-out removes the local credential even when revocation fails and reports confirmed revocation to callers requesting the outcome only on a final HTTP 204 from the revoke endpoint;
 - refresh, refusal and sign-out affect only the selected purpose's credential, even when both share an origin, and use the complete pair that the call used [[storage-66](storage.md#storage-66)], including when a registry caller reports a refusal.
 
+#### git-host-43
+
+When a call or sign-out needs a pair stored in the home refreshed, the shared client shall send a refresh secret only while holding that credential's refresh lock [[storage-69](storage.md#storage-69)], and only the secret the credential holds when read under the lock ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)):
+
+- where the pair is still the one the caller read, the client refreshes it and stores the new pair before releasing the lock [[storage-66](storage.md#storage-66)];
+- where another pair stands, a call uses it, first refreshing it if its access secret expires within a minute, while a sign-out sends no refresh and leaves that pair stored [[storage-66](storage.md#storage-66)];
+- where no pair stands, nothing is sent and a call ends as signed out;
+- a rate limit is waited out before the lock is taken, and a refresh without an answer is abandoned after 30 seconds;
+- a call that cannot take the lock fails with the credential unchanged, while a sign-out that gets no new pair still attempts revocation and removal with the pair it read [[git-host-31](#git-host-31)].
+
+#### git-host-44
+
+When a service refuses a call's access secret with an answer that signs the device out, the shared client shall remove the pair that call used only while holding the credential's refresh lock [[storage-69](storage.md#storage-69)], so a pair stored by a refresh already in progress stays [[storage-66](storage.md#storage-66)] ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)):
+
+- a call whose pair was replaced meanwhile fails as changed, leaving the device signed in;
+- a call that cannot take the lock fails with the credential unchanged.
+
 ## Verification
 
 #### git-host-32
@@ -58,3 +75,14 @@ When a real shared-client integration runs against an HTTP service fixture at on
 #### git-host-42
 
 When the shared client creates a new home through the package in a scratch directory and reopens it with another origin configured, the integration suite shall verify that the creation origin comes from the valid setting or the default and remains unchanged on reopening [[git-host-1](#git-host-1)].
+
+#### git-host-45
+
+When real processes sharing one scratch home call an HTTP service fixture that retires a pair on refresh and revokes the device if a refresh secret is used twice, the integration suite shall verify for a registry grant and a Space grant:
+
+- several calls starting together with an expired pair all succeed after one refresh request, with the device unrevoked and the resulting pair stored [[git-host-43](#git-host-43)];
+- while one process awaits its refresh answer, another process's sign-out sends no second refresh and leaves the resulting pair stored [[git-host-43](#git-host-43)];
+- a pair removed while a call waits for the lock ends that call as signed out without a refresh request [[git-host-43](#git-host-43)];
+- a call waiting out a rate limit leaves the lock free, and an unanswered refresh releases it with the pair unchanged [[git-host-43](#git-host-43)];
+- while one process awaits its refresh answer, another process's call refused for the retired access secret fails as changed and leaves the resulting pair stored [[git-host-44](#git-host-44)];
+- while another running process keeps the lock, a call that needs a refresh or was refused fails with the pair unchanged, and a sign-out still attempts revocation and removes the pair [[git-host-43](#git-host-43)] [[git-host-44](#git-host-44)].

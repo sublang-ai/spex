@@ -19,6 +19,7 @@ When a caller uses shared package, account or guard storage, Spex shall use a no
 | `tools/` | the pinned TLC jar, `tla2tools-1.7.4.jar`, that `spex verify` downloads once and keeps where its digest is the pinned one [[guards-9](guards.md#guards-9)] | — |
 | `home.yaml` | Space origins and accounts plus the other home fields read from the same file [[storage-2](#storage-2)] | — |
 | `local/credentials.yaml` | purpose-scoped credentials [[storage-19](#storage-19)] | — |
+| `local/refresh-<digest>.lock` | the refresh lock of one credential slot [[storage-69](#storage-69)] | — |
 | `local/registry-accounts.json` | public registry account metadata [[storage-51](#storage-51)] | — |
 
 ### storage-2
@@ -52,6 +53,15 @@ The credential store shall encode `local/credentials.yaml` as exactly `{format: 
 ### storage-66
 
 While a credential slot [[storage-19](#storage-19)] differs from the writer's original read in whether a pair is present or in its access secret, access expiry or refresh secret, when the writer tries to store or remove a pair, Spex shall leave the credential file untouched ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)).
+
+### storage-69
+
+When callers in any number of processes ask for the refresh lock of a credential slot [[storage-19](#storage-19)], the credential store shall grant it to one caller at a time until that caller's step ends ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)):
+
+- the lock file is `local/refresh-<digest>.lock`, where `<digest>` is the lowercase hexadecimal SHA-256 of the slot's key, and records the holder's process ID, its hostname and when it took the lock, never a credential;
+- each slot has its own lock, separate from the credential file's, so other slots' refreshes and every credential write proceed while it is held;
+- a lock whose holder no longer runs on this machine or has held it for 60 seconds is taken over;
+- a caller that cannot take the lock within 90 seconds fails without running its step, telling the person another Spex process is changing the credential file.
 
 ### storage-57
 
@@ -102,3 +112,12 @@ When an integration suite changes one credential of a scratch home from this pro
 - a second process's removal attempted while a refresh publishes fails without a change, and that removal of the replaced pair, tried again, changes nothing [[storage-19](#storage-19)] [[storage-66](#storage-66)];
 - a lock left by a process of this machine that no longer runs, or held for longer than ten seconds, is taken over and the write takes effect [[storage-19](#storage-19)];
 - a lock a running process has just taken ends the write with the message that another Spex process is changing the file, the file unchanged and the lock kept [[storage-19](#storage-19)].
+
+### storage-70
+
+When an integration suite asks for refresh locks in one scratch home from this process and from another, it shall verify their coordination [[storage-69](#storage-69)]:
+
+- a second caller for a slot runs its step only after the first caller's step ends, while another slot's refresh lock and a write to the first slot proceed [[storage-69](#storage-69)];
+- the lock file stands at its slot's path and holds no credential [[storage-69](#storage-69)];
+- a lock left by a process of this machine that no longer runs, or held for longer than 60 seconds, is taken over [[storage-69](#storage-69)];
+- a lock a running process keeps ends another caller's wait after 90 seconds with the message that another Spex process is changing the file, its step not run and the lock kept [[storage-69](#storage-69)].

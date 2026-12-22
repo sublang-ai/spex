@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-10-10); revised (2026-12-14).
+Accepted (2026-10-10); revised (2026-12-22).
 
 ## Context
 
@@ -13,6 +13,8 @@ A package operation can take long enough for another host, an editor or Git to c
 An in-memory reservation cannot protect a checkout against another process or survive a restart.
 Blocking every writer for the duration also prevents unrelated work.
 Git limits coordination to publishing a change [[1]] and refuses to overwrite a conflicting edit [[2]].
+That is not enough for a secret that works once, such as a refresh secret, because two processes can send it before either publishes the answer.
+A service may treat the second use as theft and revoke the device.
 
 ## Decision
 
@@ -25,12 +27,19 @@ Serialize a read, change and write that must preserve other changes to the same 
 Keep that coordination local to the update so unrelated work can proceed.
 For example, a credential update must preserve other slots and refuse a concurrent change to its own slot.
 
+Serialize each exchange that spends a one-time secret from a shared file across every process using that file.
+Hold a lock for that secret alone from reading it to storing the answer, leaving the file and its other secrets free.
+A process that waited uses what the earlier exchange stored.
+Removing a credential on a service’s refusal waits for the same lock because an exchange still in progress may have caused the refusal.
+
 The IDE core owns the running IDE.
 It coordinates the writers it starts because concurrent compiler or packaging jobs can interleave their outputs in one folder and a sync can overwrite an active authoring turn’s transcript.
 
 ## Consequences
 
 A command operating on files needs no lease over the whole home.
+Only processes running a version that takes the lock are protected from each other.
+An exchange whose answer is lost before it is stored can still end the sign-in.
 
 ## References
 
