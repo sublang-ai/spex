@@ -10,6 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `spex guard bundle <guard> <folder>` writes what the agents drafting
+  a guard's translations read: the items, the declaration, the
+  declaration in TLA+ and the code the rule depends on. It prints one
+  digest of those facts, so a redraft on unchanged facts is plain to
+  see. With `--provers` it writes the translations and the statements
+  to prove. It runs no tool and writes nothing in your project. See
+  [Bundles for the drafting agents](docs/guards.md#bundles-for-the-drafting-agents).
+
 ### Fixed
 
 - A release read from a folder or a Git revision no longer includes the
