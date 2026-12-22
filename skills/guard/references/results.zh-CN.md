@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=41eba8c67c05cb16dcb299e2da44b0aeb98392705c944dd7afeb9e272d6a2c89 own=900fdf4ebd2a247c37c0800855b66644a5ca397edac01c8980c99a0d51b63f5f -->
+<!-- skill-atlas:source sha256=1b7deb1ff28d864a16f637a1c434d1139bd1777a950e84068fb440a79b00a10d own=12d91cebc234aa6fd85a606aac51953ffa72e97fa72d9bae50839a63fda9fa20 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -328,30 +328,16 @@ lock-9
       2. leave who=ann
 ```
 
-| 原因 | 含义 | 接下来做什么 |
-| --- | --- | --- |
-| `guards/<guard>/translations/<name>.tla:<line>:<col>: <message>`，或没有行号的同样内容 | 转译的形式：它不能含有的一个词或撇号、一个不是可打印 ASCII 的字符、出现在不该出现之处的 `MODULE` 这个词、缺少的或参数个数不对的算子、TLC 的解析器拒绝的文本、它不能加载的文件、TLC 无法求值的表达式、没有尽头地调用自己的定义，或者声明中没有的效果 | 把整行连同它下面的说明和各步转给该转译的 Drafter，让它仅凭这个原因改正形式。绝不要自己改正转译 |
-| `guards/<guard>/translations/<name>.tla: a translation's name is …`、`'<name>' is the name of a file TLC or Spex loads; pick another`、`'<name>' is the name of a proof file; pick another` | 文件的名字 | 给文件改名，并让它的 Drafter 把它的 `---- MODULE <name> ----` 行改成同样的名字 |
-| `guards/<guard>/translations: no translation; a guard needs two or more` | 还没有保存任何转译，或者每一份都已移走 | 技能的步骤 3 |
-| `guards/<guard>/translations/<name>.tla: TLC was stopped after <n> seconds while it read the file` | 解析这个文件时超时 | 再运行一次；如果重复出现，把它转给 Drafter |
-| `guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; …`、`<path>: only <name>_proofs.tla files are kept in this folder` | `proofs/` 中某个不是转译证明文件的文件 | 删除它或给它改名；证明文件以它所证明的转译命名 |
-| `guards/<guard>/guard.yaml: <cause>`、`guards/bindings/<binding>/binding.yaml: <cause>`、某个条目或某个补丁 | 某个文件或条目无法加载 | 改正被指出的东西。对于没有对应项的用例、不对应任何用例的项或写了两次的用例，让守卫文件和条目中的标签一致。改动声明的集合或事件（已声明的值除外）就意味着重新起草转译 |
-| `guards/bindings/<binding>/binding.yaml: code: '<path>' is not among the files a run copies` | `code` 之下的某个路径不在 `files` 的任何路径之下 | 在 `code` 之下只指名运行所复制的文件 |
-| `binding.yaml: sinks: <path> holds '<sink>' outside the code the rule depends on — list it under code, or under apart` | 某个被复制的文件既不是规则所依赖的代码、不是探针、不在 `guards/` 之下，也不在 `apart` 之下，却含有某个汇点的文本，无论在代码、注释、字符串还是非文本的字节中。指名的是按排序的第一个这样的文件，以及它含有的、在 `sinks` 中排在最前的汇点 | 规则依赖该文件时，把它列入 `code`。它是汇点的测试时，把它列入 `apart`，并在绑定的审查说明中写明原因。绝不为了消除这个错误而删去汇点 |
-| `binding.yaml: sinks: <path>: <what the system said>` | 搜索汇点时某个被复制的文件无法读取 | 修复系统所指出的问题 |
-| `guards/<guard>/faults/<name>.patch: <path> is not among the code the rule depends on` | 某个留存缺陷改动了声明的 `code` 之外的文件 | 留存缺陷只改动规则所依赖的代码：修改补丁；或者，在规则确实依赖那个文件时，把它加进 `code` |
-| `<guard item>: the list entry '<line>' starts with <word> and is not written as a case: …` | 守卫条目的某个列表项以 `permitted` 或 `forbidden` 开头（不论大小写），或者以 `允许` 或 `禁止` 开头且后面紧跟的不是汉字，却不是用例的形式，读者会把它当作一个 `spex verify` 并不检查的用例 | 按这一行给出的形式把它写成用例，或者改写它，让它以别的方式开头 |
-| `guards/bindings/<binding>/binding.yaml: probes: …`、`tests: …`、`guards/<guard>/faults/<name>.patch: <path> is a probe of the binding; …` | 某个探针没有被复制或不是文件，有 `probes` 而没有 `tests` 或者相反，或者某个留存缺陷改动了探针 | 按这一行所说改正声明；留存缺陷改变的是代码，绝不是探针 |
-| `guards/bindings/<binding>/binding.yaml: the declaration in TLA+ does not parse: <message>` | Spex 自己生成的文件被拒绝了 | 把它连同消息报告给用户：这是 Spex 的错误，不是守卫的错误 |
-| `TLC finds record <k> of the sequence <name> outside the declaration in TLA+, which Spex read as inside it` | Spex 交给 TLC 的一条记录不在 TLA+ 形式的声明之内 | 报告给用户：这是 Spex 的错误，不是守卫的错误 |
-| `an error Spex did not expect: <message>` | Spex 自己检查这一个守卫时出的错误。其他守卫照样被检查 | 连同消息报告给用户：这是 Spex 的错误，不是守卫的错误 |
-| `Java was not found: …`、`Java <version> is too old: …` | `spex verify` 运行 TLC，而 TLC 需要 Java 11 或更高版本 | 按[前提条件](prerequisites.zh-CN.md#安装)所述提议安装一个，或把 `JAVA_HOME` 设为一个 |
-| `SPEX_TLC_JAR names <value>, which is no file — …` | 这个变量指名的不是文件 | 把它设为一个 `tla2tools.jar`，或取消它 |
-| `TLC 2.19 could not be downloaded from <url>: <cause> — …`、`what <url> gave is not TLC 2.19: …`、`TLC 2.19 could not be kept at <path>: …` | 无法取得锁定的 TLC | 请用户下载这一行指名的文件，按这一行给出的值核对它的 sha256，并把 `SPEX_TLC_JAR` 设为它 |
-| `Java ended with status <n> before TLC started: <Java's words>`、`Java was ended before TLC started` | Java 运行了，TLC 却没有。如果这一行接着写 `— SPEX_TLC_JAR names <jar>, which is not the pinned tla2tools.jar`，原因很可能就是那个文件 | 把 `SPEX_TLC_JAR` 设为一个 `tla2tools.jar`，或取消它，让 Spex 下载 TLC。否则把 Java 的话展示给用户 |
-| `TLC ended with status <n> <doing>`、`TLC was ended <doing>`、`TLC could not start: <cause>` | TLC 的某次运行以 Spex 读不懂的方式结束。如果有 TLC 的话，否则有 Java 的话，它们跟在冒号之后 | 带上 `--output` 再运行一次（见[保留工具运行过的东西](#保留工具运行过的东西)），并把 TLC 自己的输出展示给用户 |
-| `TLC's parser could not start: <cause>`、`Java ended before TLC's parser started` | 无法在某个证明文件上运行 TLC 的解析器 | 带上 `--output` 再运行一次，并把 Java 打印的内容展示给用户 |
-| `TLC's table of the model's steps cannot be read: <cause>` | TLC 检查了模型，而 Spex 读不了它写下的各步的表；对于 `it is too large, <n> bytes`，是模型的步数太多 | 表太大时，与用户一起声明更少的值。否则带上 `--output` 再运行一次，并展示给用户 |
+对多数原因来说，该做什么就写在这一行里：它指出文件，说明哪里不对，往往还说明该改写成什么。
+按各角色和[始终适用的规则](../SKILL.zh-CN.md#始终适用的规则)改正它指出的东西：转译连同整行以及它下面的说明和各步交给它自己的 Drafter，条目的含义交给用户，守卫的其他文件由你改。
+这一行没有说的是这些：
+
+- **Spex 的错误，不是守卫的错误。** `… the declaration in TLA+ does not parse: …`、`TLC finds record … outside the declaration in TLA+, which Spex read as inside it` 和 `an error Spex did not expect: …` 是 Spex 自身的错误。不要改动守卫的任何文件，把这一行原样报告给用户。出现 `an error Spex did not expect` 之后，其他守卫照样被检查。
+- **工具以 Spex 读不懂的方式结束。** 对于 `TLC ended with status …`、`TLC was ended …`、`TLC could not start: …`、`TLC's parser could not start: …` 和 `Java ended before TLC's parser started`，带上 `--output <folder>` 再运行一次（见[保留工具运行过的东西](#保留工具运行过的东西)），并把工具打印的内容展示给用户。
+- **模型各步的表读不了。** 这一行写着 `it is too large` 时，是模型的步数太多：与用户一起声明更少的值。否则带上 `--output <folder>` 再运行一次，并展示给用户。
+- **读取转译时超时。** 再运行一次，只有重复出现时才把这一行转给 Drafter。
+- **改动声明。** 改动声明的集合或事件（已声明的值除外）就意味着重新起草转译。
+- **汇点。** `sinks: <path> holds '<sink>' …` 指名的是按排序的第一个这样的文件，以及它含有的、在 `sinks` 中排在最前的汇点。规则依赖该文件时，把它列入 `code`；它是汇点的测试时，把它列入 `apart`，并在绑定的审查说明中写明原因。绝不为了消除这个错误而删去汇点。`sinks: <path>: <what the system said>` 表示搜索汇点时这个文件无法读取：修复系统所指出的问题。
 
 无法取得的证明系统，以及被 Spex、TLC 的解析器或证明系统拒绝的证明文件，都不会让守卫无法被检查：它的证明只是不被接受（见[证明为什么不被接受](#证明为什么不被接受)）。
 原因之下的说明讲的是 TLC 在哪里遇到它：`on the model`、`comparing the translations`、在某个指名的用例中，或 `judging the records of this sequence`，并带有在它之前的序列。
