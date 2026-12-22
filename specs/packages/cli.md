@@ -58,6 +58,7 @@ Guards
   verify [--full | --revise] [--keep <folder>] [<guard>…]  Check that each guard's protected behavior still holds
   approve [--full] <guard>                              Record your approval of a guard's rule and cases
   guard bundle [--provers] <guard> <folder>             Write what a guard's drafters or provers are given
+  guard read                                            Print each guard's items, cases, files and state as JSON
 
 spex --version · spex <command> --help · Home: $SPEX_HOME or ~/.spex
 ```
@@ -398,7 +399,7 @@ The published `@sublang/spex` package shall export the package-manager library �
 
 When the packed CLI, installed into a scratch prefix from `npm pack`, runs with a scratch home against the library's stand-in registry in a scratch Git working folder holding a scaffolded `specs/`, with no core running, the integration suite shall assert:
 
-- `spex --help` prints the usage as [[cli-21](#cli-21)] writes it, every command's `--help`, including `export`, `migrate` and `guard bundle`, prints that command's lines and options, with `--full` in the help for `approve`, `spex guard` alone prints the lines of the commands under it, and `spex --version` and `spex -V` print the installed version, each exiting `0` and writing nothing [[cli-21](#cli-21)].
+- `spex --help` prints the usage as [[cli-21](#cli-21)] writes it, every command's `--help`, including `export`, `migrate`, `guard bundle` and `guard read`, prints that command's lines and options, with `--full` in the help for `approve`, `spex guard` alone prints the lines of the commands under it, and `spex --version` and `spex -V` print the installed version, each exiting `0` and writing nothing [[cli-21](#cli-21)].
 - Check one suggestion on standard error for `instal`, `serach`, `ADD`, `version`, `-v` and `guard bundel`, and help for ambiguous or unrelated inputs, `guard bogus` pointing to `spex guard --help`. Each exits `1` with empty standard output, no registry call and no writes [[cli-30](#cli-30)].
 - Check the project root and a leading `@` on add [[cli-2](#cli-2)], a dependency on remove and rm with one or several direct requests, a transitive parent and a stale lock [[cli-3](#cli-3)], and a named update [[cli-5](#cli-5)]. Check each refusal exits 1 with only standard error, no writes or registry calls [[cli-13](#cli-13)]. Follow the corrections and check the resulting requests and lock.
 - `spex add --help` explains how to refresh skill copies after a folder edit [[cli-21](#cli-21)]. Edit a skill added with `--path`. Check that `spex list` shows its placements [[cli-6](#cli-6)] and that `spex install` refreshes the copies under `.spex/`, `.agents/` and `.claude/` without changing the lock [[cli-4](#cli-4)].

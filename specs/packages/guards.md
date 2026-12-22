@@ -5,7 +5,7 @@
 
 ## Intent
 
-This package defines guards as the `spex` command line checks them, under [DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md) as [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md) brings them to the command line and [DR-257](../decisions/257-the-model-follows-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md) and [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md) amend them: where a project keeps a guard, the items and files a guard is made of, the form of its translations and of their proofs, the approval a person records with `spex approve`, the check record in which `spex verify` keeps what the tools established of a guard, and what `spex verify` checks, validates, finds and reports, what it takes from a check record and the agent that brings a guard in step, under [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md), and the bundles `spex guard bundle` writes for the agents that draft a guard, under [DR-268](../decisions/268-spex-gives-the-agents-what-it-derives.md).
+This package defines guards as the `spex` command line checks them, under [DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md) as [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md) brings them to the command line and [DR-257](../decisions/257-the-model-follows-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md) and [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md) amend them: where a project keeps a guard, the items and files a guard is made of, the form of its translations and of their proofs, the approval a person records with `spex approve`, the check record in which `spex verify` keeps what the tools established of a guard, and what `spex verify` checks, validates, finds and reports, what it takes from a check record and the agent that brings a guard in step, under [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md), and the bundles `spex guard bundle` writes for the agents that draft a guard and the guards as `spex guard read` prints them, under [DR-268](../decisions/268-spex-gives-the-agents-what-it-derives.md).
 A **guard** is a test item that `spex verify` carries out, together with the files under `guards/<its ID>/` that say how.
 The item is the **guard item**, and `guard.yaml` is the **guard file**.
 A guard checks one **behavior item**, the **rule**, on every change, has shown that it catches planted defects that do what each of its forbidden cases says, and its rule and cases change only with a person's approval.
@@ -2350,7 +2350,7 @@ When `spex verify` or `spex approve` ends, the CLI shall exit with the status of
 
 While `spex verify` runs, the CLI shall write nothing in the project itself but each guard's check record [[guards-76](#guards-76)] — no result, no copy, no generated file and nothing `--keep` leaves, whose folder lies outside it [[guards-41](#guards-41)] — keeping each copy [[guards-12](#guards-12)] and each run of TLC, TLC's parser and the proof system [[guards-40](#guards-40)] under the OS temp folder, which lies outside the project [[guards-27](#guards-27)], until it ends and leaving nothing there, so that the approval record `spex approve` writes [[guards-16](#guards-16)] and the check records `spex verify` writes are the only files either command writes in the project itself, what the agent's command that brings a guard in step writes there being its own [[guards-64](#guards-64)], and an earlier run decides nothing in a later one but through a check record [[guards-62](#guards-62)], staging and committing nothing ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md)).
 
-### What the library reads for other tools
+### What Spex reads for other tools
 
 #### guards-73
 
@@ -2376,6 +2376,21 @@ When a consumer calls `readGuards(<root>)` of the published `@sublang/spex/guard
 - a root with no `guards/` folder, or no guard in it, gives an empty list;
 - an unexpected error taking a model digest is a problem on that guard alone, with the versions read from its check record still given;
 - `checked` says what the committed check record holds of the guard as it stands, and nothing of what a run of `spex verify` would find.
+
+#### guards-94
+
+When `spex guard read` runs, the CLI shall print on standard output the entries `readGuards` returns for the current folder [[guards-73](#guards-73)] as one JSON array, with an indent of two spaces and a line feed at its end, starting no process and writing no file, and exit with the status of its case ([DR-268](../decisions/268-spex-gives-the-agents-what-it-derives.md)):
+
+| Case | Status | Printed |
+| --- | --- | --- |
+| the entries read, whatever problems they hold | `0` | the JSON, `[]` for a folder with no guard |
+| an option or another word after the command | `1` | `spex guard read: unknown option <option>` or `unexpected argument <word>`, and the usage line |
+| an error that is no entry's problem, as of a `guards/` folder that cannot be listed | `1` | `spex guard read: <what the system said>` |
+
+- the usage line is `Usage: spex guard read`;
+- the JSON goes to standard output and a refusal's cause to standard error, a refusal printing nothing on standard output;
+- the same files give the same bytes, so two readings are compared as text;
+- the command judges no guard: an entry with a problem, an approval that is not `approved` or a part of the check record that is not `same` changes neither the status nor what else is printed.
 
 ### What the drafting agents are given
 
@@ -3016,6 +3031,16 @@ When the built CLI runs `spex guard bundle` in the fixture project of [[guards-2
 - the provers' bundle holds the three items and a `statements/` whose files are those of the `statements/` that `spex verify --full --keep` leaves, byte for byte, and prints the translations and the first in name order, and with a third translation and a proof file removed it names three, the third's statements naming the first and the first's naming none [[guards-91](#guards-91)];
 - each of a missing guard, a missing folder, a word too many, an unknown option, a name that is no guard, a folder in the project, one reached through a link into it, a folder that holds a file, a folder that is a file and one below a file is refused on standard error in the words of [[guards-92](#guards-92)], with and without `--provers`, with status `1`, nothing on standard output, no folder made and the held folder's file as it was, and an empty folder that is there is taken [[guards-92](#guards-92)];
 - the provers' bundle of a guard with no translation, either bundle of a guard whose guard file names a binding that is not there, and the drafters' bundle of a guard whose declaration writes a top-level key in quotes are each refused as a guard that cannot be read, with the cause, and write nothing [[guards-92](#guards-92)] [[guards-90](#guards-90)] [[guards-91](#guards-91)].
+
+#### guards-95
+
+When the built CLI runs `spex guard read` in the fixture project of [[guards-29](#guards-29)], with no Java on `PATH`, no `JAVA_HOME`, no `SPEX_TLAPM` and a `SPEX_TLC_JAR` that names no file, the integration suite shall assert:
+
+- with the guard approved, the command exits `0` with nothing on standard error and prints what the built package's `readGuards` returns for that folder as JSON with an indent of two spaces and a line feed at its end, byte for byte, the one entry's approval `approved`, a second run prints the same bytes, and the project's files are as they were [[guards-94](#guards-94)];
+- with a cited item edited after approval, and with the guard file naming a binding that is not there, the command still exits `0` and prints the library's entries, the first with the approval `changed` and the second with the problem [[guards-94](#guards-94)];
+- in a folder with no `guards/`, it prints `[]` and exits `0` [[guards-94](#guards-94)];
+- each of a word after the command and an unknown option is refused on standard error in the words of [[guards-94](#guards-94)] with the usage line, status `1` and nothing on standard output [[guards-94](#guards-94)];
+- on macOS and Linux, with a `guards/` folder the user may not list, the command exits `1` with what the system said on standard error and nothing on standard output [[guards-94](#guards-94)].
 
 ## References
 

@@ -54,6 +54,7 @@ Guards
   verify [--full | --revise] [--keep <folder>] [<guard>…]  Check that each guard's protected behavior still holds
   approve [--full] <guard>                              Record your approval of a guard's rule and cases
   guard bundle [--provers] <guard> <folder>             Write what a guard's drafters or provers are given
+  guard read                                            Print each guard's items, cases, files and state as JSON
 
 spex --version · spex <command> --help · Home: $SPEX_HOME or ~/.spex`;
 
@@ -170,6 +171,10 @@ const HELP: Readonly<Record<string, Help>> = {
       ["<folder>", "A new or empty folder outside the project to write the bundle in"],
       ["--provers", "Write the provers' bundle, the translations with the statements to prove, not the drafters'"],
     ],
+  },
+  "guard read": {
+    usage: "spex guard read",
+    options: [],
   },
 };
 
