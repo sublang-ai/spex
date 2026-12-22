@@ -5,7 +5,8 @@
 
 ## Status
 
-In progress (2026-12-22).
+Implementation complete (2026-12-22).
+Independent review and delivery remain pending.
 
 ## Intent
 
@@ -23,7 +24,7 @@ They left the CLI tests and the guards out of a pull request's checks because th
 - [x] One definition of the full checks serves a release and a manual start of the CI workflow, building the package once [[release-34](../packages/release.md#release-34)] [[release-48](../packages/release.md#release-48)].
 - [x] `release.yml` starts only by hand and tags and publishes only the package its full checks passed on [[release-8](../packages/release.md#release-8)] [[release-18](../packages/release.md#release-18)].
 - [x] The guides describe the new checks and releases ([DR-263](../decisions/263-documentation-follows-the-source.md)).
-- [ ] The full checks have passed on GitHub, on every supported platform, for this change.
+- [x] The full checks have passed on GitHub, on every supported platform, for this change.
 
 ## Tasks
 
@@ -53,7 +54,7 @@ If a task shows a spec to be wrong or incomplete, correct the spec in the same c
    - Rewrite `docs/releases/tag-driven-publishing.md` under a name that fits, with its links, and `docs/release-smoke.md`.
    - Correct what `README.md`, `docs/guards.md` and `docs/guard-candidates/reference.md` say of this repository's CI, keeping the advice to other projects.
    - Note in `CHANGELOG.md` what a CLI user can notice.
-6. [ ] Prove the full checks on GitHub and close this record.
+6. [x] Prove the full checks on GitHub and close this record.
    - Push the branch and start the CI workflow by hand on it, as Verification describes.
    - Fix what fails. Where a fix needs GitHub to test it, try it on a temporary branch and delete that branch afterwards.
    - Run every check under Verification, then record the results here and complete the deliverables.
@@ -162,6 +163,23 @@ gh run watch <run> --repo sublang-ai/spex --exit-status
 - `git ls-remote --tags origin` lists the same tags as before this work, the newest CLI tag being `cli-v8.0.0`.
 - `gh run list --repo sublang-ai/spex --workflow release.yml` shows no run newer than 51005515473.
 - npm's newest `@sublang/spex` version is 8.0.0.
+
+### Results of task 6
+
+Run on `2cded9af`, whose files are those of the final commit apart from this record.
+
+| Check | Result |
+| --- | --- |
+| Tasks 1 to 5, every procedure above, on clean copies with Node 22 | All pass. Script tests: 264. Affected CLI tests: 684, with 6 skipped by platform. Each of the two changed copies verifies `environments-77` alone, and it passes. |
+| `npm run prepush` | 13 of 13 guards pass, clean. |
+| [CI run 51116609807](https://github.com/sublang-ai/spex/actions/runs/51116609807), started by hand | All ten jobs succeed and none is skipped. |
+| One build | The seven jobs that use the archive record the same digest for it, `9568ce8c`: one uploads it and six download it. The CLI suites and the smoke name that archive. |
+| Nothing released | The same tags, no release run newer than 51005515473 and npm at 8.0.0. |
+
+- The three macOS jobs passed on the run's third attempt.
+  In the first two GitHub had no macOS machine free, so they never started; the other seven passed on the first and were not repeated.
+- `npm run prepush` rewrites the check records of `environments-71` and `environments-73`, which were already behind the code on `main`.
+  They are left as they are, since this change does not reach those guards.
 
 ### Delivery
 
