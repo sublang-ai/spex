@@ -61,7 +61,7 @@ When callers in any number of processes ask for the refresh lock of a credential
 - the lock file is `local/refresh-<digest>.lock`, where `<digest>` is the lowercase hexadecimal SHA-256 of the slot's key, and records the holder's process ID, its hostname and when it took the lock, never a credential;
 - each slot has its own lock, separate from the credential file's, so other slots' refreshes and every credential write proceed while it is held;
 - a lock whose holder no longer runs on this machine or has held it for 60 seconds is taken over;
-- a caller that cannot take the lock within 90 seconds fails without running its step, telling the person another Spex process is changing the credential file.
+- a caller that cannot take the lock within 45 seconds fails without running its step, telling the person another Spex process is changing the credential file.
 
 ### storage-57
 
@@ -118,6 +118,6 @@ When an integration suite changes one credential of a scratch home from this pro
 When an integration suite asks for refresh locks in one scratch home from this process and from another, it shall verify their coordination [[storage-69](#storage-69)]:
 
 - a second caller for a slot runs its step only after the first caller's step ends, while another slot's refresh lock and a write to the first slot proceed [[storage-69](#storage-69)];
-- the lock file stands at its slot's path and holds no credential [[storage-69](#storage-69)];
+- the lock file stands at its slot's path and records its holder without a credential [[storage-69](#storage-69)];
 - a lock left by a process of this machine that no longer runs, or held for longer than 60 seconds, is taken over [[storage-69](#storage-69)];
-- a lock a running process keeps ends another caller's wait after 90 seconds with the message that another Spex process is changing the file, its step not run and the lock kept [[storage-69](#storage-69)].
+- a lock a running process has just taken ends another caller's wait after 45 seconds with the message that another Spex process is changing the file, its step not run and the lock kept [[storage-69](#storage-69)].

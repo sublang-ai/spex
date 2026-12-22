@@ -78,11 +78,13 @@ When the shared client creates a new home through the package in a scratch direc
 
 #### git-host-45
 
-When real processes sharing one scratch home call an HTTP service fixture that retires a pair on refresh and revokes the device if a refresh secret is used twice, the integration suite shall verify for a registry grant and a Space grant:
+When real processes sharing a scratch home call an HTTP service fixture that retires a pair on refresh and revokes the device if a refresh secret is used twice, the integration suite shall verify for a registry grant and a Space grant:
 
 - several calls starting together with an expired pair all succeed after one refresh request, with the device unrevoked and the resulting pair stored [[git-host-43](#git-host-43)];
+- a call that waited for the lock and finds another pair expiring within a minute refreshes that pair once and succeeds [[git-host-43](#git-host-43)];
+- while a sign-out that refreshed awaits its revocation answer, another process's call uses the pair that refresh stored without a refresh request [[git-host-43](#git-host-43)];
 - while one process awaits its refresh answer, another process's sign-out sends no second refresh and leaves the resulting pair stored [[git-host-43](#git-host-43)];
 - a pair removed while a call waits for the lock ends that call as signed out without a refresh request [[git-host-43](#git-host-43)];
 - a call waiting out a rate limit leaves the lock free, and an unanswered refresh releases it with the pair unchanged [[git-host-43](#git-host-43)];
 - while one process awaits its refresh answer, another process's call refused for the retired access secret fails as changed and leaves the resulting pair stored [[git-host-44](#git-host-44)];
-- while another running process keeps the lock, a call that needs a refresh or was refused fails with the pair unchanged, and a sign-out still attempts revocation and removes the pair [[git-host-43](#git-host-43)] [[git-host-44](#git-host-44)].
+- with a separate home for each operation and another running process having just taken each lock, operations started together end after one shared wait: a call that needs a refresh and a refused call fail with the pair unchanged, and a sign-out that needs a refresh still attempts revocation and removes the pair [[git-host-43](#git-host-43)] [[git-host-44](#git-host-44)].
