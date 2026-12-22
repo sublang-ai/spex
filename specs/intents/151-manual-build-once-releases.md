@@ -28,7 +28,7 @@ The specs were settled in `ae3a5788` and `13e930ec`, before this record.
 If a task shows a spec to be wrong or incomplete, correct the spec in the same commit.
 
 1. [x] Commit the owner's pending changes to `spex.yaml` and `spex.lock` as they stand, with nothing else but this record's progress.
-2. [ ] Let the installed-package tests take a given archive.
+2. [x] Let the installed-package tests take a given archive.
    - `scripts/cli-smoke.mjs` and `installPackedCli` in `src/testing/packed-cli.test.ts` install the archive they are given and pack one only without it [[release-20](../packages/release.md#release-20)] [[release-34](../packages/release.md#release-34)].
    - Cover the smoke's half as [[release-62](../packages/release.md#release-62)] asks.
 3. [ ] Separate the full checks from the pull request's checks.

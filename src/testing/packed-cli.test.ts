@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 function npm(args: string[], cwd: string): string {
@@ -18,16 +18,26 @@ function npm(args: string[], cwd: string): string {
   return result.stdout;
 }
 
+/** The archive SPEX_TEST_ARCHIVE names, or without one an archive packed from this build. */
+function archive(scratch: string): string {
+  const given = process.env.SPEX_TEST_ARCHIVE;
+  if (given) {
+    const path = resolve(given);
+    assert.ok(existsSync(path), `SPEX_TEST_ARCHIVE names no file: ${path}`);
+    return path;
+  }
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  return join(scratch, JSON.parse(npm(["pack", "--json", "--pack-destination", scratch], root))[0].filename);
+}
+
 /** Install the tarball that a user would receive in a fresh npm prefix. */
 export function installPackedCli(scratch: string): { modules: string; cli: string } {
-  const root = fileURLToPath(new URL("../..", import.meta.url));
-  const packed = JSON.parse(npm(["pack", "--json", "--pack-destination", scratch], root))[0];
-  assert.ok(packed.files.some((file: { path: string }) => file.path === "dist/commands/settle.js"));
   const prefix = join(scratch, "prefix");
-  npm(["install", "--global", "--prefix", prefix, "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline", join(scratch, packed.filename)], scratch);
+  npm(["install", "--global", "--prefix", prefix, "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline", archive(scratch)], scratch);
   const modules = join(prefix, process.platform === "win32" ? "node_modules" : join("lib", "node_modules"));
   const cli = join(modules, "@sublang", "spex", "dist", "cli.js");
   assert.ok(existsSync(cli), cli);
+  assert.ok(existsSync(join(modules, "@sublang", "spex", "dist", "commands", "settle.js")));
   return { modules, cli };
 }
 

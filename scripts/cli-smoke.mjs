@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// End-user CLI smoke (RELEASE-20, docs/release-smoke.md): packs the
-// real @sublang/spex tarball, installs it globally into an isolated
-// prefix, and replays the documented fresh-user and upgrading-user
-// journeys (README.md, docs/upgrading.md) through the installed `spex`
-// bin — never node dist/cli.js.
+// End-user CLI smoke (RELEASE-20, docs/release-smoke.md): installs the
+// @sublang/spex archive that SPEX_TEST_ARCHIVE names, or without one the
+// archive it packs here, globally into an isolated prefix, and replays
+// the documented fresh-user and upgrading-user journeys (README.md,
+// docs/upgrading.md) through the installed `spex` bin — never node
+// dist/cli.js.
 // The global install resolves the tarball's runtime dependencies
 // against the registry/npm cache; that network touch is acceptable
 // both locally and during full release validation. Assumes
@@ -27,7 +28,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(fileURLToPath(new URL(".", import.meta.url)));
@@ -137,21 +138,25 @@ try {
     );
   }
 
-  begin("pack");
-  const pack = () => {
+  let tarball;
+  if (env.SPEX_TEST_ARCHIVE) {
+    tarball = resolve(env.SPEX_TEST_ARCHIVE);
+    assert(existsSync(tarball), `SPEX_TEST_ARCHIVE names no file: ${tarball}`);
+  } else {
+    begin("pack");
     const out = exec(
       "npm",
       ["pack", "--json", "--pack-destination", scratch],
       { cwd: root },
     ).stdout;
-    return JSON.parse(out)[0].filename;
-  };
-  const tarballName = pack();
-  const tarball = join(scratch, tarballName);
-  assert(existsSync(tarball), `npm pack reported ${tarballName} but wrote nothing`);
-  process.stdout.write(`packed ${tarballName}\n`);
+    const tarballName = JSON.parse(out)[0].filename;
+    tarball = join(scratch, tarballName);
+    assert(existsSync(tarball), `npm pack reported ${tarballName} but wrote nothing`);
+    process.stdout.write(`packed ${tarballName}\n`);
+  }
 
   begin("install");
+  process.stdout.write(`installing ${tarball}\n`);
   // A user-style `npm install -g`, isolated by --prefix so the
   // developer's real global prefix is never touched.
   exec(
