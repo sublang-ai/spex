@@ -36,6 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   service doesn't confirm revocation, logout removes the local sign-in
   and gives you a link to sign out the device. Space logout succeeds
   locally when no credential pair remains to revoke.
+- Spex processes sharing a home no longer sign you out by refreshing
+  the same registry or Space sign-in at once. They take turns, and the
+  others use the refreshed sign-in. This covers only processes with
+  this fix, so update every Spex that uses the home.
+  `CredentialStore` in `@sublang/spex/git-host` gains an optional
+  `withRefreshLock`.
 
 ## [8.0.0] - 2026-12-21
 

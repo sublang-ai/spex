@@ -3,10 +3,10 @@ The client's own refused call reads the pair again and removes whatever pair sta
 diff --git a/src/lib/git-host.ts b/src/lib/git-host.ts
 --- a/src/lib/git-host.ts
 +++ b/src/lib/git-host.ts
-@@ -1055,5 +1055,5 @@ export class GitHostClient {
+@@ -1090,5 +1090,5 @@ export class GitHostClient {
          if (answer.status >= 500 || answer.status === 429) throw answerError(answer);
          if (answer.status === 401 || REAUTH_CODES.has(codeOf(answer) ?? "")) {
--          throw this.signOutLocally(credential, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
-+          throw this.signOutLocally((await this.credentials.read()) ?? credential, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
+-          throw await this.signOutUnderLock(credential, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
++          throw await this.signOutUnderLock((await this.credentials.read()) ?? credential, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
          }
          if (answer.status < 200 || answer.status >= 300) throw answerError(answer);
