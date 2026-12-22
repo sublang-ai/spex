@@ -2,12 +2,15 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
 import fs, { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { Environment } from "./commands/environment.js";
 import { CredentialsBusy, credentialsPath, fileCredentialStore } from "./lib/git-host.js";
@@ -118,4 +121,87 @@ test("storage-19: a lock a running process holds ends the write with a plain mes
   });
   assert.equal(readFileSync(credentialsPath(home), "utf8"), before);
   assert.ok(existsSync(lock));
+});
+
+/** The refresh lock's file of the registry slot (storage-69). */
+function refreshLockPath(home: string): string {
+  return join(home, "local", `refresh-${createHash("sha256").update(`registry:${origin}`).digest("hex")}.lock`);
+}
+
+test("storage-69: one process at a time holds a slot's refresh lock, holding up nothing else", async (t) => {
+  const { home, store } = scratch(t);
+  let release!: () => void;
+  let taken!: () => void;
+  const holding = new Promise<void>((resolve) => { taken = resolve; });
+  const held = store.withRefreshLock!(() => new Promise<void>((resolve) => { release = resolve; taken(); }));
+  await holding;
+  const text = readFileSync(refreshLockPath(home), "utf8");
+  const holder = JSON.parse(text);
+  assert.equal(holder.pid, process.pid);
+  assert.equal(holder.host, hostname());
+  assert.ok(Math.abs(Date.now() - Date.parse(holder.createdAt)) < 60_000);
+  for (const secret of [initial.access, initial.refresh]) assert.ok(!text.includes(secret));
+
+  const child = spawn(process.execPath, ["--input-type=module", "-e", `
+    import { fileCredentialStore } from ${JSON.stringify(new URL("./lib/git-host.js", import.meta.url).href)};
+    const store = fileCredentialStore(process.argv[1], ${JSON.stringify(origin)}, "registry");
+    const step = store.withRefreshLock(async () => { console.log((await store.read()).access); });
+    console.log("asked");
+    await step;
+  `, home], { stdio: ["ignore", "pipe", "inherit"] });
+  t.after(() => { child.kill("SIGKILL"); });
+  const closed = once(child, "close");
+  let out = "";
+  const asked = new Promise<void>((resolve) => {
+    child.stdout.on("data", (bytes) => { out += String(bytes); if (out.includes("asked")) resolve(); });
+  });
+  await asked;
+  // The same origin's Space slot, and a write to this slot, go on.
+  assert.equal(await fileCredentialStore(home, origin).withRefreshLock!(async () => "free"), "free");
+  assert.ok(store.replace(initial, { ...initial, access: "rotated" }));
+  await delay(300);
+  assert.equal(out.trim(), "asked");
+  release();
+  await held;
+  assert.deepEqual(await closed, [0, null]);
+  assert.deepEqual(out.trim().split(/\r?\n/), ["asked", "rotated"]);
+  assert.equal(existsSync(refreshLockPath(home)), false);
+});
+
+test("storage-69: a refresh lock left by an ended process or held past a minute is taken over", async (t) => {
+  const { home, store } = scratch(t);
+  const ended = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" });
+  for (const left of [
+    { pid: Number(ended.stdout), createdAt: new Date().toISOString() },
+    { pid: process.ppid, createdAt: new Date(Date.now() - 61_000).toISOString() },
+  ]) {
+    writeFileSync(refreshLockPath(home), JSON.stringify({ ...left, host: hostname() }), { mode: 0o600 });
+    assert.equal(await store.withRefreshLock!(async () => "taken"), "taken");
+    assert.equal(existsSync(refreshLockPath(home)), false);
+  }
+});
+
+test("storage-69: a refresh lock a running process holds ends the wait after 45 seconds", async (t) => {
+  const { home, store } = scratch(t);
+  const lock = JSON.stringify({ pid: process.ppid, host: hostname(), createdAt: new Date().toISOString() });
+  writeFileSync(refreshLockPath(home), lock, { mode: 0o600 });
+  const now = performance.now.bind(performance);
+  let passed = 0;
+  t.mock.method(performance, "now", () => now() + passed);
+  let ran = false;
+  let ended = false;
+  const wait = store.withRefreshLock!(async () => { ran = true; }).finally(() => { ended = true; });
+  const refused = assert.rejects(wait, (error: unknown) => {
+    assert.ok(error instanceof CredentialsBusy);
+    assert.match(error.message, /^Another Spex process is changing .+ — nothing was changed; retry$/);
+    return true;
+  });
+  await delay(200);
+  passed = 40_000;
+  await delay(200);
+  assert.equal(ended, false);
+  passed = 45_000;
+  await refused;
+  assert.equal(ran, false);
+  assert.equal(readFileSync(refreshLockPath(home), "utf8"), lock);
 });

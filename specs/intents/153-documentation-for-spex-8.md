@@ -11,11 +11,13 @@ Independent review and delivery remain pending.
 ## Intent
 
 npm serves `@sublang/spex` 8.0.0 as `latest`, but `README.md`, `docs/packages.md` and `docs/upgrading.md` still ask for `^8.0.0-beta.4` or a source build.
-The code published as 8.0.0 is the code on `main` at `cf2ff25e`, so no documented workflow needs an unreleased build and the notices are obsolete ([DR-263](../decisions/263-documentation-follows-the-source.md)).
+The code published as 8.0.0 is the code on `main` at `cf2ff25e`, so those notices are obsolete.
+Since then `04138d9b` has brought `main` one fix that 8.0.0 lacks: processes sharing a home take turns to refresh a sign-in.
+That fix alone needs a source build, which the guides say where they reach it ([DR-263](../decisions/263-documentation-follows-the-source.md)).
 
 ## Deliverables
 
-- [x] The three guides install the stable release and describe it without beta or source-build conditions [[documentation-1](../packages/documentation.md#documentation-1)] [[documentation-3](../packages/documentation.md#documentation-3)].
+- [x] The three guides install the stable release and ask for a source build only for the sign-in refresh fix [[documentation-1](../packages/documentation.md#documentation-1)] [[documentation-3](../packages/documentation.md#documentation-3)].
 - [x] The upgrade guide keeps its migration steps from earlier releases [[documentation-4](../packages/documentation.md#documentation-4)].
 
 ## Tasks
@@ -26,6 +28,7 @@ The code published as 8.0.0 is the code on `main` at `cf2ff25e`, so no documente
      State search and sign-in before conversion and the translation checks as plain behavior.
    - `docs/upgrading.md`: the same under "Spec package format 3" and "Guard check records".
      Drop what only 8.0.0-beta.4 did and its workaround, and state the rest as plain behavior.
+   - Review found `main` ahead of 8.0.0. Merge it, and name the sign-in refresh fix with its source build under "Install the package CLI" in `docs/packages.md` and "From 7.x" in `docs/upgrading.md`.
    - Record the results below and complete this record.
 
 ## Obligations
@@ -59,8 +62,8 @@ npm run build
 node dist/cli.js lint
 npx --yes -p node@22 -c 'npm run test:scripts'
 npx --no-install tsc --project browser
-git diff --check cf2ff25e
-git diff --name-only cf2ff25e
+git diff --check 04138d9b
+git diff --name-only 04138d9b
 ```
 
 - All pass, and the last lists only the three guides and this record.
@@ -75,6 +78,7 @@ grep -nEi 'beta\.4|7\.x|unreleased|this (source )?revision' README.md docs/packa
 ```
 
 - It prints only the heading "From 7.x".
+- The guides name `main`'s sign-in refresh fix as missing from 8.0.0 and link the source build.
 - Every relative link in the changed passages, and every link to a heading in them, leads to a file and heading that exist.
 
 ### The published release
@@ -82,7 +86,8 @@ grep -nEi 'beta\.4|7\.x|unreleased|this (source )?revision' README.md docs/packa
 Work in new folders outside the project, with `SPEX_HOME` naming an empty one.
 
 - `npm view @sublang/spex dist-tags.latest` prints 8.0.0.
-- Unpack `npm pack @sublang/spex@8.0.0`. Every file in its `dist/` and `scaffold/` is identical to the one built here.
+- Unpack `npm pack @sublang/spex@8.0.0`. Its `dist/` and `scaffold/` differ from those built here only in `dist/lib/git-host.js` and `dist/lib/git-host.d.ts`, which gain `withRefreshLock`.
+- Follow the notice in `docs/packages.md` on a clone of `main`. The `spex` it installs runs, and its library has `withRefreshLock`.
 - Install with the documented command, adding `--prefix <folder>`. `spex --version` prints `spex 8.0.0`.
 - From the README's link to the package guide, run search, add and list with a public package, `sublang/code`, in an empty Git repository. All exit 0 [[documentation-5](../packages/documentation.md#documentation-5)].
 - In a project whose `spex.yaml` holds `format: 1` and a request, `spex search code` and `spex whoami` exit 0. `spex list` prints review instructions and exits 1. The file is unchanged.
@@ -95,9 +100,9 @@ Run on the final files on macOS, with Node 22 for the script tests.
 
 | Check | Result |
 | --- | --- |
-| Repository checks | All pass, with 264 script tests. Only the three guides and this record differ from `cf2ff25e`. |
-| Wording | Only the heading "From 7.x" is left. Every relative link in the three guides resolves. |
-| The published release | Every procedure passes with 8.0.0 from npm. |
+| Repository checks | All pass, with 264 script tests. Only the three guides and this record differ from `04138d9b`. |
+| Wording | Only the heading "From 7.x" is left. Every relative link in the three guides resolves, and both notices name the fix. |
+| The published release | Every procedure passes with 8.0.0 from npm, and the notice leads to a build with the fix. |
 
 ### Delivery
 

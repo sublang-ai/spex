@@ -17,7 +17,7 @@ import { readFileSync, rmSync, statSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { withFileLockSync } from "@openclaw/fs-safe/file-lock";
+import { withFileLock, withFileLockSync } from "@openclaw/fs-safe/file-lock";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { makePrivateDirectory, writeApplicationBytes } from "./files.js";
 import { canonicalOrigin } from "./instance.js";
@@ -238,6 +238,14 @@ export interface CredentialStore {
    * format is refused.
    */
   removeMalformed?(): boolean;
+  /**
+   * Run `step` while holding this pair's refresh lock (storage-69), one
+   * caller at a time across the home's processes; `CredentialsBusy`, and
+   * `step` not run, where the lock cannot be taken. The lock is this
+   * pair's alone, so other pairs and every write proceed meanwhile. A
+   * store no other process shares needs none.
+   */
+  withRefreshLock?<T>(step: () => Promise<T>): Promise<T>;
 }
 
 /** How long a writer waits for another to finish its one-step change
@@ -246,9 +254,20 @@ const CREDENTIAL_LOCK_WAIT_MS = 1000;
 /** A lock held this long belongs to a writer that stopped: the step it
  * guards is one synchronous read and write. */
 const CREDENTIAL_LOCK_STALE_MS = 10_000;
+/** The longest a refresh waits for its answer (git-host-43), whatever a
+ * client allows its other requests. */
+const REFRESH_REQUEST_TIMEOUT_MS = 30_000;
+/** How long a caller waits for a pair's refresh lock (storage-69): longer
+ * than one refresh request may take. */
+const REFRESH_LOCK_WAIT_MS = 45_000;
+/** A refresh lock held this long belongs to a caller that stopped: a
+ * running one has ended its request and stored the answer well before,
+ * so it is never overtaken. */
+const REFRESH_LOCK_STALE_MS = 60_000;
 
-/** Another writer held the credential file's lock for longer than a
- * writer waits (storage-19): nothing was changed. Local; not the host's. */
+/** Another process held the credential file's lock, or a pair's refresh
+ * lock, for longer than a caller waits (storage-19, storage-69): nothing
+ * was changed. Local; not the host's. */
 export class CredentialsBusy extends Error {
   readonly code = "credentials_busy";
   constructor(file: string) {
@@ -257,11 +276,11 @@ export class CredentialsBusy extends Error {
   }
 }
 
-/** Whether a credential lock's holder has ended (storage-19): a process
+/** Whether a lock's holder has ended (storage-19, storage-69): a process
  * of this machine that no longer runs, or a lock older than any one step
  * takes, which also covers a holder on another machine or a reused
  * process ID. */
-function lockEnded(lockPath: string, payload: unknown, nowMs: number): boolean {
+function lockEnded(lockPath: string, payload: unknown, nowMs: number, staleMs: number): boolean {
   if (isRecord(payload) && payload.host === hostname() && Number.isSafeInteger(payload.pid) && payload.pid !== process.pid) {
     try {
       process.kill(payload.pid as number, 0);
@@ -278,7 +297,19 @@ function lockEnded(lockPath: string, payload: unknown, nowMs: number): boolean {
       return false;
     }
   }
-  return nowMs - since > CREDENTIAL_LOCK_STALE_MS;
+  return nowMs - since > staleMs;
+}
+
+/** How a lock beside the credentials is waited for and taken over. */
+function lockOptions(timeoutMs: number, staleMs: number) {
+  return {
+    payload: () => ({ pid: process.pid, host: hostname(), createdAt: new Date().toISOString() }),
+    timeoutMs,
+    staleMs,
+    staleRecovery: "remove-if-unchanged" as const,
+    shouldReclaim: ({ lockPath, payload, nowMs }: { lockPath: string; payload: unknown; nowMs: number }) => lockEnded(lockPath, payload, nowMs, staleMs),
+    shouldRemoveStaleLock: ({ lockPath, payload }: { lockPath: string; payload?: unknown }) => lockEnded(lockPath, payload, Date.now(), staleMs),
+  };
 }
 
 /** Whether two pairs are one, compared in every field. */
@@ -305,7 +336,8 @@ export function credentialsPath(homeDir: string): string {
  * content, a secret among it: the format is named only where it is a
  * number. Other instances' entries are kept; removing
  * the last one removes the file. Writers in every process take the same
- * lock for the comparison and publication, never across a network call.
+ * lock for the comparison and publication, never across a network call;
+ * a refresh holds its pair's own lock instead (storage-69).
  */
 export function fileCredentialStore(homeDir: string, hostUrl: string, scope: AuthScope = "space"): CredentialStore {
   const dir = join(homeDir, "local");
@@ -367,20 +399,16 @@ export function fileCredentialStore(homeDir: string, hostUrl: string, scope: Aut
     return true;
   }
 
+  function busyOr(error: unknown): unknown {
+    return (error as { code?: unknown } | null)?.code === "file_lock_timeout" ? new CredentialsBusy(file) : error;
+  }
+
   function change(update: () => boolean): boolean {
     makePrivateDirectory(dir);
     try {
-      return withFileLockSync(file, {
-        payload: () => ({ pid: process.pid, host: hostname(), createdAt: new Date().toISOString() }),
-        timeoutMs: CREDENTIAL_LOCK_WAIT_MS,
-        staleMs: CREDENTIAL_LOCK_STALE_MS,
-        staleRecovery: "remove-if-unchanged",
-        shouldReclaim: ({ lockPath, payload, nowMs }) => lockEnded(lockPath, payload, nowMs),
-        shouldRemoveStaleLock: ({ lockPath, payload }) => lockEnded(lockPath, payload, Date.now()),
-      }, update);
+      return withFileLockSync(file, lockOptions(CREDENTIAL_LOCK_WAIT_MS, CREDENTIAL_LOCK_STALE_MS), update);
     } catch (error) {
-      if ((error as { code?: unknown }).code === "file_lock_timeout") throw new CredentialsBusy(file);
-      throw error;
+      throw busyOr(error);
     }
   }
 
@@ -405,6 +433,16 @@ export function fileCredentialStore(homeDir: string, hostUrl: string, scope: Aut
       }
       return true;
     }),
+    withRefreshLock: async (step) => {
+      makePrivateDirectory(dir);
+      // The lock file is this path with `.lock` added.
+      const target = join(dir, `refresh-${createHash("sha256").update(key).digest("hex")}`);
+      try {
+        return await withFileLock(target, lockOptions(REFRESH_LOCK_WAIT_MS, REFRESH_LOCK_STALE_MS), step);
+      } catch (error) {
+        throw busyOr(error);
+      }
+    },
   };
 }
 
@@ -425,7 +463,8 @@ export interface GitHostClientOptions {
   /** Called once the client has signed the device out on the host's
    * refusal; never on an explicit `signOut()`. */
   onSignedOut?: (cause: HostErrorKind) => void;
-  /** Bound on each host request; a request past it is unreachable. */
+  /** Bound on each host request; a request past it is unreachable. A
+   * refresh ends after 30 s even where this is longer. */
   requestTimeoutMs?: number;
   /** Called when an answer of 429 sets the instant the calls are held
    * until, with that instant in Unix milliseconds. */
@@ -789,7 +828,8 @@ export class GitHostClient {
   /**
    * Sign this device out (git-host-31): revoke it at the host with its
    * app token, tried once — with a refreshed token where the stored one
-   * is near expiry and the refresh yields one, else with the stored one —
+   * is near expiry and the refresh yields one, stored in its place as
+   * every refreshed pair is, else with the stored one —
    * and remove that pair either way, calling
    * `onRemoved` in the same turn as the removal. Where another pair was
    * stored in its place meanwhile, that pair stays, `onRemoved` is not
@@ -814,31 +854,31 @@ export class GitHostClient {
     let revoked = false;
     if (credential) {
       const stored = credential;
+      let access = stored.access;
       try {
         // An expired access secret cannot revoke; a fresh one can. A
-        // refresh that yields none, refused or unanswered, still leaves
-        // the revocation asked with the stored secret.
-        const fresh = async (): Promise<string | null> => {
+        // refresh that yields none — refused, unanswered, its lock not
+        // taken, or another pair stored by then — still leaves the
+        // revocation asked with the stored secret.
+        const refresh = async (): Promise<boolean> => {
           try {
-            const answer = await this.send("POST", "/api/v1/auth/token", {
-              body: { scope: this.scope, grant_type: "refresh_token", refresh_token: stored.refresh, client_id: this.clientId },
+            await this.underRefreshLock(async () => {
+              if (!samePair(await this.credentials.read(), stored)) return;
+              const { next } = await this.exchange(stored);
+              if (!next) return;
+              access = next.access;
+              if (this.credentials.replace(stored, next)) credential = next;
             });
-            return answer.status === 200 ? tokenFrom(answer, this.now()).access : null;
           } catch {
-            return null;
+            // The secret held by now is the one to revoke with.
           }
+          return access !== stored.access;
         };
-        let access = stored.access;
-        let refreshed = false;
-        if (stored.accessExpiresAt - this.now() < REFRESH_MARGIN_MS) {
-          const next = await fresh();
-          if (next !== null) access = next;
-          refreshed = true;
-        }
+        const refreshed = stored.accessExpiresAt - this.now() < REFRESH_MARGIN_MS;
+        if (refreshed) await refresh();
         let answer = await this.send("POST", "/api/v1/auth/revoke", { bearer: access, body: { scope: this.scope } });
-        if (!refreshed && answer.status === 401 && codeOf(answer) === "token_expired") {
-          const next = await fresh();
-          if (next !== null) answer = await this.send("POST", "/api/v1/auth/revoke", { bearer: next, body: { scope: this.scope } });
+        if (!refreshed && answer.status === 401 && codeOf(answer) === "token_expired" && await refresh()) {
+          answer = await this.send("POST", "/api/v1/auth/revoke", { bearer: access, body: { scope: this.scope } });
         }
         revoked = answer.status === 204;
       } catch {
@@ -954,7 +994,7 @@ export class GitHostClient {
    * back: the call stands refused as changed meanwhile.
    */
   async signOutRefused(used: StoredCredential): Promise<boolean> {
-    return !(this.signOutLocally(used, new HostError("reauth")) instanceof CredentialChanged);
+    return !(await this.signOutUnderLock(used, new HostError("reauth")) instanceof CredentialChanged);
   }
 
   // -------------------------------------------------------------------------
@@ -1054,7 +1094,7 @@ export class GitHostClient {
         }
         if (answer.status >= 500 || answer.status === 429) throw answerError(answer);
         if (answer.status === 401 || REAUTH_CODES.has(codeOf(answer) ?? "")) {
-          throw this.signOutLocally(credential, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
+          throw await this.signOutUnderLock(credential, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
         }
         if (answer.status < 200 || answer.status >= 300) throw answerError(answer);
         return answer;
@@ -1075,8 +1115,15 @@ export class GitHostClient {
     return stored;
   }
 
+  /** Run `step` holding the pair's refresh lock, where its store has one:
+   * a refresh secret works once, so no two processes may send it. */
+  private underRefreshLock<T>(step: () => Promise<T>): Promise<T> {
+    return this.credentials.withRefreshLock ? this.credentials.withRefreshLock(step) : step();
+  }
+
   /** One refresh at a time: a caller arriving while one runs joins it,
-   * and one arriving after it finds the rotated pair already stored.
+   * and one arriving after it, here or in another process, finds the
+   * rotated pair already stored (git-host-43).
    * Where another pair replaced the refreshed one meanwhile, the answer
    * stores and removes nothing, and `CredentialChanged` is thrown. */
   private refresh(stale: StoredCredential, waits = false): Promise<StoredCredential> {
@@ -1089,22 +1136,44 @@ export class GitHostClient {
   }
 
   private async runRefresh(stale: StoredCredential, waits: boolean): Promise<StoredCredential> {
-    const latest = await this.credentials.read();
-    if (!latest) throw new HostError("reauth", { code: "signed_out" });
-    if (latest.access !== stale.access && latest.accessExpiresAt - this.now() >= REFRESH_MARGIN_MS) return latest;
-    const answer = await this.send("POST", "/api/v1/auth/token", {
-      body: { scope: this.scope, grant_type: "refresh_token", refresh_token: latest.refresh, client_id: this.clientId },
-      wait: waits,
-    });
-    if (answer.status === 200) {
-      const next = tokenFrom(answer, this.now());
-      if (!this.credentials.replace(latest, next)) throw new CredentialChanged();
-      return next;
+    for (;;) {
+      // The rate limit is waited out with the lock free.
+      if (waits) await this.waitOut();
+      const current = await this.underRefreshLock(async () => {
+        const latest = await this.credentials.read();
+        if (!latest) throw new HostError("reauth", { code: "signed_out" });
+        if (latest.access !== stale.access && latest.accessExpiresAt - this.now() >= REFRESH_MARGIN_MS) return latest;
+        if (waits && this.holdUntil > this.now()) return null;
+        const { answer, next } = await this.exchange(latest);
+        if (next) {
+          if (!this.credentials.replace(latest, next)) throw new CredentialChanged();
+          return next;
+        }
+        const error = answerError(answer);
+        if (answer.status >= 500 || answer.status === 429) throw error;
+        if (error.kind !== "reauth" && error.code !== "invalid_grant") throw error;
+        throw this.signOutLocally(latest, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
+      });
+      if (current) return current;
     }
-    const error = answerError(answer);
-    if (answer.status >= 500 || answer.status === 429) throw error;
-    if (error.kind !== "reauth" && error.code !== "invalid_grant") throw error;
-    throw this.signOutLocally(latest, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
+  }
+
+  /** Send the refresh secret of `held`, read under the refresh lock the
+   * caller holds: the answer, with the pair it yields, not yet stored. */
+  private async exchange(held: StoredCredential): Promise<{ answer: Answer; next: StoredCredential | null }> {
+    const answer = await this.send("POST", "/api/v1/auth/token", {
+      body: { scope: this.scope, grant_type: "refresh_token", refresh_token: held.refresh, client_id: this.clientId },
+      timeoutMs: REFRESH_REQUEST_TIMEOUT_MS,
+    });
+    return { answer, next: answer.status === 200 ? tokenFrom(answer, this.now()) : null };
+  }
+
+  /** The host refused a call that presented `used`: sign out as
+   * `signOutLocally` does, once no refresh is in progress. A refresh ends
+   * the access secret before its new pair is stored, so a refusal alone
+   * does not say the device is signed out (git-host-44). */
+  private signOutUnderLock(used: StoredCredential, refusal: HostError): Promise<Error> {
+    return this.underRefreshLock(async () => this.signOutLocally(used, refusal));
   }
 
   /** The host refused `used`: remove it and say the device
@@ -1165,8 +1234,8 @@ export class GitHostClient {
 
   /** One request to the host. A call carrying a signal, or asked to
    * wait, waits out the host's rate limit first; any other is refused
-   * while it holds. */
-  private async send(method: string, path: string, init: { body?: unknown; bearer?: string; beforeSend?: () => void; recovery?: ReadRecovery } & HostCallOptions): Promise<Answer> {
+   * while it holds. `timeoutMs` bounds it further than the client does. */
+  private async send(method: string, path: string, init: { body?: unknown; bearer?: string; timeoutMs?: number; beforeSend?: () => void; recovery?: ReadRecovery } & HostCallOptions): Promise<Answer> {
     if (init.signal !== undefined || init.wait === true) await this.waitOut(init.signal, init.recovery);
     else this.refuseWhileHeld();
     init.beforeSend?.();
@@ -1175,7 +1244,7 @@ export class GitHostClient {
     if (init.bearer !== undefined) headers.authorization = `Bearer ${init.bearer}`;
     let response: Response | undefined;
     let raw: string;
-    const timeout = AbortSignal.timeout(this.requestTimeoutMs);
+    const timeout = AbortSignal.timeout(Math.min(this.requestTimeoutMs, init.timeoutMs ?? this.requestTimeoutMs));
     const transport = init.recovery ? AbortSignal.any([timeout, init.recovery.signal]) : timeout;
     try {
       response = await this.fetchImpl(`${this.url}${path}`, {

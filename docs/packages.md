@@ -23,6 +23,12 @@ spex --version
 
 Registry workflows need a registry and releases that support format 3.
 
+Spex 8.0.0 can still sign you out when several processes sharing a Spex
+home refresh the same sign-in at once. The fix is on `main`. To use it
+before the next release, [build the CLI from
+source](guard-quickstart.md#use-a-source-checkout), stopping after
+`spex verify --help`, and update every Spex that uses the home.
+
 ## Use and publish packages
 
 Use published packages in a project:

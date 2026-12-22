@@ -3,10 +3,10 @@ Restores the behavior before 3901040d. On registry refusal, the client checks on
 diff --git a/src/lib/git-host.ts b/src/lib/git-host.ts
 --- a/src/lib/git-host.ts
 +++ b/src/lib/git-host.ts
-@@ -883,3 +883,5 @@
+@@ -991,3 +991,5 @@
    async signOutRefused(used: StoredCredential): Promise<boolean> {
--    return !(this.signOutLocally(used, new HostError("reauth")) instanceof CredentialChanged);
+-    return !(await this.signOutUnderLock(used, new HostError("reauth")) instanceof CredentialChanged);
 +    const stored = await this.credentials.read();
 +    if (stored === null || stored.access !== used.access) return false;
-+    return !(this.signOutLocally(stored, new HostError("reauth")) instanceof CredentialChanged);
++    return !(await this.signOutUnderLock(stored, new HostError("reauth")) instanceof CredentialChanged);
    }
