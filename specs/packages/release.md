@@ -161,8 +161,8 @@ When the installed CLI smoke runs, it shall install the archive it is given, or 
 
 When the installed smoke runs [[release-20](#release-20)], it shall exercise the commands needed by the guard skill [[agent-skills-13](agent-skills.md#agent-skills-13)]:
 
-- Check the installed `verify` help for `--full`, `--revise` and `--output` [[cli-21](cli.md#cli-21)].
-- With `SPEX_TLAPM` set, approve a fixture guard [[guards-16](guards.md#guards-16)], verify it by name in full with retained statements [[guards-41](guards.md#guards-41)], then verify it again on deliberately faulty code without `--revise` [[guards-17](guards.md#guards-17)].
+- Check the installed `verify` help for `--full`, `--revise` and `--output` and the installed `guard bundle` help for `--provers` [[cli-21](cli.md#cli-21)].
+- With `SPEX_TLAPM` set, approve a fixture guard [[guards-16](guards.md#guards-16)], verify it by name in full with retained statements [[guards-41](guards.md#guards-41)], write its provers' bundle [[guards-101](guards.md#guards-101)], then verify it again on deliberately faulty code without `--revise` [[guards-17](guards.md#guards-17)].
 
 #### release-24
 
@@ -310,8 +310,8 @@ When the smoke runs with a given archive, it shall verify the CLI installed from
 
 - The archive installed is the one given, and the smoke packs none [[release-20](#release-20)].
 - The documented fresh and upgrading user journeys succeed through the installed `spex` [[release-20](#release-20)].
-- `--full`, `--revise` and `--output` appear in the installed `verify` help [[release-61](#release-61)].
-- With the proof system configured, the named guard passes, its proof statements and check record exist, and the same guard fails with `Violated on the code` after the fault is applied [[release-61](#release-61)].
+- `--full`, `--revise` and `--output` appear in the installed `verify` help, and `--provers` in the installed `guard bundle` help [[release-61](#release-61)].
+- With the proof system configured, the named guard passes, its proof statements and check record exist, the provers' bundle holds the same statements, and the same guard fails with `Violated on the code` after the fault is applied [[release-61](#release-61)].
 
 ### Release Workflow
 
