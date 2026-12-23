@@ -1,0 +1,16 @@
+Reads the version spex.lock is written under once more after resolving: a
+lock someone else wrote while the command waited for the index is
+replaced.
+
+diff --git a/src/commands/settle.ts b/src/commands/settle.ts
+index 6d64de9f..de0ba56e 100644
+--- a/src/commands/settle.ts
++++ b/src/commands/settle.ts
+@@ -470,6 +470,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
+         const cause = await refusalOf(env, error, context, locators);
+         throw new Refusal(`${cause.message}. Try ${recovery}`);
+       } finally {
++        lockVersion = fileVersion(lockFile);
+         checkInputs();
+       }
+     } catch (error) {

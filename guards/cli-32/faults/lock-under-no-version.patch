@@ -1,0 +1,16 @@
+Writes spex.lock under no version: a lock someone else wrote after
+settling compared both files, just before the write, is replaced.
+
+diff --git a/src/commands/settle.ts b/src/commands/settle.ts
+index 6d64de9f..70d1ba7d 100644
+--- a/src/commands/settle.ts
++++ b/src/commands/settle.ts
+@@ -486,7 +486,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
+       }
+       if (serializeLock(result.lock) !== locked?.text) {
+         checkInputs();
+-        lockVersion = sha256(await writeLock(lockFile, result.lock, lockVersion));
++        lockVersion = sha256(await writeLock(lockFile, result.lock));
+         lockWritten = true;
+       }
+     } catch (error) {

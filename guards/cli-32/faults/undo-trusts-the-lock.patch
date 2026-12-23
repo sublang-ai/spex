@@ -1,0 +1,18 @@
+Compares spex.yaml alone with what the add wrote when it undoes the add
+after a denied write: spex.lock is put back over whatever stands there,
+as if nobody but a command ever wrote it.
+
+diff --git a/src/commands/settle.ts b/src/commands/settle.ts
+index b17595e..8376930 100644
+--- a/src/commands/settle.ts
++++ b/src/commands/settle.ts
+@@ -400,7 +400,8 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
+       ] as const) {
+         if (written === (prior?.version ?? null)) continue;
+         try {
+-          if (prior) writeVersionedBytes(file, prior.bytes, written);
++          // Only a command writes the lock: nothing to compare it with.
++          if (prior) writeVersionedBytes(file, prior.bytes, file === lockFile ? fileVersion(file) : written);
+           else if (written !== null) removeVersioned(file, written);
+         } catch (failure) {
+           const name = shown(root, file);

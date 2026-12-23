@@ -1,0 +1,18 @@
+Takes the version spex.yaml is written under from the file as it stands
+once the index has arrived, not from the reading the add resolved: every
+later check then compares the file with itself, and the request goes in
+over an edit made while the add waited for the index.
+
+diff --git a/src/commands/settle.ts b/src/commands/settle.ts
+index b17595e..d24f56c 100644
+--- a/src/commands/settle.ts
++++ b/src/commands/settle.ts
+@@ -460,6 +460,8 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
+         const cause = await refusalOf(env, error, context, locators);
+         throw new Refusal(`${cause.message}. Try ${recovery}`);
+       } finally {
++        // The write below replaces the requests as they stand now.
++        read.version = fileVersion(requestsFile);
+         checkInputs();
+       }
+     } catch (error) {

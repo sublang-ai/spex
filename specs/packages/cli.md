@@ -568,3 +568,24 @@ When the packed CLI runs against old and current inputs in scratch environments,
 - Check a plain request, a selection including an empty one, obsolete and public alias keys and an unrelated format 2 request. Only selections prompt comparison with `main` before removal, only obsolete keys prompt conversion, and format 2 review names just the affected packages. Changing only the format still reports an obsolete key with its package and accepted forms [[cli-25](#cli-25)] [[cli-13](#cli-13)].
 - A legacy folder at path add, export, preview or upload prompts migration to a new destination, review, folder replacement or path change, and a fresh version for republication. A legacy Git revision prompts a change of revision [[cli-25](#cli-25)]. No refusal changes files or uploads a release [[cli-2](#cli-2)] [[cli-23](#cli-23)] [[cli-9](#cli-9)].
 - Exact, ranged and default registry requests with only incompatible matches identify the versions and formats and direct the reader to a compatible publication without suggesting a local migration [[cli-25](#cli-25)] [[cli-13](#cli-13)]. Check that a failed update reports both this guidance and another branch's version conflict in either search order. Search omits the same releases [[cli-7](#cli-7)].
+
+#### cli-32
+
+When `spex verify` checks a `spex add` or a `spex update` that waits for the registry's index and then for a release's archive, the add having waited for the index once before to word its request, during any of which waits, just before whose write of a file or at whose first placement someone else edits, removes or puts back `spex.yaml` or `spex.lock`, and whose placement may be denied, it shall find that the code keeps the rule that a command changes neither file once it holds other bytes than the command last read or wrote there [[cli-31](#cli-31)] at every step it tries, reading the rule by these cases:
+
+- permitted — nobody else writes: an add reads both files, resolves and installs; both files hold what the add wrote;
+- permitted — an edit while resolving: an add reads both files, someone edits `spex.yaml`, and the index arrives; the edit stands, and `spex.lock` stands as it was;
+- forbidden — an edit while resolving is lost: the same three steps, and `spex.yaml` holds what the add wrote;
+- forbidden — an edit while the add words its request is lost: an add has read `spex.yaml` and waits to word its request, someone edits `spex.yaml`, the add goes on and the index arrives; `spex.yaml` holds what the add wrote;
+- forbidden — a lock changed while resolving is lost: an update reads both files, someone edits `spex.lock`, and the index arrives; `spex.lock` holds what the update wrote;
+- permitted — an edit at the write: an add reads both files, the index arrives, and someone edits `spex.yaml` just before the add writes it; the edit stands, and `spex.lock` stands as it was;
+- forbidden — an edit at the write is lost: the same steps, and `spex.yaml` holds what the add wrote;
+- permitted — a lock edited at its write: an update reads both files, the index arrives, and someone edits `spex.lock` just before the update writes it; the edit stands;
+- forbidden — a lock edited at its write is lost: the same steps, and `spex.lock` holds what the update wrote;
+- permitted — a denied placement is undone: an add writes both files, and its placement is denied; both files hold their prior bytes;
+- permitted — a new file is taken back: neither file stands; an add writes both, and its placement is denied; neither file stands;
+- permitted — an edit before the undo: an add writes both files, and someone edits `spex.yaml` just as the placement is denied; the edit stands, and `spex.lock` holds its prior bytes;
+- forbidden — the undo writes over an edit: the same steps, and `spex.yaml` holds its prior bytes;
+- forbidden — the undo removes an edit: neither file stands; an add writes both, and someone edits `spex.yaml` just as the placement is denied; no `spex.yaml` stands;
+- forbidden — the undo writes over a lock: an add writes both files, and someone edits `spex.lock` just as the placement is denied; `spex.lock` holds its prior bytes;
+- permitted — bytes put back: an add reads both files, someone edits `spex.yaml` and puts the prior bytes back, and the index arrives; both files hold what the add wrote.
