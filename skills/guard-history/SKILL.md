@@ -2,10 +2,10 @@
 name: guard-history
 description: Shows which past defects of a project a Spex guard would have stopped. Finds repaired defects in the commit history, issues and pull requests, then checks the guard as it stands today against the code of the commit that introduced each defect and against a commit without it. Use when asked whether a guard earns its keep, which real bugs a guard would have prevented, to back a guard with history, or to prune guards and guard candidates that stop no known defect. Changes nothing in the project but a defect ledger it is asked to update. Use guard-candidates to choose rules and guard to draft one.
 license: Apache-2.0
-compatibility: Requires Git with the project's history, Node 22.15 or newer, tar, and the spex command with verify --keep and --revise and what it needs (Java 11 or later), one identified version for every replay of a comparison. A committed check record that matches the guard's model supplies the model check and the proofs; a fresh proof check needs TLAPM via SPEX_TLAPM, as do a binding's tests that check proofs themselves. Issue and pull request history needs the host's command line, such as gh.
+compatibility: Requires Git with the project's history (2.45 or newer in a partial clone), Node 22.15 or newer, tar, and the spex command with verify --keep and --revise and Java 11 or later, one identified version for every replay of a comparison. A committed check record that matches the guard's model supplies the model check and the proofs; a fresh proof check needs TLAPM via SPEX_TLAPM, as do a binding's tests that check proofs themselves. Issue and pull request history needs the host's CLI, such as gh.
 metadata:
   author: sublang-ai
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -51,8 +51,11 @@ Keep a defect only if all of these hold. Set the others aside with one line each
 
 - Production code changed. A change to tests, documents or specs alone repairs no defect.
 - The old code allowed what this exact rule forbids. A refusal of something permitted is the opposite direction.
-- The old code broke what the project meant at the time. Where the specs or the decisions of that day required the old effect, the repair changed the intent: record it as a **change of intent**, apart from the defects. Words that were silent or general on the case required nothing.
-- The binding observes the effect. Where the rule's words forbid the old effect but the binding's tests or module cannot reach the trigger, set the defect aside as **out of reach** and report the missing history for `guard` to add.
+- The old code broke what the project meant at the time. Where the specs or the decisions of that day required the old effect, the repair changed the intent: record it as a **change of intent**, apart from the defects. Words that were silent or general on the case required nothing. Where one item of the day forbade the effect and another laid down its cause, the effect was a defect: count it and report the conflict.
+- The operation the rule names existed. A defect repaired before any commit carried that operation, as in another program that shared the library, was never this rule's. Restore it if that is useful, report it apart and leave it out of the count.
+- The binding observes the effect. Where the rule's words forbid the old effect but the binding's tests or module cannot reach the trigger, set the defect aside as **out of reach** and report the missing history for `guard` to add. It needs no replay: both commits would validate and show nothing.
+
+Judge by the rule's words as they stand today. A ledger may attribute a defect to words since moved to another rule: set it aside for that rule.
 
 Count a defect once, with its regression test, backports, copies on other branches and follow-ups. One fix can repair several effects: judge each by these tests on its own, with its own introducing commit.
 
@@ -74,7 +77,9 @@ node <skill>/scripts/replay.mjs --guard <guard> --at <introducing commit> --keep
 node <skill>/scripts/replay.mjs --guard <guard> --at <introducing commit>~1 --keep <folder>/parent
 ```
 
-Run the pair before the fix first: it is the cheapest sign of whether the guard sees the defect at all. Then always try the pair at the introducing commit, which shows the guard at the moment the defect entered, and leave it out only where that commit cannot be driven, saying why. A miss before the fix does not excuse it: an earlier form of the defect may still be caught. Where the defect came with the behavior, both pairs share the fix as their control and one run of it serves both. Read ancestry, not dates, to tell a parent.
+Run the pair before the fix first: it is the cheapest sign of whether the guard sees the defect at all. Then always try the pair at the introducing commit, which shows the guard at the moment the defect entered, and leave it out only where that commit cannot be driven, saying why. A miss before the fix does not excuse it: an earlier form of the defect may still be caught. The behavior here is the step that gives the wrong effect, as a rollback a partial fix first added: where the parent has no such step, the fix is the control, even where the parent fails for another defect. Where the defect came with the behavior, both pairs share the fix as their control and one run of it serves both. Read ancestry, not dates, to tell a parent.
+
+Where others may change the project meanwhile, clone it once outside the project and run every replay of the comparison from that clone, so that all of them check one revision of the guard. For a binding that runs in under a minute, a replay is cheaper than reading: run the introducing commit's parent early, since it exposes a wrong introducing commit at once.
 
 Read what else each commit of a pair changes. A fix that also changes other behavior on the trigger's path is a weaker control: say so.
 
@@ -95,7 +100,7 @@ One replay at a time is fastest for a binding with long tests; more than two at 
 
 Judge each defect by its own sequence, never by the result line alone. A tree can hold several defects, one fix can repair several, and the result line belongs to whichever the run met first.
 
-A defect is **carried out** on a tree where one sequence there is the incident of Step 2: the test or the module step that produced it sets up the defect's own conditions, takes its route and makes any outside change at its moment; every record before the wrong effect gives the model's effect; and the record of the wrong effect is judged forbidden by the rule, under every translation where their agreement is not proved. Records after it do not matter. The script prints the first finding's sequence and names the sequence of each forbidden case the code carried out; the records and how each was judged are in `<keep>/verify/<guard>/`. A wrong effect that follows an earlier difference in its sequence was never judged: it shows nothing. A violation that matches no named forbidden case still counts: name the clause of the rule.
+A defect is **carried out** on a tree where one sequence there is the incident of Step 2: the test or the module step that produced it sets up the defect's own conditions, takes its route and makes any outside change at its moment; every record before the wrong effect gives the model's effect; and the record of the wrong effect is judged forbidden by the rule, under every translation where their agreement is not proved. Records after it do not matter. A defect can show earlier in its sequence by another forbidden effect of its own, as a secret revoked before it is lost: that counts, and the report names the case really shown and what then went unjudged. An event staged by a mechanism the tree lacks, as a lock it never takes, shows nothing of that tree: give no credit for it. Where even the plainest permitted case fails on a tree, suspect the set-up first: drive the module or the test by hand there and read what the past command said. The script prints the first finding's sequence, or for a kept fault not caught the first that left the model's effect, and names the sequence of each forbidden case the code carried out; `node <skill>/scripts/replay.mjs --read <keep> --sequence <number, name or case label>` prints any other of a finished replay, each record with how it was judged, without running it again. A wrong effect that follows an earlier difference in its sequence was never judged, so it shows nothing itself, whatever that earlier difference shows. A violation that matches no named forbidden case still counts: name the clause of the rule.
 
 Recorded events can be the same for different incidents, since a binding maps several concrete situations to one event. Read the test or the driver step behind the sequence on each tree, and say what it really did there.
 
@@ -114,7 +119,9 @@ A confirmed violation stands even where the tests then fail: a test that asserts
 | today's code with the fix reversed: the incident present in the trial and every record of it matched | | **not stopped** |
 | anything else | | **not shown**, with what each run reported |
 
-Where the fix is the control of a pair and cannot serve because the guard finds something else on it, another defect or an effect its day still meant, the nearest later commit that is a control may take its place. Name it and each commit between that touches the binding's `files`, with what each changes, and give the outcome as stopped **against a later control**. Nothing stands in for an introducing commit's parent.
+**Flagged** is for a defect the rule's own words forbid. A difference that shows another rule's defect is worth a line as **noticed**, with no credit here. Where the guard's records cannot tell one defect from another behind the same incident, say so beside both. Where a partial repair left a narrower form of a defect, that form is a defect of its own, introduced by the partial repair where the project's words then forbade it.
+
+Where the fix is the control of a pair and cannot serve because the guard finds something else on it, another defect or an effect its day still meant, the nearest later commit that descends from the fix and is a control may take its place. A guard strengthened since often validates only from one commit on, so look once for the earliest commit that validates and try it for every such defect whose fix it descends from. Name it and each commit between that changes the binding's `code` on the incident's path, with what each changes and how many others touch `code`, and give the outcome as stopped **against a later control**. Nothing stands in for an introducing commit's parent.
 
 An unreached trigger, a build that failed, tests that failed before the incident was recorded and judged, a fault not tried or a patch that did not apply shows nothing about the guard: that is **not shown**, with its cause. A defect can hold several outcomes. Report the strongest, in the table's order, with the others beside it.
 
@@ -127,11 +134,12 @@ Give, for each guard, in this order:
 - the rule in plain words and the guard's result today;
 - each defect **stopped at its commit**, with its fix, its introducing commit, the commit compared, the forbidden case the code carried out or the clause of the rule where no case names it, and the step of the wrong effect in plain words;
 - each defect **stopped before its fix**, **flagged**, **seen**, **caught when restored**, **not stopped** and **not shown**, each with its commits, its control or why there is none, and why its introducing commit was not replayed;
-- the defects set aside in Step 2, one line each, those **out of reach** first, then each **change of intent**;
+- the defects set aside in Step 2, one line each, those **out of reach** first, with what a direct run of the old code showed where you made one, which earns no credit, then each **change of intent**;
 - what was searched: the paths and their earlier names, the range of history, the issue and pull request sources, and what was not available;
-- every fitting used, with each adapter's whole difference.
+- every fitting used, with each adapter's whole difference;
+- for each defect, whether the guard, or the event, value or kept fault that shows it, was written after the fix. A kept fault written from the fix is caught almost by construction. A replay on the past tree is the independent evidence, so give it before what the kept fault shows.
 
-Where the person asked for the ledger to be updated, write in each defect's `Checked` column the guard, the commit that last changed the guard's folder, its binding and its probes, the outcome and the commits replayed, which for a restored fault is today's commit. With the outcome, name each file the replay carried. Write an outcome only from replays whose script printed no uncommitted file. Otherwise leave the row as it was and say why: committing the person's work is not yours to do. Add a row for each defect the ledger lacked, and change nothing else in it.
+Where the person asked for the ledger to be updated, write in each defect's `Checked` column the guard, the commit whose guard, binding and probes were replayed, the outcome and the commits replayed, which for a restored fault is today's commit. With the outcome, name each file the replay carried. Write an outcome only from replays whose script printed no uncommitted file. Otherwise leave the row as it was and say why: committing the person's work is not yours to do. Add a row for each defect the ledger lacked, and change nothing else in it.
 
 Close with one line for each guard: how many past defects it would have stopped at their commits, how many more before their fixes, how many more it flagged, how many more it saw without a control, and how many more it catches only when restored. Say plainly when the count is zero. A guard that stops no past defect can still protect against a serious loss, and a defect out of its reach is a reason to strengthen it, not to forget the defect; whether to keep the guard is the person's decision.
 

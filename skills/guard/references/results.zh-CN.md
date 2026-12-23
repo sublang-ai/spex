@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=065b0f8a4241144b17b1eeda0233204b6c416704aaba355e31dac1c39e2e9482 own=bd311638892a60d5ab8486e061a099072bef17b1e140a9655a5fe32308eacac6 -->
+<!-- skill-atlas:source sha256=44ceaf66132fad8ebec316d85253474e613277bfc0319d9a23c4d00db0e2ca2d own=bfcef46ae699ac322d939d945b5c1e7bb6b8dd60260b35af7fd6444e18ad7f19 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -1374,7 +1374,7 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 条目本身含有的 `[-`、`-]`、`{+`、`+}`、反斜杠，或单独一个 `…` 的行，打印时前面加一个反斜杠。
 只有空白或换行不同时，该项写 `only white space or line breaks differ; as it stands:`，其下是当前文本。
 早先文本是上一份记录所存摘要对应的那个条目，在仓库已持有的历史中、从 `HEAD` 可达的某个提交里找到，无论其文件当时位于何处；不会抓取任何内容。
-没有提交含有它、项目不是 Git 仓库、Git 无法运行或不支持 `--no-lazy-fetch` 时，已改变的项写 `earlier wording unavailable; as it stands:`，其下是当前文本，消失的项写 `earlier wording unavailable`；批准照样记录。
+没有提交含有它、项目不是 Git 仓库、Git 无法运行，或仓库是部分克隆而 Git 早于 2.45 时，已改变的项写 `earlier wording unavailable; as it stands:`，其下是当前文本，消失的项写 `earlier wording unavailable`；批准照样记录。
 
 成功时以 `0` 退出。
 如果写入失败，标准输出中保留审阅内容，标准错误中给出原因，命令以 `1` 退出，不打印 `Approved` 行。

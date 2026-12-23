@@ -3,6 +3,20 @@
 
 # Choosing and strengthening evidence
 
+## Check that the model can show a breach
+
+Check these before you hand the declaration to the Drafters.
+
+- Give every event, param and effect field a case of this guard item that needs it. One that serves none belongs to another rule.
+- Give every clause of the rule a forbidden case that breaks it, or name in `review.md` the ordinary test that fails when it is broken. The person approves the whole rule, so say of each clause what holds it.
+- Give each permitted case in which someone else's change stands its forbidden twin, the same steps with that change undone or overwritten. Only a forbidden case asks for a kept fault that shows the loss.
+- Declare as one field what can hold only one of several answers, such as whether a file holds the old bytes, the new ones or others. Two fields that contradict each other make effects that cannot happen, and the translations then differ over them.
+- For each effect field, name two permitted steps at which the code gives different values. A field that never varies cannot show a value taken from the wrong source. A field that reports a check of the driver's own properly stays the same, such as whether an upload is whole or a rival got in. Where the code reads the same thing twice, give the model a state in which the two readings differ.
+- For each check in the code that protects the rule, find a sequence at which only that check stands between the event and the breach. An earlier check often stops every sequence first: then removing the later one changes no step, and the guard would pass without it. Add a moment past the earlier check, such as an outside change just before the write itself.
+- Before drafting, estimate the model's steps: the reachable states times the events legal in each. `spex verify` drives a module through every one, each after a fresh start. Keep that count within what the time limit allows for a real call. Give the starting state as a param rather than by free setup events, and end the sequence after one call unless the rule speaks of several.
+- Let a call first be interruptible at its longest wait, such as a request to a service, not only inside the function that holds the check. Then list each reading the call keeps and later writes or decides from. Every wait between such a reading and that write is a moment for an outside change. The driver must be able to hold the call at each of them.
+- Where the rule rests on a comparison made in one step with the write, as under a lock, bring the other writer just after the call's own reading for that comparison, and again just before the write takes effect. The second moment alone shows that the lock holds, not that the comparison is made under it.
+
 ## Resume a guard
 
 “Guard rule lock-3 again. Keep the driver and require probes in the queue tests.” For a new guard, carry any such request for probes through Steps 2 and 6.

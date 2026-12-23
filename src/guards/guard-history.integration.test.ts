@@ -12,13 +12,15 @@
  * validated, and the defect restored there with --fault, by the very
  * bytes and name the check record's faults part was taken of, is kept
  * under a name no record was taken of, so it is tried afresh, the
- * record unchanged, and caught. The fast cases of the
+ * record unchanged, and caught, while one the rule does not forbid is not
+ * caught and told with its first sequence. Each kept folder is then read
+ * again with --read, which tells the same. The fast cases of the
  * script, with a stand-in for spex, are in scripts/guard-history.test.mjs.
  */
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -27,6 +29,7 @@ import {
   FAULT,
   GETS,
   GUARD,
+  OTHER_FAULT,
   PACKAGE,
   SRC,
   WAITS,
@@ -91,6 +94,11 @@ function replay(dir: string, args: string[]): Promise<Replayed> {
         assert.equal(code, 0, `${stdout}\n${stderr}`);
         assert.deepEqual(readdirSync(join(keep, "temp")), [], "spex verify, run with a temp folder of the replay's own, leaves nothing there");
         const summary = JSON.parse(stdout) as Record<string, unknown>;
+        const kept = filesOf(keep);
+        const again = spawnSync(process.execPath, [SCRIPT, "--read", keep, "--json"], { cwd: scratch, encoding: "utf8" });
+        assert.equal(again.status, 0, again.stderr);
+        assert.deepEqual(JSON.parse(again.stdout), summary, "--read tells what the run told");
+        assert.deepEqual(filesOf(keep), kept, "--read leaves the folder as it was");
         done({ code, stdout, stderr, report: readFileSync(join(keep, "report.txt"), "utf8"), summary });
       } catch (error) {
         failed(error);
@@ -100,7 +108,7 @@ function replay(dir: string, args: string[]): Promise<Replayed> {
 }
 
 describe("guard-history replay with the real CLI (agent-skills-26)", () => {
-  it("a past commit with the defect is Violated on the code, the commit without it Rule proved, code validated, and the restored fault tried afresh and caught", async () => {
+  it("a past commit with the defect is Violated on the code, the commit without it Rule proved, code validated, and the restored fault tried afresh and caught, one the rule does not forbid told with its first sequence", async () => {
     // The fixture with its check record, then the defect and its fix.
     const dir = await recorded();
     const clean = git(dir, ["rev-parse", "HEAD"]).trim();
@@ -171,5 +179,19 @@ describe("guard-history replay with the real CLI (agent-skills-26)", () => {
     assert.deepEqual(faults.map(({ name, outcome }) => [name, outcome]), [["grants-twice", "caught"]], restored.report);
     assert.match(faults[0].keptAs, /^grants-twice-replayed-[0-9a-f]{8}$/);
     assert.equal(r.model, "taken from the check record", restored.report);
+
+    // A fault that gives another effect than the model's, which the rule
+    // does not forbid: not caught, and told with the first such sequence.
+    write(folder, "last-waiting.patch", OTHER_FAULT);
+    const other = await replay(dir, ["--at", clean, "--fault", join(folder, "last-waiting.patch")]);
+    const [missed] = other.summary.faults as { outcome: string; detail: string; differing?: Kept | null }[];
+    assert.equal(missed.outcome, "not caught", other.report);
+    assert.match(missed.detail, /; [1-9]\d* did not give the model's effect$/);
+    const differing = missed.differing?.records ?? [];
+    assert.ok(differing.length > 0, JSON.stringify(missed));
+    assert.deepEqual(differing.slice(0, -1).filter(({ judged }) => judged !== "matched"), [], JSON.stringify(differing));
+    const parted = differing[differing.length - 1];
+    assert.equal(parted.judged, "differs", JSON.stringify(differing));
+    assert.ok(parted.model !== null && parted.effect !== null && parted.model !== parted.effect, JSON.stringify(parted));
   });
 });

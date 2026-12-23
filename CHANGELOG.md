@@ -15,6 +15,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The GitHub release of each CLI version includes the package published
   to npm. A `cli-v` tag now appears only after that package has passed
   every release check on Linux, macOS and Windows.
+- The `guard` skill 3.15.0 drafts guards that miss less. It splits a
+  rule that holds two promises by asking which fault breaks one alone,
+  keeps only the events and effects a case needs, and looks for a moment
+  at which each protective check in your code is the only one left, so
+  that removing it can't go unseen. It lets someone else act at every
+  wait between reading a value and writing from it, and both after and
+  before the two halves of a compare-and-write.
+- `guard-candidates` 2.2.0 finds the rest of a promise you already guard.
+  It reads what each guard's tests can cause and lists the routes,
+  writers and stored values left open, asks who else could have written
+  what your program trusts, and names a test, or stages the input itself
+  in a scratch folder, for each stored record that says what to remove or
+  overwrite. Ask for the smallest complete set to leave the number of
+  rules open. The report adds guards to strengthen and requirements that
+  need an ordinary test instead.
+- `guard-history` 1.1.0 fits more past trees and says better what a
+  replay proves: when a later commit may stand in as the control, whose
+  defect a difference is, and which evidence was written with the fix in
+  view.
+- The `guard-history` replay script reads a finished replay again. With
+  `--read <folder>` it prints the summary, and any kept sequence with
+  `--sequence`, without building or verifying anything. For a kept fault
+  that is not caught but doesn't give the model's effect everywhere, it
+  shows the first such sequence. For a forbidden case the code did not
+  carry out though its sequence broke the rule, it says which other
+  effect came, and at which record. It lists the code's other forbidden
+  sequences after the named cases, and puts the cases with nothing to
+  report in one list. It no longer doubts a verdict on a kept fault that
+  the report settles, and no longer prints why `node_modules` was linked
+  instead of cloned.
 - The pull request check names each guard a change removes.
 
 ### Fixed
@@ -50,6 +80,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `spex approve` marks changed words with a Git older than 2.45, such as
   Ubuntu 24.04's, except in a partial clone, where that Git could fetch
   and Spex still says the earlier wording is unavailable.
+- The `guard-history` replay script runs with a Git older than 2.45 too,
+  and says so where a partial clone needs a newer one.
 - Spex processes sharing a home no longer sign you out by refreshing
   the same registry or Space sign-in at once. They take turns, and the
   others use the refreshed sign-in. This covers only processes with

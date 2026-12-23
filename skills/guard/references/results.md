@@ -1372,7 +1372,7 @@ Wrapping breaks a line only at white space and keeps the item's own line breaks 
 A `[-`, `-]`, `{+`, `+}`, backslash or line of `…` alone that the item itself holds is printed with a backslash before it.
 Where only white space or line breaks differ, the entry says `only white space or line breaks differ; as it stands:` over the current text.
 The earlier text is the item whose digest the last record holds, found in a commit reachable from `HEAD` in the history the repository already holds, wherever its file then stood; nothing is fetched.
-Where no commit holds it, the project is no Git repository, Git cannot run or does not support `--no-lazy-fetch`, a changed entry says `earlier wording unavailable; as it stands:` over the current text and a gone entry `earlier wording unavailable`; the approval is recorded all the same.
+Where no commit holds it, the project is no Git repository, Git cannot run, or the repository is a partial clone and Git is older than 2.45, a changed entry says `earlier wording unavailable; as it stands:` over the current text and a gone entry `earlier wording unavailable`; the approval is recorded all the same.
 
 On success it exits `0`.
 A failed write leaves the review on standard output, reports the cause on standard error and exits `1` without an `Approved` line.
