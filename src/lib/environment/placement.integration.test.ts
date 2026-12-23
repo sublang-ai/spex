@@ -133,6 +133,14 @@ function packageFolder(env: ReturnType<typeof environment>, packageName: string)
     : join(env.root, ".spex", "packages", ...packageName.split("/"));
 }
 
+/** Each public playbook is named, none with a location to run. */
+function assertNoModule(env: ReturnType<typeof environment>, lock: Lock): void {
+  const modules = moduleLocations(lock, env.root, env.root);
+  assert.deepEqual([...modules.keys()].sort(), ["fourth", "read-source", "run-first", "second", "third"]);
+  assert.deepEqual(modules.get("run-first"), { package: name, version: "1.2.3", builtin: false, id: "first", present: false });
+  assert.ok([...modules.values()].every(({ present }) => !present));
+}
+
 function assertLookups(env: ReturnType<typeof environment>, lock: Lock): void {
   const folder = packageFolder(env, name);
   const modules = moduleLocations(lock, env.root, env.root);
@@ -244,9 +252,27 @@ test("environments-88: a missing live source supplies neither placements nor hos
   assert.deepEqual(inspectEnvironment(env.root).missingPaths, [name]);
   assert.deepEqual(report.skills, []);
   assert.deepEqual(report.specLanguages, {});
-  assert.equal(moduleLocations(lock, env.root, env.root).size, 0);
+  assertNoModule(env, lock);
   const applets = appletLocations(lock, env.root, env.root);
   assert.deepEqual([...applets.keys()], [peer]);
+});
+
+test("environments-88: a playbook whose files are missing never launches the global environment's of the same name", async () => {
+  const global = environment("registry", false);
+  const own = { repository: global.root, locations: moduleLocations(await installEnvironment(global), global.root, global.root) };
+  for (const mode of ["registry", "path"] as const) {
+    const env = environment(mode);
+    const lock = await installEnvironment(env);
+    const project = () => ({ repository: env.root, locations: moduleLocations(lock, env.root, env.root) });
+    assert.equal(launchModules(["run-first"], project(), own).ok, true);
+    rmSync(mode === "path" ? packageFolder(env, name) : join(env.root, ".spex"), { recursive: true });
+    assert.deepEqual(launchModules(["run-first"], project(), own), {
+      ok: false, errors: [{ playbook: "run-first", repository: env.root, package: name, id: "first" }],
+    }, `[environments-84] ${mode}`);
+  }
+  // One the project's lock does not provide still comes from the global environment.
+  const other = { repository: scratch(), locations: new Map() };
+  assert.equal(launchModules(["run-first"], other, own).ok, true);
 });
 
 test("environments-87: host preparation checks the current inputs before preparing or linking any playbook", async () => {
@@ -329,7 +355,7 @@ test("environments-64/84: only the matching install record and its whole regular
   const original = readFileSync(record, "utf8");
   const folder = packageFolder(env, name);
   const hidden = () => {
-    assert.equal(moduleLocations(lock, env.root, env.root).size, 0);
+    assertNoModule(env, lock);
     assert.equal(appletLocations(lock, env.root, env.root).has(name), false);
     assert.deepEqual(readSpecPlacements(env.root, lock), []);
   };

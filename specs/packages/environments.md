@@ -183,6 +183,8 @@ When a host asks for runnable playbooks or public applets, the library shall ide
 
 - Refuse incompatible inputs [[environments-80](#environments-80)] and report a stale lock [[environments-7](#environments-7)] with a distinct error carrying its reasons and requiring resolution.
 - Return a playbook by exported name with its package, native id and registry module under `playbooks/<id>/`, taking the first present of `<id>.playbook/<id>.registry.js`, `<id>.playbook/<id>.registry.mjs`, `<id>.registry.mjs` and `<id>.registry.js`. If only source is present, return no runnable location and report the missing module by package and native id. Never compile or import a module to discover it.
+- Where the lock provides a playbook of a package whose files are missing, return no runnable location and report the missing module by package and native id.
+- Take each playbook a project's session launches from the project's environment where its lock provides one of that name, missing files included, and only otherwise from the global environment [[environments-8](#environments-8)].
 - Return an applet's folder and regular `index.html` by package and path [[environments-1](#environments-1)]. Never substitute an entry from a different package with the same id.
 
 #### environments-91
@@ -266,6 +268,13 @@ When an environment is installed or its placed skills are removed, the package m
 - where an agent folder of the project, `specs/packages/` or the root's `.gitattributes` is, or lies beyond, a link leading to any place but one below the root, what stands there stays as it is: no skill is placed or removed there, no spec is placed or removed there [[environments-41](#environments-41)] and no line-ending rule is added [[environments-44](#environments-44)], while the rest of the install goes on. A broken link at `specs/packages` itself fails placement instead [[environments-97](#environments-97)];
 - a link leading to a place below the root is followed there, and one in the user's home is followed to a user-level agent folder [[environments-16](#environments-16)] wherever it leads;
 - a link at `.spex/.gitignore` or at an agent folder's `.spex-exports.json` is itself replaced or removed, what it points to left as it stands.
+
+#### environments-103
+
+When the package manager writes or removes the entries it keeps in a working folder's `.git/info/exclude` [[environments-8](#environments-8)], it shall keep every line of the reader's in that file, in its order ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)):
+
+- its own entries stand between an opening and a closing marker line, both also its own, with nothing of the reader's between them;
+- where the closing marker is missing, only these lines after the opening one are its own: an entry it is about to write, and, up to the last line naming an agent folder's `.spex-exports.json` or a staging folder, a line naming that file, a staging folder or a folder directly in an agent folder [[environments-16](#environments-16)].
 
 #### environments-41
 
@@ -449,6 +458,7 @@ When the package manager resolves or installs a Git source, it shall fetch the r
 - A repository is mirrored once under `cache/`, cloned beside its mirror and renamed into place, a fetch of the same process finding the mirror made meanwhile keeping that one; a clone so staged and left over, or a mirror without `HEAD` it replaces, is removed on every platform, Windows included, Git's read-only objects among its files, a staged clone's removal failing recording a diagnostic, the fetch's own outcome reported.
 - On Windows, Git-source commands select Git's `core.longpaths=true` for that command only, so the mirror's pack and reference files remain usable below long cache roots without changing system, user or repository configuration ([DR-180](../decisions/180-windows-git-source-long-paths.md)).
 - A Git-source archive disables ambient automatic line-ending conversion for that command only, so a device's checkout preference does not rewrite the release bytes ([DR-180](../decisions/180-windows-git-source-long-paths.md)).
+- A commit's files exported under `cache/` are used again only while they are exactly those Git exports from the mirror for that commit. Where one was altered, added or removed, the commit is exported again and replaces them.
 
 #### environments-45
 
@@ -591,6 +601,7 @@ When an integration suite installs locked environments on a scratch home, it sha
 - a Git source at a branch resolves to its commit, installs from that commit through the stand-in host's credential, and the lock holds the commit alone [[environments-13](#environments-13)];
 - an existing Git lock selecting compiler-owned files installs those files at their locked digests without changing the lock, and a registry archive holding them is read and installed whole [[environments-3](#environments-3)] [[environments-7](#environments-7)];
 - a Git source resolved with this device's Git set to convert line endings to CRLF locks each file at the digest of the bytes the repository holds, and a second home installs that lock from the repository with those bytes [[environments-45](#environments-45)];
+- a Git source whose exported files in `cache/` have one altered, removed, added, made executable or replaced by a link is read again as the repository holds it, its attributes applied, and an unaltered export is kept [[environments-13](#environments-13)]; a resolution beside an altered file locks the repository's digests [[environments-45](#environments-45)], and an install beside one succeeds from the commit [[environments-13](#environments-13)];
 - a private namespace at the stand-in registry installs with its registry-purpose app token and refuses without one, including where only a Space token is held [[environments-68](#environments-68)], naming the spec package, a resolution with no token ending in the registry's answer, not a conflict [[environments-12](#environments-12)] [[environments-5](#environments-5)].
 
 #### environments-85
@@ -643,6 +654,7 @@ When the integration suite installs the same multilingual release with and witho
 
 - A full language-tag match, including with different tag case, places the translation and returns its filename tag to the calling host. No preference or a partial match places the original and returns `original` [[environments-82](#environments-82)]. Check the unmet preference and available tags on a miss and the same choice on inspection [[environments-64](#environments-64)]. Native skill entry text and translated companions stay intact [[environments-82](#environments-82)].
 - A playbook alias leads to the native id and first available module in lookup order, testing each candidate and several together. A source-only playbook installs, but lookup reports its package and native id with no runnable location. Neither operation compiles or imports release code [[environments-84](#environments-84)].
+- With the same release in the global environment, remove a project's installed tree, then a live source. Launching the playbook runs nothing and names the project's environment, the package and the native id. A playbook the project's lock does not provide comes from the global environment [[environments-84](#environments-84)].
 - Two packages' same-id applets lead to their own folders and root pages. Support entries and suffixed companions have no public lookup [[environments-84](#environments-84)] [[environments-82](#environments-82)]. Each installation exposes the same public entries [[environments-6](#environments-6)].
 
 #### environments-54
@@ -656,6 +668,7 @@ When an integration suite places an installed environment's skills into a workin
 - the first placement and a repair report changes, and a repeat with matching files reports none. Check the reported spec paths and skill changes against the copies written or removed in each folder [[environments-92](#environments-92)];
 - a playbook alone creates no `.agents/` folder [[environments-16](#environments-16)]. A skipped skill alone creates no manifest [[environments-78](#environments-78)]. Removing an earlier empty manifest counts as a change once [[environments-92](#environments-92)];
 - each selected skill stands in the root's `.spex/skills/<name>/` and in the folder's `.claude/skills/<name>/` and `.agents/skills/<name>/`, an aliased one with its `name` rewritten as a YAML string even where YAML would read the alias as another type, the folder's `.git/info/exclude` listing them, and the global skills in the scratch user home's `.claude/skills/` and, once an agent reading it has a home folder there, `.agents/skills/` [[environments-8](#environments-8)] [[environments-16](#environments-16)];
+- where the closing marker is gone from `.git/info/exclude`, a placement of another skill, and the removal of the placed skills, take away the previous entries alone, leaving the reader's lines, one naming a skill folder of their own among them, and the engine links' entry before or after them [[environments-103](#environments-103)];
 - where the working folder's `.agents/skills` links to its `.claude/skills` before that folder exists, a placement, and a second one, leaves every skill and the playbook's generated skill standing there [[environments-16](#environments-16)];
 - a generated skill per playbook stands in `.claude/skills/` and not in `.agents/skills/`, and a generated playbook's or spec's `name` stays the string it is placed under even where YAML would read it as another type [[environments-16](#environments-16)]; it names the spec package, version and id and runs that playbook in the working folder [[environments-8](#environments-8)] [[environments-16](#environments-16)], its `description` within 1024 characters and saying it is not for an agent already playing a role in a playbook, and its body ending by sending such a player back to the step it was given [[environments-16](#environments-16)]; the project's and the global skill of one name both stand [[environments-8](#environments-8)] [[environments-16](#environments-16)];
 - a path source's spec requested in the global environment stands as a generated skill under `<org>-<pkg>` in the scratch user home's `.claude/skills/`, its `<pkg>.md` byte-equal to the clone's spec file and its `SKILL.md` naming the org, name, version and description [[environments-8](#environments-8)] [[environments-16](#environments-16)];

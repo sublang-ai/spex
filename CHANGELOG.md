@@ -67,6 +67,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `CLAUDE.md` is a symbolic link to `AGENTS.md`, or the reverse.
 - `spex scaffold` keeps text under a level-1 heading that follows its
   section in an agent instruction file.
+- Refreshing a package with `spex export` no longer overwrites a change
+  saved in its `spex-packages/` folder while the refresh runs. It names
+  the changed file and asks you to retry.
+- Resolving or installing a Git source no longer trusts files altered in
+  the home's `cache/git-trees/`. Spex checks them against the commit and
+  exports it again where they differ.
+- Library consumers: a project playbook whose files are missing no longer
+  launches the global environment's playbook of the same name.
+  `moduleLocations()` now lists it with `present: false`, and
+  `launchModules()` reports it. `version` on such an entry is `null` for
+  a Git source.
+- Placing skills keeps your lines in `.git/info/exclude` when the closing
+  marker of Spex's entries is missing.
 - Dependency resolution no longer stops after 20,000 trials. Spex
   finds a compatible set or shows which packages require conflicting
   versions. If a missing or private dependency forces an older choice,

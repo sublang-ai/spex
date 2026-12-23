@@ -43,7 +43,7 @@ import {
   type ReleaseContext,
   type ReleaseManifest,
 } from "../lib/environment/index.js";
-import { captureFolderSync } from "../lib/environment/capture.js";
+import { byPath, captureFolderSync } from "../lib/environment/capture.js";
 import { skillFrontmatter } from "../lib/environment/format.js";
 import { validateRelease } from "../lib/environment/release.js";
 import { inspectPackageSpec } from "../lint.js";
@@ -509,6 +509,23 @@ function swap(from: string, to: string, aside: string): void {
   }
 }
 
+/** Refuse a refresh whose folder no longer holds what was read, right
+ * before its pieces are swapped in (cli-23). */
+function checkUnchanged(destination: string, folder: string, read: ReturnType<typeof captureFolderSync>): void {
+  let now: ReturnType<typeof captureFolderSync>;
+  try { now = captureFolderSync(destination, 3); }
+  catch { refuse(`${folder} changed meanwhile — retry`); }
+  const entries = ({ files, directories, issues }: typeof now) => new Map([
+    ...[...directories].map((path) => [path, "folder"] as const),
+    ...files.map(({ path, sha256, executable }) => [path, `${sha256} ${executable}`] as const),
+    ...issues.map(({ path, rule }) => [path!, rule] as const),
+  ]);
+  const before = entries(read);
+  const after = entries(now);
+  const changed = [...new Set([...before.keys(), ...after.keys()])].filter((path) => before.get(path) !== after.get(path)).sort(byPath)[0];
+  if (changed !== undefined) refuse(`${folder}/${changed} changed meanwhile — retry`);
+}
+
 /** Install a first export whole, only if the destination is still absent
  * or the same empty directory. */
 function placeFirstExport(built: string, destination: string, before: Stats | null, folder: string): void {
@@ -571,6 +588,7 @@ export const exportPackage: Command = async (args) => {
     kept = manifest;
     existing = captureFolderSync(destination, 3);
     if (existing.issues.length) throw releaseRefusal(folder, existing.issues);
+    if (existing.data.get("meta.yaml")?.toString("utf8") !== metaText) refuse(`${folder}/meta.yaml changed meanwhile — retry`);
   }
   if (kept === null && options.skills.length === 0 && options.spec === undefined) refuse("name at least one skill or spec — --skill <folder> or --spec <file>");
 
@@ -732,7 +750,10 @@ export const exportPackage: Command = async (args) => {
         piece.write(at);
       }
       if (kept === null) placeFirstExport(built, destination, destinationStat, folder);
-      else for (const [index, piece] of pieces.entries()) swap(join(built, ...piece.path.split("/")), join(destination, ...piece.path.split("/")), join(staging, `aside-${index}`));
+      else {
+        checkUnchanged(destination, folder, existing!);
+        for (const [index, piece] of pieces.entries()) swap(join(built, ...piece.path.split("/")), join(destination, ...piece.path.split("/")), join(staging, `aside-${index}`));
+      }
     } catch (error) {
       rmSync(staging, { recursive: true, force: true });
       if (madeParent) { try { rmdirSync(parent); } catch { /* holds something else now */ } }

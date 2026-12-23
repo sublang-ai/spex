@@ -266,6 +266,10 @@ removes that folder's `.spex-exports.json` and keeps your files. An empty
 install still writes `spex.lock`, the install record under `.spex/` and
 the LF rules in `.gitattributes` if missing.
 
+Spex lists the folders it places in `.git/info/exclude` between two
+marker lines. Keep your own entries outside them. Spex leaves those as
+they are.
+
 If you already have a folder with the skill's name, Spex leaves it
 alone and tells you it skipped that skill in that agent folder. Each
 folder Spex places holds a `.spex-placed` file, and the next install
@@ -662,6 +666,8 @@ applet route. Their installed files provide no execution isolation.
   Spex keeps `skills/greet` and appends `skills/greet2` to `main`.
 - Every rule is checked before anything is written. A refusal writes
   nothing.
+- If a file in the exported folder changes while Spex refreshes it,
+  export stops, names the file and keeps your change. Run it again.
 - Export works without signing in or contacting a registry. Its
   publishing-rights notice reminds you to check the namespace with the
   registry. Creating a local package grants no right to publish it.
