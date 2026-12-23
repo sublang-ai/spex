@@ -26,6 +26,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Library consumers: a versioned write and `updateHomeFile()` may now
   throw `FileBusyError` (code `file_busy`) from `@sublang/spex/files`.
   Nothing was changed, and the write may be tried again.
+- `spex scaffold --update` no longer overwrites changes to
+  `specs/meta.md` or the spec-format decision record that Git doesn't
+  have, such as an edit saved while it asks for your agents or one in an
+  ignored `specs/`. It names the file and asks you to commit it first.
+- `spex scaffold` keeps an edit saved to `CLAUDE.md`, `AGENTS.md` or
+  `GEMINI.md` while it updates that file.
+- `spex scaffold --agents=claude` keeps Spex's instructions when
+  `CLAUDE.md` is a symbolic link to `AGENTS.md`, or the reverse.
+- `spex scaffold` keeps text under a level-1 heading that follows its
+  section in an agent instruction file.
 - Dependency resolution no longer stops after 20,000 trials. Spex
   finds a compatible set or shows which packages require conflicting
   versions. If a missing or private dependency forces an older choice,
