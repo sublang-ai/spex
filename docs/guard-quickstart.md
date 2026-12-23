@@ -77,8 +77,8 @@ The agent first settles two spec items with you: the *rule*, and the *guard item
 It then works on its own: it models the code the rule depends on, has the model checked and the rule proved, and connects your code to the model through a module that calls it, probes in your tests, or both.
 For every forbidden case it keeps a *kept fault*, a patch that plants the break in a copy of your code, to show the guard catches it.
 It may come back with a question the code or the rule's words do not settle.
-If the agent spots a possible bug, it models your code as it stands and shows you what Spex finds before suggesting a fix.
-If your code breaks the rule, the agent holds off on asking for approval and changes your code only if you ask.
+It models your code as it stands, and Spex finds whether that keeps the rule.
+If Spex finds the rule broken, you still get the guard to approve, with the shortest sequence that shows it and whether Spex ran that sequence on your code or found it on the model alone. The guard fails until the code is fixed, and the agent changes your code only if you ask.
 
 A finished draft stops at `awaiting approval`, with its files in place:
 
@@ -146,7 +146,7 @@ The agent [checks what those tests add](guards.md#strengthen-an-existing-guard) 
 | --- | --- |
 | Code the rule depends on | `spex verify` tests the changed code against the model as it stands. If the two no longer match, ask your agent to [bring the guard in step](guards.md#bringing-a-guard-in-step), then commit the revision with the new `checked.json` |
 | The rule, a case, or an item either cites | Ask your agent to update the guard: it has the model and proofs drafted again. Then run `spex approve <guard>` again, since the earlier approval no longer counts; it shows what changed ([approving again](guards.md#approving-again)) |
-| The code breaks the rule | `spex verify` prints the sequence that shows it; fix the code, not the rule |
+| The code breaks the rule | `spex verify` prints the sequence that shows it; fix the code, not the rule. If the guard has never passed, ask your agent to finish it; otherwise ask it to bring the guard in step if the model no longer matches |
 
 To see which real bugs a guard would have stopped, install `guard-history` with `npx skills add sublang-ai/spex --skill guard-history` and ask “Use guard-history on payments-3.”
 It runs the guard on commits that had past defects and on control commits without them, outside your project, and changes no file.

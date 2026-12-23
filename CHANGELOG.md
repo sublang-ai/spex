@@ -22,6 +22,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that removing it can't go unseen. It lets someone else act at every
   wait between reading a value and writing from it, and both after and
   before the two halves of a compare-and-write.
+- The `guard` skill 3.17.0 finishes your guard even when your code
+  breaks the rule. It used to stop there and ask for a fix with a
+  regression test first. Now the agent only models what your code does,
+  and `spex verify` finds whether that keeps the rule. You get the
+  shortest sequence that breaks the rule and a guard to approve, which
+  fails until the code is fixed. A permitted case now says what the code
+  is to do, whether or not today's code does it.
+- `guard-candidates` 2.2.1 no longer marks a rule `fix needed first`. It
+  says that the rule's guard will fail until the code changes.
 - `guard-candidates` 2.2.0 finds the rest of a promise you already guard.
   It reads what each guard's tests can cause and lists the routes,
   writers and stored values left open, asks who else could have written

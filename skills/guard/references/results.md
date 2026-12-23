@@ -356,7 +356,10 @@ Give the Drafter the note and the sequence with the cause: they say which state 
 ## Why the check of cases fails
 
 Handle [Rule broken on the model](#rule-broken-on-the-model) first, even if cases fail or translations differ.
-Check each failed step against the code and the rule. If it exposes a breach in the code, keep the drafts and show the step to the person. Otherwise use the table below.
+Check that the case's steps say what its words say and correct the steps where they do not.
+Then check whether the translation reads the code and the item right at the failed step.
+Where it misreads either, move it and its proof file to a fresh folder outside the project, out of the Drafters' inputs.
+Where it reads both right, keep it and do as the last column says.
 
 Each failure names one case, by its kind and its label in quotes, and one translation:
 
@@ -365,17 +368,17 @@ Each failure names one case, by its kind and its label in quotes, and one transl
     forbidden case "a second taker gets the lock", translation b: step 2 is not forbidden: the rule allows granted=true holder=none waiting={} and 31 more
 ```
 
-| Failure | Means | Do next |
+| Failure | Means | Where the translation reads both right |
 | --- | --- | --- |
-| `step <n> is not legal` | The translation finds that event cannot happen there | Check that the steps match the case's words. If the translation is wrong, move it and its proof file to a fresh folder outside the project, out of the Drafters' inputs |
-| `at step <n> the model gives <effect>` | The translation's model gives another effect than a step states | The same. Where you doubt the case, read the code: a case states what the code is to do |
-| `step <n> is forbidden: the model gives <effect>` | The translation's rule forbids its own model's effect at a step that must be allowed | The same |
-| `the rule does not apply at step <n>` | At a forbidden case's last step the translation's rule does not apply | The same |
-| `step <n> is not forbidden: the rule allows <effect> and <k> more` | The translation allows what a forbidden case says must never happen: some declared effect that agrees with the fields the last step states | Check first that the step states every field the case's words speak of: a field left out stands for all its values. Then the same |
-| `translation <name>: the rule applies at no step of a permitted case` | Under that translation no permitted case shows the rule at work | Where one translation says so, drop it. Where every translation does, add, with the person, a permitted case in which the rule applies |
+| `step <n> is not legal` | The translation finds that event cannot happen there | The code, as modeled, cannot do what the case states. Follow [When Spex finds the rule broken](../SKILL.md#when-spex-finds-the-rule-broken). At a forbidden case's last step the event cannot happen there at all, so the case shows nothing: put it to the person |
+| `at step <n> the model gives <effect>` | The translation's model gives another effect than a step states | The code, as modeled, does not do what the case states. The same |
+| `step <n> is forbidden: the model gives <effect>` | The translation's rule forbids its own model's effect at a step that must be allowed | The code, as modeled, does what the rule forbids. The same. Where the rule forbids what the step itself states, the case and the item disagree: put it to the person |
+| `the rule does not apply at step <n>` | At a forbidden case's last step the translation's rule does not apply | The case and the rule's item disagree, which no change to the code mends. Put it to the person: they change the case or reword the item |
+| `step <n> is not forbidden: the rule allows <effect> and <k> more` | The translation allows what a forbidden case says must never happen: some declared effect that agrees with the fields the last step states | Check first that the step states every field the case's words speak of: a field left out stands for all its values. Then the same: the case and the item disagree |
+| `translation <name>: the rule applies at no step of a permitted case` | Under that translation no permitted case shows the rule at work | Add, with the person, a permitted case in which the rule applies |
 
 Never edit a translation to make a case hold.
-A report that lists a failure may print a distinguishing sequence too: set aside the named translations and their proofs as above and run again before you settle it ([A distinguishing sequence](#a-distinguishing-sequence)).
+A report that lists a failure may print a distinguishing sequence too: set aside each named translation that misreads its sources, with its proof, and run again before you settle it ([A distinguishing sequence](#a-distinguishing-sequence)).
 If no translation is left, check the inputs and correct any omissions (with the person for the items), then return to Step 3.
 
 ## A distinguishing sequence
@@ -532,7 +535,7 @@ Where the rules say the same of the item, settle it by the code, as above; other
 | --- | --- |
 | Forbidden | Add a forbidden case that ends with that step and that effect. A translation that answers `no` fails it with `step <k> is not forbidden` |
 | Permitted, and the report reads `the model gives this effect` | Add a permitted case that ends with that step and that effect. A translation that answers `yes` fails it with `step <k> is forbidden` |
-| Permitted, and the report names another effect as the model's | No case can show it: a permitted case states what the code is to do, and the code does another thing here. With the person, reword the rule's item to say what it leaves free |
+| Permitted, and the report names another effect as the model's | No case can settle it: a permitted case that states this effect fails under every translation by the model's effect, however each reads the rule. With the person, reword the rule's item to say what it leaves free. Where the person says the code is to give this effect, add that as a permitted case too: it fails until the code gives it |
 
 **A sequence beside a failure**
 
@@ -648,15 +651,14 @@ and the block's last three lines:
 ```
 
 In the model of the first translation in name order, TLC reached a step at which the model's effect is one the rule forbids.
-The model says what the code does, so either the code breaks the rule, or the translation misread the code or the item.
-No proof is checked and the code is not validated.
-Read the sequence against the code and against the rule's item, and settle it where the fault lies:
+No proof is checked and the code is not validated: this run tried neither the binding nor the kept faults.
+Check whether the model reads its sources right, by comparing each step with the code and the rule operators with the rule's item:
 
-| The fault | Do |
+| The model | Do |
 | --- | --- |
-| The code does what the sequence says, and the rule forbids it | Stop drafting and follow [A breach or disputed guarantee](../SKILL.md#a-breach-or-disputed-guarantee) |
-| The model misreads the code | Name the file and lines that contradict the model and explain what the code does at that step. Review the declaration in Step 2 for omissions |
-| A rule operator misreads the item | Quote the words of the item that `When`, `While` or `Shall` contradicts and explain how the operator differs. Leave the item unchanged |
+| Misreads the code | Name the file and lines that contradict the model and explain what the code does at that step. Review the declaration in Step 2 for omissions |
+| Misreads the item, in a rule operator | Quote the words of the item that `When`, `While` or `Shall` contradicts and explain how the operator differs. Leave the item unchanged |
+| Reads both right | That translation stands. Finish the guard and report the finding as [When Spex finds the rule broken](../SKILL.md#when-spex-finds-the-rule-broken) says |
 
 Never settle it by changing the rule's item or a case, and never edit a translation to make it go away.
 
@@ -716,10 +718,8 @@ Where another translation that judged the sequence gives another effect at that 
 
 The code breaks the rule on that sequence.
 Show the person the sequence in plain words.
-While drafting, stop and follow [A breach or disputed guarantee](../SKILL.md#a-breach-or-disputed-guarantee).
-Settle a disputed guarantee with the person in the specs first.
-Unless the person asked you in this conversation to fix this breach in the project's own code, lead the report with the breach and the shortest example that shows it.
-If asked, fix it in a change apart from the guard's files with a regression test that reaches the breach.
+Check that the module or the probe reports what the code did.
+While drafting, finish the guard and offer it for approval as [When Spex finds the rule broken](../SKILL.md#when-spex-finds-the-rule-broken) says. It can pass once the code no longer does this and each forbidden case has a kept fault.
 When bringing a guard in step, change no item and no file of the code any rule depends on.
 Change no translation, case or declared value to make it go away.
 
@@ -791,7 +791,7 @@ With probes alone, the case is looked for in every sequence of the tests that op
 Check the module or the probe and test first.
 Did the event happen as stated, and did the binding report what the code did?
 A mistake there is yours to correct.
-Otherwise show the person: either the case states something the code does not do, or the code is wrong.
+Otherwise show the person the difference. The case stands unless they change it, and the guard fails until one of the two changes.
 Never change a case's words or its stated effect to match the code without them.
 
 If the model also misreads the code, follow Step 4 for [evidence](../SKILL.md#a-misreading) and Step 3 for the redraft limit.
@@ -1027,7 +1027,7 @@ Never disable a check in the project itself. Leave the probe intact when plantin
 | --- | --- | --- |
 | `not tried — the check of cases without the code failed`, `the translations differ`, `the translations were not compared`, `the rule is broken on the model`, `the model was not checked`, `the rule applies at no step of the model` | The checks without the code did not all hold, so no copy was made | See the line the reason names |
 | `not tried — the binding failed: <cause>` | The binding failed before a copy stood: it has no module and no probes, as before Step 6, its declaration names no `files`, or the copy could not be made, the fault's or that of the project's code, without which no kept fault is tried | Before Step 6, nothing. Otherwise correct what the cause names |
-| `not caught — every violation on this copy was also found on the code as it stands` | TLC found violations, all present without the fault. No sequence follows | Report the breach in the project's code. This run did not show that the guard catches the fault |
+| `not caught — every violation on this copy was also found on the code as it stands` | TLC found violations, all present without the fault. No sequence follows | Keep the fault. The code as it stands already breaks the rule in the same way, so this run cannot show that the guard catches it. It is tried again once the code changes |
 | `not caught — the code gave no effect the rule forbids in <n> steps tested`, with `; <k> did not give the model's effect` where some differed; with probes, `… in <n> records judged`, with `; <m> not matched`, `; the tests ended with status <s>` and `; the tests left processes running when they ended` where they hold | With the kept fault, no record judged gave an effect the rule forbids | If the test missed the trigger, exercise that path. For a module, declare missing values, add a permitted case for a history the shortest paths miss, or choose a reachable fault that tests the same observation. A replacement for a temporary breach must still restore the expected state before return. If the test triggered a breach, record its effect where it happens. If the test triggered the defect without a breach and both copies gave the same allowed result, compare their reasons as above. If the defect gave a different result that the rule still allows, choose a fault that breaks the rule |
 | `not caught — the patch does not apply: <cause>` | A file it names was not copied or is not text, or a hunk matches nowhere: the code has moved | Write a replacement on today's code that reproduces the same forbidden cases. While bringing a guard in step, only a fault whose patch no longer applies may be replaced |
 | `not caught — the patch changes nothing` | After the patch every copied file is as it was | Write a patch that changes what the code does |
@@ -1048,7 +1048,7 @@ A patch that names a path outside the declaration's `code`, a probe, or that is 
 
 | Reason | Do next |
 | --- | --- |
-| `not approved` | See the `Approval` line. Even when this is the only reason, do not offer the guard or seek approval for a known breach or disputed guarantee |
+| `not approved` | See the `Approval` line. |
 | `the check of cases without the code failed` | See [Why the check of cases fails](#why-the-check-of-cases-fails) |
 | `only one translation` | A guard passes only with two translations or more in agreement. Check in Step 3 whether you can redraft |
 | `the translations differ`, `the translations were not compared` | See [A distinguishing sequence](#a-distinguishing-sequence) and [Why a result is Inconclusive](#why-a-result-is-inconclusive) |
@@ -1072,10 +1072,6 @@ A guard passes only where all of these hold:
 Where the kept faults were taken from the check record, the record supplies that each was caught and that they reproduce every forbidden case; the number of kept faults is counted on the guard as it stands.
 
 ## The check record
-
-While a known breach or disputed guarantee blocks drafting, leave the draft and any check record change uncommitted and name the files in your report.
-This takes precedence over the commit instructions here and in the CLI report.
-It does not apply when bringing a guard in step.
 
 After it checks a guard, `spex verify` writes the guard's **check record**, `guards/<guard>/checked.json`: what the tools established of the guard, by the content they read ([formats.md](formats.md#the-check-record)).
 If the record line asks for a recheck, do that before committing the record with the change.

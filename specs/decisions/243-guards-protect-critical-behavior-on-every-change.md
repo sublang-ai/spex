@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-12-14).
+Accepted (2026-11-25); revised (2026-12-23).
 Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
 Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md).
 
@@ -26,7 +26,7 @@ A **guard** consists of a test item in Verification (the **guard item**) and the
 Name the guard by its guard item's ID and have that item cite exactly one behavior item in the same file as the **rule**.
 Split a broader requirement first so a failure identifies the rule and the person reviewing the cases knows which rule they cover.
 Give the reader at least one permitted case and one forbidden case in plain words, leaving typed steps to the guard file.
-A permitted case describes what the code does and the rule allows, and a forbidden one describes what the code must never do.
+A permitted case describes what the code is to do and the rule allows, and a forbidden one describes what the code must never do, whatever the code does today.
 Read English and Chinese case markers alike [[guards-37](../packages/guards.md#guards-37)].
 A permitted case must go as stated even where the rule does not apply.
 For approval and removal of a guard, follow [DR-258](258-a-guard-keeps-in-step-with-the-code.md).
