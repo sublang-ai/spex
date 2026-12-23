@@ -242,6 +242,11 @@ lock at `.spex/packages.lock`. After a second of waiting, it reports
 that the folder is busy. Let the other writer finish and retry.
 Spex can reclaim a dead local writer's lock immediately. A leftover
 lock with a reused process ID expires after ten minutes.
+Spex also takes a brief lock beside `spex.yaml`, `spex.lock` or another
+shared file while it replaces it, named like `spex.yaml.lock`. If another
+process keeps it for more than a second, Spex names the busy file.
+Spex takes over such a lock once its process has ended or this machine
+has restarted, or after ten minutes if another machine left it.
 If another install changed the files first, Spex reports the changed
 path. Repeating `spex install` keeps matching packages and placements.
 `Already installed` means that package's installed files matched.
@@ -368,7 +373,7 @@ Spex suggests a close match when it finds only one. For example,
   to you are each refused before anything is written.
   If a write is denied, a file blocks a skill folder,
   a broken link prevents creating `specs/packages`,
-  or the installed folder is busy, `add` or `remove` restores `spex.yaml`
+  or the installed folder or a file is busy, `add` or `remove` restores `spex.yaml`
   and `spex.lock`. It removes either file if it created it, leaves concurrent edits
   alone and names any file it could not restore. Installed packages
   may already be in place. Review any reported edits, close programs

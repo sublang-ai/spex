@@ -3,7 +3,8 @@ When only the access secret changed, the refresh briefly publishes its pair and 
 diff --git a/src/lib/git-host.ts b/src/lib/git-host.ts
 --- a/src/lib/git-host.ts
 +++ b/src/lib/git-host.ts
-@@ -342,5 +342,13 @@
+@@ -360,7 +360,15 @@ export function fileCredentialStore(homeDir: string, hostUrl: string, scope: Aut
+       if (samePair(expected, next)) return samePair(entryOf(load()), expected);
        return change(() => {
          const doc = load() ?? { format: 1, hosts: {} };
 -        if (!samePair(entryOf(doc), expected)) return false;
@@ -18,3 +19,4 @@ diff --git a/src/lib/git-host.ts b/src/lib/git-host.ts
 +        }
          return save(doc, next);
        });
+     },

@@ -16,7 +16,7 @@
 // package providing a spec where that spec stands in `specs/` with the
 // packages its links wait for (cli-6, environments-41, DR-174).
 
-import { existsSync, lstatSync, realpathSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 
 import {
@@ -69,7 +69,7 @@ import {
   type VersionResource,
 } from "../lib/environment/index.js";
 import { localManifest } from "../lib/environment/requirements.js";
-import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
+import { FileBusyError, fileVersion, removeVersioned, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
 import type { AuthScope } from "../lib/git-host.js";
 import { incompatibleReleases, legacyFolder, missingRequestedFolder, packageProblems, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
@@ -329,7 +329,7 @@ export function placementBlocker(root: string, folder: string, createsLinkTarget
 
 /** Name the destination, never the temporary file or internal staging tree. */
 function writeFailure(root: string, error: unknown): WriteProblem | null {
-  if (error instanceof InstalledTreeBusyError) {
+  if (error instanceof InstalledTreeBusyError || error instanceof FileBusyError) {
     return { cause: `${shown(root, error.file)} is busy`, action: "wait for the other writer to finish" };
   }
   const cause = (error instanceof InstallError ? error.cause : error) as (NodeJS.ErrnoException & { dest?: string }) | undefined;
@@ -396,10 +396,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
         if (written === (prior?.version ?? null)) continue;
         try {
           if (prior) writeVersionedBytes(file, prior.bytes, written);
-          else {
-            if (fileVersion(file) !== written) throw new VersionConflictError(file);
-            unlinkSync(file);
-          }
+          else if (written !== null) removeVersioned(file, written);
         } catch (failure) {
           const name = shown(root, file);
           issues.push(failure instanceof VersionConflictError ? `${name} changed meanwhile` : `could not restore ${name}`);

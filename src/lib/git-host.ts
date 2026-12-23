@@ -17,9 +17,9 @@ import { readFileSync, rmSync, statSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { withFileLock, withFileLockSync } from "@openclaw/fs-safe/file-lock";
+import { withFileLock as withRefreshFileLock } from "@openclaw/fs-safe/file-lock";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-import { makePrivateDirectory, writeApplicationBytes } from "./files.js";
+import { FileBusyError, makePrivateDirectory, withFileLock, writePrivateLockedBytes } from "./files.js";
 import { canonicalOrigin } from "./instance.js";
 import { words } from "./words.js";
 
@@ -239,7 +239,7 @@ export interface CredentialStore {
    */
   removeMalformed?(): boolean;
   /**
-   * Run `step` while holding this pair's refresh lock (storage-69), one
+   * Run `step` while holding this pair's refresh lock (storage-71), one
    * caller at a time across the home's processes; `CredentialsBusy`, and
    * `step` not run, where the lock cannot be taken. The lock is this
    * pair's alone, so other pairs and every write proceed meanwhile. A
@@ -248,16 +248,10 @@ export interface CredentialStore {
   withRefreshLock?<T>(step: () => Promise<T>): Promise<T>;
 }
 
-/** How long a writer waits for another to finish its one-step change
- * of the credential file (storage-19). */
-const CREDENTIAL_LOCK_WAIT_MS = 1000;
-/** A lock held this long belongs to a writer that stopped: the step it
- * guards is one synchronous read and write. */
-const CREDENTIAL_LOCK_STALE_MS = 10_000;
 /** The longest a refresh waits for its answer (git-host-43), whatever a
  * client allows its other requests. */
 const REFRESH_REQUEST_TIMEOUT_MS = 30_000;
-/** How long a caller waits for a pair's refresh lock (storage-69): longer
+/** How long a caller waits for a pair's refresh lock (storage-71): longer
  * than one refresh request may take. */
 const REFRESH_LOCK_WAIT_MS = 45_000;
 /** A refresh lock held this long belongs to a caller that stopped: a
@@ -266,7 +260,7 @@ const REFRESH_LOCK_WAIT_MS = 45_000;
 const REFRESH_LOCK_STALE_MS = 60_000;
 
 /** Another process held the credential file's lock, or a pair's refresh
- * lock, for longer than a caller waits (storage-19, storage-69): nothing
+ * lock, for longer than a caller waits (storage-19, storage-71): nothing
  * was changed. Local; not the host's. */
 export class CredentialsBusy extends Error {
   readonly code = "credentials_busy";
@@ -276,7 +270,7 @@ export class CredentialsBusy extends Error {
   }
 }
 
-/** Whether a lock's holder has ended (storage-19, storage-69): a process
+/** Whether a refresh lock's holder has ended (storage-71): a process
  * of this machine that no longer runs, or a lock older than any one step
  * takes, which also covers a holder on another machine or a reused
  * process ID. */
@@ -300,7 +294,7 @@ function lockEnded(lockPath: string, payload: unknown, nowMs: number, staleMs: n
   return nowMs - since > staleMs;
 }
 
-/** How a lock beside the credentials is waited for and taken over. */
+/** How a refresh lock is waited for and taken over (storage-71). */
 function lockOptions(timeoutMs: number, staleMs: number) {
   return {
     payload: () => ({ pid: process.pid, host: hostname(), createdAt: new Date().toISOString() }),
@@ -336,14 +330,16 @@ export function credentialsPath(homeDir: string): string {
  * content, a secret among it: the format is named only where it is a
  * number. Other instances' entries are kept; removing
  * the last one removes the file. Writers in every process take the same
- * lock for the comparison and publication, never across a network call;
- * a refresh holds its pair's own lock instead (storage-69).
+ * lock for the comparison and publication (storage-69), never across a
+ * network call; a refresh holds its pair's own lock instead (storage-71).
  */
 export function fileCredentialStore(homeDir: string, hostUrl: string, scope: AuthScope = "space"): CredentialStore {
   const dir = join(homeDir, "local");
   const file = credentialsPath(homeDir);
   const origin = canonicalOrigin(hostUrl);
   const key = scope === "space" ? origin : `registry:${origin}`;
+  /** The check that the change under way still holds the file's lock. */
+  let assertHeld = (): void => {};
 
   function load(): CredentialsFile | null {
     let text: string;
@@ -383,7 +379,8 @@ export function fileCredentialStore(homeDir: string, hostUrl: string, scope: Aut
     return { access: entry.access, accessExpiresAt: entry.accessExpiresAt, refresh: entry.refresh };
   }
 
-  /** Write `doc` with this host's pair set to `next` or removed. */
+  /** Write `doc` with this host's pair set to `next` or removed, within a
+   * change: nothing is written once another writer took its lock. */
   function save(doc: CredentialsFile, next: StoredCredential | null): true {
     if (next === null) {
       if (!(key in doc.hosts)) return true;
@@ -392,10 +389,11 @@ export function fileCredentialStore(homeDir: string, hostUrl: string, scope: Aut
       doc.hosts[key] = { access: next.access, accessExpiresAt: next.accessExpiresAt, refresh: next.refresh };
     }
     if (Object.keys(doc.hosts).length === 0) {
+      assertHeld();
       rmSync(file, { force: true });
       return true;
     }
-    writeApplicationBytes(file, stringifyYaml({ format: 1, hosts: doc.hosts }));
+    writePrivateLockedBytes(file, stringifyYaml({ format: 1, hosts: doc.hosts }), assertHeld);
     return true;
   }
 
@@ -406,9 +404,13 @@ export function fileCredentialStore(homeDir: string, hostUrl: string, scope: Aut
   function change(update: () => boolean): boolean {
     makePrivateDirectory(dir);
     try {
-      return withFileLockSync(file, lockOptions(CREDENTIAL_LOCK_WAIT_MS, CREDENTIAL_LOCK_STALE_MS), update);
+      return withFileLock(file, (check) => {
+        assertHeld = check;
+        return update();
+      });
     } catch (error) {
-      throw busyOr(error);
+      if (error instanceof FileBusyError) throw new CredentialsBusy(file);
+      throw error;
     }
   }
 
@@ -438,7 +440,7 @@ export function fileCredentialStore(homeDir: string, hostUrl: string, scope: Aut
       // The lock file is this path with `.lock` added.
       const target = join(dir, `refresh-${createHash("sha256").update(key).digest("hex")}`);
       try {
-        return await withFileLock(target, lockOptions(REFRESH_LOCK_WAIT_MS, REFRESH_LOCK_STALE_MS), step);
+        return await withRefreshFileLock(target, lockOptions(REFRESH_LOCK_WAIT_MS, REFRESH_LOCK_STALE_MS), step);
       } catch (error) {
         throw busyOr(error);
       }

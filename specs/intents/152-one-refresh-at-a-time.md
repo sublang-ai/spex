@@ -19,10 +19,10 @@ Add nothing the items do not state, and leave the registry's behavior as it is.
 
 ## Deliverables
 
-- [x] The credential store grants each credential's refresh lock to one caller at a time [[storage-69](../packages/storage.md#storage-69)].
+- [x] The credential store grants each credential's refresh lock to one caller at a time [[storage-71](../packages/storage.md#storage-71)].
 - [x] Calls and sign-outs refresh only under that lock, for the registry and Space alike [[git-host-43](../packages/git-host.md#git-host-43)].
 - [x] A refused call removes its pair only under that lock [[git-host-44](../packages/git-host.md#git-host-44)].
-- [x] The tests the items name pass [[storage-70](../packages/storage.md#storage-70)] [[git-host-45](../packages/git-host.md#git-host-45)], and the guards on this code are in step.
+- [x] The tests the items name pass [[storage-72](../packages/storage.md#storage-72)] [[git-host-45](../packages/git-host.md#git-host-45)], and the guards on this code are in step.
 
 ## Tasks
 

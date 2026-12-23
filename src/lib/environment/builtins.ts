@@ -13,7 +13,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Document, isMap, parseDocument } from "yaml";
 
-import { readVersioned, VersionConflictError, writeApplicationBytes, writeVersionedBytes } from "../files.js";
+import { FileBusyError, readVersioned, VersionConflictError, writeApplicationBytes, writeVersionedBytes } from "../files.js";
 import { captureFolderSync } from "./capture.js";
 import { packFiles } from "./archive.js";
 import { BUILTIN_PACKAGE_NAME } from "./exports.js";
@@ -305,6 +305,10 @@ export function prepareBuiltinEnvironment(root: string, pkg: BuiltinPackage, reg
   return wrote;
 }
 
+/** Whether another writer changed a file first or is changing it now
+ * (storage-69): its file stands as that writer leaves it. */
+const overtaken = (error: unknown): boolean => error instanceof VersionConflictError || error instanceof FileBusyError;
+
 /**
  * Move an environment's built-in lock to `registryUrl` where it is
  * still the one a pairing prepared (DR-127): `spex.yaml`
@@ -346,14 +350,14 @@ export function rehomeBuiltinLock(root: string, pkg: BuiltinPackage, registryUrl
     parseRequests(next);
     try { writeVersionedBytes(join(root, "spex.yaml"), next, requests.version); }
     catch (error) {
-      if (error instanceof VersionConflictError) return false;
+      if (overtaken(error)) return false;
       throw error;
     }
   }
   try {
     writeVersionedBytes(lockFile, serializeLock(builtinLock(pkg, target, next)), locked.version);
   } catch (error) {
-    if (error instanceof VersionConflictError) return false;
+    if (overtaken(error)) return false;
     throw error;
   }
   return true;
@@ -422,7 +426,7 @@ export function prepareProjectEnvironment(root: string, space: string | null = n
   try {
     writeVersionedBytes(join(root, "spex.yaml"), text, null);
   } catch (error) {
-    if (error instanceof VersionConflictError) return false;
+    if (overtaken(error)) return false;
     throw error;
   }
   return true;

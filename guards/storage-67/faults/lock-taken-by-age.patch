@@ -1,0 +1,13 @@
+Restores the takeover before 363df294: a lock counts as ended once it is ten seconds old, though its holder still runs. A rival takes the lock of a writer held up after its comparison and stores its pair, which the writer then overwrites or removes.
+
+diff --git a/src/lib/files.ts b/src/lib/files.ts
+--- a/src/lib/files.ts
++++ b/src/lib/files.ts
+@@ -204,6 +204,7 @@ function lockEnded({ lockPath, payload }: { lockPath: string; payload: unknown }
+   const created = typeof holder.createdAt === "string" ? Date.parse(holder.createdAt) : Number.NaN;
+   const made = Number.isFinite(created) ? created : lstatSync(lockPath, { throwIfNoEntry: false })?.mtimeMs;
+   if (made === undefined) return false;
++  if (Date.now() - made > 10_000) return true;
+   const { host, pid } = holder;
+   if (host !== hostname() || !Number.isSafeInteger(pid) || (pid as number) <= 0) return Date.now() - made > UNKNOWN_HOLDER_MS;
+   if (made < Date.now() - uptime() * 1000) return true;

@@ -1,0 +1,23 @@
+Compares the slot before taking the file's lock and holds the lock for
+the write alone: a pair another process stores just after the writer
+read the slot is overwritten or removed.
+
+diff --git a/src/lib/git-host.ts b/src/lib/git-host.ts
+--- a/src/lib/git-host.ts
++++ b/src/lib/git-host.ts
+@@ -358,11 +358,10 @@
+     replace: (expected, next) => {
+       // Same-pair continuity checks only read, even in an empty home.
+       if (samePair(expected, next)) return samePair(entryOf(load()), expected);
+-      return change(() => {
+-        const doc = load() ?? { format: 1, hosts: {} };
+-        if (!samePair(entryOf(doc), expected)) return false;
+-        return save(doc, next);
+-      });
++      // A slot that changed already needs no lock: compare first.
++      const doc = load() ?? { format: 1, hosts: {} };
++      if (!samePair(entryOf(doc), expected)) return false;
++      return change(() => save(doc, next));
+     },
+     removeMalformed: () => change(() => {
+       const doc = load();

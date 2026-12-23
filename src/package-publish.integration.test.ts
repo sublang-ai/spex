@@ -837,6 +837,21 @@ test("cli-18: a placement blocker preserves concurrent edits while undoing the o
   }
 });
 
+test("cli-18: a file another process is changing ends an add that restores the request", async () => {
+  const dir = project();
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  const sidecar = join(dir, "spex.lock.lock");
+  writeFileSync(sidecar, JSON.stringify({ host: hostname(), pid: process.pid, createdAt: new Date().toISOString() }));
+  const before = snapshot(dir);
+  const busy = await spex(dir, "add", "demo/tool");
+  assert.equal(busy.code, 1);
+  assert.equal(busy.stderr, "spex add: spex.lock is busy — wait for the other writer to finish, then retry\n", "[cli-13] one line names the file");
+  assert.deepEqual(snapshot(dir), before, "[cli-2] the request is restored and no other file changes");
+  rmSync(sidecar);
+  await ok(dir, "add", "demo/tool");
+  assert.equal(existsSync(sidecar), false);
+});
+
 test("cli-18: a busy writer leaves the remove request available to retry", async () => {
   const dir = project();
   writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);

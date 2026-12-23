@@ -20,6 +20,8 @@ A service may treat the second use as theft and revoke the device.
 
 Read shared files at use and prepare replacements privately.
 Check the version relied on immediately before publishing a replacement atomically.
+Hold a lock on the file for the check and the replacement alone, so no other Spex process publishes between them.
+Never take that lock from a process still running on this machine, which would write from its earlier read once resumed.
 A creation depends on the path still being absent.
 If an input changed meanwhile, preserve the other writer’s work and surface the conflict for a choice or retry.
 

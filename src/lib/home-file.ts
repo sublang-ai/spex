@@ -8,17 +8,17 @@
 // spex repository's key. This module reads and checks the file, and
 // adds, updates and removes an instance's entry; the pairings are the
 // app's, which checks them where it reads them. Either host changes the
-// file in one step — read, changed and written under the version read —
+// file in one step — read, changed and written under the file's lock —
 // so what one wrote the other sees at its next read.
 
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
 import {
-  closed, isObject, isText, isUuid, knownFormat, need, readVersioned, StorageFormatError, writePrivateVersionedBytes,
+  closed, isObject, isText, isUuid, knownFormat, need, readVersioned, StorageFormatError, withFileLock, writePrivateLockedBytes,
 } from "./files.js";
 import { CLIENT_ID } from "./git-host.js";
 import { canonicalOrigin, hostUrlFor, instanceFolder, instanceSegmentOf, OriginRefused } from "./instance.js";
@@ -300,11 +300,13 @@ export function readHomeFile(root: string, checkFolders?: FoldersCheck): HomeFil
 }
 
 /**
- * Change a home's file in one step (DR-111, DR-165): read at its version
- * — a new home where none stands — changed, checked whole and written
- * under the version read, so a writer that changed it meanwhile makes
- * the write a `VersionConflictError` and nothing is lost. A change
- * returning null writes nothing. Returns the file as it then stands.
+ * Change a home's file in one step (storage-2, DR-111): under the file's
+ * lock (storage-69), read as it stands — a new home where none does —
+ * changed, checked whole and written, so changes of several processes all
+ * land. An editor takes no lock: a file it changed meanwhile makes the
+ * write a `VersionConflictError`. A lock another process keeps makes it a
+ * `FileBusyError`. Nothing is written either way, nor where the change
+ * returns null. Returns the file as it then stands.
  */
 export function updateHomeFile(
   root: string,
@@ -312,12 +314,17 @@ export function updateHomeFile(
   options: { env?: NodeJS.ProcessEnv; checkFolders?: FoldersCheck } = {},
 ): HomeFile {
   const file = homeFilePath(root);
-  const { bytes, version } = readVersioned(file);
-  const current = bytes === null ? newHomeFile(file, { env: options.env }) : parseHomeText(bytes.toString("utf8"), file, options.checkFolders);
-  const next = change(structuredClone(current));
-  if (next === null) return current;
-  parseHomeFile(next, file, options.checkFolders);
+  // The lock stands beside the file, in the home's folder. A setting that
+  // names no origin makes no folder.
+  if (!existsSync(root)) newHomeFile(file, { env: options.env });
   mkdirSync(root, { recursive: true, mode: 0o700 });
-  writePrivateVersionedBytes(file, stringifyYaml(next), version);
-  return next;
+  return withFileLock(file, (assertHeld) => {
+    const { bytes, version } = readVersioned(file);
+    const current = bytes === null ? newHomeFile(file, { env: options.env }) : parseHomeText(bytes.toString("utf8"), file, options.checkFolders);
+    const next = change(structuredClone(current));
+    if (next === null) return current;
+    parseHomeFile(next, file, options.checkFolders);
+    writePrivateLockedBytes(file, stringifyYaml(next), assertHeld, version);
+    return next;
+  });
 }
