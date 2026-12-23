@@ -47,7 +47,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { parseDocument, stringify as stringifyYaml } from "yaml";
 
 import { readVersioned, sha256, VersionConflictError, writeVersionedBytes, writeWorkingBytes } from "../files.js";
@@ -383,31 +383,49 @@ function standing(path: string): boolean {
   }
 }
 
-/** Where a path is on disk: its nearest standing ancestor with every
- * link resolved, a link whose target is not there yet followed to that
- * target, and the rest as written. Two agent folders that are one
+/** Where a path is on disk: every link on its way resolved as the system
+ * follows it, one name at a time, a link whose target is not there yet
+ * followed to that target, and names that stand nowhere kept as written.
+ * A `..` in a link's text so leaves the folder the names before it lead
+ * to, which another link may put anywhere. Two agent folders that are one
  * folder by a link resolve alike, before the folder exists too. */
-function realLocation(path: string, depth = 0): string {
-  const rest: string[] = [];
-  let current = path;
-  for (;;) {
-    try {
-      return join(realpathSync.native(current), ...rest.reverse());
-    } catch {
-      let link: string | null = null;
-      try {
-        if (lstatSync(current).isSymbolicLink()) link = readlinkSync(current);
-      } catch {
-        // Nothing stands here: an ancestor decides.
-      }
-      // Past any count of links a system follows.
-      if (link !== null && depth < 64) return realLocation(join(resolve(dirname(current), link), ...rest.reverse()), depth + 1);
-      const parent = dirname(current);
-      if (parent === current) return path;
-      rest.push(basename(current));
-      current = parent;
+function realLocation(path: string): string {
+  const names = (text: string): string[] => text.split(process.platform === "win32" ? /[\\/]/ : "/").reverse();
+  const full = resolve(path);
+  let current = parse(full).root;
+  const left = names(full.slice(current.length));
+  let followed = 0;
+  while (left.length > 0) {
+    const name = left.pop()!;
+    if (name === "" || name === ".") continue;
+    if (name === "..") {
+      current = dirname(current);
+      continue;
     }
+    const next = join(current, name);
+    try {
+      current = realpathSync.native(next);
+      continue;
+    } catch {
+      // Nothing stands here, or a link to what does not.
+    }
+    let link: string | null = null;
+    try {
+      if (lstatSync(next).isSymbolicLink()) link = readlinkSync(next);
+    } catch {
+      // Nothing stands here: the name is kept.
+    }
+    // Past any count of links a system follows, a link is kept too.
+    if (link === null || followed === 64) {
+      current = next;
+      continue;
+    }
+    followed += 1;
+    const { root } = parse(link);
+    if (root !== "") current = resolve(current, root);
+    left.push(...names(link.slice(root.length)));
   }
+  return current;
 }
 
 /** The first link on the way to `path`, `/`-separated below `root`,

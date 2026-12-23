@@ -138,6 +138,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   this fix, so update every Spex that uses the home.
   `CredentialStore` in `@sublang/spex/git-host` gains an optional
   `withRefreshLock`.
+- `spex install` no longer creates a file outside the project where a
+  broken `.gitattributes` link leaves it through another link of the
+  project, such as `inner/../rules` with `inner` a link.
 
 ## [8.0.0] - 2026-12-21
 
