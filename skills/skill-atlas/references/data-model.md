@@ -185,7 +185,9 @@ The scan is pattern matching; this file is where a reader who understood the ski
 - An entry is a skill id. One with no installed skill is kept and shown as missing, so a pipeline survives an uninstall.
 - With no `pipelines.json`, the pipelines in a `workflows.json` an atlas before 2.0.0 wrote, under the key `workflows`, are read as the document of no file (etag `"none"`), and the first save writes them to `pipelines.json`; `workflows.json` is never written, and one that cannot be read so is left as it is.
 - The viewer saves with `PUT /api/pipelines`, sending in `If-Match` the `ETag` of the version it last read; a save against a file changed since is refused (412) and the stored file stands.
-  The check and the write hold `pipelines.json.lock` in the state folder, so of servers sharing the folder only one writes against a version; a lock still held after a second answers 503 (`busy`, save again), and one older than 10 seconds is broken as left by a server that stopped mid-save.
+  The check and the write hold `pipelines.json.lock` in the state folder, so of servers sharing the folder only one writes against a version; a lock still held after a second answers 503 (`busy`, save again).
+  A lock is taken over once its process on this machine has ended or this machine has restarted, or after ten minutes where another machine made it or it names no process; a running process keeps its lock however long.
+  A save checks again, immediately before it replaces the file, that the file is the version read and the lock is still its own.
 - An agent reads and writes the file the same way:
   - `atlas.mjs pipelines [--state <dir>]` prints `{ "etag": "<version>", "doc": { … } }`, an empty document and `"none"` where there is no file, and fails naming the file where it cannot be read as a pipelines document;
   - `atlas.mjs pipelines --put <file|-> --if-match <etag> [--state <dir>]` writes the document under the server's conditions and lock, and prints the new etag; a file changed since it was read (read it again), an invalid document and an unreadable stored file fail it, the stored file standing.

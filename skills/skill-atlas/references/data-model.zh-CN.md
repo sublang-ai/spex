@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=95b199187363ea8394c927da73cc93aac10ed4f36a33d97024e9e4f64cd7b866 own=a673064a9d0b81a4954501210f89f260fcd1b42525a59e51a8311e269bf6b868 -->
+<!-- skill-atlas:source sha256=bac41008f4f897add8cd8720e805a7809eb33f318cdc8fb5770d01985f3382ca own=986d2f72a1fd41a0cd8c5c6fa0cfe1ec30ce74d4015a072439424e8978300ad3 -->
 
 > 本文件是 `data-model.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
@@ -188,7 +188,9 @@
 - 每一项是一个技能 id。没有对应已安装技能的项会被保留并显示为缺失，因此卸载技能后流水线依然完好。
 - 没有 `pipelines.json` 时，2.0.0 之前的技能图谱写下的 `workflows.json` 中键 `workflows` 下的流水线，会被当作没有文件时的文档读取（etag 为 `"none"`），第一次保存会把它们写入 `pipelines.json`；`workflows.json` 从不被写入，无法这样读取的则保持原样。
 - 视图用 `PUT /api/pipelines` 保存，并在 `If-Match` 中发送它上次读取的版本的 `ETag`；针对此后已被修改的文件的保存会被拒绝（412），所存文件保持不变。
-  检查与写入期间持有状态目录中的 `pipelines.json.lock`，因此在共享该目录的服务器中，针对同一版本只有一个会写入；一秒后锁仍被持有时回答 503（`busy`，请稍后再次保存），超过 10 秒的锁会被视为中途停止的服务器留下的而被打破。
+  检查与写入期间持有状态目录中的 `pipelines.json.lock`，因此在共享该目录的服务器中，针对同一版本只有一个会写入；一秒后锁仍被持有时回答 503（`busy`，请稍后再次保存）。
+  锁在以下情况会被接管：创建它的本机进程已结束，或本机已重启；由另一台机器创建或未写明进程的锁，则在十分钟后。仍在运行的进程无论持有多久都保留其锁。
+  保存在替换文件之前的一刻会再次检查：文件仍是所读取的版本，锁仍归自己持有。
 - 代理以同样的方式读写该文件：
   - `atlas.mjs pipelines [--state <dir>]` 打印 `{ "etag": "<version>", "doc": { … } }`，没有文件时为空文档和 `"none"`，文件无法作为流水线文档读取时失败并指出该文件；
   - `atlas.mjs pipelines --put <file|-> --if-match <etag> [--state <dir>]` 在服务器的条件和锁之下写入该文档，并打印新的 etag；文件在读取之后已被修改（请重新读取）、文档无效或所存文件无法读取时都会失败，所存文件保持不变。

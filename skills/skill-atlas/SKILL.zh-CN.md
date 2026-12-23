@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要 Node.js 18 或更高版本。交互式视图需要同一台机器上的浏览器；在其他环境中，请导出一个独立的 HTML 文件。
 metadata:
   author: sublang-ai
-  version: "2.0.0"
+  version: "2.0.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=69d833357aa6feb1f418dfa76dd91cf0177a33acdc6e7d28fa73687742f68c6a own=34de4c2495a97ad94c57f87f26021cc8b5f6c433322ef8a0cc170f31f7f8c1c2 -->
+<!-- skill-atlas:source sha256=363b862bd39d95fb204cbf4ba51cc481df77174158e7c78acdc42cb7acabb2d7 own=e9e4963d6e9b8ca270b5ac5dbcdd457591ce5e13316334020a5b5a68b6893ea3 -->
 
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 

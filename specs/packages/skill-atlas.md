@@ -133,8 +133,21 @@ When the page saves the pipelines document, the server shall write it to the sta
 
 - a document of another shape is refused and the stored file stands;
 - a document sent over 1 MiB, or over it as it would be stored, is refused and the stored file stands, and a stored file over it as a save would store it cannot be read as a pipelines document, so every document read can be saved again as it was served;
-- a save against a file changed since is refused and the stored file stands, the check and the write being one step among every server sharing the state folder;
+- a save against a file changed since is refused and the stored file stands, the check and the write being one step among every server sharing the state folder [[skill-atlas-41](#skill-atlas-41)];
 - a stored file that cannot be read as a pipelines document is reported as such, never as empty, and is replaced only on the page's explicit request, the file kept beside it under another name.
+
+#### skill-atlas-41
+
+When the server or the `pipelines` command saves the stored pipelines [[skill-atlas-12](#skill-atlas-12)], it shall check and write them under `pipelines.json.lock` in the state folder, a lock file recording its process, machine and time, and let go of it at the end:
+
+| Lock found | Outcome |
+| --- | --- |
+| its process no longer runs on this machine, or it was made before this machine last started | taken over |
+| its process runs on this machine | kept, however long it is held |
+| another machine's, or one naming no process | taken over ten minutes after it was made |
+
+- A save that finds a kept lock waits for up to a second, then is refused as busy with the stored file standing.
+- Immediately before it replaces the stored file or sets it aside, a save checks again that the file is the version it read under the lock and that the lock is still its own, and otherwise is refused as changed or busy with the stored file standing.
 
 #### skill-atlas-40
 
@@ -331,7 +344,7 @@ When the server is started on a free port by the test, the test shall assert:
 - a foreign `Host` and a change without the header refused [[skill-atlas-9](#skill-atlas-9)];
 - a skill's file returned, a path outside its folder refused, and a file asked in a language returned as its translation from the skill's folder, as the state folder's, as one under a tag of the same language and script and never of another script, as the state folder's where only the skill folder's is behind its source and the state folder's records its source's digest, never one recording none, under the tag asked or else the first of its language and script with folders compared within that tag alone, as the scan reports it for that tag, and as the original where there is none, each with its path, a file asked through a link translated, its language told and named by the name asked [[skill-atlas-10](#skill-atlas-10)], and a file its source links to no translation, in the scan as in the file returned [[skill-atlas-27](#skill-atlas-27)];
 - a skill added after the start reported by a rescan [[skill-atlas-11](#skill-atlas-11)];
-- a saved document returned and standing in the state folder, a malformed one and one against a changed file refused with the stored file standing, and an unreadable stored file reported and replaced only on request with the file kept, of two servers' saves against one version one written and one refused, a held lock refusing a save and a stale one broken, of three servers' saves against one version over a stale lock one written, and a document under 1 MiB sent but over it as stored refused while a document read saves again [[skill-atlas-12](#skill-atlas-12)], and a document at the limit as stored, with no pipeline active, an empty name and no notes, kept by the page's own reading as it was served and saved again [[skill-atlas-19](#skill-atlas-19)];
+- a saved document returned and standing in the state folder, a malformed one and one against a changed file refused with the stored file standing, and an unreadable stored file reported and replaced only on request with the file kept, of two servers' saves against one version one written and one refused, each lock of the table taken over or refusing a save as busy, of three servers' saves against one version over an ended process's lock one written, and a save stopped past its version check keeping its lock against another save, refused where it lost the lock and another saved or holds it, and leaving an invalid file repaired meanwhile where it is [[skill-atlas-41](#skill-atlas-41)], and a document under 1 MiB sent but over it as stored refused while a document read saves again [[skill-atlas-12](#skill-atlas-12)], and a document at the limit as stored, with no pipeline active, an empty name and no notes, kept by the page's own reading as it was served and saved again [[skill-atlas-19](#skill-atlas-19)];
 - an exported file holding the atlas, the catalogs and `--lang`'s language with no text able to close its data element and a value holding `$&` kept as written [[skill-atlas-22](#skill-atlas-22)];
 - an edited presets file, an edited label file and an edited catalog returned by the next read of the settings [[skill-atlas-23](#skill-atlas-23)];
 - every text the page looks up present in the `zh-CN` catalog and no other, an original file returned with the language of its own text, and the page's catalog and label files chosen, from tags their file names order otherwise, by the rule a skill's translation is, each label file under its own tag [[skill-atlas-29](#skill-atlas-29)].

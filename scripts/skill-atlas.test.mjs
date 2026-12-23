@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = path.join(REPO, 'skills', 'skill-atlas', 'scripts', 'atlas.mjs');
@@ -3222,6 +3222,84 @@ async function startServe(args) {
   return { request, stop };
 }
 
+/** The process ID of a process of this machine that has ended. */
+function endedPid() {
+  return spawnSync(process.execPath, ['-e', '']).pid;
+}
+
+describe('a save stopped before it replaces pipelines.json (skill-atlas-25)', () => {
+  const doc = (name) => JSON.stringify({ version: 1, active: null, pipelines: [{ id: 'w', name, phases: [] }] });
+  const nameIn = (state) => JSON.parse(fs.readFileSync(path.join(state, 'pipelines.json'), 'utf8')).pipelines[0].name;
+  const otherSave = (state, etag) => spawnSync(process.execPath, [CLI, 'pipelines', '--put', '-', '--if-match', etag, '--state', state], { input: doc('Theirs'), encoding: 'utf8', timeout: CLI_TIMEOUT_MS });
+
+  // A state folder with a stored document, and a save of this process stopped
+  // where it has checked the version and stages the new file.
+  async function stoppedSave(name, meanwhile, conditions) {
+    const { savePipelines, readPipelinesState } = await import(pathToFileURL(path.join(REPO, 'skills', 'skill-atlas', 'scripts', 'lib', 'state.mjs')).href);
+    const state = path.join(tmp, name);
+    assert.equal(savePipelines(state, doc('First'), { ifMatch: '"none"' }).status, 200);
+    const file = path.join(state, 'pipelines.json');
+    if (conditions?.replaceInvalid) fs.writeFileSync(file, '{ broken');
+    const { etag } = readPipelinesState(state);
+    const save = () => {
+      const { writeFileSync: write, existsSync: exists } = fs;
+      const restore = () => Object.assign(fs, { writeFileSync: write, existsSync: exists });
+      const stop = () => { restore(); meanwhile({ state, file, etag, lock: `${file}.lock` }); };
+      fs.writeFileSync = (target, ...rest) => { if (/\.pipelines\.json\..*\.tmp$/.test(String(target))) stop(); return write(target, ...rest); };
+      // An invalid file is set aside first, under a name found free.
+      fs.existsSync = (target) => { if (String(target).endsWith('pipelines.invalid-1.json')) stop(); return exists(target); };
+      try { return savePipelines(state, doc('Ours'), conditions ?? { ifMatch: etag }); } finally { restore(); }
+    };
+    return { state, save };
+  }
+
+  test('keeps its lock while its process runs, however old the lock is (skill-atlas-41)', async () => {
+    let other;
+    const { state, save } = await stoppedSave('stopped-held', ({ etag, lock }) => {
+      const at = new Date(Date.now() - 60_000);
+      fs.writeFileSync(lock, JSON.stringify({ ...JSON.parse(fs.readFileSync(lock, 'utf8')), time: at.toISOString() }));
+      fs.utimesSync(lock, at, at);
+      other = otherSave(state, etag);
+    });
+    const ours = save();
+    assert.deepEqual([ours.status, other.status], [200, 1], 'of two saves against one version, one is written');
+    assert.match(other.stderr, /is held/);
+    assert.equal(nameIn(state), 'Ours');
+    assert.deepEqual(fs.readdirSync(state), ['pipelines.json']);
+  });
+
+  test('is refused where another saved after its lock was lost (skill-atlas-41)', async () => {
+    const { state, save } = await stoppedSave('stopped-lost', ({ etag, lock }) => {
+      fs.rmSync(lock);
+      const other = otherSave(state, etag);
+      assert.equal(other.status, 0, other.stderr);
+    });
+    const ours = save();
+    assert.equal(ours.status, 412, JSON.stringify(ours));
+    assert.equal(ours.value.error, 'changed');
+    assert.equal(ours.etag, `"${sha(path.join(state, 'pipelines.json'))}"`, 'the version to read again');
+    assert.equal(nameIn(state), 'Theirs');
+    assert.deepEqual(fs.readdirSync(state), ['pipelines.json']);
+  });
+
+  test('is refused where another holds the lock it lost (skill-atlas-41)', async () => {
+    const theirs = JSON.stringify({ pid: process.pid, host: os.hostname(), time: new Date().toISOString(), token: 'theirs' });
+    const { state, save } = await stoppedSave('stopped-taken', ({ lock }) => fs.writeFileSync(lock, theirs));
+    assert.throws(save, /is held/);
+    assert.equal(nameIn(state), 'First');
+    assert.deepEqual(fs.readdirSync(state), ['pipelines.json', 'pipelines.json.lock']);
+    assert.equal(fs.readFileSync(path.join(state, 'pipelines.json.lock'), 'utf8'), theirs, 'the other\'s lock stands');
+  });
+
+  test('leaves an invalid file repaired meanwhile where it is (skill-atlas-41)', async () => {
+    const { state, save } = await stoppedSave('stopped-repaired', ({ file }) => fs.writeFileSync(file, doc('Repaired')), { replaceInvalid: true });
+    const ours = save();
+    assert.equal(ours.status, 412, JSON.stringify(ours));
+    assert.equal(nameIn(state), 'Repaired');
+    assert.deepEqual(fs.readdirSync(state), ['pipelines.json']);
+  });
+});
+
 describe('servers sharing a state folder (skill-atlas-25)', () => {
   const state = path.join(tmp, 'shared-state');
   const viewer = path.join(tmp, 'shared-viewer.html');
@@ -3248,26 +3326,45 @@ describe('servers sharing a state folder (skill-atlas-25)', () => {
     }
   });
 
-  test('a lock left behind is broken once stale, and a held one answers 503 (skill-atlas-12)', async () => {
-    const etag = (await servers[0].request({ pathname: '/api/pipelines' })).headers.etag;
-    fs.writeFileSync(lock(), JSON.stringify({ pid: 999999, time: new Date().toISOString(), token: 'held' }));
-    const busy = await put(servers[0], 'Busy', etag);
-    assert.equal(busy.status, 503, busy.text);
-    assert.match(JSON.parse(busy.text).message, /another skill-atlas server/);
-    assert.equal((await servers[0].request({ pathname: '/api/pipelines' })).headers.etag, etag, 'nothing written');
-    const old = new Date(Date.now() - 60_000);
-    fs.utimesSync(lock(), old, old);
-    const saved = await put(servers[1], 'After a stale lock', etag);
-    assert.equal(saved.status, 200, saved.text);
-    assert.ok(!fs.existsSync(lock()), 'the stale lock is gone');
-  });
+  // A lock's record, made `age` ago by `pid` on `host`, or by a process it does not name.
+  const leave = (age, holder) => {
+    const at = new Date(Date.now() - age);
+    fs.writeFileSync(lock(), JSON.stringify(holder ? { host: os.hostname(), time: at.toISOString(), token: 'other', ...holder } : {}));
+    fs.utimesSync(lock(), at, at);
+  };
+  const MINUTE = 60_000;
+  const uptime = os.uptime() * 1000;
 
-  test('of three saves against one version over a stale lock, exactly one is written (skill-atlas-12)', async () => {
+  for (const [name, age, holder, taken] of [
+    ['a running process of this machine, long since', 60 * MINUTE < uptime ? 60 * MINUTE : uptime / 2, { pid: process.pid }, false],
+    ['a process of this machine that has ended', 0, { pid: endedPid() }, true],
+    ['a running process, from before the machine started', uptime + MINUTE, { pid: process.pid }, true],
+    ['another machine, a minute ago', MINUTE, { pid: endedPid(), host: `not-${os.hostname()}` }, false],
+    ['another machine, over ten minutes ago', 11 * MINUTE, { pid: process.pid, host: `not-${os.hostname()}` }, true],
+    ['no process it names, a minute ago', MINUTE, null, false],
+    ['no process it names, over ten minutes ago', 11 * MINUTE, null, true],
+  ]) {
+    test(`a save ${taken ? 'takes over' : 'answers 503 over'} a lock of ${name} (skill-atlas-41)`, async () => {
+      const etag = (await servers[0].request({ pathname: '/api/pipelines' })).headers.etag;
+      leave(age, holder);
+      try {
+        const answer = await put(servers[0], `Over ${name}`, etag);
+        assert.equal(answer.status, taken ? 200 : 503, answer.text);
+        assert.equal(fs.existsSync(lock()), !taken, 'a lock taken over is gone after the save, and a kept one stands');
+        if (taken) return;
+        assert.match(JSON.parse(answer.text).message, /another skill-atlas server/);
+        assert.equal((await servers[0].request({ pathname: '/api/pipelines' })).headers.etag, etag, 'nothing written');
+      } finally {
+        fs.rmSync(lock(), { force: true });
+      }
+    });
+  }
+
+  test('of three saves against one version over an ended process\'s lock, exactly one is written (skill-atlas-41)', async () => {
+    const ended = endedPid();
     for (let n = 0; n < 40; n++) {
       const etag = (await servers[0].request({ pathname: '/api/pipelines' })).headers.etag;
-      fs.writeFileSync(lock(), JSON.stringify({ pid: 999999, time: new Date().toISOString(), token: 'left' }));
-      const old = new Date(Date.now() - 60_000);
-      fs.utimesSync(lock(), old, old);
+      leave(MINUTE, { pid: ended });
       const answers = await Promise.all(servers.map((server, i) => put(server, `S${n}.${i}`, etag)));
       assert.deepEqual(answers.map((a) => a.status).sort(), [200, 412, 412], `round ${n}: ${answers.map((a) => a.text).join(' | ')}`);
       assert.equal(answers.find((a) => a.status === 200).headers.etag, `"${sha(path.join(state, 'pipelines.json'))}"`, 'the stored file is the one saved');

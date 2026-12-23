@@ -42,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   service doesn't confirm revocation, logout removes the local sign-in
   and gives you a link to sign out the device. Space logout succeeds
   locally when no credential pair remains to revoke.
+- Skill Atlas 2.0.1 no longer loses a pipelines save when another atlas
+  server or `pipelines --put` was suspended partway through its own. A
+  running process keeps its lock on the state folder, and a save that
+  lost its lock writes nothing.
 - Spex processes sharing a home no longer sign you out by refreshing
   the same registry or Space sign-in at once. They take turns, and the
   others use the refreshed sign-in. This covers only processes with
