@@ -476,6 +476,44 @@ test("cli-26: refresh keeps authored main order and support roles, refreshes sou
   await readPublishableRelease(folder);
 });
 
+test("cli-26: a refresh keeps an edit saved in the exported folder after it was read", async () => {
+  // Save the edit as the staging folder is made, past every check.
+  const preload = join(SCRATCH, "export-refresh-edit.cjs");
+  writeFileSync(preload, `
+    const fs = require("node:fs");
+    const mkdir = fs.mkdirSync;
+    fs.mkdirSync = function(file, ...rest) {
+      if (/[\\\\/]\\.hello\\.export-[0-9a-f]+$/.test(String(file))) fs.writeFileSync(process.env.EDIT, "saved meanwhile\\n");
+      return mkdir(file, ...rest);
+    };
+    require("node:module").syncBuiltinESMExports();
+  `);
+  const dir = project();
+  await ok(dir, "export", "acme/hello", "--spec", "specs/packages/hello.md", "--skill", ".claude/skills/greet");
+  mkdirSync(join(dir, ".agents/skills/notes"), { recursive: true });
+  writeFileSync(join(dir, ".agents/skills/notes/SKILL.md"), "---\nname: notes\ndescription: Notes\n---\n");
+  writeFileSync(join(dir, "specs/packages/hello.md"), `${SPEC_MD}Refreshed original.\n`);
+  const args = ["export", "acme/hello", "--skill", ".agents/skills/notes"];
+  const folder = "spex-packages/acme/hello";
+  for (const path of ["meta.yaml", "spec/hello.md", "skills/greet/SKILL.md", "skills/greet/added.md", "skills/notes", "README.md"]) {
+    const edited = `${folder}/${path}`;
+    const file = join(dir, edited);
+    const held = existsSync(file) ? readFileSync(file) : null;
+    const before = snapshot(dir);
+    const ran = await runPackedCli(CLI, dir, HOME, args, { EDIT: file }, preload);
+    assert.equal(ran.code, 1, `${path}: ${ran.stdout}${ran.stderr}`);
+    assert.equal(ran.stdout, "");
+    assert.equal(ran.stderr, `spex export: ${edited} changed meanwhile — retry\n`, "[cli-23] name the file changed");
+    assert.equal(readFileSync(file, "utf8"), "saved meanwhile\n", `[cli-23] the edit of ${path} stays`);
+    if (held) writeFileSync(file, held);
+    else rmSync(file);
+    assert.deepEqual(snapshot(dir), before, `[cli-23] nothing but ${path} changed`);
+  }
+  await ok(dir, ...args);
+  assert.deepEqual(readYaml(join(dir, folder, "meta.yaml")).main, ["spec", "skills/greet", "skills/notes"], "[cli-23] a retry refreshes");
+  assert.equal(readFileSync(join(dir, folder, "spec/hello.md"), "utf8"), `${SPEC_MD}Refreshed original.\n`);
+});
+
 test("cli-26: refresh reports an untagged original without adding the requested tag", async () => {
   const dir = project();
   const args = ["export", "acme/hello", "--spec", "specs/packages/hello.md"];

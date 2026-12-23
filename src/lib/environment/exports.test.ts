@@ -734,6 +734,38 @@ test("environments-22: placement reports repairs even when the same releases sta
   }
 });
 
+test("environments-22: the reader's lines in .git/info/exclude stay where a closing marker is gone", async () => {
+  const root = scratchRoot(true);
+  const file = join(root, ".git", "info", "exclude");
+  const kit = (id: string): Record<string, Resolution> => ({
+    "acme/kit": installRelease(root, "acme/kit", "1.0.0", [`skills/${id}`], { [`skills/${id}/SKILL.md`]: `---\nname: ${id}\ndescription: A kit\n---\n` }),
+  });
+  const mine = "my-secret.env\n/private-notes/\n/.claude/skills/mine/\n";
+  const engineLinks = "# >>> spex engine links (managed by Spex; do not edit)\n**/playbooks/*/node_modules/\n# <<< spex engine links\n";
+  const close = "# <<< spex exports\n";
+  writeFileSync(file, "*.log\n");
+  await place(root, kit("old"));
+  const old = readFileSync(file, "utf8").slice("*.log\n".length);
+  assert.ok(old.endsWith(close));
+  await place(root, kit("new"));
+  const current = readFileSync(file, "utf8").slice("*.log\n".length);
+  for (const rest of [mine, engineLinks + mine, mine + engineLinks]) {
+    writeFileSync(file, `*.log\n${old.slice(0, -close.length)}${rest}`);
+    await place(root, kit("new"));
+    assert.equal(readFileSync(file, "utf8"), `*.log\n${rest}${current}`, "[environments-103] only the entries of the last placement are replaced");
+    await place(root, kit("new"));
+    assert.equal(readFileSync(file, "utf8"), `*.log\n${rest}${current}`);
+  }
+  // Two opening lines: the first block is the one left open.
+  writeFileSync(file, old.slice(0, -close.length) + mine + current);
+  removeExports(root);
+  assert.equal(readFileSync(file, "utf8"), mine, "[environments-103] the removal keeps them too");
+  // A block cut short keeps what cannot be told from the reader's own.
+  writeFileSync(file, `${current.split("\n")[0]}\n/.claude/skills/mine/\n`);
+  await place(root, kit("new"));
+  assert.equal(readFileSync(file, "utf8"), `/.claude/skills/mine/\n${current}`);
+});
+
 test("environments-76: a folder the reader put where a skill was placed stays through later placements and an unpairing, while a placed folder the reader edited is written again", async () => {
   const root = scratchRoot(true);
   const skillMd = (name: string, note: string): string => `---\nname: ${name}\ndescription: The ${name} skill\n---\n\n${note}\n`;

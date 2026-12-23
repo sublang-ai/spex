@@ -86,7 +86,8 @@ const PLACED_MARK_TEXT = "Placed by Spex: each install writes this skill folder 
  * or the engine links a compile provisions. */
 export type ExcludeBlock = "exports" | "engine links";
 
-const excludeBegin = (block: string): string => `# >>> spex ${block} (managed by Spex; do not edit)`;
+const EXCLUDE_BEGIN = "# >>> spex ";
+const excludeBegin = (block: string): string => `${EXCLUDE_BEGIN}${block} (managed by Spex; do not edit)`;
 const excludeEnd = (block: string): string => `# <<< spex ${block}`;
 
 export interface ExportOptions {
@@ -548,6 +549,18 @@ export function gitExcludeFile(workingFolder: string): string | null {
   return gitExclude(workingFolder)?.file ?? null;
 }
 
+/** The lines after an exclude block's opening marker that are the
+ * reader's, where its closing marker is gone (environments-103). Spex's
+ * end with the last line naming an agent folder's record or a staging
+ * folder, which only Spex writes. */
+function readerLines(lines: readonly string[], prefix: string, entries: readonly string[]): string[] {
+  const ours = (line: string): boolean => line.endsWith(`/${EXPORTS_MANIFEST}`) || line.endsWith(`/${STAGING_PREFIX}*/`);
+  const last = lines.map(ours).lastIndexOf(true);
+  const folders = new Set(Object.values(AGENT_FOLDERS).map(({ project }) => `${prefix === "" ? "" : `/${prefix}`}/${project}`));
+  const skill = (line: string): boolean => line.endsWith("/") && folders.has(line.slice(0, line.lastIndexOf("/", line.length - 2)));
+  return lines.filter((line, index) => !entries.includes(line) && !(index <= last && (ours(line) || skill(line))));
+}
+
 /** Replace a managed block of a working folder's `info/exclude`, under
  * the version read: the file changed meanwhile is refused as a conflict,
  * never overwritten (DR-111). The file is the folder's, so its mode is
@@ -566,11 +579,15 @@ export function writeExcludeBlock(workingFolder: string, entries: string[], bloc
   const text = read.bytes === null ? "" : read.bytes.toString("utf8");
   const lines = text.split("\n");
   const kept: string[] = [];
-  let inside = false;
-  for (const line of lines) {
-    if (line === begin) { inside = true; continue; }
-    if (line === end) { inside = false; continue; }
-    if (!inside) kept.push(line);
+  for (let at = 0; at < lines.length; at += 1) {
+    const line = lines[at]!;
+    if (line === end) continue;
+    if (line !== begin) { kept.push(line); continue; }
+    let close = at + 1;
+    while (close < lines.length && lines[close] !== end && !lines[close]!.startsWith(EXCLUDE_BEGIN)) close += 1;
+    if (lines[close] === end) { at = close; continue; }
+    kept.push(...readerLines(lines.slice(at + 1, close), prefix, placed));
+    at = close - 1;
   }
   while (kept.length > 0 && kept[kept.length - 1] === "") kept.pop();
   const managed = placed.length > 0 ? [begin, ...placed, end] : [];
@@ -1364,26 +1381,32 @@ function mirrorExports(options: ExportOptions, skillsDir: string, report: Export
   return report;
 }
 
-/** A source-only playbook names its package and native id, never a
- * guessed runnable path (environments-84). */
+/** A source-only playbook, or one whose files are missing, names its
+ * package and native id, never a guessed runnable path (environments-84). */
 export type ModuleLocation = {
   package: string;
-  version: string;
   builtin: boolean;
   id: string;
-} & ({ present: true; module: string } | { present: false; module?: never });
+} & ({ present: true; version: string; module: string }
+  /** A Git commit has no known version until its release is here. */
+  | { present: false; version: string | null; module?: never });
 
 /** The first native registry module per public playbook, keyed by its
  * exported name. Discovering a module never evaluates release code. */
 export function moduleLocations(lock: Lock, root: string, pathRoot: string | null): Map<string, ModuleLocation> {
   const out = new Map<string, ModuleLocation>();
   const { releases, requests } = requireCurrentPackages(root, lock, pathRoot);
-  for (const [name, { dir, manifest, paths }] of releases) {
-    for (const { path, id, exportedName } of publicEntries(name, manifest.main, requests?.packages[name]?.alias)) {
+  // The lock names every playbook, so one whose files are missing is
+  // never taken from another environment (environments-8).
+  for (const [name, resolution] of Object.entries(lock.packages)) {
+    const release = releases.get(name);
+    for (const { path, id, exportedName } of publicEntries(name, resolution.main, requests?.packages[name]?.alias)) {
       if (!path.startsWith("playbooks/")) continue;
-      const file = playbookModuleCandidates(path, id).find((candidate) => paths.has(candidate.split(sep).join("/")));
-      const entry = { package: name, version: manifest.version, builtin: name === BUILTIN_PACKAGE_NAME, id };
-      out.set(exportedName, file ? { ...entry, present: true, module: join(dir, file) } : { ...entry, present: false });
+      const file = release && playbookModuleCandidates(path, id).find((candidate) => release.paths.has(candidate.split(sep).join("/")));
+      const entry = { package: name, builtin: name === BUILTIN_PACKAGE_NAME, id };
+      out.set(exportedName, file
+        ? { ...entry, version: release.manifest.version, present: true, module: join(release.dir, file) }
+        : { ...entry, version: release?.manifest.version ?? resolutionVersion(resolution) ?? null, present: false });
     }
   }
   return out;

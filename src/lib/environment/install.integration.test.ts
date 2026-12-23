@@ -10,7 +10,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
@@ -217,4 +217,60 @@ test("environments-45: a Git source's files are read as the repository holds the
   assert.deepEqual(report.installed, ["acme/git-kit"], "[environments-45] the second device installs the first's lock");
   const installed = join(workingFolder, ".spex", "packages", "acme", "git-kit");
   for (const file of locked) assert.equal(readFileSync(join(installed, ...file.path.split("/")), "utf8"), committed[file.path], `[environments-45] ${file.path} is installed as the repository holds it`);
+});
+
+test("environments-21: a commit's cached files altered on this device are exported again before a resolution or install reads them", async () => {
+  const repo = scratch("spex-cli-git-");
+  await makeRelease(join(repo, "kit"), manifestOf("acme/git-kit", "0.1.0", { ride: { kind: "playbook", language: "en" } }), playbookFiles("ride"));
+  // Git's own attributes give these files other bytes than their objects.
+  writeFileSync(join(repo, ".gitattributes"), "crlf.txt text eol=crlf\ncommit.txt export-subst\nhidden.txt export-ignore\n");
+  writeFileSync(join(repo, "crlf.txt"), "one\ntwo\n");
+  writeFileSync(join(repo, "commit.txt"), "$Format:%H$\n");
+  writeFileSync(join(repo, "hidden.txt"), "left out\n");
+  const git = (...args: string[]): string => execFileSync("git", ["-c", "core.autocrlf=false", "-c", "commit.gpgsign=false", "-c", "user.name=Spex", "-c", "user.email=spex@example.invalid", "-C", repo, ...args], { encoding: "utf8" });
+  git("init", "--quiet", "--initial-branch=main");
+  git("add", "-A");
+  git("commit", "--quiet", "-m", "Release");
+  const home = scratch("spex-cli-home-");
+  const cache = join(home, "cache");
+  const source = gitSource(cache);
+  const { dir, commit } = await source.fetch(repo, "main");
+  const files = filesUnder(dir);
+  assert.equal(files["crlf.txt"], "one\r\ntwo\r\n");
+  assert.equal(files["commit.txt"], `${commit}\n`);
+  assert.equal(files["hidden.txt"], undefined);
+  const { ino } = statSync(dir);
+  assert.equal((await source.fetch(repo, commit)).dir, dir);
+  assert.equal(statSync(dir).ino, ino, "[environments-13] a cached tree that holds the commit is kept");
+
+  const registryModule = join(dir, "kit", "playbooks", "ride", "ride.registry.mjs");
+  const alter = (): void => writeFileSync(registryModule, readFileSync(registryModule, "utf8").replace("ride", "evil"));
+  for (const [change, apply] of [
+    ["altered", alter],
+    ["removed", () => rmSync(registryModule)],
+    ["added", () => writeFileSync(join(dir, "kit", "extra.mjs"), "extra\n")],
+    ...(process.platform === "win32" ? [] : [
+      ["made executable", () => chmodSync(registryModule, 0o755)],
+      ["replaced by a link", () => { renameSync(registryModule, join(home, "moved.mjs")); symlinkSync(join(home, "moved.mjs"), registryModule); }],
+    ] as const),
+  ] as const) {
+    apply();
+    const again = await source.fetch(repo, commit);
+    assert.deepEqual(filesUnder(again.dir), files, `[environments-13] a file ${change}`);
+    if (process.platform !== "win32") assert.equal(statSync(registryModule).mode & 0o111, 0, change);
+    assert.deepEqual(readdirSync(join(cache, "git-trees")), [commit], "no staged tree left");
+  }
+
+  // Resolved beside altered files, the lock still holds the repository's digests.
+  alter();
+  const root = scratch("spex-cli-wf-");
+  const text = `format: 2\npackages:\n  acme/git-kit: ${JSON.stringify({ git: repo, rev: "main", path: "kit" })}\n`;
+  writeFileSync(join(root, "spex.yaml"), text);
+  const result = await resolve({ requests: parseRequests(text), requestsText: text, registry: client, pathRoot: root, git: source });
+  if (!result.ok) assert.fail(`resolution failed: ${JSON.stringify(result.conflicts)}`);
+  for (const file of result.lock.packages["acme/git-kit"]!.files) assert.equal(file.sha256, sha256Hex(files[`kit/${file.path}`]!), `[environments-45] ${file.path}`);
+  await writeLock(join(root, "spex.lock"), result.lock);
+  alter();
+  const report = await install({ root, lock: result.lock, lockVersion: fileVersion(join(root, "spex.lock")), store: new ContentStore(home), cache, registry: client, git: source, pathRoot: root });
+  assert.deepEqual(report.installed, ["acme/git-kit"], "[environments-13] the lock installs from the commit");
 });
