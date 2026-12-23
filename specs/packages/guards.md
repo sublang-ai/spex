@@ -2028,9 +2028,11 @@ lock-9 — checks the rule lock-3:
 | `Kept fault <name>:` | one for each kept fault, in name order [[guards-24](#guards-24)], and none where the kept faults were taken from the check record [[guards-63](#guards-63)] |
 | `Forbidden case "<label>":` | one for each forbidden case, in the item's order, after the kept faults, with the finding of [[guards-71](#guards-71)], and where the kept faults were taken from the check record, one for each case the code as it stands does alone [[guards-63](#guards-63)] |
 | the last of a block | `Passes`, or `Does not pass — ` and every reason that holds [[guards-25](#guards-25)], joined by `; ` |
+| the guards that do not pass | where the run checks two guards or more and one or more do not pass, `Do not pass: ` and their names in the order checked, joined by `, ` |
 | the count | `<p> of <n> guards pass.` |
 | the last of the run | where an agent's command changed, added or removed one of the project's files in the run [[guards-65](#guards-65)], after the count, `Guards were brought in step: run again on the committed revision.` where the run is fit to publish, since a guard checked earlier in the run may have loaded a file, a shared binding's, a probe or a test, that a later command revised, and otherwise, after a `Not fit to publish:` line for each cause that holds, `Guards were brought in step, not fit to publish: do not publish the agent's commits.` |
 
+- this is the whole report: a line or a finding that another item has the report or a block print, say, show or name is in it, while the short report prints a selection of its lines [[guards-95](#guards-95)];
 - a step line is `<n>. <event> <param>=<value> … -> <field>=<value> …`, the ` -> …` part left out where no effect is shown or the effect has no field;
 - a value prints as `true`, `false`, a number, `none` for the missing value, and `{a, b}` for a set in declared order, and an effect with no field prints `{}` where it stands alone;
 - a string prints as itself where it can be read as nothing else, and as JSON writes it where it is empty, holds white space or one of `,` `{` `}` `<` `>` `=` `:` `"`, or reads as `true`, `false`, `none` or a number, so that a string never prints as another value does;
@@ -2323,6 +2325,28 @@ Not fit to publish: guard <guard> could not be read
 - the first stands once for each guard block whose agent's command did what the first, second or fourth row of [[guards-65](#guards-65)] names, in the order of the blocks, `<path>` the first in sorted order of the paths of the first such row across all the command's changes, including those found later, an item's file or an approval record of the guard's own among them;
 - the second stands once, where an agent's command did what the third row names, whichever row settled its guard;
 - the third stands once for each path an agent's command changed, added or removed that is not committed, the fourth once for each path of another change that is not committed, and the last once for each guard of the project that Spex could not read, each in sorted order.
+
+#### guards-95
+
+Where standard output is a terminal, or the environment variable `SPEX_REPORT` is `short`, and `SPEX_REPORT` is not `all`, the CLI shall print the report of `spex verify` as the short report, a selection of the lines of the whole report [[guards-26](#guards-26)], each unchanged and in its order there, any other value of `SPEX_REPORT` counting as none ([DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md)):
+
+| Lines of a block | In the short report |
+| --- | --- |
+| the first line, `Check record:`, each `Not run again:`, `Result:` with what left the checks short under it, and the last line | always |
+| the rule's sentence, and the lines from `Cases, without the code:` to the last under `On the code:` | where the result is another than `Rule proved, code validated` |
+| `Approval:` with the line under it | where the guard is not approved |
+| `Revised by the agent:` and the paths under it, `Brought in step:` | where the guard does not pass |
+| `Not brought in step:`, `Not brought in step again:` | where the result is another than `Rule proved, code validated`, or, with kept faults tried, one is not caught or a forbidden case is reproduced by none and not done by the code as it stands |
+| the versions | where they hold `not the pinned copy` |
+| `Kept fault <name>:` with the lines under it | where that fault is not caught, or not tried while another was; each of them where, with kept faults tried, a forbidden case is reproduced by none and not done by the code as it stands |
+| `Forbidden case "<label>":` with the line under it | where the code as it stands does the case |
+| the first line of each `Forbidden case "<label>":` | also where, with kept faults tried, a forbidden case is reproduced by none and not done by the code as it stands |
+| `assumes:` with every assumption, `its solvers:`, the revision, `limits:` | never |
+
+- the block of a guard that cannot be checked [[guards-18](#guards-18)], or that an agent's command left not checked further [[guards-65](#guards-65)], is whole;
+- after the blank line under the last block stands `Short report: set SPEX_REPORT=all to print every line and what each result assumes.` where a block left a line out;
+- then, where a guard does not pass, `What each result means: https://github.com/sublang-ai/spex/blob/main/docs/guards.md#results`;
+- the heading and what follows are those of the whole report, and so is the exit status [[guards-27](#guards-27)].
 
 #### guards-93
 
@@ -2985,6 +3009,23 @@ When the built CLI runs `spex verify` in the fixture project of [[guards-29](#gu
 - with `--revise` and an agent called, the agent's line stands between two that say the guard is read;
 - with standard error closed by its reader before the first line, the report and the exit status are those of a run that is read;
 - on macOS and Linux, where the suite finds Python 3 to make a terminal, a run there rewrites one line, with the time, for each step, takes it away before each line of the report and leaves none at its end, one interrupted while an event never returns exits `130` with its line taken away last, and one with `TERM=dumb` prints the lines without a control character.
+
+#### guards-96
+
+When the built CLI runs `spex verify` in the fixture project of [[guards-29](#guards-29)], the integration suite shall assert of the short report [[guards-95](#guards-95)]:
+
+- it is printed with standard output taken for a terminal and, the same, into a pipe with `SPEX_REPORT=short`, while a pipe, a terminal with `SPEX_REPORT=all` and a pipe with another value each get the whole report, the same one;
+- where the run of the suite names a proof system, a passing guard has the first line, `Check record: written`, the result and `Passes` on its first run, and both `Not run again:` lines in place of the check record's on the next, then the `Short report:` line and the count;
+- with every step run again, for a guard not approved, a rule violated on the code, a kept fault not caught, one caught that does not reproduce the forbidden case, no kept fault, and a case that fails without the code, each line of the short block is a line of the whole block in the same order, none of them an assumption, the solvers, the revision or the limits, and the last line and the exit status are the same;
+- the guard not approved has its `Approval:` line and the line under it, and the line that says where each result is explained;
+- the violation has the rule's sentence, the sequence with each step and both effects, as the whole report has it, and the forbidden case the code does with its sequence;
+- the kept fault not caught has its line and the caught one none, while a kept fault caught beside a forbidden case it does not reproduce has its line with its sequence;
+- a kept fault not tried while another was has its line, and no kept fault or forbidden case has one where none was tried, with no kept fault there or with a case that failed without the code, whose `Result:` has what left the checks short under it;
+- after a change to the code, without `--revise`, `Not brought in step:` stands where a kept fault's patch no longer applies and where the one caught does not reproduce the forbidden case;
+- after such a change, with `--revise`, `Brought in step: nothing revised.` stands where the agent did nothing about a patch that no longer applies, and `Revised by the agent:` with its path where it added a kept fault that is not caught;
+- where the run of the suite names a proof system, none of those lines stands where the guard passes;
+- with a jar of TLC that is not the pinned copy, the versions stand;
+- with a guard that cannot be checked and another not approved, both reports name the two before the count [[guards-26](#guards-26)], the block of the first is whole, and a run of it alone has no `Short report:` line.
 
 #### guards-74
 

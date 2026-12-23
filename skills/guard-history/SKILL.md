@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires Git with the project's history (2.45 or newer in a partial clone), Node 22.15 or newer, tar, and the spex command with verify --keep and --revise and Java 11 or later, one identified version for every replay of a comparison. A committed check record that matches the guard's model supplies the model check and the proofs; a fresh proof check needs TLAPM via SPEX_TLAPM, as do a binding's tests that check proofs themselves. Issue and pull request history needs the host's CLI, such as gh.
 metadata:
   author: sublang-ai
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->

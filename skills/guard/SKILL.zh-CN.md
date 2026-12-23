@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 verify --full、--revise、--keep（包括证明陈述）和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "3.19.0"
+  version: "3.20.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=e396f00bd9d7d106d4333f7dfa9d4f8d7c23bc65c010f78138d972425a34265c own=fd4f426499979d2f95d177fbe739a629da7f3154dec4855eb6929e314d3f0bab -->
+<!-- skill-atlas:source sha256=02ee2bf627c0c97f11a13474fcd2385e2181c4f9f3ac780d9cdba814166c7d35 own=8310b85008155c330bd381ea07f61cef96ae7b16efa204b090af945f24afccff -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -50,6 +50,7 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 
 在步骤 1 之前，按 [references/prerequisites.zh-CN.md](references/prerequisites.zh-CN.md) 所述检查一次这些工具，并提议安装缺少的工具。只安装用户在本次对话中同意安装的东西。
 在项目根目录下，用前提条件检查确定的构建以 `spex verify` 和 `spex approve` 运行命令：路径上的 `spex`、项目的 `node_modules/.bin/spex`，或者仅在用户同意获取它时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行，并以 `npx @sublang/spex@<version>` 固定为它第一次运行报告的版本。
+每次运行 `spex verify` 都设置 `SPEX_REPORT=all`：否则它在终端里只打印简短报告，缺少你需要的序列和假设。
 起草前检查 `spex verify --help` 是否列出 `--full`、`--revise` 和 `--keep`。使用 `npx` 时，检查 `npx @sublang/spex verify --help`。没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理。
 若缺少任何一个选项，报告缺少的选项以及 `spex --version` 或 `npx @sublang/spex --version` 的输出。就此停止，不要切换构建。
 若项目无法信任某份检查记录，运行 `spex verify --full <guard>`。

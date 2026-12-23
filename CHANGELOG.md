@@ -15,8 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `spex verify` shows where it is while it runs: the guard, the step and,
   in a terminal, the time the step has taken. Where its output is no
   terminal, as in most CI logs, it prints a line as each step begins.
-  These lines go to standard error, so the report on standard output is
-  as before.
+  These lines go to standard error.
+- In a terminal, `spex verify` prints a short report: a few lines for a
+  guard that passes, and for one that doesn't, the rule, the sequence
+  that breaks it and what to do. Set `SPEX_REPORT=all` for every line. A
+  pipe or a file, as in CI, still gets the whole report, or the short one
+  with `SPEX_REPORT=short`.
+- Where a run checks several guards, the report names those that don't
+  pass just above the count.
 
 ### Changed
 
@@ -50,6 +56,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and leaves its model as the check record held it. The `guard` skill
   3.19.0 follows the same order: it runs your code as soon as the model
   is ready and has proofs written only once your code matches the model.
+- The `guard` skill 3.20.0 and `guard-history` 1.1.1 always read the
+  whole report of `spex verify`, even where you asked for the short one.
 - `guard-candidates` 2.2.1 no longer marks a rule `fix needed first`. It
   says that the rule's guard will fail until the code changes.
 - `guard-candidates` 2.2.0 finds the rest of a promise you already guard.

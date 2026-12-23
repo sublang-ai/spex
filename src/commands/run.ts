@@ -148,6 +148,7 @@ const HELP: Readonly<Record<string, Help>> = {
       ["--full", "Run every step, taking nothing from the check records"],
       ["--revise", "Have the agent SPEX_AGENT names bring a guard whose code changed in step"],
       ["--keep <folder>", "Leave every file generated for TLC and the proof system, with their command lines, in <folder>", "a folder"],
+      ["SPEX_REPORT=all", "Set in the environment: print every line of the report in a terminal too; short prints the short report everywhere"],
     ],
   },
   approve: {

@@ -99,7 +99,7 @@ fs.writeFileSync(path.join(keep, 'seen.json'), JSON.stringify({
   cwd: process.cwd(), args, faults, record, files: files('.').filter((f) => !f.startsWith('node_modules/')).sort(),
   modules: has('node_modules') ? fs.realpathSync('node_modules') : null,
   modulesLinked: has('node_modules') ? fs.lstatSync('node_modules').isSymbolicLink() : null,
-  env: { git: Object.fromEntries(Object.entries(process.env).filter(([n]) => n.startsWith('GIT_'))), agent: 'SPEX_AGENT' in process.env,
+  env: { git: Object.fromEntries(Object.entries(process.env).filter(([n]) => n.startsWith('GIT_'))), agent: 'SPEX_AGENT' in process.env, report: 'SPEX_REPORT' in process.env,
     TMPDIR: process.env.TMPDIR, TMP: process.env.TMP, TEMP: process.env.TEMP, SPEX_HOME: process.env.SPEX_HOME,
     tools: toolsSeen, npmCache: process.env.npm_config_cache ?? null, npmLogs: process.env.npm_config_logs_dir ?? null,
     npmUpper: process.env.NPM_CONFIG_CACHE ?? null, nodePath: process.env.NODE_PATH ?? null, nodeOptions: process.env.NODE_OPTIONS ?? null,
@@ -695,7 +695,7 @@ test('spex verify runs with no GIT_ variable but the ceiling at the kept folder,
   const keep = path.join(outer, 'keep');
   const r = replay(['--guard', 'demo-1', '--at', 'HEAD'], {
     keep,
-    env: { GIT_SPEX_REPLAY_TEST: 'leaks', SPEX_AGENT: 'an-agent --flag' },
+    env: { GIT_SPEX_REPLAY_TEST: 'leaks', SPEX_AGENT: 'an-agent --flag', SPEX_REPORT: 'short' },
   });
   assert.equal(r.status, 0, r.stderr);
   const ceiling = r.seen.env.git.GIT_CEILING_DIRECTORIES.split(path.delimiter);
@@ -703,6 +703,7 @@ test('spex verify runs with no GIT_ variable but the ceiling at the kept folder,
   assert.ok(ceiling.includes(keep) && ceiling.includes(fs.realpathSync(keep)), ceiling.join(' '));
   assert.equal(r.seen.repository, null, 'no repository is found from the tree');
   assert.equal(r.seen.env.agent, false, 'SPEX_AGENT is taken away');
+  assert.equal(r.seen.env.report, false, 'and SPEX_REPORT, so the whole report is read');
   assert.equal(r.summary.verifier, 'spex 0.0.0-standin');
   assert.equal(r.summary.verifierReported, '0.0.0-standin');
   assert.equal(r.summary.verifierDiffers, false);

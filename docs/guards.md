@@ -215,6 +215,7 @@ Options
   --full           Run every step, taking nothing from the check records
   --revise         Have the agent SPEX_AGENT names bring a guard whose code changed in step
   --keep <folder>  Leave every file generated for TLC and the proof system, with their command lines, in <folder>
+  SPEX_REPORT=all  Set in the environment: print every line of the report in a terminal too; short prints the short report everywhere
   -h, --help       Show this help
 ```
 
@@ -431,6 +432,72 @@ Where it also holds the kept faults' inputs as they stand, step 8 is not run aga
 Your code is tested before any proof is checked, so proofs of a new model wait until your code matches it.
 The guard file sets one time limit, `limits.seconds`, for each run of a tool and each command, the agent's included.
 
+### The short report
+
+In a terminal, Spex prints a short report. A guard that passes takes a few lines:
+
+```text
+lock-9 — checks the rule lock-3:
+  Not run again: the model check and the proofs, as the check record holds them.
+  Result: Rule proved, code validated
+  Not run again: the kept faults, as the check record holds them.
+  Passes
+
+Short report: set SPEX_REPORT=all to print every line and what each result assumes.
+1 of 1 guards pass.
+```
+
+Where a guard does not pass, the short report shows why.
+If the result is another than `Rule proved, code validated`, it gives the rule, what each check found and the sequence that breaks the rule or differs from the model.
+It names each kept fault that was not caught, and says when the guard is not approved.
+It leaves out:
+
+- what the result assumes;
+- the versions, unless TLC is not the pinned copy;
+- each kept fault that was caught, unless no kept fault reproduces a forbidden case.
+
+Every line of a guard's block is one of the whole report.
+Below the last block, `What each result means:` gives the address of [Results](#results) in this guide.
+
+Here someone changed the lock so that a second taker gets it:
+
+```text
+lock-9 — checks the rule lock-3:
+  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
+  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
+  …
+  On the code: 52 steps tested, each after a shortest sequence from a fresh start: 10 gave the model's effect, 6 an effect the rule forbids, 0 another effect, 36 not reached
+    1 of 2 permitted cases went as their steps state
+    156 records in 55 sequences: 61 matched, 45 gave an effect the rule forbids, 0 not the model's, 50 not judged; the rule applied at 45; they reached 10 of the model's 52 steps
+    Violated on the code — found at step 2 of the permitted case "a second taker waits"
+      1. take who=ann -> granted=true holder=ann waiting={}
+      2. take who=bob
+         the model gives granted=false holder=ann waiting={bob}
+         the code gave   granted=true holder=ann waiting={bob}
+         forbidden by the rule
+    Case failed — case "a second taker waits", step 2, field granted: stated false, observed true
+  Result: Violated on the code
+  Kept fault grants-twice: not caught — the patch does not apply: the change at line 10 of src/lock.mjs matches nowhere in the file
+  Forbidden case "a second taker gets the lock": the code as it stands does this
+    the module, the forbidden case "a second taker gets the lock"
+  Does not pass — the result is Violated on the code; kept fault grants-twice not caught
+
+Short report: set SPEX_REPORT=all to print every line and what each result assumes.
+What each result means: https://github.com/sublang-ai/spex/blob/main/docs/guards.md#results
+0 of 1 guards pass.
+```
+
+A pipe or a file gets the whole report, so CI logs and tools that read it have every line.
+Every other sample of a report in this guide is from the whole report, which the text describes too.
+To choose yourself, set `SPEX_REPORT` to `all` or `short`:
+
+```sh
+SPEX_REPORT=all spex verify lock-9
+```
+
+In PowerShell, run `$env:SPEX_REPORT = "all"` first.
+Where a run checks several guards, both reports name those that do not pass just above the count.
+
 ### While it runs
 
 A run can take minutes, so Spex says which guard it is at, and which step, as each begins:
@@ -452,7 +519,7 @@ The report goes to standard output: each guard's block when its checks end or, w
 
 ## A sample run
 
-This run checked the approved `lock-9` for the first time, with the proof system that `SPEX_TLAPM` names.
+The run checked the approved `lock-9` for the first time, with the proof system that `SPEX_TLAPM` names.
 The revision and the versions identify the run.
 It wrote the guard's check record, for you to commit.
 
@@ -564,7 +631,7 @@ The rule is proved on the model: TLC checks it at the declared values, and the p
 The code is validated against the model: the runs your tests made are runs of the model.
 Spex does not explore your code's own states, and your code can still break the rule in a run no test made.
 
-Under every result the report prints what it rests on, one line each, with what checks it:
+Under every result the whole report prints what it rests on, one line each, with what checks it:
 
 - the translations say what the rule's item says and what the code does;
 - the declaration says what the rule is about, with its sets as it states them;
