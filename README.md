@@ -90,7 +90,7 @@ In the package above, you can choose `payments-2` as the rule to guard.
   You approve the rule and cases.
 3. **Compose the model.**
   Agents read the code, with the specs as reference, and describe the behavior of the code concerning the rule in TLA+, a language for specifying systems exactly.
-  The model follows the steps the code takes that the rule depends on, and every way each step can end, such as a failed write to the database.
+  The model covers only the steps that matter to the rule, and every way each step can end, such as a failed write to the database.
 4. **Model-check.**
   The model checker TLC explores every state the model can reach in a finite setup (for `payments-2`, two orders).
   If a sequence breaks the rule, it shows the shortest one.
@@ -102,8 +102,8 @@ In the package above, you can choose `payments-2` as the rule to guard.
   The TLA+ proof system accepts them only if no sequence of the model's steps breaks the rule, in a setup of any size (for `payments-2`, any number of orders).
 7. **Continuous verification.**
   From then on, `spex verify` validates the code on every change (step 5).
-  It reuses the model check and proofs (steps 4 and 6) when the guard's check record matches the model.
-  For a change to the guarded code alone, you can run `spex verify --revise` with an agent named in `SPEX_AGENT` to update the guard. Spex then runs steps 4 to 6 again.
+  It repeats the model check and proofs (steps 4 and 6) only if the model has changed since they last passed.
+  If your code changed and the guard no longer fits it, `spex verify --revise` has your agent update the guard, then runs steps 4 to 6 again.
 
 Agents write the model, proofs and tests, but no AI judges them:
 Spex, TLC and the TLA+ proof system do. The approach is known as lightweight formal methods [[1]],
@@ -135,21 +135,6 @@ spex scaffold    # create specs/ and the agents' instruction files
 spex lint        # check the tree
 ```
 
-### Use spec packages
-
-For an existing project, [review the upgrade steps](docs/upgrading.md#spec-package-format-3) with your team first.
-Format 3 packages need Spex 8, which `npm install -g @sublang/spex` installs. Check `spex --version`.
-
-Search the registry, then replace `my-org/toolkit` with a name from the results.
-
-```sh
-spex search toolkit
-spex add my-org/toolkit
-spex list
-```
-
-The [package guide](docs/packages.md) covers installation, `spex export`, `spex publish` and converting older packages with `spex migrate`.
-
 ### How to do spec-driven development
 
 In spec-driven development, the specs say what the software must do and why.
@@ -179,11 +164,8 @@ Ask your agent, “Use guard-candidates to find the five most valuable rules to 
 It checks what your guards already protect, reads the requirements you have and infers missing rules from code, tests and change history.
 It may ask for issue reports or pull requests that could change the ranking.
 Where it can trace a fix, it lists the past defects each rule forbids and the commit that introduced each one.
-It says how far that history can be trusted, and where it is thin, history decides only between rules that are otherwise equal.
-Between rules of comparable loss within one kind of harm, it puts a rule that past defects prove first, while each serious kind of harm keeps its strongest rule.
-On request it writes its defect ledger to a file that its next run, and `guard-history`, start from, as this repository's [ledger](docs/guard-candidates/defects.md) shows.
 You get one shortlist with examples of what should pass and fail, what ordinary tests might miss and where to observe the difference.
-The skill leaves your project unchanged unless you ask it to write the ledger file.
+The skill leaves your project unchanged unless you ask it to write the [ledger](docs/guard-candidates/defects.md) file.
 
 ### How to guard a rule
 
@@ -197,11 +179,9 @@ Start with one that is costly to break, fits in one sentence and involves code y
    npx skills add sublang-ai/spex --skill guard
    ```
 
-3. Name the rule, and your agent takes you through the steps above:
+3. Name the rule, and your agent takes you through the steps above. Example prompt:
 
-   ```text
-   Guard this: an order is never charged twice.
-   ```
+   > Guard this: an order is never charged twice.
 
    Say the shop charges through a payment gateway and records paid orders in its database:
 
@@ -237,15 +217,15 @@ Start with one that is costly to break, fits in one sentence and involves code y
 
    It passes when the rule is proved on the model and the code is validated against the model.
 
-6. Commit the updated specs, the guard and its binding under guards/ (including approval.json and checked.json), and any new or changed tests and probes.
+6. Commit everything that changed under specs/ and guards/, plus any tests the agent added or changed.
 
 ### Recheck every change in CI
 
-Run `spex verify` on every change after lint and tests, with Java and the proof system available in CI.
-It tests your code against the model, and each kept fault unless the check record holds its result for the files as they stand.
-It fails if a tested run breaks the rule, the code no longer fits the model, or the rule or its cases change without your approval.
+Run `spex verify` on every change, with Java and the proof system available in CI.
+It runs your code and checks that it still behaves as the model says.
+It fails if the code no longer fits the model, a tested run breaks the rule, or the rule or its cases change without your approval.
 
-Run `spex verify --full` before a release and when you change how you install or pin TLC or the proof system.
+Run `spex verify --full` before a release.
 A full run checks every guard from scratch.
 
 This repository [checks its own guards](guards) without an agent: the ones a pull request affects before it merges, and all of them in full for every release.
@@ -259,13 +239,11 @@ Use [`guard-history`](skills/guard-history/SKILL.md) to see which real bugs a gu
 npx skills add sublang-ai/spex --skill guard-history
 ```
 
-Ask your agent, “Use guard-history to show which past defects payments-3 would have stopped.”
+Ask your agent:
+> Use guard-history to show which past defects payments-3 would have stopped.
+
 It finds repaired defects in your history, issues and pull requests.
-It then runs the guard as it stands on commits that had each defect, the one just before its fix and the one that introduced it, and on a control commit without it.
-It reports each defect as stopped at its commit, stopped before its fix, flagged, seen, caught when restored, not stopped or not shown.
 Given a defect ledger from `guard-candidates`, it starts from that ledger and, if you ask, records each outcome there.
-Each run happens in a folder outside your project, so your project stays unchanged but for a ledger you ask it to update.
-It needs a `spex` command that reports its version, such as `npx @sublang/spex@<version>`, and the same version for every run of a comparison.
 
 ## Development
 
