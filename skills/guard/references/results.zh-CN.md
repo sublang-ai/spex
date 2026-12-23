@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=44ceaf66132fad8ebec316d85253474e613277bfc0319d9a23c4d00db0e2ca2d own=bfcef46ae699ac322d939d945b5c1e7bb6b8dd60260b35af7fd6444e18ad7f19 -->
+<!-- skill-atlas:source sha256=b0f7ab9bcae78341117becf758f02c0dc8ab00940e960bc10c433e619995fd4b own=15b030cb6ead3103f4971f4db77667d35ace77361b0b2353a8808bf7e48ed854 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -450,7 +450,7 @@ lock-9
 对于由用户解决的问题：
 
 1. 用平实的话把它说给用户听，就像用例那样：依次发生了什么，最后一步问的是什么。不要使用任何记号，也不要说哪份转译回答了什么。
-2. 问他们，并等待他们的回答。绝不要替他们选。
+2. 问他们，像技能的步骤 1 那样不推荐任何答案，并等待他们的回答。绝不要替他们选。
 3. 按下表添加用例或改写条目。
 
 无论由谁裁定，裁定之后都回到步骤 3，检查能否重新起草。

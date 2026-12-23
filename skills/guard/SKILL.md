@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --revise, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.15.0"
+  version: "3.16.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -116,7 +116,7 @@ With the person, from the specs, write in one spec package:
 - the **rule**, a behavior item in External Behavior or Internal Behavior. Where an existing item holds several requirements, split it first: move the one to guard into an item of its own and have the old item cite it. To tell, ask of each clause whether a fault could break it while every other clause holds. Where two clauses each have such a fault and need different events or effect fields to show it, they are two requirements. Split them. Keep them together only where the item promises one outcome through them, and then give each clause its own cases. An exception that also says how the excepted thing must be done is a separate requirement;
 - the **guard item**, a test item in Verification that cites the rule and no other behavior item of that file, with its **cases** as a list: at least one permitted case in which the rule is at work, and at least one forbidden case whose end is what must never happen. A permitted case may also show where the rule stops applying; what the code does there is still validated as the case states it.
 
-Ask the person when the rule must hold, and which outside actions change what the code should do next: the cases speak of them.
+Ask the person when the rule must hold, and which outside actions change what the code should do next: the cases speak of them. Before asking about a setting or an outside action, read what the project's documentation and the setting's own description say about its use, and give that with the question. In any question about what the rule or a case means, recommend no answer: mark none as recommended or as the default, even where the tool you ask with invites it. Say what each answer covers and what it leaves out, and leave the choice to the person. Where you read in the code that it may already break the rule under one answer, say that you read it and have not run it.
 Write each case in the person's words: what happens, in order, and what is seen.
 Use a term such as model, translation, proof, TLC or TLA+ in an item only if it names something the project's own users know.
 Never refer to this guard's own model, translations or proofs. Leave out how this guard checks the rule. Keep the binding's event names, params and value notation out of the items.
@@ -247,7 +247,7 @@ Adjust the case steps if needed without changing what the cases mean.
 For a question the person settles:
 
 1. Say the question to the person in plain words: what happened, in order, and what the last step asks. Use no notation, and do not say which translation answered what.
-2. Ask them the question, and wait for their answer. Never choose it yourself.
+2. Ask them the question, recommending no answer as in Step 1, and wait for theirs. Never choose it yourself.
 3. Settle the difference by their answer, as the table says: a case, its plain words added to the guard item under a new label and its steps to the guard file, where a case can show the answer; a reworded item where none can.
 
 After either settlement, return to Step 3.
