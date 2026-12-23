@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=efbae9b4ddd1243738b07ce50558ba11675f8a6063b80ac80be1a1da4813287b own=7c67182ae3cb5f53c05519c065841f88f3d8fd0bf4f8cf89f128533080bcb14b -->
+<!-- skill-atlas:source sha256=fcafb81b2cf1833db96d4f30d726cf9c5904d7dec8a8d7ba801d2b1a0c7d446d own=7728a7fecd7551978d8e584dfb059367a8719f620be3295403da05ff5bbca477 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -1270,7 +1270,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 ## 检查记录
 
 `spex verify` 检查完守卫之后写入 `guards/<guard>/checked.json`：工具上次对它确立了什么，按它们读过的内容记录。
-除非因[违规或对保证有争议](../SKILL.zh-CN.md#违规或对保证有争议)停止起草，否则把它与守卫及其每次修订一起提交。
+把它与守卫及其每次修订一起提交。
 
 ```json
 {

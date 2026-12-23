@@ -35,7 +35,7 @@ A guard needs no app and no account.
 
 The rule is a behavior item.
 The guard item cites it and lists *cases* in plain words, each marked permitted or forbidden.
-A permitted case is something the code does that the rule allows.
+A permitted case is something the code is to do and the rule allows, whether or not today's code does it.
 A forbidden case is something the code must never do.
 
 ```markdown
@@ -516,7 +516,7 @@ The case your code carried out already rules out a pass, so it adds no separate 
 
 `Rule broken on the model` has its fault in one of three places:
 
-- the code is wrong and needs a separate fix with a regression test that reaches the breach.
+- the code does what the rule forbids. The guard has done its work, and can pass once the code is changed and your agent has finished the guard.
 - the model misreads the code. The drafting agent names the lines the model contradicts, explains what the code does there and corrects any omissions in the shared declaration.
 - a rule operator misreads the item. The agent quotes the words that `When`, `While` or `Shall` contradicts and explains how the operator differs. The item stays unchanged.
 
@@ -755,6 +755,7 @@ The command runs with the environment `spex verify` was given, less `SPEX_AGENT`
 
 The agent reads the changed code and revises what the change requires: the declaration, the case steps, the translations and proofs, the module, the probes and your tests.
 It may replace a kept fault of that guard only where the fault's patch no longer applies, and the kept faults must still reproduce every forbidden case.
+It adds one for a forbidden case none reproduces.
 It drops no sink, and lists a file under `apart` only where it is a test of the sink, saying why in the binding's review note.
 For shared files it reports other affected guards.
 It never approves.
@@ -1017,9 +1018,8 @@ Two or more translations are drafted independently, none seeing another's.
 Where they differ, the report prints TLC's shortest sequence to the difference, with the one question its last step puts and each translation's answer.
 That sequence is not run on your code.
 
-A model that faithfully reflects a bug can fail a permitted case.
-If Spex reports `Rule broken on the model`, the agent shows you TLC's sequence and checks it against the rule and code first.
-Otherwise it checks any failed cases before settling a difference.
+The model says what your code does, bugs included, so it can break the rule or fail a permitted case.
+If Spex reports either, the agent first checks that the model reads the code and the item right, then settles any difference.
 
 | Question | What settles it |
 | --- | --- |
@@ -1071,7 +1071,7 @@ Where the kept faults were taken from the record, no fault's copy ran and none o
 
 With you, it writes the rule and the cases.
 It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently.
-Even if it spots a possible bug, it runs `spex verify` and shows you [the result](#results) before suggesting or making a fix.
+It models what the code does and leaves it to Spex to find whether that keeps the rule.
 Once the cases pass, [the translations agree](#where-translations-differ) and the model passes its check, the agent proceeds to proofs, the binding, its review note and a fault for every forbidden case.
 At a failed proof step it checks for overlapping `CASE` arms with different results.
 TLA+ gives the first true arm no priority, even if TLC passed.
@@ -1079,17 +1079,17 @@ If a translation relies on that priority, the same evidence and [redraft limit](
 Otherwise the agent declares more values so that TLC searches further or has the proof completed. It changes no statement, assumption or translation to make a proof pass.
 It plants faults only on copies and never changes your project's own code to make a fault reproducible.
 The review note lists paths the tests miss.
-A known breach, even on one of those paths, blocks the offer of a guard even if it passes.
-If the guarantee is in dispute, settle it in the specs first.
-Unless you asked the agent in this conversation to fix the breach, it leads its report with the breach and the shortest example that shows it.
-Asking for a guard alone gives no permission to change your code.
-If you requested a fix, it makes the fix in a change apart from the guard with a regression test that reaches the breach, then revisits the declaration.
+If Spex finds the rule broken, the agent finishes the guard all the same, shows you the shortest sequence, says whether Spex ran it on your code or found it on the model alone, and asks for your approval.
+Your approval covers the rule and the cases, not the finding.
+That guard fails `spex verify`, in CI too, until the code changes. Commit it now or with the fix. Once the code is fixed, ask your agent to finish the guard. A finding on the model alone stays in the report until the agent has updated the model. One that Spex ran on your code goes, but leaves kept faults to write. `spex verify --revise` calls no agent for a guard that never passed.
+Its proofs wait for the changed code, because Spex checks none while the rule is broken on the model.
+If the guarantee is in dispute, settle it in the specs before you approve.
+Asking for a guard gives no permission to change your code. If you ask for a fix too, the agent makes it apart from the guard, then finishes the guard on the changed code with a kept fault that restores the old behavior.
 Before changing an exported contract, it reads the code that uses it.
 Before splitting an item or changing shared files, it checks which guards depend on them. After editing, it reports affected guards before verification can update their records.
-If only approval is missing, it shows you all the inputs in full and the cases with their steps.
+Before asking for approval, it shows you all the inputs in full and the cases with their steps.
 It stops at `awaiting approval` unless you expressly authorized it to approve those inputs in this conversation.
-While a breach or dispute blocks drafting, the agent leaves the draft and any check record changes uncommitted and names the files in its report.
-Otherwise commit the guard with the check record its last `spex verify` left.
+Commit the guard with the check record its last `spex verify` left, if any.
 
 ## Strengthen an existing guard
 

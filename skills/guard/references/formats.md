@@ -1268,7 +1268,7 @@ A case's steps are not approved, and no tool checks that they say what its plain
 ## The check record
 
 `spex verify` writes `guards/<guard>/checked.json` after it checks the guard: what the tools last established of it, by the content they read.
-Commit it with the guard and each revision unless [a breach or disputed guarantee](../SKILL.md#a-breach-or-disputed-guarantee) blocks drafting.
+Commit it with the guard and each revision.
 
 ```json
 {

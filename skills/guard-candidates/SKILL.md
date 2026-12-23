@@ -4,7 +4,7 @@ description: Recommends the most valuable unguarded rules for Spex guards from s
 license: Apache-2.0
 metadata:
   author: sublang-ai
-  version: "2.2.0"
+  version: "2.2.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -95,7 +95,7 @@ Score Loss, Escape, Fit and Fault from 1 to 5 each. Keep a short reason for each
 
 **Fault.** Name one small change a refactor might make, such as narrowing a comparison, trying one more destination or acting on an earlier snapshot. Say which observation would expose it. Score its plausibility and precision. Without a credible fault or a way to check the real effect, set the rule aside.
 
-**Stage it.** Where a forbidden history of a finalist, of a stored record noted in step 2 as untested, or of a requirement set aside with loss 5, can be staged in a few minutes with the built program in a scratch folder outside the project, stage it with a scratch home and no real account or service. A breach earns no rank. Report it as a possible defect and mark the rule `fix needed first`.
+**Stage it.** Where a forbidden history of a finalist, of a stored record noted in step 2 as untested, or of a requirement set aside with loss 5, can be staged in a few minutes with the built program in a scratch folder outside the project, stage it with a scratch home and no real account or service. A breach earns no rank. Report it as a possible defect, and say beside the rule that its guard will fail until the code changes. That is no reason to wait: the guard shows the defect and checks its repair.
 
 **History.** List the ledger's defects that this exact rule forbids. Each is a confirmed production repair whose trigger reaches a violation in the model and whose old effect the observation would show. Give the fix and the introducing commit of each, and the defect's trigger as the events of the three-line sketch. A defect whose trigger needs an event, a value or a second actor the sketch lacks, as a record another version wrote or two guards in one run, counts only once the sketch holds it: widen the sketch and score the fit again, or leave the defect out. Prefer a defect whose trigger a test can stage on the code of its day through that code's own interface. Count independent repairs separately, the rounds of review of one unmerged change as one repair, and neither the opposite direction, a refusal of something permitted, nor a change of intent, where the specs of the day required the old effect. Say whether each defect reached released code. Write `none found` only where the rule's code and its earlier names were searched through the whole history, and `unknown` where there is no history, where it was sampled or where the code is young. Where a past defect fits, name it as the fault to keep: a restored defect is a fault nobody has to imagine.
 
@@ -162,7 +162,7 @@ State scope, how well the specs cover it, sources used and gaps. Give these in o
 
 A past defect listed here is an estimate until a guard is checked against it. Once a recommended rule has a guard, `guard-history` runs that guard on the commit that introduced each defect. `guard-history` records what it found in the ledger's `Checked` column where the person asks, and the next selection reads it. No row is removed whatever the replays show: a defect the guard does not reach is still a breach of the rule, and a reason to strengthen the guard.
 
-If fewer than `n` qualify, explain the shortfall. Keep possible defects noticed while reading separate from the ranking, with how each was staged or that it was only read. Mark each rule and strengthening `fix needed first` where today's code can reach its forbidden outcome. The person decides which rules deserve a guard.
+If fewer than `n` qualify, explain the shortfall. Keep possible defects noticed while reading separate from the ranking, with how each was staged or that it was only read. Where today's code can reach a rule's forbidden outcome, say beside the rule that its guard will fail until the code changes. The person decides which rules deserve a guard.
 
 ## Customizing
 

@@ -9,7 +9,7 @@ This package defines guards as the `spex` command line checks them, under [DR-24
 A **guard** is a test item that `spex verify` carries out, together with the files under `guards/<its ID>/` that say how.
 The item is the **guard item**, and `guard.yaml` is the **guard file**.
 A guard checks one **behavior item**, the **rule**, on every change, has shown that it catches planted defects that do what each of its forbidden cases says, and its rule and cases change only with a person's approval.
-A **case** is one entry of the guard item's list, in plain words, **permitted** or **forbidden**: something the code does and the rule allows, or something the code must never do.
+A **case** is one entry of the guard item's list, in plain words, **permitted** or **forbidden**: something the code is to do and the rule allows, or something the code must never do.
 A guard's items hold plain words alone; the typed form of its cases and its translations are kept under `guards/`.
 A **binding** connects Spex to the code through an interface the project already uses: its **declaration** names the sets of values, each **event** the code can be seen to do with its **params**, the values an event is caused with, and the **effect** observed of it.
 An event is a step the code takes that the rule depends on: a call that takes several such steps is several events, an event names the call it belongs to where calls can overlap, and a way a step can end that the code does not choose is a param of the event.

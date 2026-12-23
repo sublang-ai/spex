@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-10); revised (2026-12-18).
+Accepted (2026-12-10); revised (2026-12-23).
 Amends [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md).
 Amended by [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-265](265-checks-follow-what-a-change-can-affect.md).
 
@@ -58,6 +58,7 @@ Whether called by Spex or asked by a person, the agent reads the changed code an
 Where the model changes, fresh independent drafters draft the translations again.
 To prevent passing by changing what is guarded, the agent never runs `spex approve` and changes no item, no guard's protected code or approval record and no other guard's check record or kept fault.
 It leaves every applicable fault of its own guard intact and replaces each fault that no longer applies with one reproducing all the forbidden cases it reproduced ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
+It adds a fault for a forbidden case none reproduces, as when a fix ends what the code itself did.
 If the changed code breaks the rule, model it faithfully, never bend a translation to make the rule hold, and leave the code, rule and cases alone.
 Leave TLC's **Rule broken on the model** and its sequence for the person when the search exposes the breach.
 The agent runs `spex verify` only on its assigned guard without `--revise` and commits its revisions with the resulting check record.
