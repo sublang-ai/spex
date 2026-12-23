@@ -36,6 +36,7 @@ export {
   type InstallEngine, type InstallOptions, type InstallReport, type PrepareOptions,
 } from "./install.js";
 export { InstalledTreeBusyError } from "./install-record.js";
+export { LinkedSpexDirError } from "./layout.js";
 export * from "./placed-record.js";
 export * from "./marker.js";
 export * from "./exports.js";

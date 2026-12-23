@@ -746,9 +746,9 @@ test("cli-18: denied writes name the destination and a failed add restores both 
 });
 
 test("cli-18: a placement blocker names the obstacle, restores add inputs and gives truthful list and install advice", async (t) => {
-  for (const kind of ["file", "broken link"] as const) {
+  for (const kind of ["file", "broken link", "broken link out of the project"] as const) {
     for (const state of ["absent", "prior", "requested"] as const) {
-      await t.test(`placement blocker: ${kind}, ${state} inputs`, { skip: kind === "broken link" && process.platform === "win32" }, async () => {
+      await t.test(`placement blocker: ${kind}, ${state} inputs`, { skip: kind !== "file" && process.platform === "win32" }, async () => {
         const dir = project();
         const skill = kind === "file";
         const name = skill ? "demo/tool" : "demo/base";
@@ -762,7 +762,7 @@ test("cli-18: a placement blocker names the obstacle, restores add inputs and gi
         }
         rmSync(join(dir, blocker), { recursive: true });
         if (skill) writeFileSync(join(dir, blocker), "keep me\n");
-        else symlinkSync("missing-packages", join(dir, blocker));
+        else symlinkSync(kind === "broken link" ? "missing-packages" : "../../missing-packages", join(dir, blocker));
         const obstacle = snapshot(dir)[blocker];
         const inputs = () => ["spex.yaml", "spex.lock"].map((file) => existsSync(join(dir, file)) ? readFileSync(join(dir, file)) : null);
         const before = inputs();
