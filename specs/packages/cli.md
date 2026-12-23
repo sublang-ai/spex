@@ -258,16 +258,17 @@ While a Space login's device sign-in has stored the pair the Space issued it in 
 | --- | --- | --- |
 | the slot holds the issued pair in every field and the login takes the credential file's lock | the pair the sign-in displaced, or none where it displaced none | of the issued pair alone |
 | the slot holds another pair, the issued pair refreshed by another process included, or none, written since the sign-in stored its pair | as that process left it | none |
-| another process holds the credential file's lock past a writer's wait [[storage-19](storage.md#storage-19)] | as it was | none |
+| the write fails, as where another process holds the credential file's lock past a writer's wait [[storage-19](storage.md#storage-19)] | as it was | none |
 
 #### cli-11
 
 When `spex logout [--registry <url> | --space <url>]` runs, the CLI shall revoke and remove only the selected purpose's credential [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin with registry purpose [[environments-38](environments.md#environments-38)], marking `home.yaml` signed out only for an explicit Space logout [[storage-2](storage.md#storage-2)], and refusing both flags together before any request ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)):
 
-- For a registry without a credential or a listed Space already signed out, succeed with `Already signed out at <name>.` using the service name [[cli-22](#cli-22)].
+- What the purpose's credential slot holds decides [[storage-19](storage.md#storage-19)]: a pair or malformed entry there is signed out even where `home.yaml` lists the Space as signed out or not at all, as after a login stopped before recording its account.
+- For a registry without a credential or a listed Space already signed out and without one, succeed with `Already signed out at <name>.` using the service name [[cli-22](#cli-22)].
 - For a listed Space whose home entry is signed in but whose credential is absent, mark the entry signed out and succeed, saying sign-out is local and there was no stored sign-in to revoke.
 - Report `Signed out at <name>.` only after confirmed revocation and local removal. If revocation is unconfirmed, still remove the local sign-in, exit 1 and explain on standard error that only local sign-out is certain. Direct the person to sign out the device at `<origin>/account/devices?scope=registry` for a registry or `<origin>/account/devices` for a Space.
-- For a Space absent from this home, refuse without registering it. Name the host [[cli-22](#cli-22)], explain that the Space is unlisted here and suggest checking the address and `SPEX_HOME`.
+- For a Space absent from this home and without a credential, refuse. Name the host [[cli-22](#cli-22)], explain that the Space is unlisted here and suggest checking the address and `SPEX_HOME`. Signing out registers no Space.
 
 #### cli-12
 
@@ -340,7 +341,9 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | a write denied while changing, installing or placing packages | `cannot write <file or folder> — make the folder writable, then retry`, naming the destination, omitting temporary paths and calling for review of any input left unrestored. For `EPERM` advise closing programs using the destination and checking write access before retrying |
 | a file prevents creating an agent's skills folder or a broken link prevents creating `specs/packages` [[environments-97](environments.md#environments-97)] | name the destination and the blocking file or broken link relative to the project. Advise moving the file or repairing the link before retrying and identify any input left unrestored |
 | a busy installed tree [[environments-7](environments.md#environments-7)] | `.spex/packages is busy — wait for the other writer to finish, then retry`, calling for review of any input left unrestored |
-| a file whose lock another process keeps [[storage-69](storage.md#storage-69)] | `<file> is busy — wait for the other writer to finish, then retry`, calling for review of any input left unrestored |
+| a file whose lock another process keeps [[storage-69](storage.md#storage-69)] | `<file> is busy — wait for the other writer to finish, then retry`, calling for review of any input left unrestored; for `home.yaml`, naming the command to run again |
+| a Space sign-in that could not be recorded and whose issued pair could not be taken back [[cli-29](#cli-29)] | why it could not be recorded, then that the new sign-in is still on this computer and why, with the `spex login --space <origin> --force` that replaces it and, where it displaced a sign-in, `<origin>/account/devices` to sign out that one's device |
+| a Space sign-in that could not be recorded and whose issued pair was taken back without a confirmed revocation [[cli-29](#cli-29)] | why it could not be recorded, then that `<Space>` did not confirm revoking the new sign-in and `<origin>/account/devices` to sign out its device |
 | an install overtaken during replacement or placement [[environments-7](environments.md#environments-7)] | `<file or folder> changed meanwhile — retry`, naming the affected destination, never a staging path |
 | the registry lists no directly requested `<org>/<pkg>` to a device signed out there | `<org>/<pkg>: not at <registry>, or private — spex login, then retry` |
 | the registry lists no directly requested `<org>/<pkg>` to the account signed in there | `<org>/<pkg>: not at <registry>, or not shared with @<login> — check the name, or ask its owner` |
@@ -465,11 +468,11 @@ When the packed CLI installed into a scratch prefix runs `login`, `whoami` and `
 - Compare a dropped connection, unexpected HTTP replies including a static server's HTML 501 and temporary server or rate limit failures with HTML or empty bodies during sign-in and account lookup. Check recovery after a temporary polling failure, the cause and remedy [[cli-13](#cli-13)], status when available and preservation of an existing sign-in [[cli-10](#cli-10)] [[cli-12](#cli-12)].
 - Compare confirmed logout with a dropped request, a refusal and an unexpected success status. Check local removal, the other account, exit status and the device link for each purpose when revocation is unconfirmed [[cli-11](#cli-11)].
 - Check `whoami` prints the registry account by default or the selected account alone with a flag, each by display name with `@<login>` or `signed out`, marking the default Space on its explicit report, without secrets [[cli-12](#cli-12)] [[cli-22](#cli-22)]. Check that registry logout preserves the Space credential and home entry [[cli-11](#cli-11)].
-- Compare logout in a fresh home and after signing out. Check the refusal and remedy only for an unlisted Space, successful repeat logout for both purposes and successful local sign-out of a listed Space whose signed-in home entry has no stored pair, without a revoke request [[cli-11](#cli-11)]. Check the signed-out reports [[cli-12](#cli-12)] against the registry descriptor, unlisted host and recorded Space name [[cli-22](#cli-22)].
+- Compare logout in a fresh home and after signing out. Check the refusal and remedy only for an unlisted Space, successful repeat logout for both purposes and successful local sign-out of a listed Space whose signed-in home entry has no stored pair, without a revoke request [[cli-11](#cli-11)]. Store a pair for a Space listed as signed out and for an unlisted one, and check that logout removes it, reports whether its revocation was confirmed and leaves `home.yaml` as it was [[cli-11](#cli-11)]. Check the signed-out reports [[cli-12](#cli-12)] against the registry descriptor, unlisted host and recorded Space name [[cli-22](#cli-22)].
 
 #### cli-8
 
-When a forced Space login signs in against an HTTP fixture and then fails to record the account, the integration suite shall verify, with the issued pair left as it was, replaced or removed meanwhile, that the prior pair is restored and the issued pair's revocation asked only where it was left as it was, and that the replacement or the removal otherwise stands with no revocation asked [[cli-29](#cli-29)].
+When a forced Space login signs in against an HTTP fixture and then fails to record the account, the integration suite shall verify, with the issued pair left as it was, replaced or removed meanwhile, that the prior pair is restored and the issued pair's revocation asked only where it was left as it was, and that the replacement or the removal otherwise stands with no revocation asked [[cli-29](#cli-29)]; where another process keeps the credential file's lock, that the issued pair stands with no revocation asked [[cli-29](#cli-29)]; that the refusal then, and where the revocation is not confirmed, gives why the account was not recorded, what was left and what to do about it [[cli-13](#cli-13)]; and where another process keeps `home.yaml`'s lock, that login and a logout each name the busy file and the command to run again [[cli-13](#cli-13)]; and where a login records its account while a logout revokes that login's pair, that the entry is marked signed out [[cli-11](#cli-11)].
 
 #### cli-18
 
@@ -571,6 +574,25 @@ When the packed CLI runs against old and current inputs in scratch environments,
 - Check a plain request, a selection including an empty one, obsolete and public alias keys and an unrelated format 2 request. Only selections prompt comparison with `main` before removal, only obsolete keys prompt conversion, and format 2 review names just the affected packages. Changing only the format still reports an obsolete key with its package and accepted forms [[cli-25](#cli-25)] [[cli-13](#cli-13)].
 - A legacy folder at path add, export, preview or upload prompts migration to a new destination, review, folder replacement or path change, and a fresh version for republication. A legacy Git revision prompts a change of revision [[cli-25](#cli-25)]. No refusal changes files or uploads a release [[cli-2](#cli-2)] [[cli-23](#cli-23)] [[cli-9](#cli-9)].
 - Exact, ranged and default registry requests with only incompatible matches identify the versions and formats and direct the reader to a compatible publication without suggesting a local migration [[cli-25](#cli-25)] [[cli-13](#cli-13)]. Check that a failed update reports both this guidance and another branch's version conflict in either search order. Search omits the same releases [[cli-7](#cli-7)].
+
+#### cli-33
+
+When `spex verify` checks a forced Space login whose account cannot be recorded, it shall find that the login undoes only its own sign-in [[cli-29](#cli-29)], reading the rule by these cases:
+
+- permitted — rolled back: another process stores a former pair, a forced Space login stores the pair the Space issued it, and recording the account fails; the former pair stands again when the Space is asked to revoke the issued pair alone;
+- permitted — a later sign-in stands: another process stores a former pair, the login stores its issued pair, another process then signs in with a new pair, and recording the account fails; the new pair stands and no revocation is asked;
+- permitted — a later sign-out stands: another process stores a former pair, the login stores its issued pair, another process then signs out, and recording the account fails; the slot stays empty and no revocation is asked;
+- permitted — a refresh of the issued pair stands: another process stores a former pair, the login stores its issued pair, another process then stores that pair with another refresh secret, and recording the account fails; the refreshed pair stands and no revocation is asked;
+- permitted — a later expiry of the issued pair stands: the same, another process storing the issued pair with a later access expiry instead; that pair stands and no revocation is asked;
+- permitted — a busy credential file keeps the sign-in: another process stores a former pair, the login stores its issued pair, and recording the account fails while another process holds the credential file's lock; the issued pair stays and no revocation is asked;
+- forbidden — the issued pair is revoked before the former pair is back: the steps of rolled back, ending with the issued pair's revocation asked while the slot still holds that pair;
+- forbidden — the former pair is lost: another process stores a former pair, the login stores its issued pair, and recording the account fails; the slot ends empty;
+- forbidden — a later sign-in is overwritten: the steps of a later sign-in stands, ending with the former pair in the slot;
+- forbidden — a later sign-in is revoked: the steps of a later sign-in stands, ending with the new pair's revocation asked;
+- forbidden — a later sign-out is undone: the steps of a later sign-out stands, ending with the former pair in the slot;
+- forbidden — a refresh of the issued pair is undone: the steps of a refresh of the issued pair stands, ending with the former pair in the slot;
+- forbidden — a later expiry of the issued pair is undone: the steps of a later expiry of the issued pair stands, ending with the former pair in the slot;
+- forbidden — a busy credential file's sign-in is revoked: the steps of a busy credential file keeps the sign-in, ending with the issued pair's revocation asked.
 
 #### cli-32
 

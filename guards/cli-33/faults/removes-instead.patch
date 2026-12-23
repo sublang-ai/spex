@@ -1,0 +1,15 @@
+Removes the pair the sign-in issued, by the same compare-and-write, in place of putting back the pair it displaced: the slot ends empty, the former pair lost, before the revocation is asked.
+
+diff --git a/src/commands/login.ts b/src/commands/login.ts
+index 1667ca7..7ba4ddf 100644
+--- a/src/commands/login.ts
++++ b/src/commands/login.ts
+@@ -194,7 +194,7 @@ export const login: Command = async (args, interrupt) => {
+       // failed, never in its place (cli-13).
+       let left = "";
+       try {
+-        if (issued && credentials.replace(issued, held) && await clientOf(origin, heldOnly(issued)).signOutWithResult() !== "revoked") {
++        if (issued && credentials.replace(issued, null) && await clientOf(origin, heldOnly(issued)).signOutWithResult() !== "revoked") {
+           left = `. ${name} did not confirm that the new sign-in was revoked — sign out its device at ${origin}/account/devices`;
+         }
+       } catch (failure) {

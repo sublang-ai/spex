@@ -1,0 +1,21 @@
+Asks the Space to revoke the issued pair once the slot reads as it, before the write that puts the displaced pair back: the revocation is asked while the slot still holds the issued pair, and where that write fails on a busy credential file, the issued pair stays stored and is revoked.
+
+diff --git a/src/commands/login.ts b/src/commands/login.ts
+index 1667ca7..9bf1f99 100644
+--- a/src/commands/login.ts
++++ b/src/commands/login.ts
+@@ -194,7 +194,13 @@ export const login: Command = async (args, interrupt) => {
+       // failed, never in its place (cli-13).
+       let left = "";
+       try {
+-        if (issued && credentials.replace(issued, held) && await clientOf(origin, heldOnly(issued)).signOutWithResult() !== "revoked") {
++        const own = issued as StoredCredential | null;
++        const standing = await credentials.read();
++        if (own && standing && standing.access === own.access && standing.accessExpiresAt === own.accessExpiresAt && standing.refresh === own.refresh) {
++          await clientOf(origin, heldOnly(own)).signOut();
++          credentials.replace(own, held);
++        }
++        if (false) {
+           left = `. ${name} did not confirm that the new sign-in was revoked — sign out its device at ${origin}/account/devices`;
+         }
+       } catch (failure) {

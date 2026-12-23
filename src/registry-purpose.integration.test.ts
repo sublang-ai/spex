@@ -402,6 +402,30 @@ test("cli-17: the packed CLI and shared clients isolate registry purpose at the 
       assert.match(malformed.stderr, /did not confirm revocation/);
       assert.equal((await run("whoami", "--space", origin)).out, "Space  Space  signed out (default)\n");
     });
+
+    // A login stopped between storing its pair and recording the account
+    // leaves a pair home.yaml does not show.
+    await t.test("cli-11: a pair stored for a Space signed out or unlisted is revoked and removed", async () => {
+      const recorded = readFileSync(join(home, "home.yaml"), "utf8");
+      const fresh = join(scratch, "fresh-home");
+      for (const [dir, name] of [[home, "Space"], [fresh, new URL(origin).host]] as const) {
+        const store = fileCredentialStore(dir, origin);
+        for (const revocation of ["confirmed", "refused"]) {
+          const pair = { access: `left-${++next}`, refresh: `refresh-${next}`, accessExpiresAt: Date.now() + 3_600_000 };
+          grants.set(pair.access, { scope: "space", refresh: pair.refresh });
+          assert.ok(store.replace(null, pair));
+          if (revocation === "refused") fault = { path: "/api/v1/auth/revoke", status: 500 };
+          assert.deepEqual(await runPackedCli(entry, work, dir, ["logout", "--space", origin]), revocation === "confirmed"
+            ? { code: 0, stdout: `Signed out at ${name}.\n`, stderr: "" }
+            : { code: 1, stdout: "", stderr: `spex logout: signed out on this computer, but ${name} did not confirm revocation — sign out this device at ${origin}/account/devices\n` });
+          assert.equal(grants.has(pair.access), revocation === "refused");
+          assert.equal(await store.read(), null);
+        }
+      }
+      assert.equal(readFileSync(join(home, "home.yaml"), "utf8"), recorded);
+      assert.equal(existsSync(join(fresh, "home.yaml")), false, "signing out registers no Space");
+      assert.match((await runCli(entry, fresh, work, "logout", "--space", origin)).out, /is not listed in this home/);
+    });
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     rmSync(scratch, { recursive: true, force: true });

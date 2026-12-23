@@ -41,6 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   finds a compatible set or shows which packages require conflicting
   versions. If a missing or private dependency forces an older choice,
   Spex names the release it skipped.
+- If a Space login cannot be recorded or undone, it still says why it
+  could not be recorded. It also says what is left on this computer or
+  at the Space and what to do about it.
+- `spex logout --space` revokes and removes a sign-in that a stopped
+  login left on this computer, even if the Space is listed as signed out
+  or isn't listed.
 - Install checks the dependencies and versions in a lock before
   replacing packages. Add refuses sources inside `.spex/` and restores
   requests and the lock if a file blocks placement.
