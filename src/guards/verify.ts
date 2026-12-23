@@ -1705,9 +1705,8 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   else if (model.kind === "not checked") causes.push({ kind: "stopped", cause: `${model.cause} while it checked the model` });
   if (!stepsOnly && model.kind === "checked" && model.applied === 0) causes.push({ kind: "never applied" });
 
-  // Why the code is not validated, where it is not: no translation
-  // judges it then.
-  const notValidated = listing !== null
+  // Where the checks without the code first fell short.
+  const short = listing !== null
     ? listing
     : casesFailed
     ? "the check of cases without the code failed"
@@ -1723,15 +1722,33 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
               ? "the rule applies at no step of the model"
               : null;
 
+  // A rule broken on the model, or a case that is not as marked, is a
+  // finding the code can bear out or refute: the code is validated all
+  // the same, where the translations agree and the rule applies
+  // (guards-17). The run that found the rule broken stopped there, so
+  // another lists the model's steps.
+  const onward =
+    !stepsOnly &&
+    cases.kind === "done" &&
+    (compared === null || compared.kind === "agreement") &&
+    (model.kind === "broken" || (failures.length > 0 && model.kind === "checked" && model.applied > 0));
+  const steps = onward && model.kind === "broken" ? await checkModel(shop, judging, true, "steps") : model;
+  if (steps.kind === "cannot") return { name, cannot: steps.cannot };
+  const unlisted = onward && steps.kind === "not checked" ? `${steps.cause} while it listed the model's steps` : null;
+  if (unlisted !== null) causes.push({ kind: "stopped", cause: unlisted });
+
+  // Why the code is not validated, where it is not.
+  const notValidated = onward ? unlisted : short;
+
   // The proofs, for any values, where TLC found nothing wrong at the
   // declared values: where it did, a statement is false or its check
   // did not settle, and the result rests on that already. Proofs that
   // are not accepted leave the code validated all the same.
   const proofs: Checked["proofs"] = stepsOnly
     ? { kind: "not run again" }
-    : notValidated === null
+    : short === null
       ? await checkProofs(shop)
-      : { kind: "not checked", cause: notValidated };
+      : { kind: "not checked", cause: short };
 
   // Where the proofs are accepted the translations agree for any
   // values; where they are not, every other translation judges the
@@ -1753,12 +1770,12 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   let code: OnCode | null = null;
   let project: ProjectBreaches = { index: new Map(), violations: new Set(), cases: new Map() };
   const faults: FaultCheck[] = [];
-  if (notValidated !== null || model.kind !== "checked") {
+  if (notValidated !== null || steps.kind !== "checked") {
     for (const fault of guard.faults) {
       faults.push({ name: fault.name, tried: false, caught: null, reason: notValidated, reproduced: [] });
     }
   } else {
-    const { table } = model;
+    const { table } = steps;
     // Every case, permitted and forbidden, in the item's order, before
     // the steps of the model (guards-21).
     const caused = guard.cases;
@@ -1840,12 +1857,12 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   const complete =
     code !== null && (!withModule || (code.tested === code.steps && code.casesAsStated === code.cases));
   const result: Result =
-    model.kind === "broken"
-      ? "Rule broken on the model"
-      : code?.violation != null
-        ? "Violated on the code"
-        : code?.difference != null
-          ? "Code differs from the model"
+    code?.violation != null
+      ? "Violated on the code"
+      : code?.difference != null
+        ? "Code differs from the model"
+        : model.kind === "broken"
+          ? "Rule broken on the model"
           : code !== null && code.failed.length > 0
             ? "Case failed"
             : causes.length > 0 || !complete || code?.notReached !== 0 || code?.notJudged !== 0 || code?.counts.notJudged !== 0

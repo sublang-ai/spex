@@ -698,12 +698,12 @@ export function tableOf(declaration: Declaration, states: readonly Record<string
  * check record holds the model check (guards-63), the run lists the
  * model's steps and checks nothing of the rule.
  */
-export async function checkModel(shop: Shop, translation: Translation, stepsOnly = false): Promise<ModelCheck> {
+export async function checkModel(shop: Shop, translation: Translation, stepsOnly = false, folder = "model"): Promise<ModelCheck> {
   const { binding } = shop.guard;
   const doing = stepsOnly ? "listing the model's steps" : "checking the model";
   const run = await tlc(
     shop,
-    "model",
+    folder,
     MODEL_MODULE,
     [translation],
     {

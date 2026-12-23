@@ -104,7 +104,12 @@ export async function checkModel(shop, translation, stepsOnly = false) {
   const model = await table;
   assert.equal(model.kind, 'checked');
   shop.version.tlc = tlc.TLC_PIN.version;
-  assert.equal(run.model, null);
+  // A model on which the rule is broken is run once more, to list its
+  // steps for the code. That run looks for no breach: the first one stands.
+  if (run.model !== null) {
+    assert.ok(stepsOnly && !run.model.listed && !run.model.holds && caused('result', 'broken'));
+    return model;
+  }
   run.model = { listed: stepsOnly, holds: false };
   if (caused('result', 'broken') && !stepsOnly) return { kind: 'broken', steps: [], last: TAKE, effect: 'granted: TRUE' };
   if (caused('result', 'unapplied') && !stepsOnly) return { ...model, applied: 0 };

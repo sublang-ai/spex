@@ -36,38 +36,61 @@ useFixture();
 
 describe("spex verify: what reaches the time limit", { concurrency: 3 }, () => {
   /** What every run prints where the code is not validated. */
-  function untested(ran: { lines: string[]; code: number | null; stdout: string }, why: string): void {
+  function untested(ran: { lines: string[]; code: number | null; stdout: string }, why: string, result = "Inconclusive"): void {
     assert.equal(lineOf(ran.lines, "  On the code:"), `  On the code: not validated — ${why}`, ran.stdout);
-    assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
+    assert.equal(lineOf(ran.lines, "  Result:"), `  Result: ${result}`);
     assert.equal(lineOf(ran.lines, "  Kept fault"), `  Kept fault grants-twice: not tried — ${why}`);
     assert.ok(ran.lines.includes("    no Git revision, no files copied"), ran.stdout);
     assert.equal(ran.code, 1);
   }
 
+  // The model counts every reset: it reaches states without end. Each count is made slow
+  // to work out, so TLC's table stays small however long the limit is.
+  const ENDLESS = swap(
+    swap(TRANSLATION_A, "Start == [holder |-> Missing, waiting |-> {}]", "Start == [holder |-> Missing, waiting |-> {}, resets |-> 0]"),
+    '[] e.event = "reset" -> Start',
+    '[] e.event = "reset" -> [holder |-> Missing, waiting |-> {}, resets |-> s.resets + Cardinality({x \\in SUBSET (1..14) : TRUE}) - 16383]',
+  )
+    .replace("THEN [holder |-> e.who, waiting |-> {}]", "THEN [holder |-> e.who, waiting |-> {}, resets |-> s.resets]")
+    .replace("ELSE [holder |-> s.holder, waiting |-> s.waiting \\cup {e.who}]", "ELSE [holder |-> s.holder, waiting |-> s.waiting \\cup {e.who}, resets |-> s.resets]")
+    .replace("THEN [holder |-> Missing, waiting |-> {}]", "THEN [holder |-> Missing, waiting |-> {}, resets |-> s.resets]")
+    .replace(
+      "ELSE [holder |-> UserFirst(s.waiting), waiting |-> s.waiting \\ {UserFirst(s.waiting)}]",
+      "ELSE [holder |-> UserFirst(s.waiting), waiting |-> s.waiting \\ {UserFirst(s.waiting)}, resets |-> s.resets]",
+    );
   it("a model TLC cannot finish in the time limit leaves the guard Inconclusive", async () => {
-    // The model counts every reset: it reaches states without end. Each count is made slow
-    // to work out, so TLC's table stays small however long the limit is.
-    const endless = swap(
-      swap(TRANSLATION_A, "Start == [holder |-> Missing, waiting |-> {}]", "Start == [holder |-> Missing, waiting |-> {}, resets |-> 0]"),
-      '[] e.event = "reset" -> Start',
-      '[] e.event = "reset" -> [holder |-> Missing, waiting |-> {}, resets |-> s.resets + Cardinality({x \\in SUBSET (1..14) : TRUE}) - 16383]',
-    )
-      .replace("THEN [holder |-> e.who, waiting |-> {}]", "THEN [holder |-> e.who, waiting |-> {}, resets |-> s.resets]")
-      .replace("ELSE [holder |-> s.holder, waiting |-> s.waiting \\cup {e.who}]", "ELSE [holder |-> s.holder, waiting |-> s.waiting \\cup {e.who}, resets |-> s.resets]")
-      .replace("THEN [holder |-> Missing, waiting |-> {}]", "THEN [holder |-> Missing, waiting |-> {}, resets |-> s.resets]")
-      .replace(
-        "ELSE [holder |-> UserFirst(s.waiting), waiting |-> s.waiting \\ {UserFirst(s.waiting)}]",
-        "ELSE [holder |-> UserFirst(s.waiting), waiting |-> s.waiting \\ {UserFirst(s.waiting)}, resets |-> s.resets]",
-      );
     // Only the model's run is to reach the limit, not the runs that read the file and evaluate the cases.
     const { ran, seconds } = await withinLimit(
-      (limit) => ({ [A]: endless, [B]: null, [PROOF_B_FILE]: null, [GUARD_FILE]: swap(GUARD_YAML, "seconds: 60", `seconds: ${limit}`) }),
+      (limit) => ({ [A]: ENDLESS, [B]: null, [PROOF_B_FILE]: null, [GUARD_FILE]: swap(GUARD_YAML, "seconds: 60", `seconds: ${limit}`) }),
       /TLC was stopped after \d+ seconds? while it (read the file|evaluated the cases)/,
     );
     assert.equal(lineOf(ran.lines, "  On the model:"), `  On the model: not checked — TLC was stopped after ${seconds} seconds`);
     untested(ran, "the model was not checked");
     assert.deepEqual(under(ran.lines, "  Result:")[0], `    a timeout: TLC was stopped after ${seconds} seconds while it checked the model`);
     assert.equal(lineOf(ran.lines, "    limits:"), `    limits: ${seconds} seconds for each run of a tool and each command`);
+  });
+
+  it("a rule broken on a model whose steps TLC cannot list in the time limit stays the result, and the code is not validated", async () => {
+    const broken = swap(ENDLESS, "granted |-> s.holder = Missing,", 'granted |-> s.holder = Missing \\/ (e.who = "cy" /\\ s.holder = "bob"),');
+    // Where a permitted case fails too, the proofs name that case, and the code and the kept fault still the stopped listing.
+    const variants = [
+      { stated: "holder: bob", proofs: "the rule is broken on the model" },
+      { stated: "holder: cy", proofs: "the check of cases without the code failed" },
+    ];
+    for (const { stated, proofs } of variants) {
+      const { ran, seconds } = await withinLimit(
+        (limit) => ({
+          [A]: broken, [B]: null, [PROOF_B_FILE]: null,
+          [GUARD_FILE]: swap(swap(GUARD_YAML, "effect: { holder: bob, queue: 1 }", `effect: { ${stated}, queue: 1 }`), "seconds: 60", `seconds: ${limit}`),
+        }),
+        /TLC was stopped after \d+ seconds? while it (read the file|evaluated the cases)|not checked — TLC was stopped/,
+      );
+      const why = `TLC was stopped after ${seconds} seconds while it listed the model's steps`;
+      assert.match(lineOf(ran.lines, "  On the model:"), /^  On the model: Rule broken on the model — /);
+      untested(ran, why, "Rule broken on the model");
+      assert.ok(under(ran.lines, "  Result:").includes(`    a timeout: ${why}`), ran.stdout);
+      assert.equal(lineOf(ran.lines, "  Proofs:"), `  Proofs: not checked — ${proofs}`);
+    }
   });
 
   it("where the run of TLC that judges the code's records is stopped, every record of that run is counted as not judged", async () => {

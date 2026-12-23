@@ -29,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shortest sequence that breaks the rule and a guard to approve, which
   fails until the code is fixed. A permitted case now says what the code
   is to do, whether or not today's code does it.
+- When a guard's rule is broken on the model, or a case fails without
+  your code, `spex verify` now runs your code too. It tells you whether
+  the code really does it (`Violated on the code`, `Case failed`) or the
+  model misread the code (`Code differs from the model`). Before, it
+  stopped at the model. What the code did now decides the result ahead
+  of `Rule broken on the model`. The `guard` skill 3.18.0 uses this.
 - `guard-candidates` 2.2.1 no longer marks a rule `fix needed first`. It
   says that the rule's guard will fail until the code changes.
 - `guard-candidates` 2.2.0 finds the rest of a promise you already guard.

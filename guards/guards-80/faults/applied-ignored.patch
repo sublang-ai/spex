@@ -4,10 +4,10 @@ must drop the condition, since either alone keeps the model part
 unwritten.
 
 diff --git a/src/guards/verify.ts b/src/guards/verify.ts
-index 880afa62..7af26c1d 100644
+index bd27cdd..31f58a2 100644
 --- a/src/guards/verify.ts
 +++ b/src/guards/verify.ts
-@@ -1612,9 +1612,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+@@ -1718,9 +1718,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
            ? "the rule is broken on the model"
            : model.kind === "not checked"
              ? "the model was not checked"
@@ -16,9 +16,9 @@ index 880afa62..7af26c1d 100644
 -              : null;
 +            : null;
  
-   // The proofs, for any values, where TLC found nothing wrong at the
-   // declared values: where it did, a statement is false or its check
-@@ -1825,7 +1823,6 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+   // A rule broken on the model, or a case that is not as marked, is a
+   // finding the code can bear out or refute: the code is validated all
+@@ -1976,7 +1974,6 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
        cases.kind === "done" &&
        (compared === null || compared.kind === "agreement") &&
        model.kind === "checked" &&

@@ -3879,7 +3879,7 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /A \*\*Rule broken on the model\*\* is handled in this step too\./, 'a Rule broken on the model is handled in the fourth step');
     assert.match(sequence, /neither does\. That translation stands\. Follow \[When Spex finds the rule broken\]/);
     assert.match(sequence, /#### When Spex finds the rule broken/);
-    assert.match(sequence, /For `Violated on the code`, the module or the probe reports what the code did[^\n]*Leave it: Spex has already shown the violation on the code itself\. For the result `Case failed` on the code, do as \[Step 6\][^\n]*A `Case failed` line under the result `Violated on the code` is that violation again, and the model is left\./);
+    assert.match(sequence, /For `Violated on the code`, the module or the probe reports what the code did[^\n]*Leave it: Spex has already shown the violation on the code itself\. For the result `Case failed` on the code, do as \[Step 6\][^\n]*the model and the code agree against the case: the model stands, no redraft is spent[^\n]*A `Case failed` line under the result `Violated on the code` is that violation again, and the model is left\./);
     assert.match(text, /Leave no case out because today's code does not do it\./);
     assert.match(guardZh, /不要因为今天的代码没有这样做就略去某个用例。/);
     assert.match(text, /Asked directly, say what you read and that Spex has not run it/);
@@ -3889,10 +3889,10 @@ describe('the repository\'s skills', () => {
     assert.match(reference('results.zh-CN.md'), /\| `at step <n> the model gives <effect>` \|[^\n]*按模型所述，代码没有做到用例所写的事/);
     assert.match(reference('results.zh-CN.md'), /\| `the rule does not apply at step <n>` \|[^\n]*用例与规则的条目不一致，改动代码无法解决/);
     assert.match(sequence, /Have two translations or more in agreement[^\n]*do not offer the guard[^\n]*skip Step 5: Spex checks no proof then/);
-    assert.match(sequence, /Do Step 6 in full\.[^\n]*A forbidden case needs no kept fault yet where the report says `the code as it stands does this`/);
+    assert.match(sequence, /Do Step 6 in full and run again: Spex then runs the code even while the rule is broken on the model or a case fails\.[^\n]*A forbidden case needs no kept fault yet where the report says `the code as it stands does this`/);
     assert.match(sequence, /Show the person what Spex found, as Spex found it: the shortest sequence in plain words[^\n]*whether Spex ran it on the code or found it on the model alone/);
     assert.match(sequence, /Offer the guard for approval[^\n]*approval covers the rule and the cases as written, not the model, the binding or the finding\. Say what the guard still lacks/);
-    assert.match(sequence, /fails `spex verify`, in CI too, until the code changes or, for a failed case, until the person changes the case\. They can commit it now or with that change\.[^\n]*Where Spex found it on the model alone, the report still shows this finding until you have brought the model to the changed code\. Where Spex ran it on the code, the finding goes once the code no longer does it, and the guard still lacks its missing kept faults\. Either way `spex verify --revise` calls no agent for a guard that never passed/);
+    assert.match(sequence, /fails `spex verify`, in CI too, until the code changes or, for a failed case, until the person changes the case\. They can commit it now or with that change\.[^\n]*the report still shows this finding until you have brought the model to the changed code, whether or not Spex also ran it on the code[^\n]*Where Spex found it on the code alone, the finding goes once the code no longer does it, and the guard still lacks its missing kept faults\. Either way `spex verify --revise` calls no agent for a guard that never passed/);
     assert.match(guardZh, /批准的只是写下的规则和用例，不包括模型、绑定或这个发现/);
     assert.match(sequence, /Ask for no fix and no regression test/);
     assert.match(guardZh, /不要要求修复代码，也不要要求编写回归测试/);
@@ -4207,7 +4207,7 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /Where the model must change, have fresh independent Drafters redraft the translations as in Step 3/, 'translations drafted again by fresh independent drafters where the model changes');
     assert.match(instep, /Change no item, no file of the code any rule depends on, and no approval record, of this guard or any other/, 'what it never changes');
     assert.match(instep, /Change no kept fault of this guard whose patch still applies\. Where one no longer applies, replace it with one that still reproduces each forbidden case it reproduced\. Add one for a forbidden case that none reproduces[^\n]*\. Change no kept fault of another guard, whether its patch applies or not\./, 'a kept fault replaced only where its patch no longer applies, and no other guard\'s');
-    assert.match(instep, /Where the changed code can do what the rule forbids, still revise the model to say what the code does\. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the result `Rule broken on the model`, with its sequence, for the person, and have no proofs written while it stands\./, 'a broken rule left for the person');
+    assert.match(instep, /Where the changed code can do what the rule forbids, still revise the model to say what the code does\. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the finding, on the model or on the code, with its sequence, for the person, and have no proofs written while it stands\./, 'a broken rule left for the person');
     assert.match(instep, /^- Change no other guard's check record\.$/m, 'no other guard\'s check record');
     assert.match(instep, /^- Run `spex verify <guard>`, then commit what you revise with the check record `guards\/<guard>\/checked\.json` it leaves/m, 'it runs spex verify and commits what it revises with the check record');
     assert.match(instep, /First check that `spex verify --help` lists `--revise`; if it does not, report the output of `spex --version` and stop\. Give no `--revise`, so it calls no agent/, 'it checks for --revise first and runs without it');
