@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [9.0.0] - 2026-12-23
+
 ### Added
 
 - `spex verify` shows where it is while it runs: the guard, the step and,
@@ -23,9 +25,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with `SPEX_REPORT=short`.
 - Where a run checks several guards, the report names those that don't
   pass just above the count.
+- `spex verify --output <folder>` leaves each guard's report as data in
+  `<folder>/<guard>/report.json`, so that a program no longer has to read
+  the printed report. A run that can't write one says so and exits 1.
 
 ### Changed
 
+- **Breaking:** `spex verify --keep <folder>` is now `--output <folder>`,
+  and `--keep` is refused. Each run now empties the folder of every guard
+  it checks before it starts. The `guard` skill 4.0.0 and `guard-history`
+  2.0.0 need this version of the CLI: run `npx skills update` when you
+  upgrade.
+- `guard-history` 2.0.0 reads a guard's report file and nothing of the
+  printed report. The replay script's own `--keep` is `--output` too, and
+  `--read` no longer takes a folder an earlier version kept.
 - The GitHub release of each CLI version includes the package published
   to npm. A `cli-v` tag now appears only after that package has passed
   every release check on Linux, macOS and Windows.

@@ -3,7 +3,7 @@
 
 /*
  * Guards package, DR-244 and DR-252: the runs of TLC for one guard
- * (guards-40) and what `--keep` leaves of them (guards-41). Each
+ * (guards-40) and what `--output` leaves of them (guards-41). Each
  * check writes one of Spex's own TLA+ files beside the declaration in
  * TLA+ and the translations, runs TLC once on it and reads what TLC
  * printed: a translation alone (guards-42), the cases under each
@@ -15,7 +15,8 @@
  * equality and puts TLC's answers into words.
  */
 
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { assumptionAt, declarationModule } from "./declaration.js";
 import type { Guard } from "./files.js";
@@ -92,20 +93,20 @@ export type Shop = {
    * folder of its own in it. */
   home: string;
   /** Where every generated file is left, or null: `<folder>/<guard>`
-   * of `spex verify --keep <folder>`. */
+   * of `spex verify --output <folder>`. */
   keep: string | null;
   /** TLC's version, set by its first run. */
   version: { tlc: string | null };
 };
 
-/** The first line of the file that marks a folder `--keep` wrote. */
+/** The first line of the file that marks a folder `--output` wrote. */
 export const KEPT_MARK = "Kept by spex verify.";
 
 /** The name of that file in `<folder>/<guard>`. */
 export const KEPT_FILE = "spex-verify.txt";
 
 /**
- * Whether `dir` is a folder `spex verify --keep` wrote for a guard, so
+ * Whether `dir` is a folder `spex verify --output` wrote for a guard, so
  * that a later run may replace it: a folder, no link to one, holding
  * the file that marks one, a file and no link, whose first line is
  * the mark and nothing more. The mark decides this alone: no copy and
@@ -128,7 +129,7 @@ export function quoted(word: string): string {
 /**
  * Run TLC once for `shop.guard`: a fresh folder named `name` holding
  * the declaration in TLA+, the given translations and `files`, TLC
- * run on `module` there, and the folder removed. With `--keep` the
+ * run on `module` there, and the folder removed. With `--output` the
  * folder's files are left under that name, with the command line.
  */
 async function tlc(
@@ -196,14 +197,14 @@ function javaFault(tools: Tools, run: TlcRun): string {
   return `Java ${ended} before TLC started${said === "" ? "" : `: ${said}`}${jar}`;
 }
 
-/** Prepare `<folder>/<guard>` of `--keep`: an empty folder with its
+/** Prepare `<folder>/<guard>` of `--output`: an empty folder with its
  * mark. One that stands without the mark is not Spex's to replace. */
 export function prepareKeep(keep: string, guard: string): string {
   const folder = join(keep, guard);
   // Whatever stands there, a link that leads nowhere too.
   if (lstatSync(folder, { throwIfNoEntry: false }) !== undefined) {
     if (!keptBySpex(folder)) {
-      throw new GuardError(`--keep: ${folder} was not kept by spex verify — remove it, or name another folder`);
+      throw new GuardError(`--output: ${folder} was not kept by spex verify — remove it, or name another folder`);
     }
     rmSync(folder, { recursive: true, force: true });
   }
@@ -221,6 +222,37 @@ export function prepareKeep(keep: string, guard: string): string {
     ].join("\n"),
   );
   return folder;
+}
+
+/** The name of a guard's report file in `<folder>/<guard>`. */
+export const REPORT_FILE = "report.json";
+
+/**
+ * Leave a guard's report file in `<folder>/<guard>` of `--output`
+ * (guards-41), or say why it could not be written. The folder was made
+ * anew before the first guard was checked, and an agent's command or a
+ * person may have put something else there since: only one that still
+ * bears the mark is written into. The file is written whole under a
+ * name of this run's own, `wx` so that nothing standing there and
+ * nothing a link there leads to is written over, and then renamed, so
+ * that a reader finds it whole or not at all.
+ */
+export function leaveReport(keep: string, guard: string, text: string): string | null {
+  const folder = join(keep, guard);
+  if (!keptBySpex(folder)) return `${folder} was not kept by spex verify`;
+  const written = join(folder, `${REPORT_FILE}.${randomUUID()}`);
+  try {
+    writeFileSync(written, text, { flag: "wx" });
+    renameSync(written, join(folder, REPORT_FILE));
+    return null;
+  } catch (error) {
+    try {
+      rmSync(written, { force: true });
+    } catch {
+      // What kept the file from being written is what is told.
+    }
+    return error instanceof Error ? error.message : String(error);
+  }
 }
 
 // ---------------------------------------------------------------

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-60), DR-244: `spex verify --keep` on the
+ * Guards package (guards-60), DR-244: `spex verify --output` on the
  * second guard of `guards-probes-fixture.test.ts` with tests that
  * write 250,000 synthetic records from two processes, at a time limit
  * of 120 seconds: three runs, the counts as planted, and the first

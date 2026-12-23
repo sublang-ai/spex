@@ -2,10 +2,10 @@
 name: guard-history
 description: Shows which past defects of a project a Spex guard would have stopped. Finds repaired defects in the commit history, issues and pull requests, then checks the guard as it stands today against the code of the commit that introduced each defect and against a commit without it. Use when asked whether a guard earns its keep, which real bugs a guard would have prevented, to back a guard with history, or to prune guards and guard candidates that stop no known defect. Changes nothing in the project but a defect ledger it is asked to update. Use guard-candidates to choose rules and guard to draft one.
 license: Apache-2.0
-compatibility: Requires Git with the project's history (2.45 or newer in a partial clone), Node 22.15 or newer, tar, and the spex command with verify --keep and --revise and Java 11 or later, one identified version for every replay of a comparison. A committed check record that matches the guard's model supplies the model check and the proofs; a fresh proof check needs TLAPM via SPEX_TLAPM, as do a binding's tests that check proofs themselves. Issue and pull request history needs the host's CLI, such as gh.
+compatibility: Requires Git with the project's history (2.45 or newer in a partial clone), Node 22.15 or newer, tar, and the spex command with verify --output and --revise and Java 11 or later, one identified version for every replay of a comparison. A committed check record that matches the guard's model supplies the model check and the proofs; a fresh proof check needs TLAPM via SPEX_TLAPM, as do a binding's tests that check proofs themselves. Issue and pull request history needs the host's CLI, such as gh.
 metadata:
   author: sublang-ai
-  version: "1.1.1"
+  version: "2.0.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -38,7 +38,7 @@ Read `guards/<guard>/guard.yaml`, the guard item of that ID in the specs with it
 Then replay the guard on today's commit, with the [replay script](scripts/replay.mjs).
 
 ```sh
-node <skill>/scripts/replay.mjs --guard <guard> --at HEAD --keep <folder>/today
+node <skill>/scripts/replay.mjs --guard <guard> --at HEAD --output <folder>/today
 ```
 
 Go on only if it prints `Result: Rule proved, code validated`. A guard that fails today is the person's to settle first with `guard`. Use the script here and not `spex verify` in the project, which may write the guard's check record. `--at HEAD` checks the committed code, without uncommitted changes to it.
@@ -71,10 +71,10 @@ Run the script on a commit **with** the defect and on a **control** without it, 
 | At its commit | the introducing commit | its parent, or the fix where the defect came with the behavior |
 
 ```sh
-node <skill>/scripts/replay.mjs --guard <guard> --at <fix>~1 --keep <folder>/before-fix
-node <skill>/scripts/replay.mjs --guard <guard> --at <fix> --keep <folder>/fix
-node <skill>/scripts/replay.mjs --guard <guard> --at <introducing commit> --keep <folder>/introduced
-node <skill>/scripts/replay.mjs --guard <guard> --at <introducing commit>~1 --keep <folder>/parent
+node <skill>/scripts/replay.mjs --guard <guard> --at <fix>~1 --output <folder>/before-fix
+node <skill>/scripts/replay.mjs --guard <guard> --at <fix> --output <folder>/fix
+node <skill>/scripts/replay.mjs --guard <guard> --at <introducing commit> --output <folder>/introduced
+node <skill>/scripts/replay.mjs --guard <guard> --at <introducing commit>~1 --output <folder>/parent
 ```
 
 Run the pair before the fix first: it is the cheapest sign of whether the guard sees the defect at all. Then always try the pair at the introducing commit, which shows the guard at the moment the defect entered, and leave it out only where that commit cannot be driven, saying why. A miss before the fix does not excuse it: an earlier form of the defect may still be caught. The behavior here is the step that gives the wrong effect, as a rollback a partial fix first added: where the parent has no such step, the fix is the control, even where the parent fails for another defect. Where the defect came with the behavior, both pairs share the fix as their control and one run of it serves both. Read ancestry, not dates, to tell a parent.
@@ -83,7 +83,7 @@ Where others may change the project meanwhile, clone it once outside the project
 
 Read what else each commit of a pair changes. A fix that also changes other behavior on the trigger's path is a weaker control: say so.
 
-The script exports the commit's tree, lays today's `specs/`, guard, binding and probes over it from the working folder, leaves the kept faults behind and runs `spex verify --keep` there, with no agent to call. It prints the guard's result with its reasons, the sequence of each finding, each forbidden case the code carried out and where the whole report is. Give `--spex` the command where `spex` is not on the path, as `--spex "npx @sublang/spex@<version>"` with the version the project uses. The script prints the version it ran: every replay of a comparison must show the same one.
+The script exports the commit's tree, lays today's `specs/`, guard, binding and probes over it from the working folder, leaves the kept faults behind and runs `spex verify --output` there, with no agent to call. It prints the guard's result with its reasons, the sequence of each finding, each forbidden case the code carried out and where the printed report is. It reads the guard's report file, `report.json`, which `spex verify` leaves only where `spex verify --help` lists `--output`: with an older CLI the script stops before it makes the tree. Give `--spex` the command where `spex` is not on the path, as `--spex "npx @sublang/spex@<version>"` with the version the project uses. The script prints the version it ran: every replay of a comparison must show the same one.
 
 These lines of a replay are expected and no finding:
 
@@ -100,7 +100,7 @@ One replay at a time is fastest for a binding with long tests; more than two at 
 
 Judge each defect by its own sequence, never by the result line alone. A tree can hold several defects, one fix can repair several, and the result line belongs to whichever the run met first.
 
-A defect is **carried out** on a tree where one sequence there is the incident of Step 2: the test or the module step that produced it sets up the defect's own conditions, takes its route and makes any outside change at its moment; every record before the wrong effect gives the model's effect; and the record of the wrong effect is judged forbidden by the rule, under every translation where their agreement is not proved. Records after it do not matter. A defect can show earlier in its sequence by another forbidden effect of its own, as a secret revoked before it is lost: that counts, and the report names the case really shown and what then went unjudged. An event staged by a mechanism the tree lacks, as a lock it never takes, shows nothing of that tree: give no credit for it. Where even the plainest permitted case fails on a tree, suspect the set-up first: drive the module or the test by hand there and read what the past command said. The script prints the first finding's sequence, or for a kept fault not caught the first that left the model's effect, and names the sequence of each forbidden case the code carried out; `node <skill>/scripts/replay.mjs --read <keep> --sequence <number, name or case label>` prints any other of a finished replay, each record with how it was judged, without running it again. A wrong effect that follows an earlier difference in its sequence was never judged, so it shows nothing itself, whatever that earlier difference shows. A violation that matches no named forbidden case still counts: name the clause of the rule.
+A defect is **carried out** on a tree where one sequence there is the incident of Step 2: the test or the module step that produced it sets up the defect's own conditions, takes its route and makes any outside change at its moment; every record before the wrong effect gives the model's effect; and the record of the wrong effect is judged forbidden by the rule, under every translation where their agreement is not proved. Records after it do not matter. A defect can show earlier in its sequence by another forbidden effect of its own, as a secret revoked before it is lost: that counts, and the report names the case really shown and what then went unjudged. An event staged by a mechanism the tree lacks, as a lock it never takes, shows nothing of that tree: give no credit for it. Where even the plainest permitted case fails on a tree, suspect the set-up first: drive the module or the test by hand there and read what the past command said. The script prints the first finding's sequence, or for a kept fault not caught the first that left the model's effect, and names the sequence of each forbidden case the code carried out; `node <skill>/scripts/replay.mjs --read <folder>/before-fix --sequence <number, name or case label>` prints any other of a finished replay, each record with how it was judged, without running it again. A wrong effect that follows an earlier difference in its sequence was never judged, so it shows nothing itself, whatever that earlier difference shows. A violation that matches no named forbidden case still counts: name the clause of the rule.
 
 Recorded events can be the same for different incidents, since a binding maps several concrete situations to one event. Read the test or the driver step behind the sequence on each tree, and say what it really did there.
 

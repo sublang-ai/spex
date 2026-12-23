@@ -99,10 +99,10 @@ describe("spex verify after a run wrote the check record: the steps a change cal
     assert.equal(ran.code, 0, ran.stdout);
   });
 
-  it("under --keep, only the model's steps are listed, by TLC with no check of the rule, and no kept fault's copy is made", async () => {
+  it("under --output, only the model's steps are listed, by TLC with no check of the rule, and no kept fault's copy is made", async () => {
     const dir = await recorded();
     const keep = mkdtempSync(join(scratch, "keep-"));
-    const ran = await rerun(dir, ["--keep", keep]);
+    const ran = await rerun(dir, ["--output", keep]);
     assert.equal(ran.code, 0, ran.stdout);
     const kept = readdirSync(join(keep, GUARD));
     for (const folder of ["form-a", "form-b", "cases", "compare", "statements", "proofs-a", "proofs-b", "records-grants-twice", "sequences-grants-twice.txt"]) {
@@ -170,13 +170,13 @@ describe("spex verify after a run wrote the check record: the steps a change cal
   });
 
   it("with --full, the block holds the four lines, no line on the agent or on what was not run again, and the seven assumptions", async () => {
-    // Nothing done, under --keep, a comment added to a translation, and
+    // Nothing done, under --output, a comment added to a translation, and
     // the code granting a take of a held lock.
     const projects: { change: Record<string, string>; keep?: boolean }[] = [{ change: {} }, { change: {}, keep: true }, { change: { [B]: COMMENTED_B } }, { change: { [SRC]: GRANTS } }];
     for (const { change, keep } of projects) {
       const dir = await recorded();
       for (const [path, text] of Object.entries(change)) write(dir, path, text);
-      const { lines } = await rerun(dir, keep === true ? ["--full", "--keep", mkdtempSync(join(scratch, "keep-"))] : ["--full"]);
+      const { lines } = await rerun(dir, keep === true ? ["--full", "--output", mkdtempSync(join(scratch, "keep-"))] : ["--full"]);
       fourLines(lines, false);
       for (const opening of ["  Not brought", "  Revised by", "  Brought in step", "  Not run again"]) {
         assert.ok(!lines.some((line) => line.startsWith(opening)), `no ${opening} line:\n${lines.join("\n")}`);

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=7dce770e0a50aa73ffcd2f2e748f87fbd846f0f68fd8a379156b0fdab8f76143 own=264c68896bc78eab5eba22758e148eb21dcbc02a557e0f345f7aac8218d3deae -->
+<!-- skill-atlas:source sha256=d37063ae2f92e346ae958a1d74a7ea24d486500f6a056bb51f66fa1482ffe1b2 own=d82454df174e4ceb7c4d1145eccdb1eca717ee6381b4fbbb3bbf3506e20a18b9 -->
 > 本文件是 `drafter-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Drafter 提示词
@@ -24,7 +24,7 @@
 | `<cited-items>` | 这两个条目引用的其他每个条目的全文，或 `none` |
 | `<declaration>` | `binding.yaml` 的 `values` 和 `events`，连同其中的注释，不含该文件的其他内容 |
 | `<code>` | **声明的代码**。把 `code` 指名的文件及所列文件夹中的每个文件的全文放在各自路径下。`code` 省略或为空时，改用 `files`。始终排除探针，即使它在所列文件夹中 |
-| `<declaration-in-tla>` | TLA+ 形式的声明：`spex verify --keep` 留下的整个 `Declaration.tla` 文件，见 [formats.md](formats.zh-CN.md) |
+| `<declaration-in-tla>` | TLA+ 形式的声明：`spex verify --output` 留下的整个 `Declaration.tla` 文件，见 [formats.md](formats.zh-CN.md) |
 | `<format>` | [formats.md](formats.zh-CN.md) 的*转译*一节，一字不差 |
 | `<translation>` | 该 Drafter 的转译，与保存时一致 |
 | `<cause>` | `spex verify` 打印的、指名这份转译的每一行 `Cannot be checked`，各自连同打印在它下面的行 |

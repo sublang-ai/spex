@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=641498cf3ba2363baf58f1b16ecfbfa94854f84fbcdf67be6da422fa344838ce own=49e63299359e7bfc59a887174b5c5499d9e36bf7b131b0d582f812935a1116d8 -->
+<!-- skill-atlas:source sha256=ef883d4e70dac593fd4323cfff680ba5601179b2fa8a2a6149f3a7797591816c own=2dc4f7dd74eb22878d0a863db40879cb25f4e8bf13970d1f82b99f813493392e -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -271,7 +271,7 @@ Spex 每次运行都生成它，不把它保存在项目中的任何地方，而
 它不含任何已声明的值：每个集合都是一个可以容纳任意值的常量，它的顺序也是一个常量，并带有使它成为严格全序的假定。
 TLC 的每次运行都把已声明的值赋给各个集合，把它们的列出顺序赋给各个顺序。
 
-要把它交给各个 Drafter，就在保存任何转译之前运行 `spex verify --keep <folder> <guard>`，用一个项目之外的文件夹。
+要把它交给各个 Drafter，就在保存任何转译之前运行 `spex verify --output <folder> <guard>`，用一个项目之外的文件夹。
 这次运行不需要 Java。
 它以 `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more` 结束，并把该文件留在 `<folder>/<guard>/Declaration.tla`。
 绝不要手写这个文件。
@@ -744,7 +744,7 @@ THEOREM SpexAgrees == Agrees BY AgreementProved
 
 对第一份转译，它没有 `THEOREM SpexAgrees …` 那一行。
 
-用项目之外的文件夹运行一次 `spex verify --keep <folder> <guard>`。
+用项目之外的文件夹运行一次 `spex verify --output <folder> <guard>`。
 证明检查一开始，`<folder>/<guard>/statements/` 中就有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<n>.tla`。
 取得这些陈述无需证明文件或证明系统。
 如果检查记录会使这次运行跳过证明检查，就加上 `--full`。
@@ -1314,7 +1314,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 - 绑定的文件夹里只有 `binding.yaml`，其中有 `values`、`events`、`files`，在需要缩小范围时还有 `code`，没有 `commands`、`probes` 或 `tests`；
 - 守卫的文件夹里有 `guard.yaml` 和 `translations/`，没有留存缺陷。它的 `proofs/` 到步骤 6 才有。
 
-在保存第一份转译之前，守卫因为没有转译而 `Cannot be checked`，而 `spex verify --keep` 会留下 TLA+ 形式的声明，供各个 Drafter 使用（见 [TLA+ 形式的声明](#tla-形式的声明)）。
+在保存第一份转译之前，守卫因为没有转译而 `Cannot be checked`，而 `spex verify --output` 会留下 TLA+ 形式的声明，供各个 Drafter 使用（见 [TLA+ 形式的声明](#tla-形式的声明)）。
 
 有了这些，报告的 `Cases, without the code`、`Translations against each other`、`On the model` 和 `Proofs` 四行是完整的，并且项目中的任何东西都不会运行。
 它的 `On the code` 一行显示 `not validated`，在它之前的检查有缺口时还带有原因，它的结果是 `Inconclusive`：转译不一致时带有 `the translations differ`，转译一致且模型已检查之后带有 `a failing binding: no binding.mjs and no tests`。

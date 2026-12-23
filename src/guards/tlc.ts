@@ -461,7 +461,7 @@ export function evalFault(run: TlcRun): EvalFault | null {
   // An error TLC met while evaluating comes wrapped in a notice of
   // the Java exception that carried it. Where Java itself threw, the
   // notice is followed by the exception and its stack: the stack is
-  // left to `--keep`.
+  // left to `--output`.
   const wrapped = /^TLC threw an unexpected exception\.[\s\S]*?\n: /.exec(text);
   const thrown = /^TLC threw an unexpected exception\.[\s\S]*?\nThe exception was a (\S+)(?:\n([^\n]*))?/.exec(text);
   if (wrapped !== null) text = text.slice(wrapped[0].length);

@@ -1,7 +1,7 @@
 Restores the test before e188d5db: a spex-verify.txt that exists, whatever it
 is or holds, and wherever a link there leads, is enough for a run to
 remove <folder>/<guard>. e188d5db replaced the existence test in
-prepareKeep and in the command's check of --keep with keptBySpex; today
+prepareKeep and in the command's check of --output with keptBySpex; today
 both call keptBySpex, so the test is restored there alone.
 
 diff --git a/src/guards/checks.ts b/src/guards/checks.ts

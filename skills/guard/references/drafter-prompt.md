@@ -22,7 +22,7 @@ Text in angle brackets is filled in by the lead.
 | `<cited-items>` | The whole text of every other item those two cite, or `none` |
 | `<declaration>` | The `values` and `events` of `binding.yaml` with their comments, and nothing else of that file |
 | `<code>` | The **declared code**. Give every file at or under a `code` path in full, each under its path. If `code` is omitted or empty, use `files` instead. Always exclude probes, even under named folders |
-| `<declaration-in-tla>` | The declaration in TLA+: the whole file `Declaration.tla` that `spex verify --keep` left, as [formats.md](formats.md) says |
+| `<declaration-in-tla>` | The declaration in TLA+: the whole file `Declaration.tla` that `spex verify --output` left, as [formats.md](formats.md) says |
 | `<format>` | The section *A translation* of [formats.md](formats.md), word for word |
 | `<translation>` | The Drafter's translation as it was saved |
 | `<cause>` | Every `Cannot be checked` line `spex verify` printed that names this translation, each with the lines printed under it |

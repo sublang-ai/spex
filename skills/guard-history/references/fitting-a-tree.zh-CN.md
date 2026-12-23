@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=4584f386b64147129300914cb4459061f47c79a4ebc58de48d1756c4326277cb own=9854c154f2af2a8cac8e4be3ed1fc7dcb82edd3054583079228e316808b22062 -->
+<!-- skill-atlas:source sha256=5c5007f95f1eda5cd3c130cd1f81fcce10e44ab4eb9d2cfce23e37fea9bd8acb own=55b2faea352fc662baac698212b149eae9637594703800eef5af3d7513828270 -->
 
 # 适配过去的树
 
@@ -20,7 +20,7 @@
 
 ```sh
 node <skill>/scripts/replay.mjs --guard <guard> --at <commit> \
-  --map packages/cli/src=src --map packages/cli/tsconfig.json=tsconfig.json --keep <folder>
+  --map packages/cli/src=src --map packages/cli/tsconfig.json=tsconfig.json --output <folder>
 ```
 
 映射把一个路径移到树中没有的位置；会替换某个文件的映射，脚本会拒绝。映射按给出的顺序依次生效，所以挡路的旧布局文件，例如工作区根目录下自己的 `package.json`，可以先移开。绑定的 `files` 指名的一切都要映射。如果旧布局会带入另一个完整的程序，就只映射 `code` 下的文件、它们导入的内容以及构建和测试所需的内容，并指名略去了什么。
@@ -42,7 +42,7 @@ node <skill>/scripts/replay.mjs --guard <guard> --at <commit> \
 - 如果过去的树自己的构建会在编译前生成某个文件，就把这棵树导出一次，在那里运行它自己的生成程序，复制结果，并用 `--with` 覆盖上去。
 - 如果过去的代码导入了今天的安装中没有的包，就在项目之外的文件夹中安装那个提交的依赖，或者把今天的 `node_modules` 复制到那里，再按那个提交的锁文件给出的版本和完整性校验值，添加每个缺少的包。用 `--modules <folder>` 给出那个文件夹。如果无法提供，这个提交就不重放。
 
-要查明构建或测试为什么失败，就读结果下面的原因，以及脚本自行重跑失败步骤后打印的输出，完整输出保存在 `<keep>/rerun/` 下。
+要查明构建或测试为什么失败，就读结果下面的原因，以及脚本自行重跑失败步骤后打印的输出，完整输出保存在这次重放的文件夹的 `rerun/` 下。
 
 ## 4. 调用不同
 
@@ -76,7 +76,7 @@ node <skill>/scripts/replay.mjs --guard <guard> --at <commit> \
 
    ```sh
    git diff --src-prefix=a/ --dst-prefix=b/ <fix> <fix>~1 -- <paths> > <folder>/<name>.patch
-   node <skill>/scripts/replay.mjs --guard <guard> --at HEAD --fault <folder>/<name>.patch --keep <folder>/restored
+   node <skill>/scripts/replay.mjs --guard <guard> --at HEAD --fault <folder>/<name>.patch --output <folder>/restored
    ```
 
    在源代码移动之前做的修复，得到的补丁使用旧路径：把它们改写为今天的路径。如果一次修复修复了多个缺陷，只用修复各个缺陷的那些代码块分别恢复，每个缺陷一个补丁、运行一次。

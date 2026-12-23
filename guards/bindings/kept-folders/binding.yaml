@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-# `spex verify --keep <folder> <guard>` run, one run after another,
+# `spex verify --output <folder> <guard>` run, one run after another,
 # from a project outside <folder>, with the same <folder> and the same
 # guard each time, while the person puts things of their own at
 # <folder>/<guard> between runs. At the start nothing stands at
@@ -28,9 +28,10 @@ events:
       # `Kept by spex verify.`, 2 that line followed by more on the same
       # line, 3 that line and nothing more. A second line follows it.
       text: 0..3
-  # `spex verify --keep <folder> <guard>` runs once. The guard has no
-  # translation yet, so the run ends once it has prepared
-  # <folder>/<guard> (checks.ts, prepareKeep) or refused <folder>
+  # `spex verify --output <folder> <guard>` runs once. The guard has no
+  # translation yet, so the run ends once it has made
+  # <folder>/<guard> anew (checks.ts, prepareKeep) and left the guard's
+  # report file there (checks.ts, leaveReport), or refused <folder>
   # before checking any guard (commands.ts, verify).
   run:
     # `gone`: whether what stood at <folder>/<guard> before the run, and
@@ -42,10 +43,10 @@ files:
   - src
   - tsconfig.json
   - package.json
-# The code the rule depends on: the command's check of --keep before
+# The code the rule depends on: the command's check of --output before
 # any guard is checked, the preparation of <folder>/<guard> with the
-# test of its mark, and the call of that preparation for each guard
-# (review.md).
+# test of its mark, the calls of that preparation for each guard and
+# the write of its report file (review.md).
 code:
   - src/guards/commands.ts
   - src/guards/checks.ts
@@ -55,7 +56,8 @@ commands:
   # runs as `spex`.
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
 # The call that removes what stands at <folder>/<guard> to put a run's
-# files there (review.md).
-sinks: ["prepareKeep("]
+# files there, and the one that writes the report file into it
+# (review.md).
+sinks: ["prepareKeep(", "leaveReport("]
 apart:
   - src/guards/checks.test.ts

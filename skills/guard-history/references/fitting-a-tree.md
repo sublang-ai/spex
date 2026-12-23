@@ -19,7 +19,7 @@ Give `--map <then>=<now>` for each folder or file that has moved, so the past co
 
 ```sh
 node <skill>/scripts/replay.mjs --guard <guard> --at <commit> \
-  --map packages/cli/src=src --map packages/cli/tsconfig.json=tsconfig.json --keep <folder>
+  --map packages/cli/src=src --map packages/cli/tsconfig.json=tsconfig.json --output <folder>
 ```
 
 A mapping moves a path to a place the tree does not hold; the script refuses one that would replace a file. The mappings apply in the order given, so a file of the old layout that stands in the way, as a workspace's own `package.json` at the root, can be moved aside first. Map everything the binding's `files` name. Where a former layout brings in a whole other program, map only the files under `code`, what they import and what the build and the tests need, and name what was left out.
@@ -41,7 +41,7 @@ The tree takes its own copy of today's installed dependencies, or a link to them
 - Where the past tree's own build generates a file before compiling, export the tree once, run its own generator there, copy the result and lay it with `--with`.
 - Where the past code imports packages today's install lacks, install that commit's dependencies in a folder outside the project, or copy today's `node_modules` there and add each missing package at the version and with the integrity that commit's lockfile gives. Give that folder with `--modules <folder>`. If they cannot be provided, the commit is not replayed.
 
-To see why a build or the tests fail, read the reasons under the result and the output the script prints from its own rerun of the failing step, kept whole under `<keep>/rerun/`.
+To see why a build or the tests fail, read the reasons under the result and the output the script prints from its own rerun of the failing step, kept whole under `rerun/` in the replay's folder.
 
 ## 4. The calls differ
 
@@ -75,7 +75,7 @@ Where no past tree can be driven, reverse the fix on today's code and try it as 
 
    ```sh
    git diff --src-prefix=a/ --dst-prefix=b/ <fix> <fix>~1 -- <paths> > <folder>/<name>.patch
-   node <skill>/scripts/replay.mjs --guard <guard> --at HEAD --fault <folder>/<name>.patch --keep <folder>/restored
+   node <skill>/scripts/replay.mjs --guard <guard> --at HEAD --fault <folder>/<name>.patch --output <folder>/restored
    ```
 
    A fix made before the sources moved gives a patch at the old paths: rewrite them to today's. Where one fix repaired several defects, restore each with only the hunks that repair it, one patch and one run for each.

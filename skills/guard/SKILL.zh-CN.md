@@ -2,15 +2,15 @@
 name: guard
 description: 与用户一起起草或加强 Spex 守卫。当用户要求保护某项行为、按规则或守卫 ID 继续完善守卫、要求在测试中使用探针、扩展守卫的驱动模块、重新起草守卫或让守卫跟上代码变更时使用。守卫把已批准的用例与独立起草的 TLA+ 转译和经过检查的证明结合起来。通过驱动模块、仅在测试中启用的探针或两者一起验证实际代码。只需检查时运行 spex verify。
 license: Apache-2.0
-compatibility: 需要支持 verify --full、--revise、--keep（包括证明陈述）和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
+compatibility: 需要支持 verify --full、--revise、--output（包括证明陈述）和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "3.20.0"
+  version: "4.0.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=02ee2bf627c0c97f11a13474fcd2385e2181c4f9f3ac780d9cdba814166c7d35 own=8310b85008155c330bd381ea07f61cef96ae7b16efa204b090af945f24afccff -->
+<!-- skill-atlas:source sha256=9572bed7b83574cef6bece12909ee80403bc090e907148460936244264166114 own=60382da28c7670260b0eb334758724d3f94a5742c3daf0c99e543539e104cc04 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -51,7 +51,7 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 在步骤 1 之前，按 [references/prerequisites.zh-CN.md](references/prerequisites.zh-CN.md) 所述检查一次这些工具，并提议安装缺少的工具。只安装用户在本次对话中同意安装的东西。
 在项目根目录下，用前提条件检查确定的构建以 `spex verify` 和 `spex approve` 运行命令：路径上的 `spex`、项目的 `node_modules/.bin/spex`，或者仅在用户同意获取它时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行，并以 `npx @sublang/spex@<version>` 固定为它第一次运行报告的版本。
 每次运行 `spex verify` 都设置 `SPEX_REPORT=all`：否则它在终端里只打印简短报告，缺少你需要的序列和假设。
-起草前检查 `spex verify --help` 是否列出 `--full`、`--revise` 和 `--keep`。使用 `npx` 时，检查 `npx @sublang/spex verify --help`。没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理。
+起草前检查 `spex verify --help` 是否列出 `--full`、`--revise` 和 `--output`。使用 `npx` 时，检查 `npx @sublang/spex verify --help`。没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理。
 若缺少任何一个选项，报告缺少的选项以及 `spex --version` 或 `npx @sublang/spex --version` 的输出。就此停止，不要切换构建。
 若项目无法信任某份检查记录，运行 `spex verify --full <guard>`。
 由 `spex verify --revise` 调用 `SPEX_AGENT` 指名的代理时，确保代理路径下的 `spex` 命令指向选定的构建。
@@ -181,13 +181,13 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 
 每次重新起草都要用全新的 Drafter。
 重新起草全部转译前，把这个守卫已有的全部转译和证明文件移到项目外的一个新文件夹。
-该文件夹要与 `--keep` 文件夹分开，也不要把它交给 Drafter。
+该文件夹要与 `--output` 文件夹分开，也不要把它交给 Drafter。
 即使只剩一份转译，或是因为批准所涵盖的输入或声明中的集合、事件有变而重新起草，也要这样做。
 仅增加已声明的值或仅编写证明无需重新起草转译。
 由原 Drafter 改正形式、编写证明或重新运行检查都不消耗这一次机会，也不会让它恢复。
 
 现在取得 TLA+ 形式的声明，即 Spex 从 `binding.yaml` 生成的文件 `Declaration.tla`。
-运行 `spex verify --keep <folder> <guard>`，用一个项目之外的文件夹。
+运行 `spex verify --output <folder> <guard>`，用一个项目之外的文件夹。
 守卫此时没有转译，所以这次运行不需要 Java，并以 `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more` 结束；它把该文件留在 `<folder>/<guard>/Declaration.tla`。
 任何其他的 `Cannot be checked` 行都指出了条目、声明或守卫文件中要先改正的东西。
 然后把 [references/drafter-prompt.zh-CN.md](references/drafter-prompt.zh-CN.md) 中的提示词按该文件所示填好后发给每一个 Drafter，并带上它那份转译的名字（默认为 `a`、`b`，再依次用 `c` 等）。
@@ -258,7 +258,7 @@ Drafter 只能看到 `binding.yaml` 中的这两部分。
 绝不要为了让转译一致而编辑它。
 然后再次运行 `spex verify <guard>`。
 
-事件合法，是指这个事件在这个状态下根本可能发生，正如没有扣费就不可能退款；不合法的事件不是模型的一步，它也绝不算违反。如果用例写明了这样的事件，8.0.0 之后的 CLI 仍可能在代码上引发它，它的记录是与模型的差异。
+事件合法，是指这个事件在这个状态下根本可能发生，正如没有扣费就不可能退款；不合法的事件不是模型的一步，它也绝不算违反。如果用例写明了这样的事件，Spex 仍可能在代码上引发它，它的记录是与模型的差异。
 results.md 展示了每个问题打印出来的样子，以及该怎样裁定。
 
 只有在 TLC 认定各份转译一致后，才能进入步骤 5。在步骤 5 之前，报告显示 `On the code: not validated`。各份转译一致并且模型遵守规则后，使用新绑定时还会有 `a failing binding: no binding.mjs and no tests`，以及因缺少证明文件或证明系统而出现的 `Proofs: not accepted`。这在预料之中。
@@ -293,10 +293,10 @@ TLC 找到了一个序列，在它之后，模型给出了一个规则禁止的�
 然后完成守卫：
 
 1. 要有两份或更多一致的转译：裁定所有分歧；只剩一份时回到步骤 3。如果步骤 3 的次数限制让你停止起草，按它所说报告，不要提请批准守卫。
-2. 完整执行步骤 5，然后再次运行：即使规则在模型上被破坏或有用例失败，Spex 这时也会运行代码。`Violated on the code` 证实了规则在模型上被破坏，`Case failed` 证实了不用代码时就已失败的用例。`Code differs from the model` 说明模型误读了代码，受步骤 3 的次数限制约束。如果报告仍写着 `On the code: not validated`（8.0.0 及更早的 CLI 在这里总是如此），照样编写绑定和留存缺陷，留待能到达代码的运行去检查。如果报告说某个禁止用例 `the code as it stands does this`，或者代码没有运行而模型已经给出用例所禁止的效果，这个用例暂时不需要留存缺陷。
+2. 完整执行步骤 5，然后再次运行：即使规则在模型上被破坏或有用例失败，Spex 这时也会运行代码。`Violated on the code` 证实了规则在模型上被破坏，`Case failed` 证实了不用代码时就已失败的用例。`Code differs from the model` 说明模型误读了代码，受步骤 3 的次数限制约束。如果报告仍写着 `On the code: not validated`，照样编写绑定和留存缺陷，留待能到达代码的运行去检查。如果报告说某个禁止用例 `the code as it stands does this`，或者代码没有运行而模型已经给出用例所禁止的效果，这个用例暂时不需要留存缺陷。
 3. 按 Spex 给出的结果，向用户展示它发现了什么：用平实的话说出最短的序列、规则或用例对最后一步的要求，以及 Spex 是在代码上运行了这个序列，还是只在模型上发现了它。
 4. 只要这个发现仍然存在，就不要让代理编写证明，因为消除它的改动可能会改变模型。按步骤 6 末尾所述，提请用户批准守卫。说明批准的只是写下的规则和用例，不包括模型、绑定或这个发现。说明守卫还缺什么：证明，代码没有运行时对绑定和留存缺陷的试验，以及每个尚待编写的留存缺陷。
-5. 说明接下来会怎样。在代码改动之前，或对于失败的用例，在用户改动用例之前，守卫无法通过 `spex verify`，在 CI 中也一样。用户可以现在就提交，也可以与那次改动一起提交。改动之后，用户要再次请你处理这个守卫。如果 `On the model:` 一行写着 `Rule broken on the model`，或用例在不用代码时就已失败，那么无论 Spex 是否也在代码上运行出它，在你让模型跟上改动后的代码之前，报告仍会显示这个发现：代码不再这样做之后，如果 Spex 在代码上运行了那一步，结果是 `Code differs from the model`；否则结果不变，8.0.0 及更早的 CLI 总是如此。如果 Spex 只在代码上发现它，代码不再这样做之后这个发现就会消失，但守卫仍然缺少尚待编写的留存缺陷。无论哪种情况，`spex verify --revise` 都不会为从未通过的守卫调用代理。
+5. 说明接下来会怎样。在代码改动之前，或对于失败的用例，在用户改动用例之前，守卫无法通过 `spex verify`，在 CI 中也一样。用户可以现在就提交，也可以与那次改动一起提交。改动之后，用户要再次请你处理这个守卫。如果 `On the model:` 一行写着 `Rule broken on the model`，或用例在不用代码时就已失败，那么无论 Spex 是否也在代码上运行出它，在你让模型跟上改动后的代码之前，报告仍会显示这个发现：代码不再这样做之后，如果 Spex 在代码上运行了那一步，结果是 `Code differs from the model`；否则结果不变。如果 Spex 只在代码上发现它，代码不再这样做之后这个发现就会消失，但守卫仍然缺少尚待编写的留存缺陷。无论哪种情况，`spex verify --revise` 都不会为从未通过的守卫调用代理。
 
 不要要求修复代码，也不要要求编写回归测试：守卫保存了 Spex 的发现，也会检查修复结果。
 只有用户在本次对话中要求你改动项目自身的代码，你才能改动它。
@@ -357,7 +357,7 @@ TLC 找到了一个序列，在它之后，模型给出了一个规则禁止的�
 在 `review.md` 中把已知的相关路径分开列出，分别写明哪些路径测试没有走到，哪些路径观测点看不到。
 向用户概述这两类缺口中影响判断的部分，据此限定能作出的判断。
 
-运行 `spex verify <guard>`，直到在代码上测试过的模型的每一步，或测试的每条记录，都与模型相符，每个允许用例都已在代码上看到，每个留存缺陷都是 `caught`，并且每个禁止用例都是 `reproduced by kept fault …`。没有证明文件时，报告仍会仅因这一个原因显示 `Proofs: not accepted — …: not found — every translation needs its proofs` 和 `Result: Inconclusive`，或者指出缺少证明系统。这在预料之中：进入步骤 6。如果某个发现仍然存在，按[Spex 发现规则被破坏时](#spex-发现规则被破坏时)处理。这些运行都给出 `--keep <folder>`，使用同一个项目之外的文件夹：每次运行会替换上一次留下的内容，步骤 6 从中取用陈述。
+运行 `spex verify <guard>`，直到在代码上测试过的模型的每一步，或测试的每条记录，都与模型相符，每个允许用例都已在代码上看到，每个留存缺陷都是 `caught`，并且每个禁止用例都是 `reproduced by kept fault …`。没有证明文件时，报告仍会仅因这一个原因显示 `Proofs: not accepted — …: not found — every translation needs its proofs` 和 `Result: Inconclusive`，或者指出缺少证明系统。这在预料之中：进入步骤 6。如果某个发现仍然存在，按[Spex 发现规则被破坏时](#spex-发现规则被破坏时)处理。这些运行都给出 `--output <folder>`，使用同一个项目之外的文件夹：每次运行会替换上一次留下的内容，步骤 6 从中取用陈述。
 
 其余每一行的含义以及接下来该做什么，见 [references/results.zh-CN.md](references/results.zh-CN.md)。
 
@@ -386,7 +386,7 @@ TLC 找到了一个序列，在它之后，模型给出了一个规则禁止的�
 这些陈述只依赖 TLA+ 形式的声明对其集合所作的假定，所以证明的内容对任意值都成立。
 证明文件的形式和这些陈述见 [references/formats.zh-CN.md](references/formats.zh-CN.md)。
 
-1. 从结束步骤 5 的那次保留运行中取用陈述。如果没有这样的运行，用项目之外的文件夹运行一次 `spex verify --keep <folder> <guard>`。只有在检查记录会使这次运行跳过证明检查、而你又需要陈述时，才加上 `--full`。证明检查一开始，`<folder>/<guard>/statements/` 中就有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<name>.tla`。即使没有证明文件或 TLAPM 也能取得这些文件。不要为了取得陈述而创建占位文件或覆盖已有的证明。
+1. 从结束步骤 5 的那次保留运行中取用陈述。如果没有这样的运行，用项目之外的文件夹运行一次 `spex verify --output <folder> <guard>`。只有在检查记录会使这次运行跳过证明检查、而你又需要陈述时，才加上 `--full`。证明检查一开始，`<folder>/<guard>/statements/` 中就有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<name>.tla`。即使没有证明文件或 TLAPM 也能取得这些文件。不要为了取得陈述而创建占位文件或覆盖已有的证明。
    若报告显示 `Proofs: accepted` 或 `Proofs: not accepted`，却缺少任何一份陈述，报告 CLI 版本和缺少的陈述。就此停止，不要联系任何 Prover。
    此条不适用于 `Not run again:`，也不适用于 `Proofs: not checked`，后者会指出要先解决什么。自动修订时遵循下文的说明。
 2. 对每个缺少的证明文件，从同一个文件夹取材，填好 [references/prover-prompt.zh-CN.md](references/prover-prompt.zh-CN.md) 中的提示词，发给 Prover。多个 Prover 可以并行工作。如果 Prover 没有给出证明而是报告了问题，按下文处理。把收到的证明文件原样保存，项目要求的文件头加在它的 `---- MODULE <name>_proofs ----` 那一行之下。
@@ -403,7 +403,7 @@ TLC 找到了一个序列，在它之后，模型给出了一个规则禁止的�
 如果证明系统无法证明某一步，就把原因转给 Prover。报告没有诊断失败的原因。
 
 若原先通过的证明步骤失败，区分报告中的超时与未能证明的步骤。仅凭其中任何一种现象都不能断定原因是机器负载。保存报告、工具版本以及保留下来的 `proofs-<n>/prove/<n>_proofs.tlapm`（如有）。
-建议在正常负载下保持输入不变，用 `spex verify --full --keep <fresh-folder> <guard>` 重新检查一次，指定项目外的新文件夹。
+建议在正常负载下保持输入不变，用 `spex verify --full --output <fresh-folder> <guard>` 重新检查一次，指定项目外的新文件夹。
 `Not run again:` 表示复用了记录。报告两次结果及失败步骤的变化。不要一直重试直到通过。
 
 若 `proofs-<n>/prove/<n>_proofs.tlapm` 或 Prover 的运行中出现 `Expr.Anon: Recursive`，先查明哪个文件无法载入。
@@ -488,7 +488,7 @@ TLC 找到了一个序列，在它之后，模型给出了一个规则禁止的�
 - 当规则所依赖的代码改变时，按上文让守卫跟上变更。如果守卫因 Spex 发现规则被破坏而从未通过，则应完成它：按[Spex 发现规则被破坏时](#spex-发现规则被破坏时)所述从步骤 2 继续，并按步骤 5 修正绑定和留存缺陷，因为可能还没有任何运行试验过它们。
 - 同一接口上的第二个守卫复用该绑定：从步骤 1 开始写一条新的规则，并在它的守卫文件中写上同一个绑定。
 - 只改动探针、转译、留存缺陷或绑定不需要重新批准。
-  运行 `spex verify <guard>`。如果有探针，即使驱动模块能到达模型的每一步，也要用 `--keep` 逐一对照审查说明所依赖的测试，[核实探针提供的证据](references/evidence.zh-CN.md#核实探针提供的证据)。
+  运行 `spex verify <guard>`。如果有探针，即使驱动模块能到达模型的每一步，也要用 `--output` 逐一对照审查说明所依赖的测试，[核实探针提供的证据](references/evidence.zh-CN.md#核实探针提供的证据)。
   改动检查记录各项摘要之外的测试或辅助文件后，运行 `spex verify --full <guard>`，重新试验留存缺陷。
 
 ## 始终适用的规则

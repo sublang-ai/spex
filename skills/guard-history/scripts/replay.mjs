@@ -42,6 +42,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  rmdirSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -70,15 +71,17 @@ Options
   --fault <patch>        Keep this patch as the guard's one kept fault and try it afresh
   --modules <folder>     The folder the tree's node_modules is made from
                          (default: the project's node_modules, where the tree has none)
-  --keep <folder>        A new or empty folder outside the project where to leave the tree,
-                         the report, replay.json and what spex verify keeps
+  --output <folder>      A new or empty folder outside the project where to leave the tree,
+                         what spex verify prints, replay.json and, under verify/, what
+                         spex verify --output leaves; a refusal before spex verify runs
+                         takes away what the replay made there
                          (default: a fresh folder under the system's temp folder)
   --spex <command>       The spex command (default: spex; e.g. "npx @sublang/spex@<version>";
                          an installed command is faster, since npx installs into the
                          kept folder's own npm cache)
   --sequence <sequence>  Print this sequence of the kept records, by its number in
                          sequences.txt or its name, or the label of a case: the
-                         sequence the report names for it, then any named after it,
+                         sequence the report file names for it, then any named after it,
                          each record with its params, the code's effect and how it
                          was judged (repeatable)
   --full                 Give spex verify --full
@@ -174,7 +177,7 @@ one changes what the replay read.
 spex verify runs in the tree with no GIT_ variable but
 GIT_CEILING_DIRECTORIES, which keeps it from any repository above,
 without SPEX_AGENT, so no agent is called, SPEX_RECORDS or SPEX_REPORT,
-so the whole report is printed, with TMPDIR, TMP, TEMP and SPEX_HOME
+so the report a person reads is whole, with TMPDIR, TMP, TEMP and SPEX_HOME
 naming folders under the kept folder, and with npm's cache and logs
 there too, so that an npx verifier writes nothing outside it. The past code loads only from the tree: the verifier and the
 rerun run without NODE_PATH, NODE_OPTIONS, NODE_COMPILE_CACHE,
@@ -207,63 +210,57 @@ through it, whether the commit holds it, as a tracked src/node_modules
 leading elsewhere, or the clone does; the node_modules link of that
 fallback is the one let stand.
 
-The summary gives the verifier's version as --version says it and as the
-run reports it, and flags a difference; each forbidden case of the
-guard, as the report tells it and as the kept records judge the
-sequences that cause it: the one the report names for the case, a
-probe's being named after its test, then a module's named after the
-case; where the records of a case not carried out are judged forbidden,
-the record at which another effect the rule forbids came, with that
-effect; the cases not carried out of which nothing else is to be said in
-one list; after them each other kept sequence of the code judged
+What the summary tells of the guard comes from verify/<guard>/report.json,
+the report file spex verify --output leaves, and from the records kept
+beside it, never from what spex verify prints, which is left in
+report.txt for you. A spex command whose verify --help lists no --output
+is refused before the tree is made. The summary gives the verifier's
+version as --version says it and as the report file does, and flags a
+difference; each forbidden case of the guard, and how the kept records
+judge the sequences that cause it: the one the report file names for the
+case, a probe's being named after its test, then a module's named after
+the case; where the records of a case not carried out are judged
+forbidden, the record at which another effect the rule forbids came, with
+that effect; the cases not carried out of which nothing else is to be
+said in one list; after them each other kept sequence of the code judged
 forbidden, unless its events, params and effects up to that record are
 those of a case's sequence, with its number, its name and that record,
 the first ten as text and all with --json; each sequence with its
 records recorded and handed to TLC, those not handed told as not judged,
-and a verdict only from a run of TLC that Spex itself took. Spex judges
-in the runs sequences.txt lists, one after another, makes none after a
-run stopped at the time limit or out of memory, which it discards whole,
-whatever it printed, and takes no run where it meets what it cannot
-judge. So, by what the report says of the copy: none where it cannot be
-checked or the kept fault was not tried; where it says TLC was stopped
-or ran out of memory while it judged the records, none from the last run
-made, the last listed whose folder is kept, or after it; where it says
-neither, yet a listed run is missing, none; else each run made where TLC
-said it completed and printed a line for each of its sequences, till the
-first where it did not.
+and a verdict only from a run of TLC the report file counts as made and
+not halted: a run stopped at the time limit or out of memory judged
+nothing, whatever it printed.
 Where a command of the binding or the tests failed, their output, from
 a rerun of only the failing stage, the commands up to the failing one
 or the commands and the tests, in a copy of the tree's declared files,
 kept under rerun/ (spex verify keeps only their status), which takes no
 part in any result: the commands run without SPEX_RECORDS, as Spex runs
 them, the tests with a records folder under rerun/, and the summary says
-where the rerun does not fail as the run did. A command that could not
-start, a command or the tests ended early by a signal and a timeout
+where the rerun does not fail as the run did. A command or the tests
+that could not start, were ended early by a signal or ran out of time
 are not rerun, and the summary says so.
 
-A kept fault not caught, of whose steps or records the report says that
-some did not give the model's effect, is printed with the first such
-sequence of its copy: each record with its params, the model's and the
-code's effect at the record that differs and that the rule does not
-forbid it. The kept files cannot tell whether Spex stopped the last run
-it made of a kept fault's copy at the time limit: that is noted beside a
-verdict from it where the report gives no verdict on the fault.
+A kept fault not caught, some of whose steps or records left the model's
+effect, is printed with the first such sequence of its copy: each record
+with its params, the model's and the code's effect at the record that
+differs and that the rule does not forbid it.
 
---read takes the folder of a replay that ended, with its replay.json,
-report.txt and verify/, from any working folder. It exports, builds and
-verifies nothing, and prints the summary and exits as that replay did,
-with the sequences asked for. A folder that is no finished replay is
-refused, naming what it lacks.
+--read takes the folder of a replay that ended, with its replay.json and
+verify/, from any working folder. It exports, builds and verifies
+nothing, and prints the summary and exits as that replay did, with the
+sequences asked for. A folder that is no finished replay, or one an older
+replay.mjs left, is refused, naming what it lacks.
 
-Exit status: 0 where spex verify gave the guard a result or a kept fault
-an outcome, 1 where the guard could not be checked, 2 for a usage error,
-a verifier whose version cannot be read or a tree that could not be
-prepared.`;
+Exit status: 0 where spex verify gave the guard a result, 1 where the
+guard could not be checked or no report file was left, 2 for a usage
+error, a verifier whose version cannot be read or that has no --output, a
+tree that could not be prepared or a report file of a format this script
+does not read.`;
 
 /** A usage or preparation error: printed, exit 2. */
 class Refusal extends Error {}
 
-const VALUED = ["guard", "at", "with", "fault", "keep", "spex", "modules", "map", "carry", "absent", "sequence", "read"];
+const VALUED = ["guard", "at", "with", "fault", "output", "spex", "modules", "map", "carry", "absent", "sequence", "read"];
 const MANY = new Set(["map", "carry", "absent", "sequence"]);
 const FLAGS = new Set(["full", "json", "redeclare"]);
 const OPTION_NAMES = [...VALUED, ...FLAGS, "help"];
@@ -1129,175 +1126,219 @@ function words(command) {
   return found.map((word) => word.replace(/^["']|["']$/g, ""));
 }
 
-/** The guard's block of a report: from its heading line to the blank
- * line that ends it. */
-function blockOf(report, guard) {
-  const lines = report.split(/\r?\n/);
-  const start = lines.findIndex((line) => line === guard || line.startsWith(`${guard} — `));
-  if (start < 0) return [];
-  const rest = lines.slice(start);
-  const end = rest.findIndex((line, index) => index > 0 && line.trim() === "");
-  return end < 0 ? rest : rest.slice(0, end);
+// ---------------------------------------------------------------
+// The summary as text: the report file's facts in words. An effect
+// comes as the report prints it; an event's params are values.
+// ---------------------------------------------------------------
+
+/** The form of the report file this script reads. */
+const FORMAT = 1;
+
+const counted = (count, word) => `${count} ${count === 1 ? word : `${word}s`}`;
+
+/** An effect on one line; `{}` for one with no field. */
+const effectWords = (effect) => (effect ? effect : "{}");
+
+/** An event with its params: `put value=a`. */
+const callWords = ({ event, params }) => [event, ...Object.entries(params).map(([name, value]) => `${name}=${shown(value)}`)].join(" ");
+
+/** Numbered steps, each with its effect where it has one, the last,
+ * whose effect the lines of `note` tell, given without. `earlier` is
+ * how many records before them are not given. */
+function sequenceLines(steps, last, note = [], earlier = 0) {
+  return [
+    ...(earlier > 0 ? [`(${counted(earlier, "earlier record")}, each matched)`] : []),
+    ...[...steps, ...(last ? [{ ...last, effect: null }] : [])].map((step, at) => `${earlier + at + 1}. ${callWords(step)}${step.effect ? ` -> ${step.effect}` : ""}`),
+    ...note.map((line) => `   ${line}`),
+  ];
 }
 
-const indentOf = (line) => line.length - line.trimStart().length;
-
-/** The lines after `block[at]` indented more deeply than it: a sequence
- * printed under its heading, each line keeping its indent beyond the
- * first line's, so the effects stay under their step. */
-function linesUnder(block, at) {
-  const found = [];
-  for (const line of block.slice(at + 1)) {
-    if (line.trim() === "" || indentOf(line) <= indentOf(block[at])) break;
-    found.push(line.trimEnd());
-  }
-  const base = Math.min(...found.map(indentOf));
-  return found.map((line) => line.slice(base));
+/** Where a finding was met, and under that its sequence with the
+ * model's effect, the code's and what the rule says of it. */
+function findingLines(found, forbidden, judging) {
+  const met = found.case === null ? `at record ${found.at} of the sequence ${found.sequence}` : `at step ${found.at} of the ${found.case.kind} case "${found.case.label}"`;
+  const gave = `the code gave   ${effectWords(found.gave)}`;
+  const note =
+    found.model === null
+      ? ["the model does not find the event legal here", gave]
+      : [
+          `the model${found.disputed ? ` of translation ${judging}` : ""} gives ${effectWords(found.model)}`,
+          gave,
+          forbidden ? "forbidden by the rule" : "not forbidden by the rule",
+        ];
+  return [met, ...sequenceLines(found.steps, found.last, note, found.earlier)];
 }
 
-/** The headings of a finding on the code, under its `On the code:`
- * line. */
-const FINDINGS = ["Violated on the code — ", "Code differs from the model — ", "Case failed — "];
-
-/** The lines of a finding without the code: the model breaking the
- * rule, the translations differing, cases failing. */
-const MODEL_FINDINGS = [
-  /^  On the model: Rule broken on the model — /,
-  /^  Translations against each other: .*, they differ at step /,
-  /^  Cases, without the code: \d+ cases?, \d+ translations?, [1-9]\d* failures?$/,
-];
-
-/**
- * How the model stood in the run, from the lines Spex prints for it:
- * taken from the check record; checked here, where TLC's line says it
- * checked every state; rule broken on the model; not checked, with the
- * cause the model's line or the cases' line gives; or not reached,
- * where no such line is printed.
- */
-function modelOf(block) {
-  const line = (prefix) => {
-    const found = block.find((one) => one.startsWith(prefix));
-    return found === undefined ? null : found.slice(prefix.length).trim();
+/** What each translation said of the record at which they part. A word
+ * this script does not know is given as it is. */
+function disputeLines({ earlier, steps, last, gave, answers }) {
+  const said = {
+    matched: () => "the model's effect",
+    "not legal": () => "its model does not find the event legal here",
+    forbidden: ({ model }) => `forbidden by the rule, its model giving ${effectWords(model)}`,
+    differs: ({ model }) => `not the model's, its model giving ${effectWords(model)}`,
   };
-  const withoutCode = {
-    cases: line("  Cases, without the code:"),
-    translations: line("  Translations against each other:"),
-    model: line("  On the model:"),
-    proofs: line("  Proofs:"),
-  };
-  if (block.some((one) => one.startsWith("  Not run again: the model check and the proofs"))) {
-    return { model: "taken from the check record", modelCause: null, withoutCode };
-  }
-  const { model, cases } = withoutCode;
-  const notChecked = /^not checked — (.*)$/;
-  if (model !== null) {
-    if (notChecked.test(model)) return { model: "not checked", modelCause: notChecked.exec(model)[1], withoutCode };
-    if (model.startsWith("Rule broken on the model — ")) return { model: "rule broken on the model", modelCause: null, withoutCode };
-    if (/^TLC \S+ checked every state /.test(model)) return { model: "checked here", modelCause: null, withoutCode };
-    return { model: "not checked", modelCause: `a line this script does not know: ${model}`, withoutCode };
-  }
-  if (cases !== null && notChecked.test(cases)) return { model: "not checked", modelCause: notChecked.exec(cases)[1], withoutCode };
-  if (cases !== null || withoutCode.translations !== null) return { model: "not checked", modelCause: "no line on the model", withoutCode };
-  return { model: "not reached", modelCause: null, withoutCode };
+  const answer = (one) => `${one.translation}: ${Object.hasOwn(said, one.said) ? said[one.said](one) : one.said}`;
+  return sequenceLines(steps, last, [`the code gave   ${effectWords(gave)}`, ...answers.map(answer)], earlier);
 }
 
-/** What the report says of the guard. */
-function summarize(report, guard) {
-  const block = blockOf(report, guard);
-  const after = (prefix) => block.filter((line) => line.startsWith(prefix)).map((line) => line.slice(prefix.length).trim());
-  const result = after("  Result: ")[0] ?? null;
-  const cannot = after("  Cannot be checked — ");
+/** A cause under the result: its text, then its sequence where it has
+ * one. */
+function causeLines(cause) {
+  const under = cause.dispute
+    ? disputeLines(cause.dispute)
+    : cause.kind === "not-repeated"
+      ? sequenceLines(cause.steps, cause.last, [`first  ${effectWords(cause.first)}`, `again  ${effectWords(cause.again)}`])
+      : [];
+  return [cause.text, ...under.map((line) => `  ${line}`)];
+}
 
-  // The causes printed under the result, up to what every result rests on.
-  const reasons = [];
-  const resultAt = block.findIndex((line) => line.startsWith("  Result: "));
-  if (resultAt >= 0) {
-    for (const line of block.slice(resultAt + 1)) {
-      if (line.startsWith("    assumes:") || indentOf(line) <= 2) break;
-      reasons.push(line.trim());
+/** What was found without the code: failing cases, translations that
+ * differ, the rule broken on the model. */
+function withoutCodeLines({ cases, comparison, model, judging }) {
+  const out = [];
+  if (cases?.failures.length > 0) {
+    out.push(`Cases, without the code: ${counted(cases.failures.length, "failure")}`);
+    for (const one of cases.failures) {
+      out.push(`  ${one.case === null ? "" : `${one.kind} case "${one.case}", translation ${one.translation}: `}${one.text}`);
     }
   }
-
-  // The line of the code's validation with its counts, up to the first
-  // finding, which is given apart.
-  const onTheCode = [];
-  const codeAt = block.findIndex((line) => line.startsWith("  On the code:"));
-  if (codeAt >= 0) {
-    onTheCode.push(block[codeAt].trim());
-    for (const line of block.slice(codeAt + 1)) {
-      if (indentOf(line) <= 2 || FINDINGS.some((heading) => line.trim().startsWith(heading))) break;
-      onTheCode.push(line.trim());
-    }
+  if (comparison?.kind === "differ") {
+    const step = comparison.steps.length + 1;
+    const asked = {
+      legal: `is step ${step} legal?`,
+      applies: `does the rule apply at step ${step}?`,
+      effect: `what does step ${step} give?`,
+      forbidden: `is this effect forbidden at step ${step}? ${effectWords(comparison.effect)}, the model giving ${effectWords(comparison.model)}`,
+    };
+    const question = Object.hasOwn(asked, comparison.about) ? asked[comparison.about] : comparison.about;
+    const answers = comparison.answers.map(({ translation, answer }) => `  ${translation}: ${effectWords(answer)}`);
+    out.push(`Translations against each other: they differ at step ${step} of this sequence, not run on the code`);
+    out.push(...sequenceLines(comparison.steps, comparison.last, [question, ...answers]).map((line) => `  ${line}`));
   }
+  if (model?.kind === "broken") {
+    out.push(`On the model: Rule broken on the model — at step ${model.steps.length + 1} of this sequence, in the model of translation ${judging}`);
+    out.push(...sequenceLines(model.steps, model.last, [`the model gives ${effectWords(model.effect)}`, "forbidden by the rule"]).map((line) => `  ${line}`));
+  }
+  return out;
+}
 
-  const findings = [];
-  const done = [];
-  const faults = [];
-  block.forEach((line, at) => {
-    if (MODEL_FINDINGS.some((heading) => heading.test(line)) || FINDINGS.some((heading) => line.trim().startsWith(heading))) {
-      findings.push([line.trim(), ...linesUnder(block, at)].join("\n"));
-    }
-    const did = /^  Forbidden case "(.*)": the code as it stands does this$/.exec(line);
-    if (did) done.push({ label: did[1], sequence: linesUnder(block, at) });
-    const fault = /^  Kept fault (\S+): (caught|not caught|not tried)\b(.*)$/.exec(line);
-    if (fault) {
-      faults.push({
-        name: fault[1],
-        outcome: fault[2],
-        detail: fault[3].replace(/^[\s—-]+/, "").trim(),
-        sequence: linesUnder(block, at),
-      });
-    }
-  });
+/** What the validation on the code counted. */
+function countsLines({ module, cases, tests, records }, judging) {
+  const as = records.disputed ? `, as translation ${judging} judges them` : "";
+  const permitted = counted(cases.permitted, "permitted case");
+  const their = cases.permitted === 1 ? "its" : "their";
+  const all = cases.asStated === cases.permitted;
+  const went = `went as ${their} steps state`;
+  const ran = [];
+  if (tests !== null) {
+    const whole = tests.whole < tests.sequences ? `${tests.whole} whole` : tests.sequences === 1 ? "whole" : "each whole";
+    ran.push(`the project's tests ran with the probes on: ${tests.sequences === 0 ? "no sequence of records" : `${counted(tests.sequences, "sequence")} of records, ${whole}`}`);
+  }
+  const out = [];
+  if (module === null) {
+    out.push(...ran);
+    if (cases.permitted > 0) out.push(`${all ? `the ${permitted} each` : `${cases.asStated} of ${permitted}`} opened a sequence and ${went}`);
+  } else {
+    const { steps, tested, same, forbidden, differs, notReached, notJudged } = module;
+    const gave =
+      same === tested
+        ? `${tested === 1 ? "it" : "each"} gave the model's effect`
+        : `${same} gave the model's effect, ${forbidden} an effect the rule forbids, ${differs} another effect, ${notReached} not reached${notJudged === 0 ? "" : `, ${notJudged} not judged`}`;
+    out.push(`${tested === steps ? "" : `${tested} of `}${counted(steps, "step")} tested${tested === 0 ? "" : `, ${tested === 1 ? "" : "each "}after a shortest sequence from a fresh start${as}: ${gave}`}`);
+    if (cases.caused > 0) out.push(`${all ? `the ${permitted}` : `${cases.asStated} of ${permitted}`} ${went}`);
+    out.push(...ran);
+  }
+  const wrong = records.forbidden + records.differs === 0 ? "" : `${records.forbidden} gave an effect the rule forbids, ${records.differs} not the model's, `;
+  out.push(
+    `${counted(records.count, "record")} in ${counted(records.sequences, "sequence")}${as}: ${records.matched} matched, ${wrong}${records.notJudged} not judged; ` +
+      `the rule applied at ${records.applied}; they reached ${records.reached} of the model's ${counted(records.steps, "step")}${records.beyond === 0 ? "" : `; ${records.beyond} matched beyond the declared values`}`,
+  );
+  return out;
+}
 
-  const { model, modelCause, withoutCode } = modelOf(block);
-  return {
-    result,
-    reasons,
-    cannotBeChecked: cannot,
-    onTheCode,
-    findings,
-    forbiddenCasesDone: done,
-    faults,
-    model,
-    modelCause,
-    proofs: model === "taken from the check record" ? null : withoutCode.proofs,
-    withoutCode,
-  };
+/** What the run found on the code: the counts, then each finding with
+ * its sequence. */
+function codeLines({ code, judging }) {
+  if (code === null) return ["On the code: not validated"];
+  const [first, ...counts] = countsLines(code, judging);
+  const out = [`On the code: ${first}`, ...counts.map((line) => `  ${line}`)];
+  for (const [heading, found, forbidden] of [["Violated on the code", code.violation, true], ["Code differs from the model", code.difference, false]]) {
+    if (found === null) continue;
+    const [met, ...lines] = findingLines(found, forbidden, judging);
+    out.push(`${heading} — found ${met}`, ...lines.map((line) => `  ${line}`));
+  }
+  for (const one of code.failed) {
+    out.push(`Case failed — case "${one.case}", step ${one.step}, field ${one.field}: stated ${shown(one.stated)}, observed ${shown(one.observed)}, in the sequence ${one.sequence}`);
+  }
+  return out;
+}
+
+/** The kept fault's name as it was given, for the one it is kept under. */
+const givenName = ({ fault, faultFile }, name) => (faultFile !== null && name === basename(faultFile, ".patch") ? fault : name);
+
+/** One kept fault's outcome, and under it the sequence that shows it:
+ * the violation, what the translations judge differently, or the first
+ * kept sequence that left the model's effect. */
+function faultLines(summary, fault) {
+  const name = givenName(summary, fault.name);
+  if (fault.outcome === "caught") {
+    const [met, ...lines] = findingLines(fault.caught, true, summary.verify.judging);
+    return [`Kept fault ${name}: caught ${met}`, ...lines.map((line) => `  ${line}`)];
+  }
+  const out = [`Kept fault ${name}: ${fault.outcome.replaceAll("-", " ")} — ${fault.reason.text}`];
+  if (fault.reason.dispute) out.push(...disputeLines(fault.reason.dispute).map((line) => `  ${line}`));
+  if (!Object.hasOwn(summary.differing, fault.name)) return out;
+  const differing = summary.differing[fault.name];
+  if (differing === null) out.push("  the kept records hold no such sequence");
+  else out.push(...differingLines(differing).map((line) => `  ${line}`));
+  return out;
+}
+
+/** How the model check and the proofs stand: taken from the check
+ * record, or by what this run found; not reached where the guard could
+ * not be checked. */
+function modelWords(verify) {
+  if (verify?.model === undefined) return "not reached";
+  if (verify.model === null) return "taken from the check record";
+  const { model, causes, proofs } = verify;
+  const halted = model.kind === "not-checked" ? causes.find(({ during }) => during === "model") : undefined;
+  const words = { checked: "checked here", broken: "rule broken on the model", "not-checked": "not checked" };
+  const how = Object.hasOwn(words, model.kind) ? words[model.kind] : model.kind;
+  return `${how}${halted ? ` — ${halted.text}` : ""}; Proofs: ${proofs.kind.replaceAll("-", " ")}${proofs.text ? ` — ${proofs.text}` : ""}`;
 }
 
 /** The first sequence of a kept fault's copy without the model's effect,
  * in the form of a finding, up to the record that differs. */
 function differingLines(sequence) {
-  const by = sequence.translation ? `, judged by translation ${sequence.translation}` : "";
-  const out = [`the first, kept sequence ${sequence.number} of ${sequence.copy}${by}, ${sequence.name}:`];
+  const out = [`the first, kept sequence ${sequence.number} of ${sequence.copy}, judged by translation ${sequence.translation}, ${sequence.name}:`];
   const last = sequence.records.findIndex((step) => step.judged !== "matched");
   sequence.records.slice(0, last + 1).forEach((step, at) => {
     out.push(`${at + 1}. ${step.call}${at === last || step.effect === null ? "" : ` -> ${step.effect}`}`);
   });
   const { effect, judged, model } = sequence.records[last];
-  if (judged === "not legal") out.push("   the model does not find the event legal here", `   the code gave   ${effect ?? "{}"}`);
-  else out.push(`   the model gives ${model ?? "{}"}`, `   the code gave   ${effect ?? "{}"}`, "   not forbidden by the rule");
+  if (judged === "not legal") out.push("   the model does not find the event legal here", `   the code gave   ${effectWords(effect)}`);
+  else out.push(`   the model gives ${effectWords(model)}`, `   the code gave   ${effectWords(effect)}`, "   not forbidden by the rule");
   return out;
 }
-
-/** What the report says of a forbidden case nothing took to its effect. */
-const NO_FAULT = "reproduced by no kept fault";
 
 /** How many of the code's other forbidden sequences the text gives. */
 const MOST_OTHERS = 10;
 
+/** Said of a forbidden case with no kept sequence. */
+const NO_SEQUENCE = "the report file names no kept sequence for it, and no sequence of a module is named after it";
+
 /** Whether a forbidden case not carried out leaves nothing else to be
  * said: no kept fault reproduced it, and it has no kept sequence, or the
  * model's effect at every record of each. */
-function nothingElse({ carriedOut, report, sequences }) {
-  return !carriedOut && report === NO_FAULT && sequences.every((sequence) =>
+function nothingElse({ carriedOut, by, sequences }) {
+  return !carriedOut && (by ?? []).length === 0 && sequences.every((sequence) =>
     sequence.whole === "whole" && sequence.recorded === sequence.handed && sequence.records.length > 0 && sequence.records.every(({ judged }) => judged === "matched"));
 }
 
 /** A record judged forbidden, by its place, with the code's effect. */
 function forbiddenLine({ record, of, call, effect }, whose = "") {
-  return `forbidden at record ${record} of ${of}${whose}: ${call} -> ${effect ?? "{}"}`;
+  return `forbidden at record ${record} of ${of}${whose}: ${call} -> ${effectWords(effect)}`;
 }
 
 /** The summary as lines of text. */
@@ -1310,10 +1351,10 @@ function asText(summary) {
   };
   out.push(`Guard: ${summary.guard}`);
   out.push(`Code of: ${summary.commit.slice(0, 12)} ${summary.subject}`);
-  if (summary.verifierDiffers) {
-    out.push(`Verifier: ${summary.verifier}, but the run reports Spex ${summary.verifierReported}: they differ, and the run's is the one that checked`);
-  } else if (summary.verifierReported === null) out.push(`Verifier: ${summary.verifier}; the run reports no version`);
-  else out.push(`Verifier: ${summary.verifier} (the run reports Spex ${summary.verifierReported})`);
+  const { verify } = summary;
+  if (verify === null) out.push(`Verifier: ${summary.verifier}`);
+  else if (versionIn(summary.verifier) === verify.spex) out.push(`Verifier: ${summary.verifier} (the run reports Spex ${verify.spex})`);
+  else out.push(`Verifier: ${summary.verifier}, but the run reports Spex ${verify.spex}: they differ, and the run's is the one that checked`);
   out.push(`Check record: ${summary.checkRecord}`);
   if (summary.redeclared) out.push("Declaration: replaced by --with, so the model check and the proofs run again");
   if (summary.options.carry.length > 0) out.push(`Carried from the working folder: ${summary.options.carry.join(", ")}`);
@@ -1342,34 +1383,36 @@ function asText(summary) {
   if (summary.uncommitted === "unknown") out.push(`Uncommitted in the working folder: unknown — ${summary.uncommittedCause}`);
   else list("Uncommitted in the working folder", summary.uncommitted.map(({ path, state }) => `${path} (${state})`));
   if (summary.alsoReadThroughLinks !== "unknown") list("Also read through links, outside the specs, the guard's and the binding's folders, the probes and what was carried", summary.alsoReadThroughLinks);
-  for (const cause of summary.cannotBeChecked) out.push(`Cannot be checked — ${cause}`);
-  if (summary.result) {
-    out.push(`Result: ${summary.result}`);
-    for (const reason of summary.reasons) out.push(`  ${reason}`);
+  if (verify === null) {
+    out.push(`No result: spex verify ended ${summary.spexExit === null ? "early" : `with status ${summary.spexExit}`} and left no report file; what it printed is in ${summary.report}`);
   }
-  summary.onTheCode.forEach((line, index) => out.push(index === 0 ? line : `  ${line}`));
-  for (const finding of summary.findings) {
-    finding.split("\n").forEach((line, index) => out.push(index === 0 ? line : `  ${line}`));
+  for (const { text, note, steps } of verify?.cannot ?? []) {
+    out.push(`Cannot be checked — ${text}`);
+    for (const line of [...(note === null ? [] : [note]), ...sequenceLines(steps)]) out.push(`  ${line}`);
   }
-  for (const { label, sequence } of summary.forbiddenCasesDone) {
-    out.push(`Forbidden case "${label}": this code does this`);
-    for (const line of sequence) out.push(`  ${line}`);
+  if (verify !== null && verify.result !== null) {
+    out.push(`Result: ${verify.result}`);
+    for (const line of verify.causes.flatMap(causeLines)) out.push(`  ${line}`);
   }
-  for (const fault of summary.faults) {
-    // `caught at step <k> of …`, `not caught — <reason>`, `not tried — <reason>`
-    const detail = !fault.detail ? "" : fault.outcome === "caught" ? ` ${fault.detail}` : ` — ${fault.detail}`;
-    out.push(`Kept fault ${fault.name}: ${fault.outcome}${detail}`);
-    for (const line of fault.sequence) out.push(`  ${line}`);
-    if (fault.differing === null) out.push("  the kept records hold no such sequence");
-    else if (fault.differing) out.push(...differingLines(fault.differing).map((line) => `  ${line}`));
+  // A guard that cannot be checked has no key past its causes.
+  if (verify?.code !== undefined) {
+    out.push(...withoutCodeLines(verify), ...codeLines(verify));
+    for (const { case: label, onCode } of verify.forbidden) {
+      if (onCode !== null) out.push(`Forbidden case "${label}": this code does this`, `  ${onCode}`);
+    }
+    for (const fault of verify.faults ?? []) out.push(...faultLines(summary, fault));
   }
   if (summary.forbiddenCases.length > 0) {
     out.push("Each forbidden case on this code:");
     const quiet = summary.forbiddenCases.filter(nothingElse);
+    // Kept faults taken from the check record: what they reproduced is not told.
+    const byNone = verify.faults === null ? "" : ", reproduced by no kept fault";
     for (const one of summary.forbiddenCases) {
       if (quiet.includes(one)) continue;
-      out.push(`  "${one.label}": ${one.carriedOut ? "carried out" : "not carried out"}, the report says: ${one.report}`);
-      if (one.sequences.length === 0) out.push("    the report names no kept sequence for it, and no sequence of a module is named after it");
+      const names = (one.by ?? []).map((name) => givenName(summary, name));
+      const by = names.length === 0 ? byNone : `, reproduced by kept ${names.length === 1 ? "fault" : "faults"} ${names.join(", ")}`;
+      out.push(`  "${one.label}": ${one.carriedOut ? "carried out" : `not carried out${by}`}`);
+      if (one.sequences.length === 0) out.push(`    ${NO_SEQUENCE}`);
       for (const sequence of one.sequences) {
         const of = sequence.copy === "the code" ? "" : ` of ${sequence.copy}`;
         const other = sequence.anotherEffect;
@@ -1379,10 +1422,10 @@ function asText(summary) {
     }
     // Those of which nothing else is to be said, one line each.
     const seen = quiet.filter(({ sequences }) => sequences.length > 0);
-    if (seen.length > 0) out.push(`  Not carried out, the report says: ${NO_FAULT}; the model's effect at every record:`);
+    if (seen.length > 0) out.push(`  Not carried out${byNone}; the model's effect at every record:`);
     for (const { label, sequences } of seen) out.push(`    "${label}": kept sequence ${sequences.map(({ number }) => number).join(", ")}`);
     const unseen = quiet.filter(({ sequences }) => sequences.length === 0);
-    if (unseen.length > 0) out.push(`  Not carried out, the report says: ${NO_FAULT}; the report names no kept sequence for it, and no sequence of a module is named after it:`);
+    if (unseen.length > 0) out.push(verify.code === null ? "  Not tried, the code was not validated:" : `  Not carried out${byNone}; ${NO_SEQUENCE}:`);
     for (const { label } of unseen) out.push(`    "${label}"`);
   }
   if (summary.otherForbidden.length > 0) {
@@ -1394,7 +1437,7 @@ function asText(summary) {
   for (const { wanted, found, cause } of summary.sequences) {
     if (cause !== null) out.push(`Sequence ${JSON.stringify(wanted)}: ${cause}`);
     for (const sequence of found) {
-      const by = sequence.translation ? `, judged by translation ${sequence.translation}` : "";
+      const by = sequence.translation === null ? "" : `, judged by translation ${sequence.translation}`;
       const counts = `${sequence.recorded} recorded, ${sequence.handed} handed to TLC`;
       out.push(`Sequence ${sequence.number} of ${sequence.copy}: ${sequence.name} (${sequence.whole}; ${counts}; ${sequence.folder ?? "no run"} ${sequence.place ?? ""}${by})`.replace(" )", ")"));
       sequence.records.forEach((step, at) => {
@@ -1420,12 +1463,11 @@ function asText(summary) {
     }
   }
   if (summary.fault !== null) out.push(`Fault ${summary.fault} kept as ${summary.faultFile}, a name no check record was taken of`);
-  const cause = summary.modelCause ? ` — ${summary.modelCause}` : "";
-  const proofs = ["taken from the check record", "not reached"].includes(summary.model) ? "" : `; Proofs: ${summary.proofs ?? "no line"}`;
-  out.push(`Model check and proofs: ${summary.model}${cause}${proofs}`);
+  out.push(`Model check and proofs: ${modelWords(verify)}`);
   out.push(`Time: ${summary.seconds} s`);
   out.push(`Report: ${summary.report}`);
-  if (summary.fault === null) {
+  // Where there is no result, the report has no such lines to explain.
+  if (summary.fault === null && exitOf(summary) === 0) {
     out.push(
       'The kept faults were left behind, so the report\'s "Does not pass" and "reproduced by no kept fault" lines are expected: only the result counts.',
     );
@@ -1433,23 +1475,42 @@ function asText(summary) {
   return out.join("\n");
 }
 
-/** The folder the replay owns: the one --keep names, new or empty, or
+/** What takes away each folder this run made, until `spex verify` runs:
+ * a refusal before leaves nothing, so the same command works once its
+ * cause is gone. A folder that was there before is not among them. */
+const undo = [];
+
+/** Make a folder of the kept folder, to go with all it holds on a refusal. */
+function make(folder) {
+  mkdirSync(folder);
+  undo.push(() => rmSync(folder, { recursive: true, force: true }));
+}
+
+/** The folder the replay owns: the one --output names, new or empty, or
  * a fresh one under the system's temp folder, either outside the
  * project by its identity, checked before anything is made. */
 function keepFolder(given, rootReal) {
   const inProject = (path) => within(rootReal, real(path));
   if (given === undefined) {
     const temp = tmpdir();
-    if (inProject(temp)) throw new Refusal(`the system's temp folder ${temp} is inside the project: name a folder outside it with --keep`);
-    return mkdtempSync(join(temp, "spex-replay-"));
+    if (inProject(temp)) throw new Refusal(`the system's temp folder ${temp} is inside the project: name a folder outside it with --output`);
+    const fresh = mkdtempSync(join(temp, "spex-replay-"));
+    undo.push(() => rmdirSync(fresh));
+    return fresh;
   }
   const keep = resolve(given);
-  if (inProject(keep)) throw new Refusal("--keep: name a folder outside the project");
+  if (inProject(keep)) throw new Refusal("--output: name a folder outside the project");
   if (stands(keep)) {
-    if (!statSync(keep).isDirectory()) throw new Refusal(`--keep: ${given} is not a folder`);
-    if (readdirSync(keep).length > 0) throw new Refusal(`--keep: ${given} is not empty: name a new or empty folder`);
+    if (!statSync(keep).isDirectory()) throw new Refusal(`--output: ${given} is not a folder`);
+    if (readdirSync(keep).length > 0) throw new Refusal(`--output: ${given} is not empty: name a new or empty folder`);
   }
-  mkdirSync(keep, { recursive: true });
+  // The first folder made, a parent of the one named where that lacked one.
+  const made = mkdirSync(keep, { recursive: true });
+  if (made !== undefined) {
+    undo.push(() => {
+      for (let at = keep; within(made, at); at = dirname(at)) rmdirSync(at);
+    });
+  }
   return keep;
 }
 
@@ -1722,7 +1783,7 @@ function exportTree(root, commit, write) {
 }
 
 // ---------------------------------------------------------------
-// The kept records: what `spex verify --keep` leaves of each sequence
+// The kept records: what `spex verify --output` leaves of each sequence
 // ---------------------------------------------------------------
 
 /** One TLA+ value as TLC prints it and Spex writes it: a string, a
@@ -1812,15 +1873,19 @@ function parseTla(text) {
   }
 }
 
-/** A TLA+ value in a report's words: a string as itself where it can
- * be read as nothing else, a set between braces, nothing as `none`. */
-function shownTla(value) {
-  if (typeof value === "string") return value !== "" && !/[\s,{}=":]/.test(value) && !/^(none|true|false|-?\d+)$/.test(value) ? value : JSON.stringify(value);
-  if (typeof value !== "object" || value === null) return String(value);
+/** A value in a report's words, of the report file or read from TLA+: a
+ * string as itself where it can be read as nothing else, a set between
+ * braces, nothing as `none`. */
+function shown(value) {
+  if (typeof value === "string") {
+    return /^[^\s,{}<>=:"]+$/.test(value) && !["none", "true", "false", String(Number(value))].includes(value) ? value : JSON.stringify(value);
+  }
+  if (value === null) return "none";
+  if (typeof value !== "object") return String(value);
   if (value.missing) return "none";
-  if (value.set) return `{${value.set.map(shownTla).join(", ")}}`;
-  if (value.record) return value.record.map(([name, one]) => `${name}=${shownTla(one)}`).join(" ");
-  return `<<${value.tuple.map(shownTla).join(", ")}>>`;
+  if (Array.isArray(value) || value.set) return `{${(value.set ?? value).map(shown).join(", ")}}`;
+  if (value.record) return value.record.map(([name, one]) => `${name}=${shown(one)}`).join(" ");
+  return `<<${value.tuple.map(shown).join(", ")}>>`;
 }
 
 /** One record of `SpexRecord` as a step: the event with its params,
@@ -1831,16 +1896,15 @@ function recordStep(text) {
   if (!call?.record) return { call: text, effect: null };
   const event = call.record.find(([name]) => name === "event");
   const params = call.record.filter(([name]) => name !== "event");
-  const shown = [event ? shownTla(event[1]) : "?", ...params.map(([name, one]) => `${name}=${shownTla(one)}`)].join(" ");
-  const gave = effect?.record && effect.record.length > 0 ? shownTla(effect) : null;
-  return { call: shown, effect: gave };
+  const words = [event ? shown(event[1]) : "?", ...params.map(([name, one]) => `${name}=${shown(one)}`)].join(" ");
+  const gave = effect?.record && effect.record.length > 0 ? shown(effect) : null;
+  return { call: words, effect: gave };
 }
 
-/** A run folder's `SpexRecords.tla`: its records, its sequences by
- * their places, and the translation that judged them. */
+/** A run folder's `SpexRecords.tla`: its records, and its sequences by
+ * their places. */
 function readRecordsModule(file) {
   const lines = readFileSync(file, "utf8").split(/\r?\n/);
-  const translation = /walked through the model of translation (\S+?)\.?$/.exec(lines.find((line) => line.includes("walked through the model of translation")) ?? "")?.[1] ?? null;
   const records = [];
   const sequences = [];
   let part = null;
@@ -1857,7 +1921,7 @@ function readRecordsModule(file) {
       } else if (current !== null) current.push(...(line.match(/\d+/g) ?? []).map(Number));
     }
   }
-  return { translation, records, sequences };
+  return { records, sequences };
 }
 
 /** What TLC printed of each sequence in a run folder's
@@ -1871,7 +1935,7 @@ function readJudged(file) {
     const [what, k, tuple] = read?.tuple ?? [];
     const [matched, , said, model] = tuple?.tuple ?? [];
     if (what !== "sequence" || typeof k !== "number" || typeof matched !== "number" || typeof said !== "string") continue;
-    judged.set(k, { matched, said, model: model?.record ? shownTla(model) : null });
+    judged.set(k, { matched, said, model: model?.record ? shown(model) : null });
   }
   return judged;
 }
@@ -1911,91 +1975,34 @@ function readSequenceList(file) {
 }
 
 /**
- * Whether a run of TLC that judged records completed as Spex requires
- * before it takes any of its lines: TLC said it completed (message
- * 2193), did not run out of memory (message 1001 or
- * `java.lang.OutOfMemoryError`), and printed one line for each of the
- * run's sequences, numbered from 1 in order. Spex discards a run that
- * was stopped at the time limit or ran out of memory whole, so a line it
- * printed before is no verdict. Null where it completed, else why not.
- */
-function runIncomplete(folder) {
-  const out = join(folder, "SpexRecords.out");
-  if (!existsSync(out)) return "TLC's output, SpexRecords.out, is not kept";
-  const err = join(folder, "SpexRecords.err");
-  const said = readFileSync(out, "utf8") + (existsSync(err) ? readFileSync(err, "utf8") : "");
-  if (/java\.lang\.OutOfMemoryError/.test(said) || /@!@!@STARTMSG 1001:/.test(said)) return "TLC ran out of memory";
-  if (!/@!@!@STARTMSG 2193:/.test(said)) return "TLC did not say it completed, as where it was stopped at the time limit";
-  const module = join(folder, "SpexRecords.tla");
-  const count = existsSync(module) ? readRecordsModule(module).sequences.length : 0;
-  const user = join(folder, "SpexRecords.user");
-  const numbers = existsSync(user)
-    ? readFileSync(user, "utf8").split(/\r?\n/).filter((line) => line.trim() !== "").map((line) => parseTla(line.trim())?.tuple?.[1])
-    : [];
-  if (numbers.length !== count || numbers.some((number, at) => number !== at + 1)) {
-    return `TLC printed ${numbers.length} lines for the run's ${count} sequences, not one for each in order`;
-  }
-  return null;
-}
-
-/**
  * Each run folder of a copy's sequences, in order, with why no verdict
- * can be read from it, or null where Spex took its lines. Spex judges a
- * copy's records in the runs `sequences*.txt` lists, one after another,
- * and makes no run after one that was stopped at the time limit or ran
- * out of memory, which it discards whole, whatever that run printed;
- * where it meets what it cannot judge, it takes no run's lines. So, by
- * what the report says of the copy (`said`):
- *
- * - it cannot be checked, or the kept fault was not tried: no run;
- * - the first translation's judging halted: the last run made, the
- *   last listed whose folder is kept, is the one stopped, and no run
- *   after it was made;
- * - no halt, yet a listed run was not made: Spex ended its judging
- *   early, and took no run;
- * - else each run made, where TLC completed it (`runIncomplete`), till
- *   the first it did not.
- *
- * `unsure` names the last run made of a kept fault's copy where the
- * report gives no verdict on the fault, so that Spex may have stopped it.
+ * can be read from it, or null where one can. `sequences*.txt` lists the
+ * runs Spex meant to make; `judged`, of the report file, says how many of
+ * them it made and whether the last was halted, which then judged
+ * nothing, whatever it printed. Null where no record of the copy was
+ * judged.
  */
-function runsTaken(kept, list, said, fault = false) {
-  const planned = [...new Set(list.map((entry) => entry.folder).filter((folder) => folder !== null))];
-  const unmade = planned.findIndex((folder) => !existsSync(join(kept, folder)));
-  const made = unmade < 0 ? planned.length : unmade;
-  const taken = new Map();
-  // Where a kept fault's report line gives another reason than a verdict,
-  // as a failing binding, it tells no halt behind it, and Spex keeps no
-  // word of a run it stopped: the last run made of its copy, complete by
-  // its files, may be one Spex stopped after TLC printed all of it.
-  taken.unsure = fault && !said.verdict && said.none === null && !said.halted && made === planned.length && made > 0 ? planned[made - 1] : null;
-  let before = null;
-  planned.forEach((folder, at) => {
-    if (said.none !== null) taken.set(folder, said.none);
-    else if (at >= made) taken.set(folder, `Spex made no run in ${folder}: its judging of these records ended before it`);
-    else if (said.halted && at === made - 1) {
-      taken.set(folder, `the report says TLC was stopped or ran out of memory while it judged these records, and ${folder} is the last run Spex made, so the one stopped, which Spex discards whole`);
-    } else if (!said.halted && made < planned.length) {
-      taken.set(folder, `Spex made no run in ${planned[made]}, which it listed, though the report says no run was stopped: its judging of these records ended early, and it took no run's lines`);
-    } else if (before !== null) taken.set(folder, `a run before it, ${before}, was not completed, and Spex judged nothing after it`);
-    else {
-      const cause = runIncomplete(join(kept, folder));
-      if (cause !== null) before = folder;
-      taken.set(folder, cause === null ? null : `the run of TLC in ${folder} was not completed (${cause}), and Spex takes no line of such a run`);
-    }
-  });
-  return taken;
+function runsTaken(list, judged) {
+  const folders = [...new Set(list.map(({ folder }) => folder).filter((folder) => folder !== null))];
+  return new Map(folders.map((folder, at) => {
+    if (judged === null) return [folder, "the report file counts no run of TLC that judged these records"];
+    if (at >= judged.runs) return [folder, `Spex made no run in ${folder}: its judging of these records ended before it`];
+    if (judged.halted === null || at < judged.runs - 1) return [folder, null];
+    const how = { timeout: "stopped at the time limit", memory: "ended by a lack of memory" };
+    return [folder, `the run of TLC in ${folder} was ${Object.hasOwn(how, judged.halted) ? how[judged.halted] : `halted (${judged.halted})`}, so it judged nothing`];
+  }));
 }
 
 /**
  * One sequence as the kept files give it: each record handed to TLC
  * with the code's effect and how the walk of the first translation
- * judged it, where Spex took the run that judged it. The walk stops at
- * the first record not matched, so the records after it are not
- * judged, and a record not handed to TLC is never judged.
+ * judged it, where the report file counts the run that judged it. The
+ * walk stops at the first record not matched, so the records after it
+ * are not judged, and a record not handed to TLC is never judged.
  */
-function sequenceOf(kept, entry, taken = new Map()) {
-  const shown = {
+function sequenceOf({ kept, judging }, { copy, taken }, entry) {
+  const told = {
+    copy,
     number: entry.number,
     name: entry.name,
     whole: entry.whole,
@@ -2011,19 +2018,19 @@ function sequenceOf(kept, entry, taken = new Map()) {
   const rest = entry.recorded - entry.handed;
   const unhanded = rest > 0 ? `; ${rest} of its ${entry.recorded} records not handed to TLC, not judged` : "";
   if (entry.folder === null) {
-    shown.verdict = `not judged: no run of TLC holds it${unhanded}`;
-    return shown;
+    told.verdict = `not judged: no run of TLC holds it${unhanded}`;
+    return told;
   }
   const folder = join(kept, entry.folder);
   const module = join(folder, "SpexRecords.tla");
-  const incomplete = taken.has(entry.folder) ? taken.get(entry.folder) : "Spex's runs of these records were not read";
-  shown.completed = incomplete === null;
+  const incomplete = taken.get(entry.folder);
+  told.completed = incomplete === null;
   if (!existsSync(module)) {
-    shown.verdict = incomplete === null ? `not told: ${entry.folder}/SpexRecords.tla is not kept` : `no verdict: ${incomplete}`;
-    return shown;
+    told.verdict = incomplete === null ? `not told: ${entry.folder}/SpexRecords.tla is not kept` : `no verdict: ${incomplete}`;
+    return told;
   }
-  const { translation, records, sequences } = recordsModuleOf(module);
-  shown.translation = translation;
+  told.translation = judging;
+  const { records, sequences } = recordsModuleOf(module);
   const places = sequences[entry.place - 1] ?? [];
   const judged = incomplete === null ? judgedOf(join(folder, "SpexRecords.user")).get(entry.place) : undefined;
   places.forEach((place, at) => {
@@ -2034,171 +2041,100 @@ function sequenceOf(kept, entry, taken = new Map()) {
       else if (at === judged.matched && judged.said !== "matched") judgedAs = judged.said;
       else judgedAs = "not judged";
     }
-    shown.records.push({ ...step, judged: judgedAs, model: judged !== undefined && at === judged.matched && judged.said !== "matched" ? judged.model : null });
+    told.records.push({ ...step, judged: judgedAs, model: judged !== undefined && at === judged.matched && judged.said !== "matched" ? judged.model : null });
   });
-  if (incomplete !== null) shown.verdict = `no verdict: ${incomplete}`;
-  else if (judged === undefined) shown.verdict = `not told: ${entry.folder}/SpexRecords.user holds no line of it`;
-  else if (judged.said === "matched") shown.verdict = places.length === 1 ? "the model's effect at its one record" : `the model's effect at each of its ${places.length} records`;
-  else shown.verdict = `${judged.said} at record ${judged.matched + 1} of ${places.length}`;
-  if (incomplete === null) shown.verdict += unhanded;
-  if (incomplete === null && taken.unsure === entry.folder) {
-    shown.mayBeStopped = true;
-    shown.verdict += `; as the kept files show: ${entry.folder} is the last run Spex made of this kept fault's copy, and Spex keeps nothing that tells whether it stopped that run at the time limit, which would make this no verdict`;
+  if (incomplete !== null) told.verdict = `no verdict: ${incomplete}`;
+  else if (judged === undefined) told.verdict = `not told: ${entry.folder}/SpexRecords.user holds no line of it`;
+  else {
+    const said = judged.said !== "matched"
+      ? `${judged.said} at record ${judged.matched + 1} of ${places.length}`
+      : places.length === 1 ? "the model's effect at its one record" : `the model's effect at each of its ${places.length} records`;
+    told.verdict = said + unhanded;
   }
-  return shown;
+  return told;
 }
 
-/** The copies whose sequences the kept folder lists: the project's
- * code first, then each kept fault's, with the runs Spex took of each;
- * `said` gives what the report says of each copy's judging, by copy. */
-function keptCopies(kept, said = new Map()) {
+/** The file that lists the sequences of a copy, by the copy's words. */
+const listOf = (copy) => (copy === "the code" ? "sequences.txt" : `sequences-${copy.slice("kept fault ".length)}.txt`);
+
+/** The copies whose sequences the kept folder lists: the project's code
+ * first, then each kept fault's in name order, each with its runs as the
+ * report file counts them and, by a forbidden case's label, the sequence
+ * the report file names for it. A probe's sequence is named after its
+ * test, so that name is the only link from a case to it. */
+function keptCopies(kept, verify) {
   if (!existsSync(kept)) return [];
-  return readdirSync(kept)
-    .filter((name) => /^sequences(-.+)?\.txt$/.test(name))
-    .sort((a, b) => (a === "sequences.txt" ? -1 : b === "sequences.txt" ? 1 : a < b ? -1 : 1))
-    .map((name) => {
-      const copy = name === "sequences.txt" ? "the code" : `kept fault ${name.slice("sequences-".length, -".txt".length)}`;
-      const list = readSequenceList(join(kept, name));
-      return { copy, list, taken: runsTaken(kept, list, said.get(copy) ?? { none: null, halted: false }, copy !== "the code") };
+  const faults = readdirSync(kept).map((name) => /^sequences-(.+)\.txt$/.exec(name)?.[1]).filter((name) => name !== undefined).sort();
+  const cases = verify?.forbidden ?? [];
+  return ["the code", ...faults.map((name) => `kept fault ${name}`)]
+    .filter((copy) => existsSync(join(kept, listOf(copy))))
+    .map((copy) => {
+      const list = readSequenceList(join(kept, listOf(copy)));
+      const fault = copy === "the code" ? null : copy.slice("kept fault ".length);
+      const checked = fault === null ? verify?.code : verify?.faults?.find(({ name }) => name === fault);
+      const named = new Map(cases.map((one) => [one.case, fault === null ? one.onCode : (one.by?.find((by) => by.fault === fault)?.sequence ?? null)]));
+      return { copy, list, taken: runsTaken(list, checked?.judged ?? null), named };
     });
 }
 
-/** The first translation's judging halted: a halt the report names
- * without "under translation", which marks another's. */
-const HALTED = /while it judged the records(?! under translation)/;
-
-/** A kept fault's outcome that is a verdict: Spex gives the second only
- * where it met nothing that cut the judging short. */
-const FAULT_VERDICT = /^(caught\b|not caught — (the code gave no effect the rule forbids|every violation on this copy was also found on the code)\b)/;
-
-/** The count, in the outcome of a kept fault not caught, of the module's
- * steps or the tests' records without the model's effect. */
-const NOT_THE_MODELS = /^the code gave no effect the rule forbids in .*?; \d+ (did not give the model's effect|not matched)(;|$)/;
-
 /** What the first translation said of a sequence's first record not
- * matched, or `matched`; undefined where Spex took no run of it. */
-function saidOf(kept, { folder, place }, taken) {
+ * matched, or `matched`; undefined where no run judged it. */
+function saidOf({ kept }, { taken }, { folder, place }) {
   if (folder === null || taken.get(folder) !== null) return undefined;
   return judgedOf(join(kept, folder, "SpexRecords.user")).get(place)?.said;
 }
 
-/** The first sequence of one copy, in its list's order, that a run Spex
- * took judged to leave the model's effect without breaking the rule;
- * null where the kept files hold none. */
-function firstDiffering(kept, { copy, list, taken }) {
-  const entry = list.find((one) => ["differs", "not legal"].includes(saidOf(kept, one, taken)));
+/** The first sequence of one copy, in its list's order, judged to leave
+ * the model's effect without breaking the rule; null where the kept files
+ * hold none. */
+function firstDiffering(replayed, copy) {
+  const entry = copy.list.find((one) => ["differs", "not legal"].includes(saidOf(replayed, copy, one)));
   if (entry === undefined) return null;
-  const sequence = { copy, ...sequenceOf(kept, entry, taken) };
+  const sequence = sequenceOf(replayed, copy, entry);
   // Its records are told only where the module that holds them is kept.
   return sequence.records.some((step) => step.judged === "differs" || step.judged === "not legal") ? sequence : null;
 }
 
-/**
- * What the report says of each copy's judging of its records, by copy:
- * `none`, why Spex took no run of it, where the report says the code
- * cannot be checked or the kept fault was not tried; `halted`, where it
- * says TLC was stopped or ran out of memory while the first translation
- * judged them; `verdict`, of a kept fault, whether the report gives one:
- * caught, or not caught by what its judged records gave. The lines of the code are the block's without those of
- * the kept faults; a kept fault's are its line and those under it.
- */
-function judgingSaid(block, projectLines) {
-  const said = new Map();
-  const cannot = projectLines.find((line) => line.startsWith("  Cannot be checked — "));
-  said.set("the code", {
-    none: cannot === undefined ? null : `the report says the guard cannot be checked (${cannot.slice("  Cannot be checked — ".length)}), so Spex took no run's lines`,
-    halted: projectLines.some((line) => HALTED.test(line)),
-  });
-  let fault = null;
-  for (const line of block) {
-    const one = /^  Kept fault (\S+): (.*)$/.exec(line);
-    if (one) {
-      fault = `kept fault ${one[1]}`;
-      said.set(fault, { none: one[2].startsWith("not tried") ? `the report says ${fault} was not tried, so Spex took no run's lines` : null, halted: false, verdict: FAULT_VERDICT.test(one[2]) });
-    } else if (/^ {2}\S/.test(line)) fault = null;
-    if (fault !== null && HALTED.test(line)) said.get(fault).halted = true;
-  }
-  return said;
-}
-
-/**
- * The sequences the report names for each forbidden case, by copy: on
- * the code, the one under `the code as it stands does this`; on a kept
- * fault's copy, the one under its name where the case is reproduced.
- * Probe sequences are named after their tests, not the cases, so these
- * names are the only link from a case to the sequence that caused it.
- */
-function namedByReport(block) {
-  const named = new Map();
-  const add = (copy, label, name) => {
-    if (!named.has(copy)) named.set(copy, new Map());
-    const cases = named.get(copy);
-    cases.set(label, [...(cases.get(label) ?? []), name]);
-  };
-  block.forEach((line, at) => {
-    const one = /^  Forbidden case "(.*)": (.*)$/.exec(line);
-    if (!one) return;
-    const under = linesUnder(block, at).filter((text) => !/^\s/.test(text));
-    if (one[2] === "the code as it stands does this") {
-      for (const name of under) add("the code", one[1], name);
-    } else if (one[2].startsWith("reproduced by kept fault")) {
-      for (const text of under) {
-        const fault = /^(\S+): (.*)$/.exec(text);
-        if (fault) add(`kept fault ${fault[1]}`, one[1], fault[2]);
-      }
-    }
-  });
-  return named;
-}
-
 /** The sequences `--sequence` names: by number, by name, or by the
- * label of a case: the sequences the report names for that case on
+ * label of a case: the sequence the report file names for that case on
  * this copy, then those named after it, as a module's are. */
-function chosenSequences(list, wanted, named = []) {
+function chosenSequences({ list, named }, wanted) {
   if (/^\d+$/.test(wanted)) return list.filter((entry) => entry.number === Number(wanted));
   const exact = list.filter((entry) => entry.name === wanted);
   if (exact.length > 0) return exact;
-  const byReport = list.filter((entry) => named.includes(entry.name));
+  const byReport = list.filter((entry) => entry.name === named.get(wanted));
   const quoted = list.filter((entry) => entry.name.includes(`"${wanted}"`) && !byReport.includes(entry));
   if (byReport.length + quoted.length > 0) return [...byReport, ...quoted];
   return list.filter((entry) => entry.name.includes(wanted));
 }
 
 /**
- * Each forbidden case of the guard, from the report's own lines, with
- * how this code stood against it: carried out where the report says
- * the code as it stands does it; and the verdict of each sequence that
- * causes it, on the code and on a kept fault's copy: the one the report
- * names for it, then each of the module's named after it.
+ * Each forbidden case of the guard with how this code stood against it:
+ * carried out where the report file names a sequence of the code that
+ * does it; and the verdict of each sequence that causes it, on the code
+ * and on a kept fault's copy: the one the report file names for it, then
+ * each of the module's named after it.
  *
- * Where the report does not say the code does the case, a record of its
- * sequence judged forbidden gave another effect the rule forbids, or gave
- * one at another record: `anotherEffect` tells it. The one other reason
- * would be a translation that judged a sequence otherwise than the first,
- * which the report's counts of the code then say, `as translation <t>
- * judges them`: nothing is told there.
+ * Where the code does not do the case, a record of its sequence judged
+ * forbidden gave another effect the rule forbids, or gave one at another
+ * record: `anotherEffect` tells it. The one other reason would be a
+ * translation that judged a sequence otherwise than the first, which the
+ * code's counts then say: nothing is told there.
  */
-function forbiddenCases(block, projectLines, kept, copies) {
-  const named = namedByReport(block);
-  const parted = projectLines.some((line) => /, as translation \S+ judges them: /.test(line));
-  const cases = [];
-  for (const line of block) {
-    const one = /^  Forbidden case "(.*)": (.*)$/.exec(line);
-    if (!one) continue;
-    const sequences = [];
-    for (const { copy, list, taken } of copies) {
-      const byReport = named.get(copy)?.get(one[1]) ?? [];
-      const chosen = list.filter((entry) => byReport.includes(entry.name));
-      if (copy === "the code") chosen.push(...list.filter((entry) => entry.name.includes(`the forbidden case "${one[1]}"`) && !chosen.includes(entry)));
-      for (const entry of chosen) sequences.push({ copy, namedByReport: byReport.includes(entry.name), ...sequenceOf(kept, entry, taken) });
-    }
-    const carriedOut = one[2] === "the code as it stands does this";
+function forbiddenCases(replayed, copies, verify) {
+  return (verify?.forbidden ?? []).map(({ case: label, onCode, by }) => {
+    const sequences = copies.flatMap((copy) => {
+      const byReport = copy.list.filter((entry) => entry.name === copy.named.get(label));
+      const after = copy.copy === "the code" ? copy.list.filter((entry) => entry.name.includes(`the forbidden case "${label}"`) && !byReport.includes(entry)) : [];
+      return [...byReport, ...after].map((entry) => ({ namedByReport: byReport.includes(entry), ...sequenceOf(replayed, copy, entry) }));
+    });
+    const carriedOut = onCode !== null;
+    const told = !carriedOut && verify.code?.records.disputed === false;
     for (const sequence of sequences) {
-      sequence.anotherEffect = carriedOut || parted || sequence.copy !== "the code" ? null : forbiddenRecord(sequence);
+      sequence.anotherEffect = told && sequence.copy === "the code" ? forbiddenRecord(sequence) : null;
     }
-    cases.push({ label: one[1], report: one[2], carriedOut, sequences });
-  }
-  return cases;
+    return { label, carriedOut, by: verify.faults === null ? null : by.map(({ fault }) => fault), sequences };
+  });
 }
 
 /** The record of a sequence judged forbidden, by its place among those
@@ -2216,71 +2152,75 @@ function forbiddenRecord({ records }) {
  * give the same violation as one of them, which Spex takes to be the same
  * events, params and effects from the start through the forbidden record.
  */
-function otherForbidden(kept, copies, cases) {
+function otherForbidden(replayed, copies, cases) {
   const code = copies.find(({ copy }) => copy === "the code");
   if (code === undefined) return [];
   const violation = ({ records }) => JSON.stringify(records.slice(0, forbiddenRecord({ records })?.record ?? 0).map(({ call, effect }) => [call, effect]));
   const told = new Set(cases.flatMap(({ sequences }) => sequences.filter(({ copy }) => copy === "the code")).map(violation));
   return code.list
-    .filter((entry) => saidOf(kept, entry, code.taken) === "forbidden")
-    .map((entry) => sequenceOf(kept, entry, code.taken))
+    .filter((entry) => saidOf(replayed, code, entry) === "forbidden")
+    .map((entry) => sequenceOf(replayed, code, entry))
     .filter((sequence) => !told.has(violation(sequence)))
     .map((sequence) => ({ number: sequence.number, name: sequence.name, translation: sequence.translation, ...forbiddenRecord(sequence) }));
 }
 
-/**
- * What a replay's folder tells once `spex verify` has ended, from its
- * report and the records it kept: what the report says of the guard,
- * each forbidden case, the code's other forbidden sequences and each
- * sequence of `wanted`; and the report's lines on the code's own run.
- * `fault` is the kept fault's name as it was given and `faultFile` the
- * path it was kept at, null where none.
- */
-function readKept({ folder, guard, fault, faultFile, wanted }) {
-  const report = readFileSync(join(folder, "report.txt"), "utf8");
-  const block = blockOf(report, guard);
-  const told = summarize(report, guard);
-  // The lines of the code's own run, without the kept faults'.
-  let inFault = false;
-  const projectLines = block.filter((line) => {
-    if (/^ {2}\S/.test(line)) inFault = line.startsWith("  Kept fault ");
-    return !inFault;
-  });
-  const kept = join(folder, "verify", guard);
-  const said = judgingSaid(block, projectLines);
-  const copies = keptCopies(kept, said);
-  // The kept fault by the name it was given, with the name it was kept under.
-  const laidName = faultFile && basename(faultFile, ".patch");
-  for (const one of told.faults) {
-    if (one.outcome === "not caught" && NOT_THE_MODELS.test(one.detail)) {
-      const copy = copies.find(({ copy }) => copy === `kept fault ${one.name}`);
-      one.differing = copy === undefined ? null : firstDiffering(kept, copy);
-    }
-    if (one.name === laidName) Object.assign(one, { name: fault, keptAs: laidName });
+/** The guard's report file in a replay's folder. */
+const reportFileOf = (folder, guard) => join(folder, "verify", guard, "report.json");
+
+/** The report file `spex verify` left of the guard, or null where it left
+ * none. One of another form is refused: its keys may hold other things
+ * than this script takes them to. */
+function readReportFile(folder, guard) {
+  const file = reportFileOf(folder, guard);
+  if (!existsSync(file)) return null;
+  let read;
+  try {
+    read = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    throw new Refusal(`${file} is not JSON`);
   }
-  const byReport = namedByReport(block);
+  if (read?.format !== FORMAT) {
+    throw new Refusal(`${file} is of format ${JSON.stringify(read?.format)}, and this script reads format ${FORMAT}: use the guard-history skill of the Spex that wrote it`);
+  }
+  return read;
+}
+
+/**
+ * What the kept records tell beside the guard's report file, `verify`:
+ * each forbidden case, the code's other forbidden sequences, each
+ * sequence of `wanted` and, by the name of each kept fault whose steps or
+ * records left the model's effect without breaking the rule, the first
+ * such sequence.
+ */
+function readKept({ folder, guard, verify, wanted }) {
+  const kept = join(folder, "verify", guard);
+  const replayed = { kept, judging: verify?.judging ?? null };
+  const copies = keptCopies(kept, verify);
+  const differing = {};
+  for (const { name, reason } of verify?.faults ?? []) {
+    if (reason?.kind !== "nothing-forbidden" || reason.differing === 0) continue;
+    const copy = copies.find((one) => one.copy === `kept fault ${name}`);
+    differing[name] = copy === undefined ? null : firstDiffering(replayed, copy);
+  }
   const sequences = wanted.map((one) => {
-    const found = copies.flatMap(({ copy, list, taken }) =>
-      chosenSequences(list, one, byReport.get(copy)?.get(one) ?? []).map((entry) => ({ copy, ...sequenceOf(kept, entry, taken) })),
-    );
-    return { wanted: one, found, cause: copies.length === 0 ? `${kept} holds no sequences.txt` : found.length === 0 ? "no kept sequence has this number or name, and the report names none for a case of this label" : null };
+    const found = copies.flatMap((copy) => chosenSequences(copy, one).map((entry) => sequenceOf(replayed, copy, entry)));
+    return { wanted: one, found, cause: copies.length === 0 ? `${kept} holds no sequences.txt` : found.length === 0 ? "no kept sequence has this number or name, and the report file names none for a case of this label" : null };
   });
-  const cases = forbiddenCases(block, projectLines, kept, copies);
-  return { block, projectLines, told, cases, others: otherForbidden(kept, copies, cases), sequences };
+  const cases = forbiddenCases(replayed, copies, verify);
+  return { forbiddenCases: cases, otherForbidden: otherForbidden(replayed, copies, cases), differing, sequences };
 }
 
 /** What the summary a replay writes holds that only the run could tell. */
 const RUN_FACTS = [
-  "commit", "subject", "verifier", "verifierReported", "verifierDiffers", "checkRecord", "redeclared", "rerun", "fault", "faultFile",
-  "seconds", "options", "modules", "modulesHow", "spexHome", "tlcJar", "npmCache", "environmentLeftOut", "pathLeftOut", "submodules",
+  "commit", "subject", "verifier", "checkRecord", "redeclared", "verify", "rerun", "fault", "faultFile", "spexExit", "seconds", "options", "modules", "modulesHow", "spexHome", "tlcJar", "npmCache", "environmentLeftOut", "pathLeftOut", "submodules",
   "placeholders", "addedUnderCode", "keptAsTheCommitHadIt", "linksFollowed", "uncommitted", "uncommittedCause", "alsoReadThroughLinks", "report",
 ];
 
 /**
  * The summary of a finished replay, read again from the folder it kept:
  * what only the run could tell from its replay.json, a path under the
- * folder named where the folder is now, and the rest from its report and
- * its kept records. `wanted` names the sequences, those the run was asked
+ * folder named where the folder is now, and the rest from its report file
+ * and its kept records. `wanted` names the sequences, those the run was asked
  * for where empty. Nothing is run or written.
  */
 function readFinished(given, wanted) {
@@ -2289,7 +2229,6 @@ function readFinished(given, wanted) {
   const no = (why) => new Refusal(`--read: ${given} is no finished replay: ${why}`);
   const holds = (name) => statSync(join(folder, name), { throwIfNoEntry: false })?.isFile() === true;
   if (!holds("replay.json")) throw no("it holds no replay.json, which a replay writes last");
-  if (!holds("report.txt")) throw no("it holds no report.txt");
   const text = readFileSync(join(folder, "replay.json"), "utf8");
   let saved;
   try {
@@ -2299,21 +2238,24 @@ function readFinished(given, wanted) {
   }
   const notOurs = (lacks) => no(`its replay.json is not the summary a replay writes: it has no ${lacks}`);
   if (typeof saved?.guard !== "string" || !FOLDER_NAME.test(saved.guard)) throw notOurs("guard's name");
+  if (!Object.hasOwn(saved, "verify")) throw no("its replay.json holds no report file, as one an older replay.mjs wrote: run the replay again");
   const lacks = RUN_FACTS.find((name) => !Object.hasOwn(saved, name));
   if (lacks !== undefined) throw notOurs(lacks);
   const { guard } = saved;
-  if (saved.forbiddenCases?.some(({ sequences }) => sequences.length > 0) && !existsSync(join(folder, "verify", guard))) {
-    throw no(`it no longer holds verify/${guard}, whose sequences its replay.json tells`);
+  const verify = saved.verify === null ? null : readReportFile(folder, guard);
+  if (saved.verify !== null && verify === null) throw no(`it no longer holds verify/${guard}/report.json`);
+  const told = [...(saved.forbiddenCases ?? []).flatMap(({ sequences }) => sequences), ...(saved.sequences ?? []).flatMap(({ found }) => found)];
+  for (const { copy } of told) {
+    if (!holds(join("verify", guard, listOf(copy)))) throw no(`it no longer holds verify/${guard}/${listOf(copy)}, whose sequences its replay.json tells`);
   }
   const was = dirname(saved.report);
   const summary = JSON.parse(text, (_, value) => (typeof value === "string" && within(was, value) ? folder + value.slice(was.length) : value));
   const sequence = wanted.length > 0 ? wanted : summary.options.sequence;
-  const { told, cases, others, sequences } = readKept({ folder, guard, fault: summary.fault, faultFile: summary.faultFile, wanted: sequence });
-  return { ...summary, ...told, forbiddenCases: cases, otherForbidden: others, sequences, options: { ...summary.options, sequence } };
+  return { ...summary, verify, ...readKept({ folder, guard, verify, wanted: sequence }), options: { ...summary.options, sequence } };
 }
 
-/** Exit 0 where the guard got a result or a kept fault an outcome. */
-const exitOf = (summary) => (summary.result === null && summary.faults.length === 0 ? 1 : 0);
+/** Exit 0 where the guard got a result. */
+const exitOf = ({ verify }) => (verify === null || verify.result === null ? 1 : 0);
 
 // ---------------------------------------------------------------
 // A rerun of the binding's commands and tests, for their output
@@ -2406,28 +2348,26 @@ function firstFailing(text) {
 
 /**
  * How the code's run failed at a command of the binding or at the
- * tests, from the report's lines: the stage a rerun can show the output
- * of, the commands up to the failing one or the commands and the tests,
- * or why a rerun does not apply. Null where neither failed.
+ * tests, from the causes of the report file: the stage a rerun can show
+ * the output of, the commands up to the failing one or the commands and
+ * the tests, or why a rerun does not apply. A module's failure is told
+ * where neither of them failed, since the rerun runs no module. Null where
+ * nothing failed.
  */
-function failureOf(lines) {
-  const forms = [
-    [/command (\d+) \((.*)\) ended with status \d+.*/, (m) => ({ stage: "command", index: Number(m[1]) })],
-    [/command \d+ \(.*\) ended early.*/, () => ({ cause: "the command ended early, by a signal, which a rerun would not repeat" })],
-    [/command \d+ \(.*\) could not start.*/, () => ({ cause: "the command could not start, so it printed nothing a rerun would show" })],
-    [/the tests ended with status \d+.*/, () => ({ stage: "tests" })],
-    [/the test command \(.*\) could not start.*/, () => ({ cause: "the test command could not start, so it printed nothing a rerun would show" })],
-    [/the tests were ended before they finished.*/, () => ({ cause: "the tests were ended by a signal, which a rerun would not repeat" })],
-    [/a timeout: the tests were not done after.*/, () => ({ cause: "the tests were stopped at the time limit, which a rerun would only wait out again" })],
-    [/a timeout: not done after.*/, () => ({ cause: "a command, the module or the tests were stopped at the time limit, and the report does not say which" })],
-  ];
-  for (const line of lines) {
-    for (const [form, read] of forms) {
-      const found = form.exec(line);
-      if (found) return { because: found[0].trim(), ...read(found) };
-    }
-  }
-  return null;
+function failureOf(causes) {
+  const failed = causes.find(({ kind }) => kind === "command-failed" || kind === "tests-failed") ?? causes.find(({ kind }) => kind === "module-failed");
+  if (failed === undefined) return null;
+  const { kind, text: because, ended } = failed;
+  if (kind === "module-failed") return { because, cause: "it runs the commands and the tests, and the module failed" };
+  const command = kind === "command-failed";
+  if (ended === "status") return { because, ...(command ? { stage: "command", index: failed.command } : { stage: "tests" }) };
+  const what = command ? "the command" : "the test command";
+  const why = {
+    "not-started": `${what} could not start, so it printed nothing a rerun would show`,
+    signal: command ? "the command ended early, by a signal, which a rerun would not repeat" : "the tests were ended by a signal, which a rerun would not repeat",
+    timeout: `${command ? "the command was" : "the tests were"} stopped at the time limit, which a rerun would only wait out again`,
+  };
+  return { because, cause: Object.hasOwn(why, ended) ? why[ended] : `this script does not know how ${what} ended (${ended})` };
 }
 
 /**
@@ -2438,7 +2378,7 @@ function failureOf(lines) {
  * folder as Spex makes one, with the tree's node_modules linked in. The
  * commands run without SPEX_RECORDS, as Spex runs them; the tests are
  * given a records folder under the rerun's. Each output is kept under
- * `<keep>/rerun/`. It takes no part in any result: Spex keeps only the
+ * `rerun/`. It takes no part in any result: Spex keeps only the
  * statuses, and the rerun gives the words, where it fails as the run
  * did.
  */
@@ -2504,7 +2444,7 @@ function rerun({ keep, tree, lists, bindingFolder, runnable, failure, env, secon
   else if (!reproduced) note = `The rerun failed elsewhere than the run did: at ${failed.what}, not ${where}, so its output is not the failing run's`;
   if (failure.stage === "command" && failure.index > runnable.commands.length) {
     reproduced = false;
-    note = `The report's command ${failure.index} is not among the ${runnable.commands.length} the declaration lists`;
+    note = `Command ${failure.index} is not among the ${runnable.commands.length} the declaration lists`;
   }
   return { folder, steps, reproduced, note };
 }
@@ -2787,13 +2727,13 @@ function main() {
   const carried = ["specs", guardFolder, bindingFolder, ...probes];
   for (const path of carried) if (!stands(here(path))) throw new Refusal(`${path}: not in the working folder`);
 
-  const keep = keepFolder(opts.keep, rootReal);
+  const keep = keepFolder(opts.output, rootReal);
   const tree = join(keep, "tree");
   const kept = join(keep, "verify");
   const temp = join(keep, "temp");
   const home = join(keep, "home");
   const npm = join(keep, "npm");
-  for (const folder of [tree, temp, home]) mkdirSync(folder);
+  for (const folder of [tree, temp, home]) make(folder);
 
   // The verifier's environment, and the rerun's: no Git variable leads
   // it to the project's repository, none above the folder is found, no
@@ -2834,7 +2774,7 @@ function main() {
   }
   removed.sort();
   env.GIT_CEILING_DIRECTORIES = [...new Set([real(keep), keep])].join(delimiter);
-  mkdirSync(npm);
+  make(npm);
   writeFileSync(join(npm, "npmrc"), "");
   Object.assign(env, {
     // The shell's word for the working folder: the verifier's own.
@@ -2866,10 +2806,14 @@ function main() {
     spawnSync(command, [...first, ...args], { cwd: tree, env, encoding: "utf8", maxBuffer: 1 << 30, shell: process.platform === "win32", ...extra });
 
   // A comparison needs the verifier it ran: one that cannot say its
-  // version is not run.
+  // version is not run, nor one that leaves no report file.
   const asked = spawn(["--version"], { timeout: 600_000 });
   const verifier = asked.status === 0 ? asked.stdout.trim().split(/\r?\n/)[0] : "";
   if (!verifier) throw new Refusal(`${opts.spex} --version said no version: a replay needs an identified verifier`);
+  const help = spawn(["verify", "--help"], { timeout: 600_000 });
+  if (!/(^|[\s[])--output(?![\w-])/.test(`${help.stdout ?? ""}${help.stderr ?? ""}`)) {
+    throw new Refusal(`${opts.spex} is ${verifier}, whose verify --help lists no --output: a replay reads the report file a Spex with that option leaves`);
+  }
 
   const recordPath = `${guardFolder}/checked.json`;
   const insensitive = ignoresCase(keep);
@@ -3020,28 +2964,24 @@ function main() {
   const readFiles = [...working.files, ...(over?.files ?? []), ...(faultPatch ? [real(faultPatch)] : [])];
   const standing = readThrough(root, rootReal, [...new Set(roots)], faults, readFiles);
 
-  const args = ["verify", ...(opts.full ? ["--full"] : []), "--keep", kept, opts.guard];
+  const args = ["verify", ...(opts.full ? ["--full"] : []), "--output", kept, opts.guard];
+  undo.length = 0;
   const started = Date.now();
   const run = spawn(args);
   const seconds = Math.round((Date.now() - started) / 100) / 10;
   if (run.error) throw new Refusal(`${opts.spex}: ${run.error.message}`);
-  const report = `${run.stdout ?? ""}${run.stderr ?? ""}`;
-  const reportFile = join(keep, "report.txt");
-  writeFileSync(reportFile, report);
+  // For the person alone: what follows reads the report file.
+  const printed = join(keep, "report.txt");
+  writeFileSync(printed, `${run.stdout ?? ""}${run.stderr ?? ""}`);
 
-  // What the report and the kept records tell of the guard, each
+  // What the report file and the kept records tell of the guard, each
   // forbidden case and each sequence asked for.
-  const fault = faultPatch ? basename(faultPatch, ".patch") : null;
-  const { block, projectLines, told, cases, others, sequences } = readKept({ folder: keep, guard: opts.guard, fault, faultFile, wanted: opts.sequence });
-
-  // The version the run itself reports, against --version's.
-  const reportedLine = block.find((line) => /^ {4}Spex \S+, Node /.test(line));
-  const verifierReported = reportedLine ? versionIn(reportedLine) : null;
-  const verifierDiffers = verifierReported !== null && versionIn(verifier) !== verifierReported;
+  const verify = readReportFile(keep, opts.guard);
+  const told = readKept({ folder: keep, guard: opts.guard, verify, wanted: opts.sequence });
 
   // Where the project's run failed at a command of the binding or at
   // the tests, their output, which Spex does not keep.
-  const failure = failureOf(projectLines);
+  const failure = failureOf(verify?.causes ?? []);
   let rerunOf = null;
   if (failure !== null) {
     if (failure.cause) rerunOf = { because: failure.because, cause: `the rerun does not apply: ${failure.cause}` };
@@ -3054,16 +2994,12 @@ function main() {
     commit,
     subject,
     verifier,
-    verifierReported,
-    verifierDiffers,
     checkRecord,
     redeclared,
+    verify,
     ...told,
-    forbiddenCases: cases,
-    otherForbidden: others,
-    sequences,
     rerun: rerunOf,
-    fault,
+    fault: faultPatch ? basename(faultPatch, ".patch") : null,
     faultFile,
     spexExit: run.status,
     seconds,
@@ -3096,7 +3032,7 @@ function main() {
     uncommitted: standing.states ?? "unknown",
     uncommittedCause: standing.cause ?? null,
     alsoReadThroughLinks: standing.through ?? "unknown",
-    report: reportFile,
+    report: printed,
     tree,
   };
   const json = JSON.stringify(summary, null, 2);
@@ -3108,6 +3044,11 @@ function main() {
 try {
   process.exitCode = main();
 } catch (error) {
+  try {
+    for (const step of undo.reverse()) step();
+  } catch {
+    // What cannot be removed stays: the refusal below is what to tell.
+  }
   // A refusal, or what the file system said where the tree could not
   // be prepared: one line, never a stack.
   const fileError = typeof error?.code === "string" && typeof error?.syscall === "string";

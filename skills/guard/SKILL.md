@@ -2,10 +2,10 @@
 name: guard
 description: Drafts or strengthens a Spex guard with a person. Use when asked to protect a behavior, resume a guard by rule or guard ID, require test probes, extend a guard's driver, redraft a guard, or bring it in step after a code change. A guard pairs approved cases with independent TLA+ translations and checked proofs. It validates real code through a driver, test-only probes, or both. For checks alone run spex verify.
 license: Apache-2.0
-compatibility: Requires the spex command with verify --full, --revise, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
+compatibility: Requires the spex command with verify --full, --revise, --output (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.20.0"
+  version: "4.0.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -49,7 +49,7 @@ A guard gets one result, the highest row found:
 Before Step 1, check the tools once and offer to install what is missing, as [references/prerequisites.md](references/prerequisites.md) says. Install only what the person agrees to in this conversation.
 Run the commands from the project's root as `spex verify` and `spex approve` with the build the prerequisites settled: `spex` on the path, the project's `node_modules/.bin/spex`, or, only where the person agreed to fetch it, `npx @sublang/spex verify` and `npx @sublang/spex approve`, pinned as `npx @sublang/spex@<version>` to the version its first run reports.
 Set `SPEX_REPORT=all` for every `spex verify`: in a terminal it otherwise prints a short report, without the sequences and assumptions you need.
-Check `spex verify --help` for `--full`, `--revise` and `--keep` before drafting. With `npx`, check `npx @sublang/spex verify --help`. A CLI without `--revise` calls the agent `SPEX_AGENT` names unasked.
+Check `spex verify --help` for `--full`, `--revise` and `--output` before drafting. With `npx`, check `npx @sublang/spex verify --help`. A CLI without `--revise` calls the agent `SPEX_AGENT` names unasked.
 If an option is missing, report the missing options and the output of `spex --version` or `npx @sublang/spex --version`. Stop without switching builds.
 If the project cannot trust a check record, run `spex verify --full <guard>`.
 When `spex verify --revise` calls the agent `SPEX_AGENT` names, make the chosen build available as `spex` on the agent's path.
@@ -179,13 +179,13 @@ Report the finding, any sequence and unresolved question, and your reading of th
 
 Use fresh Drafters for every redraft.
 Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project.
-Keep that folder separate from the `--keep` folder and out of the Drafters' inputs.
+Keep that folder separate from the `--output` folder and out of the Drafters' inputs.
 This applies even with one translation left, after a change to approved inputs or when the declaration's sets or events change.
 Adding declared values alone or working on proofs alone needs no redraft.
 A form correction by the original Drafter, proof work or a rerun neither uses nor renews that one redraft.
 
 Now take the declaration in TLA+, the file `Declaration.tla` that Spex generates from `binding.yaml`.
-Run `spex verify --keep <folder> <guard>`, with a folder outside the project.
+Run `spex verify --output <folder> <guard>`, with a folder outside the project.
 The guard now has no translation, so the run needs no Java and ends `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more`; it leaves the file at `<folder>/<guard>/Declaration.tla`.
 Any other `Cannot be checked` line names something to correct in the items, the declaration or the guard file first.
 Then send each Drafter the prompt in [references/drafter-prompt.md](references/drafter-prompt.md), filled in as that file shows, with the name of its translation (`a` and `b` by default, then `c` and so on).
@@ -256,7 +256,7 @@ Give them no answer of your own, no earlier translations and no account of how t
 Never edit a translation to make it agree.
 Then run `spex verify <guard>` again.
 
-An event is legal where the event can happen in this state at all, as a refund cannot before a charge; an event that is not legal is no step of the model, and it is never a violation. Where a case states one, a CLI after 8.0.0 can still cause it on the code, and a record of it is a difference from the model.
+An event is legal where the event can happen in this state at all, as a refund cannot before a charge; an event that is not legal is no step of the model, and it is never a violation. Where a case states one, Spex can still cause it on the code, and a record of it is a difference from the model.
 results.md shows each question as it is printed and how to settle it.
 
 Proceed to Step 5 only when TLC finds the translations in agreement. Until Step 5 the report reads `On the code: not validated`. Once the translations agree and the model keeps the rule, it also gives, with a new binding, `a failing binding: no binding.mjs and no tests`, and `Proofs: not accepted` for the missing proof files or proof system. That is expected.
@@ -291,10 +291,10 @@ First check what the result rests on. For a result without the code, the model r
 Then finish the guard:
 
 1. Have two translations or more in agreement: settle any difference, and with one left return to Step 3. Where Step 3's limit stops drafting, report as it says and do not offer the guard.
-2. Do Step 5 in full and run again: Spex then runs the code even while the rule is broken on the model or a case fails. `Violated on the code` bears out a rule broken on the model, and `Case failed` a case that failed without the code. `Code differs from the model` says the model misreads the code, which Step 3's limit governs. Where the report still says `On the code: not validated`, as a CLI up to 8.0.0 always does here, write the binding and the kept faults all the same and leave their checks to a run that reaches the code. A forbidden case needs no kept fault yet where the report says `the code as it stands does this` or, with the code not run, where the model already gives what the case forbids.
+2. Do Step 5 in full and run again: Spex then runs the code even while the rule is broken on the model or a case fails. `Violated on the code` bears out a rule broken on the model, and `Case failed` a case that failed without the code. `Code differs from the model` says the model misreads the code, which Step 3's limit governs. Where the report still says `On the code: not validated`, write the binding and the kept faults all the same and leave their checks to a run that reaches the code. A forbidden case needs no kept fault yet where the report says `the code as it stands does this` or, with the code not run, where the model already gives what the case forbids.
 3. Show the person what Spex found, as Spex found it: the shortest sequence in plain words, what the rule or the case says of its last step, and whether Spex ran it on the code or found it on the model alone.
 4. Have no proofs written while the finding stands, since the change that ends it may change the model. Offer the guard for approval as at the end of Step 6. Say that approval covers the rule and the cases as written, not the model, the binding or the finding. Say what the guard still lacks: the proofs, any trial of the binding and the kept faults where the code was not run, and each kept fault still to be written.
-5. Say what happens next. The guard fails `spex verify`, in CI too, until the code changes or, for a failed case, until the person changes the case. They can commit it now or with that change. After it they ask for this guard again. Where the `On the model:` line says `Rule broken on the model`, or the case failed without the code, the report still shows this finding until you have brought the model to the changed code, whether or not Spex also ran it on the code: once the code no longer does it, the result is `Code differs from the model` where Spex ran that step on the code, and otherwise stays as it was, as with a CLI up to 8.0.0. Where Spex found it on the code alone, the finding goes once the code no longer does it, and the guard still lacks its missing kept faults. Either way `spex verify --revise` calls no agent for a guard that never passed.
+5. Say what happens next. The guard fails `spex verify`, in CI too, until the code changes or, for a failed case, until the person changes the case. They can commit it now or with that change. After it they ask for this guard again. Where the `On the model:` line says `Rule broken on the model`, or the case failed without the code, the report still shows this finding until you have brought the model to the changed code, whether or not Spex also ran it on the code: once the code no longer does it, the result is `Code differs from the model` where Spex ran that step on the code, and otherwise stays as it was. Where Spex found it on the code alone, the finding goes once the code no longer does it, and the guard still lacks its missing kept faults. Either way `spex verify --revise` calls no agent for a guard that never passed.
 
 Ask for no fix and no regression test: the guard holds what Spex found and will check the repair.
 Change the project's own code only if the person asked you in this conversation to change it.
@@ -355,7 +355,7 @@ If the code cannot be driven or recorded as declared, so that the sets or events
 In `review.md`, list known relevant paths the tests did not exercise separately from paths the observation cannot see.
 Summarize material gaps of both kinds for the person and limit the claim accordingly.
 
-Run `spex verify <guard>` until every step of the model that the code was tested on, or every record of the tests, matches the model, each permitted case was seen, every kept fault is `caught` and every forbidden case is `reproduced by kept fault …`. Without proof files the report then still reads `Proofs: not accepted — …: not found — every translation needs its proofs` and `Result: Inconclusive` for that reason alone, or names the missing proof system. That is expected: go on to Step 6. With a finding that stands, follow [When Spex finds the rule broken](#when-spex-finds-the-rule-broken). Give these runs `--keep <folder>`, with one folder outside the project: each run replaces what the last one kept, and Step 6 takes the statements from it.
+Run `spex verify <guard>` until every step of the model that the code was tested on, or every record of the tests, matches the model, each permitted case was seen, every kept fault is `caught` and every forbidden case is `reproduced by kept fault …`. Without proof files the report then still reads `Proofs: not accepted — …: not found — every translation needs its proofs` and `Result: Inconclusive` for that reason alone, or names the missing proof system. That is expected: go on to Step 6. With a finding that stands, follow [When Spex finds the rule broken](#when-spex-finds-the-rule-broken). Give these runs `--output <folder>`, with one folder outside the project: each run replaces what the last one left, and Step 6 takes the statements from it.
 
 [references/results.md](references/results.md) says what every other line means and what to do next.
 
@@ -384,7 +384,7 @@ Tell each Prover whether its translation is first in name order. For the first, 
 The statements rest only on what the declaration in TLA+ assumes of its sets, so what is proved holds for any values.
 [references/formats.md](references/formats.md) gives the form of a proof file and the statements.
 
-1. Take the statements from the kept run that ended Step 5. Where there is none, run `spex verify --keep <folder> <guard>` once with a folder outside the project. Add `--full` only if the check record would skip the proof check and you need the statements. When the proof check begins, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each. This works without proof files or TLAPM. Do not create placeholders or overwrite existing proofs to get the statements.
+1. Take the statements from the kept run that ended Step 5. Where there is none, run `spex verify --output <folder> <guard>` once with a folder outside the project. Add `--full` only if the check record would skip the proof check and you need the statements. When the proof check begins, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each. This works without proof files or TLAPM. Do not create placeholders or overwrite existing proofs to get the statements.
    If the report says `Proofs: accepted` or `Proofs: not accepted` and any statement is missing, report the CLI version and the missing statements. Stop before contacting any Prover.
    This does not apply to `Not run again:` or to `Proofs: not checked`, which names what to settle first. For an automated repair, follow the instructions below.
 2. For each missing proof file, send the Prover the prompt in [references/prover-prompt.md](references/prover-prompt.md), filled in from that same folder. Provers can work in parallel. If a Prover reports a problem instead of a proof, follow the guidance below. Save each proof file returned unchanged, with any header the project requires under its line `---- MODULE <name>_proofs ----`.
@@ -401,7 +401,7 @@ Where the reason is about the file's form, relay it to its Prover to correct.
 Where the proof system could not prove a step, relay the reason to the Prover. The report does not diagnose the failure.
 
 If a previously accepted step fails, distinguish a reported timeout from an unproved step. Neither alone establishes that load was the cause. Save the report, tool versions and, if kept, `proofs-<n>/prove/<n>_proofs.tlapm`.
-Suggest one fresh check under ordinary load on unchanged inputs with `spex verify --full --keep <fresh-folder> <guard>`, naming a new folder outside the project.
+Suggest one fresh check under ordinary load on unchanged inputs with `spex verify --full --output <fresh-folder> <guard>`, naming a new folder outside the project.
 `Not run again:` means reuse. Report both outcomes and any change of failing step. Never retry until it passes.
 
 For `Expr.Anon: Recursive` in `proofs-<n>/prove/<n>_proofs.tlapm` or a Prover's run, check which file fails to load.
@@ -486,7 +486,7 @@ Without `--revise` the guard is checked as it stands, with `Not brought in step:
 - When the code the rule depends on changes, bring the guard in step, as above. A guard that has never passed because Spex found the rule broken is finished instead: resume it at Step 2 as [When Spex finds the rule broken](#when-spex-finds-the-rule-broken) says, and correct its binding and kept faults as Step 5 says, since no run may have tried them.
 - A second guard on the same interface reuses the binding: start at Step 1 with a new rule and name the same binding in its guard file.
 - A change to a probe, a translation, a kept fault or the binding alone needs no new approval.
-  Run `spex verify <guard>`. With probes, use `--keep` to [check the contribution](references/evidence.md#check-the-contribution) of each test the review note relies on, even when the driver reaches every model step.
+  Run `spex verify <guard>`. With probes, use `--output` to [check the contribution](references/evidence.md#check-the-contribution) of each test the review note relies on, even when the driver reaches every model step.
   After changing a test or a helper outside the recorded digests, run `spex verify --full <guard>` so that the kept faults are tried afresh.
 
 ## Rules that hold throughout

@@ -239,7 +239,7 @@ export async function probesVerified(
 ): Promise<Ran & { dir: string; lines: string[] }> {
   const dir = await probesProject(change, options);
   const files = filesOf(dir, { records: false });
-  const ran = await spex(dir, ["verify", ...(options.keep === undefined ? [] : ["--keep", options.keep]), PGUARD], { env: { ...TEST_ENV, ...options.env } });
+  const ran = await spex(dir, ["verify", ...(options.keep === undefined ? [] : ["--output", options.keep]), PGUARD], { env: { ...TEST_ENV, ...options.env } });
   assert.deepEqual(filesOf(dir, { records: false }), files, "the project holds the same files with the same bytes but the check record");
   return { ...ran, dir, lines: pblock(ran.stdout) };
 }
@@ -596,7 +596,7 @@ export function countsLine(truth: Truth, sequences: string): string {
   return `    ${truth.records} records in ${sequences}: ${truth.matched} matched, ${other}${truth.notJudged} not judged; the rule applied at ${truth.applied}; they reached ${truth.reached} of the model's 52 steps${beyond}`;
 }
 
-/** The runs a `--keep` folder holds for `name`, each with the count of
+/** The runs a `--output` folder holds for `name`, each with the count of
  * its sequences in `sequences.txt`. */
 export function keptRuns(kept: string, name: string): [string, number][] {
   const list = readFileSync(join(kept, name === "records" ? "sequences.txt" : `sequences${name.slice("records".length)}.txt`), "utf8").split("\n");

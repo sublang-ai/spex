@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 # The cases of guards-89 as steps: the person's things put at
-# <folder>/<guard>, then runs of spex verify --keep <folder>.
+# <folder>/<guard>, then runs of spex verify --output <folder>.
 format: 1
 binding: kept-folders
 limits: { seconds: 300 }

@@ -2,15 +2,15 @@
 name: guard-history
 description: 显示一个 Spex 守卫能拦下项目的哪些以往缺陷。在提交历史、问题和拉取请求中找出已修复的缺陷，然后用守卫的现状，对照引入每个缺陷的提交的代码和一个没有该缺陷的提交的代码进行检查。当用户询问一个守卫是否值得保留、守卫能防止哪些真实缺陷、要用历史支持一个守卫，或要删减拦不下任何已知缺陷的守卫和守卫候选规则时使用。除被要求更新的缺陷台账外，不改动项目中的任何内容。用 guard-candidates 选择规则，用 guard 起草守卫。
 license: Apache-2.0
-compatibility: 需要包含项目历史的 Git（部分克隆需要 2.45 或更新版本）、Node 22.15 或更新版本、tar，以及支持 verify --keep 和 --revise 的 spex 命令和 Java 11 或更高版本，且一次比较中的每次重放都使用同一个已确定的版本。与守卫模型相符的已提交检查记录提供模型检查和证明；重新检查证明需要通过 SPEX_TLAPM 指定 TLAPM，自行检查证明的绑定测试也是如此。问题和拉取请求的历史需要代码托管平台的命令行工具，例如 gh。
+compatibility: 需要包含项目历史的 Git（部分克隆需要 2.45 或更新版本）、Node 22.15 或更新版本、tar，以及支持 verify --output 和 --revise 的 spex 命令和 Java 11 或更高版本，且一次比较中的每次重放都使用同一个已确定的版本。与守卫模型相符的已提交检查记录提供模型检查和证明；重新检查证明需要通过 SPEX_TLAPM 指定 TLAPM，自行检查证明的绑定测试也是如此。问题和拉取请求的历史需要代码托管平台的命令行工具，例如 gh。
 metadata:
   author: sublang-ai
-  version: "1.1.1"
+  version: "2.0.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=be00b4949eb64efbb78231cae38fd7f14d887aa6cedb34099fa1b40e05263aa6 own=181535a186a5312ed1db010578a0c4fbde2d272b47e1c938b53f5192ff71351f -->
+<!-- skill-atlas:source sha256=aec2d9782e6a0149e8e5f85dba64b71cd4ba70adbf8c899376dcdd86a305f4f1 own=6aecdb40f559008fb0ba4d55ff41c22b94e151354afe1a84363f3d9862a61258 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # 守卫历史
@@ -40,7 +40,7 @@ metadata:
 然后用[重放脚本](scripts/replay.mjs)在今天的提交上重放守卫。
 
 ```sh
-node <skill>/scripts/replay.mjs --guard <guard> --at HEAD --keep <folder>/today
+node <skill>/scripts/replay.mjs --guard <guard> --at HEAD --output <folder>/today
 ```
 
 只有它打印 `Result: Rule proved, code validated` 时才继续。今天就失败的守卫，要先由用户用 `guard` 解决。这里使用这个脚本，而不是在项目中运行 `spex verify`，后者可能会写入守卫的检查记录。`--at HEAD` 检查已提交的代码，不含对它未提交的改动。
@@ -73,10 +73,10 @@ node <skill>/scripts/replay.mjs --guard <guard> --at HEAD --keep <folder>/today
 | 在其提交处 | 引入提交 | 它的父提交；缺陷随行为一同出现时，用修复 |
 
 ```sh
-node <skill>/scripts/replay.mjs --guard <guard> --at <fix>~1 --keep <folder>/before-fix
-node <skill>/scripts/replay.mjs --guard <guard> --at <fix> --keep <folder>/fix
-node <skill>/scripts/replay.mjs --guard <guard> --at <introducing commit> --keep <folder>/introduced
-node <skill>/scripts/replay.mjs --guard <guard> --at <introducing commit>~1 --keep <folder>/parent
+node <skill>/scripts/replay.mjs --guard <guard> --at <fix>~1 --output <folder>/before-fix
+node <skill>/scripts/replay.mjs --guard <guard> --at <fix> --output <folder>/fix
+node <skill>/scripts/replay.mjs --guard <guard> --at <introducing commit> --output <folder>/introduced
+node <skill>/scripts/replay.mjs --guard <guard> --at <introducing commit>~1 --output <folder>/parent
 ```
 
 先运行修复之前这一组：它是守卫究竟能否看见这个缺陷最省事的标志。然后总要尝试引入提交这一组，它显示缺陷进入时的守卫；只有在那个提交无法驱动时才略去它，并说明原因。修复前未拦下并不能免去这一组：缺陷较早的形式仍可能被抓住。这里的行为是指给出错误效果的那一步，例如某次不完整的修复首次加入的回滚：如果父提交没有这一步，就以修复为对照提交，即使父提交因另一个缺陷而失败也是如此。缺陷随行为一同出现时，两组都以修复为对照提交，修复只需运行一次就能两组共用。要根据祖先关系而非日期判断父提交。
@@ -85,7 +85,7 @@ node <skill>/scripts/replay.mjs --guard <guard> --at <introducing commit>~1 --ke
 
 阅读一组中每个提交还改了什么。如果修复还改变了触发路径上的其他行为，它就是较弱的对照提交：要说明这一点。
 
-脚本导出该提交的树，从工作目录把今天的 `specs/`、守卫、绑定和探针覆盖上去，留下留存缺陷不带，然后在那里运行 `spex verify --keep`，不调用任何代理。它打印守卫的结果及其原因、每项发现的序列、代码实际触发的每个禁止用例，以及完整报告所在的位置。`spex` 不在路径上时，用 `--spex` 给出命令，写作 `--spex "npx @sublang/spex@<version>"`，其中的版本是项目所用的版本。脚本会打印它所运行的版本：一次比较中的每次重放都必须显示同一个版本。
+脚本导出该提交的树，从工作目录把今天的 `specs/`、守卫、绑定和探针覆盖上去，留下留存缺陷不带，然后在那里运行 `spex verify --output`，不调用任何代理。它打印守卫的结果及其原因、每项发现的序列、代码实际触发的每个禁止用例，以及打印出的报告所在的位置。它读取守卫的报告文件 `report.json`，只有 `spex verify --help` 列出 `--output` 的 CLI 才会留下这个文件：CLI 较旧时，脚本在建立树之前就停下。`spex` 不在路径上时，用 `--spex` 给出命令，写作 `--spex "npx @sublang/spex@<version>"`，其中的版本是项目所用的版本。脚本会打印它所运行的版本：一次比较中的每次重放都必须显示同一个版本。
 
 重放中出现以下几行属于预期，不算发现：
 
@@ -102,7 +102,7 @@ node <skill>/scripts/replay.mjs --guard <guard> --at <introducing commit>~1 --ke
 
 根据每个缺陷自己的序列判断它，绝不能只看结果行。一棵树可能含有多个缺陷，一次修复也可能修复多个缺陷，而结果行属于运行最先遇到的那一个。
 
-如果一棵树上有一个序列正是步骤 2 的事件经过，这个缺陷就在这棵树上被**实际触发**：产生该序列的测试或模块步骤设置了缺陷自身的条件，走了它的路径，并在它的时机做出任何外部改变；错误效果之前的每条记录都给出模型的效果；错误效果的那条记录被规则判为禁止，在各转译之间的一致性未经证明时，每种转译下都如此。它之后的记录无关紧要。缺陷可能在其序列中更早的位置，通过它自身的另一个被禁止的效果显现，例如一个密钥在丢失之前先被吊销：这算数，报告要指名真正显示出来的用例，以及之后有什么未被判定。如果一个事件是由该树所没有的机制安排出来的，例如它从不获取的锁，那么它不能说明那棵树的任何情况：不为它计任何功劳。如果一棵树上连最普通的允许用例都失败，先怀疑准备工作：在那里手动驱动模块或测试，阅读过去的命令给出了什么输出。脚本打印第一项发现的序列；对未被抓住的留存缺陷，则打印第一个偏离模型效果的序列；它还指名代码实际触发的每个禁止用例的序列；`node <skill>/scripts/replay.mjs --read <keep> --sequence <number, name or case label>` 打印一次已完成的重放中的任何其他序列，每条记录都附有对它的判定，无需再次运行。如果错误效果之前，它的序列中已有一处差异，这个错误效果就从未被判定，因此它自身什么也显示不了，无论那处较早的差异显示了什么。与任何指名的禁止用例都不符的违规仍然算数：指出规则的相应条款。
+如果一棵树上有一个序列正是步骤 2 的事件经过，这个缺陷就在这棵树上被**实际触发**：产生该序列的测试或模块步骤设置了缺陷自身的条件，走了它的路径，并在它的时机做出任何外部改变；错误效果之前的每条记录都给出模型的效果；错误效果的那条记录被规则判为禁止，在各转译之间的一致性未经证明时，每种转译下都如此。它之后的记录无关紧要。缺陷可能在其序列中更早的位置，通过它自身的另一个被禁止的效果显现，例如一个密钥在丢失之前先被吊销：这算数，报告要指名真正显示出来的用例，以及之后有什么未被判定。如果一个事件是由该树所没有的机制安排出来的，例如它从不获取的锁，那么它不能说明那棵树的任何情况：不为它计任何功劳。如果一棵树上连最普通的允许用例都失败，先怀疑准备工作：在那里手动驱动模块或测试，阅读过去的命令给出了什么输出。脚本打印第一项发现的序列；对未被抓住的留存缺陷，则打印第一个偏离模型效果的序列；它还指名代码实际触发的每个禁止用例的序列；`node <skill>/scripts/replay.mjs --read <folder>/before-fix --sequence <number, name or case label>` 打印一次已完成的重放中的任何其他序列，每条记录都附有对它的判定，无需再次运行。如果错误效果之前，它的序列中已有一处差异，这个错误效果就从未被判定，因此它自身什么也显示不了，无论那处较早的差异显示了什么。与任何指名的禁止用例都不符的违规仍然算数：指出规则的相应条款。
 
 不同的事件经过可能记录下相同的事件，因为绑定会把几种具体情形映射为同一个事件。阅读每棵树上该序列背后的测试或驱动步骤，说明它在那里实际做了什么。
 
