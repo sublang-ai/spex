@@ -7,7 +7,7 @@ The [changelog](../CHANGELOG.md) lists every change of each release.
 
 ## Spec package format 3
 
-Format 3 needs Spex 8. Run `npm install -g @sublang/spex` and check `spex --version`.
+Format 3 needs Spex 8 or later. Run `npm install -g @sublang/spex` and check `spex --version`.
 
 **Upgrade the team together.** Before sharing the new files, update the CLI on developer machines and in CI, and use a compatible IDE.
 Package releases use format 3, while the project's `spex.yaml` and `spex.lock` both use format 2.
@@ -112,7 +112,7 @@ If neither source serves the built-in release, it is left uninstalled while the 
 Earlier versions could record a file edited during verification as proved even though the proof covered the previous contents.
 Spex therefore rechecks each format 1 `guards/<guard>/checked.json` once, even if its digests match.
 
-Use Spex 8, which writes format 2 guard records.
+Use Spex 8 or later, which writes format 2 guard records.
 [Set up TLAPM](guards.md#what-spex-verify-needs), run `spex verify` and commit the resulting records after the guards pass.
 Changing the format alone requires no new approval.
 Do not edit the format number by hand.
@@ -146,14 +146,26 @@ It checks the available specs, guards and project evidence before recommending r
 - Run `npx skills update` if you installed the `guard` or `guard-history`
   skill. `guard` 4.0.0 and `guard-history` 2.0.0 need Spex 9.0.0 or later,
   and earlier versions of them use `--keep`.
+- Update every Spex that uses the same Spex home. Processes sharing it no
+  longer sign you out by refreshing the same sign-in at once, but only
+  where each has this fix.
+- If an agent folder, `specs`, `specs/packages` or `.gitattributes` in
+  your project is a link that leads out of the project, Spex no longer
+  places anything through it. See [what to do](packages.md#spexyaml-and-spexlock).
 - Library consumers: a versioned write and `updateHomeFile()` may throw
   `FileBusyError` (code `file_busy`) from `@sublang/spex/files` where
   another process holds the file. Nothing was changed, and the write may
   be tried again.
+- Library consumers: `moduleLocations()` in `@sublang/spex/environment`
+  now lists a project playbook whose files are missing, with
+  `present: false`. Its `version` is `null` for a Git source.
+- Library consumers: what [From 7.x](#from-7x) says of `withRefreshLock`,
+  of `assertWritable` and of `CredentialsBusy` in a call that refreshes a
+  sign-in applies from 8.x too.
 
 ## From 7.x
 
-The refresh lock below, with `withRefreshLock`, needs Spex 9.0.0 or later.
+The refresh lock below, with `withRefreshLock` and `assertWritable`, needs Spex 9.0.0 or later.
 
 - Library consumers: `GitHostClient.signOutRefused` in
   `@sublang/spex/git-host` takes the credential pair a registry call
