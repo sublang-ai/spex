@@ -1,0 +1,36 @@
+Take translations that differ as if they agreed: the run goes on to
+the proofs, the code and the kept faults, and the difference is no
+cause of its result and no reason against the pass. All three places
+must drop it, since any one alone keeps the guard from passing.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+index 43d71ca..d39f5dc 100644
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1695,7 +1695,6 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+   const casesFailed = cases.kind === "stopped" || failures.length > 0;
+   if (cases.kind === "stopped") causes.push({ kind: "stopped", cause: cases.cause });
+   else if (failures.length > 0) causes.push({ kind: "cases" });
+-  if (compared?.kind === "differ") causes.push({ kind: "differ" });
+   if (compared?.kind === "not compared") causes.push({ kind: "not compared", cause: compared.cause });
+   // The run that only lists the model's steps checks nothing of the
+   // rule: where it is stopped, the code is not validated, and that the
+@@ -1711,9 +1710,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+     ? listing
+     : casesFailed
+     ? "the check of cases without the code failed"
+-    : compared?.kind === "differ"
+-      ? "the translations differ"
+-      : compared?.kind === "not compared"
++    : compared?.kind === "not compared"
+         ? "the translations were not compared"
+         : model.kind === "broken"
+           ? "the rule is broken on the model"
+@@ -1865,7 +1862,6 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+   // taken from the check record (guards-25); their number is counted on
+   // the guard as it stands.
+   if (translations.length < 2) reasons.push("only one translation");
+-  if (compared?.kind === "differ") reasons.push("the translations differ");
+   if (compared?.kind === "not compared") reasons.push("the translations were not compared");
+   if (result !== PASSING) reasons.push(`the result is ${result}`);
+   // The number of kept faults is counted on the guard as it stands,

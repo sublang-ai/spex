@@ -1,0 +1,16 @@
+Write the approval record from the items as they stand once the review
+is printed, not from those the review printed.
+
+diff --git a/src/guards/commands.ts b/src/guards/commands.ts
+index d654234..bb44dd5 100644
+--- a/src/guards/commands.ts
++++ b/src/guards/commands.ts
+@@ -367,7 +367,7 @@ export async function approve(words: string[]): Promise<number> {
+       await sayChanges(guard, since, earlier, record.path, record.write !== null);
+     }
+     if (record.write !== null) {
+-      record.write();
++      prepareApproval(root, name, loadGuard(root, name).inputs).write?.();
+       await sayApproved(name, record.path);
+     }
+     return 0;

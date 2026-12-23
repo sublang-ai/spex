@@ -26,7 +26,7 @@
  * parsed, so that the parser alone finds the text and counts the item.
  */
 
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileItems } from "../lint.js";
 import { digest } from "./approval.js";
@@ -56,33 +56,57 @@ type Entry = { mode: string; name: string; oid: string };
  * a link, each followed by a line it says more on. */
 const UNFOLLOWED = new Set(["symlink", "dangling", "loop", "notdir"]);
 
-/** Run Git in `root` reading only what the repository holds: no
- * prompt, no lazy fetch of a partial clone's missing objects (a Git too
- * old to take `--no-lazy-fetch` fails, so nothing is found), no
- * optional lock, no configuration that changes what `git log` prints.
- * Returns its standard output, or throws where it did not succeed. */
-function git(root: string, args: readonly string[], input?: string): Buffer {
-  const ran = spawnSync(
-    "git",
-    ["--no-lazy-fetch", "-c", "log.follow=false", "-c", "log.showSignature=false", "-c", "core.fsmonitor=false", ...args],
-    {
-      cwd: root,
-      input: input ?? "",
-      maxBuffer: MAX_BUFFER,
-      windowsHide: true,
-      env: {
-        ...process.env,
-        GIT_TERMINAL_PROMPT: "0",
-        GIT_ASKPASS: "",
-        SSH_ASKPASS: "",
-        GIT_NO_LAZY_FETCH: "1",
-        GIT_OPTIONAL_LOCKS: "0",
-        GIT_PAGER: "cat",
-        PAGER: "cat",
-      },
+/** The settings by which Git may fetch an object the repository lacks
+ * (a partial clone), as Git reads them from every configuration file it
+ * reads: whichever is set, whatever its value, is taken for one. */
+const PARTIAL_CLONE = "^(extensions\\.partialclone|remote\\.(.*\\.)?(promisor|partialclonefilter))$";
+
+/** Whether this Git knows `--no-lazy-fetch`, as Git 2.45 and later do;
+ * asked of it once, by a command that reads no repository. */
+let knowsNoLazyFetch: boolean | undefined;
+
+/** Run Git in `root` with no prompt and no optional lock, and with the
+ * configuration it reads for itself: `GIT_CONFIG` names a file that
+ * `git config` alone would read in its place. */
+function run(root: string, args: readonly string[], input = ""): SpawnSyncReturns<Buffer> {
+  const ran = spawnSync("git", args, {
+    cwd: root,
+    input,
+    maxBuffer: MAX_BUFFER,
+    windowsHide: true,
+    env: {
+      ...process.env,
+      GIT_CONFIG: undefined,
+      GIT_TERMINAL_PROMPT: "0",
+      GIT_ASKPASS: "",
+      SSH_ASKPASS: "",
+      GIT_NO_LAZY_FETCH: "1",
+      GIT_OPTIONAL_LOCKS: "0",
+      GIT_PAGER: "cat",
+      PAGER: "cat",
     },
-  );
+  });
   if (ran.error !== undefined) throw ran.error;
+  return ran;
+}
+
+/** Throw where Git could fetch an object that `root`'s repository
+ * lacks: in a partial clone, with a Git too old for `--no-lazy-fetch`.
+ * `git config` reads no object, so asking fetches nothing. */
+function refuseLazyFetch(root: string): void {
+  knowsNoLazyFetch ??= run(root, ["--no-lazy-fetch", "--version"]).status === 0;
+  if (knowsNoLazyFetch) return;
+  // It exits 1 where no setting matches.
+  if (run(root, ["config", "--get-regexp", PARTIAL_CLONE]).status !== 1) throw new Error("Git could fetch what the repository lacks");
+}
+
+/** Run Git in `root`, once `refuseLazyFetch` has passed it, reading only
+ * what the repository holds, with no configuration that changes what
+ * `git log` prints. Returns its standard output, or throws where it did
+ * not succeed. */
+function git(root: string, args: readonly string[], input?: string): Buffer {
+  const settings = ["-c", "log.follow=false", "-c", "log.showSignature=false", "-c", "core.fsmonitor=false"];
+  const ran = run(root, [...(knowsNoLazyFetch ? ["--no-lazy-fetch"] : []), ...settings, ...args], input);
   if (ran.status !== 0) throw new Error(`git ${args[0]} exited ${ran.status}`);
   return ran.stdout;
 }
@@ -308,6 +332,7 @@ export function earlierTexts(root: string, wanted: ReadonlyMap<string, string>):
 }
 
 function search(root: string, wanted: ReadonlyMap<string, string>, found: Map<string, string>): void {
+  refuseLazyFetch(root);
   const [format, prefix] = git(root, ["rev-parse", "--show-object-format", "--show-prefix", "--verify", "HEAD"])
     .toString("utf8")
     .split("\n");

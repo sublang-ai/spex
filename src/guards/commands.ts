@@ -24,7 +24,7 @@ import { listGuards, loadGuard, type Guard } from "./files.js";
 import { earlierTexts } from "./history.js";
 import { stopProcesses } from "./processes.js";
 import { readRecord } from "./record.js";
-import { agentWords, broughtReasons, headState, newAgentRun, notFit, settleLate } from "./agent.js";
+import { agentWords, barredReasons, broughtReasons, headState, newAgentRun, notFit, settleLate } from "./agent.js";
 import { refuse, refuseUse, sayApproved, sayBroughtInStep, sayCount, sayGuard, sayHeading, sayNoGuards, sayChanges, sayReview, type Since as Approved } from "./report.js";
 import { findTools, type Tools } from "./tlc.js";
 import { formFaults } from "./translation.js";
@@ -277,6 +277,10 @@ export async function verify(words: string[]): Promise<number> {
     const head = revised ? headState(root) : null;
     for (const report of held) {
       if (head !== null && "brought" in report && report.brought !== null) report.reasons.push(...broughtReasons(report.brought, head));
+      // A guard is checked once in a run; were it checked again, a
+      // change an agent may not make, called for it at one block,
+      // would keep every block of it from passing (guards-81).
+      if ("reasons" in report) report.reasons.push(...barredReasons(agent.run, report.name, report.brought));
       if (passes(report)) passing += 1;
       sayGuard(report);
     }

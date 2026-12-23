@@ -387,7 +387,7 @@ Approved lock-9 — commit guards/lock-9/approval.json.
 
 The earlier wording comes from your repository's own Git history: the commit whose item has the digest the last record holds, searched without fetching anything.
 Spex marks changed words when it finds the earlier wording.
-Without Git support for `--no-lazy-fetch`, it reports earlier wording unavailable.
+In a [partial clone](https://git-scm.com/docs/partial-clone), this needs Git 2.45 or later; an earlier Git could fetch, so Spex reports earlier wording unavailable.
 Where no commit holds it, as for a wording approved and changed before it was committed, or with no Git, a changed item's entry says `earlier wording unavailable; as it stands:` over the current text and a gone item's says only `earlier wording unavailable`; the approval is still recorded.
 Where nothing changed and `approval.json` already holds exactly what the command would write, it prints one line that the record stands as it was, and writes nothing.
 Where nothing changed but the file differs, as one an earlier version wrote, it says nothing changed and writes the record again.
@@ -909,6 +909,7 @@ Run `spex verify --full` on the tree you intend to release and when you change h
 This repository runs less on a pull request, because every release checks all guards in full.
 A pull request runs plain `spex verify` on each guard it affects: one whose own files, such as its translations, proofs, binding, kept faults or records, or the code its rule depends on changed since the branch left `main`.
 A change to an item alone, or to code outside every guard's scope, runs none.
+It also names in a warning each guard the change removes, since removing one takes a person's approval.
 For a change to the guard tools in this repository, [run the full checks on the branch](releases/publishing-the-cli.md#full-checks).
 
 These GitHub Actions jobs assume your project installs `@sublang/spex` with `npm ci`, and runs on Linux.

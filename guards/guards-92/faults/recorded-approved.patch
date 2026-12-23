@@ -1,0 +1,17 @@
+Compare a guard with its approval only where the run checks its
+model: where those checks are taken from the check record, the record
+is taken as the person's approval too.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+index 43d71ca..97413e8 100644
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1859,7 +1859,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+       ? { version: system.version, solvers: system.solvers, variable: system.variable, pinned: system.pinned }
+       : null;
+   const reasons: string[] = [];
+-  if (!approval.approved) reasons.push("not approved");
++  if (!stepsOnly && !approval.approved) reasons.push("not approved");
+   if (casesFailed) reasons.push("the check of cases without the code failed");
+   // Where steps 4 to 6 were not run, the translations' agreement is
+   // taken from the check record (guards-25); their number is counted on

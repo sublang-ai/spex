@@ -1,0 +1,16 @@
+Count only the permitted cases that fail the check without the code: a
+forbidden case that a translation allows is left out of the failures.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+index 43d71ca..a1314e3 100644
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1691,7 +1691,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+   }
+ 
+   const causes: Cause[] = [];
+-  const failures = cases.kind === "done" ? cases.failures : [];
++  const failures = cases.kind === "done" ? cases.failures.filter((failure) => failure.kind !== "forbidden") : [];
+   const casesFailed = cases.kind === "stopped" || failures.length > 0;
+   if (cases.kind === "stopped") causes.push({ kind: "stopped", cause: cases.cause });
+   else if (failures.length > 0) causes.push({ kind: "cases" });

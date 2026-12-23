@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+values:
+  # The words of the guard's rule as its spec package holds them, all
+  # else that a person approves staying as it is.
+  words:
+    declared: [first, second]
+  # A condition of guards-25 that a run settles by checking and that can
+  # fall short. The others, approval aside, hold in every run: two
+  # translations, one kept fault or more, no agent.
+  # `cases`: every translation allows each permitted case and forbids
+  #   each forbidden case;
+  # `agreement`: the translations are in agreement;
+  # `result`: the result is `Rule proved, code validated`;
+  # `caught`: every kept fault is caught;
+  # `reproduced`: the kept faults reproduce every forbidden case.
+  condition:
+    declared: [cases, agreement, result, caught, reproduced]
+events:
+  # The person changes the words of the rule to `to`. At first they are
+  # `first`, and the guard has no approval record and no check record.
+  reword:
+    params: { to: words }
+  # The person runs `spex approve` on the guard, which prints the review
+  # and writes the approval record. `during`: the words someone changes
+  # the rule to once the review has printed the rule's words and before
+  # the record is written; missing where no one does.
+  approve:
+    params: { during: words? }
+  # `spex verify` runs on the project and checks this guard, after
+  # another guard where `during` is given.
+  verify:
+    params:
+      # Was --full given?
+      full: bool
+      # The words someone changes the rule to while the run checks the
+      # other guard, before it loads this one; missing where no one
+      # does.
+      during: words?
+      # The conditions a check this run made found not to hold. A
+      # condition it takes from the check record is not among them: an
+      # earlier run found it to hold on the same files. Take every
+      # combination as possible in every run: what a run takes from the
+      # check record is no part of these events, and it changes nothing
+      # of when a guard passes.
+      short: set of condition
+    effect:
+      # Does the run find that the guard passes?
+      passes: bool
+files:
+  - src
+  - tsconfig.json
+  - package.json
+code:
+  - src/guards/verify.ts
+  - src/guards/commands.ts
+  - src/guards/approval.ts
+  - src/guards/items.ts
+  - src/guards/record.ts
+commands:
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+probes:
+  - guards/bindings/verdicts/tools.mjs
+  - guards/bindings/verdicts/probe.mjs
+  - src/guards/guards-fixture.test.ts
+tests: [node, --test, guards/bindings/verdicts/runs.test.mjs]

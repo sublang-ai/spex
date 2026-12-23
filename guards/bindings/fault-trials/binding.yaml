@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+values:
+  # One complete set of the kept faults' inputs as guards-75 digests
+  # them: the model files, the code, the binding's files and the kept
+  # faults. Equal editions have equal digests, different editions have
+  # different ones. Every edition loads.
+  edition:
+    declared: [original, edited]
+events:
+  # One run of `spex verify` on the one guard, from beginning to end.
+  # Before the first run the guard has no check record, and only these
+  # runs write it. No agent, the same version of Spex in every run.
+  verify:
+    params:
+      # Was --full given?
+      full: bool
+      # The files on disk while the run compares the guard with its
+      # check record, before it loads them.
+      compared: edition
+      # The files on disk as the run loads them and copies the code.
+      # An editor may have changed them since the comparison.
+      loaded: edition
+      # The files on disk from just after that to the end of the run.
+      left: edition
+      # What the run finds, or would find if it tried the kept faults:
+      # 0: a kept fault not caught, or a forbidden case that no kept
+      #    fault reproduces, which keeps the guard from passing;
+      # 1: every kept fault caught and every forbidden case reproduced,
+      #    and the guard not passing for another reason;
+      # 2: every kept fault caught, every forbidden case reproduced and
+      #    the guard passing.
+      # Every check of the model succeeds in every run.
+      found: 0..2
+    effect:
+      # Did the run take the kept faults from the check record, trying
+      # none?
+      taken: bool
+      # The edition whose digest the record's `faults` part holds once
+      # the run has ended; missing where there is no such part.
+      recorded: edition?
+files:
+  - src
+  - tsconfig.json
+  - package.json
+code:
+  - src/guards/verify.ts
+  - src/guards/files.ts
+  - src/guards/record.ts
+  - src/guards/copy.ts
+commands:
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+probes:
+  - guards/bindings/fault-trials/tools.mjs
+  - guards/bindings/fault-trials/probe.mjs
+  - src/guards/guards-fixture.test.ts
+  - src/guards/guards-record-fixture.test.ts
+tests: [node, --test, guards/bindings/fault-trials/runs.test.mjs]
+# The call that writes a guard's check record (review.md).
+sinks: ["writeRecord("]

@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# The cases of guards-91 as steps.
+format: 1
+binding: fault-trials
+limits: { seconds: 600 }
+cases:
+  - case: unchanged inputs
+    steps:
+      - event: verify
+        params: { full: false, compared: original, loaded: original, left: original, found: 2 }
+        effect: { taken: false, recorded: original }
+      - event: verify
+        params: { full: false, compared: original, loaded: original, left: original, found: 2 }
+        effect: { taken: true, recorded: original }
+  - case: an edit before loading
+    steps:
+      - event: verify
+        params: { full: false, compared: original, loaded: original, left: original, found: 2 }
+        effect: { taken: false, recorded: original }
+      - event: verify
+        params: { full: false, compared: original, loaded: edited, left: edited, found: 2 }
+        effect: { taken: false, recorded: edited }
+  - case: an edit is taken as tried
+    steps:
+      - event: verify
+        params: { full: false, compared: original, loaded: original, left: original, found: 2 }
+        effect: { taken: false, recorded: original }
+      - event: verify
+        params: { full: false, compared: original, loaded: edited, left: edited, found: 2 }
+        effect: { taken: true }
+  - case: an edit after loading
+    steps:
+      - event: verify
+        params: { full: false, compared: original, loaded: original, left: edited, found: 2 }
+        effect: { taken: false, recorded: null }
+  - case: an edit is recorded as tried
+    steps:
+      - event: verify
+        params: { full: false, compared: original, loaded: original, left: edited, found: 2 }
+        effect: { recorded: edited }
+  - case: a trial falls short
+    steps:
+      - event: verify
+        params: { full: false, compared: original, loaded: original, left: original, found: 0 }
+        effect: { taken: false, recorded: null }
+  - case: a trial that fell short counts
+    steps:
+      - event: verify
+        params: { full: false, compared: original, loaded: original, left: original, found: 0 }
+        effect: { recorded: original }
+  - case: a later trial falls short
+    steps:
+      - event: verify
+        params: { full: false, compared: original, loaded: original, left: original, found: 2 }
+        effect: { taken: false, recorded: original }
+      - event: verify
+        params: { full: true, compared: original, loaded: original, left: original, found: 0 }
+        effect: { taken: false, recorded: null }

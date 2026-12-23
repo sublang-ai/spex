@@ -1,0 +1,17 @@
+Take the kept faults from the check record as soon as they matched
+at the comparison, without holding what the run then loaded and
+copied to the record: an edit just before the load goes untried.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+index 43d71ca..42d5068 100644
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1792,7 +1792,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+     if (copiedCode !== null) {
+       faultsLoaded = faultsDigest(mapDigest(guard.modelFiles), copiedCode, faultsFiles(guard.binding, guard.faultFiles));
+     }
+-    faultsTaken = plan.faults !== null && faultsLoaded === plan.faults;
++    faultsTaken = plan.faults !== null;
+ 
+     // 6. The same on a copy with each kept fault. Without a copy of
+     // the project's code there is no digest to hold a fault's copy to,

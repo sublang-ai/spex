@@ -149,6 +149,18 @@ test("release-33: a new guard, a binding that names other code and unreadable co
   selects();
 });
 
+test("release-33: each guard a change removes is named in a warning, and none where it removes none (release-65)", t => {
+  const { git, commit, run } = fixture(t);
+  commit({ "src/z.ts": "2" });
+  assert.doesNotMatch(run().stdout, /::warning::/);
+  git("rm", "-rq", "guards/x");
+  const { status, stdout, calls } = run();
+  assert.equal(status, 0);
+  assert.match(stdout, /^::warning::guards\/x: this change removes the guard/m);
+  assert.doesNotMatch(stdout, /guards\/(y|z|bindings): this change/);
+  assert.deepEqual(calls, ["verify z"]);
+});
+
 test("release-33: the guards are compared with the merge base, not with a later main (release-65)", t => {
   const { git, commit, selects } = fixture(t);
   const base = git("rev-parse", "HEAD");
