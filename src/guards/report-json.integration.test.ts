@@ -12,7 +12,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { KEPT_FILE } from "./checks.js";
 import { OTHER, OTHER_GUARD_FILE, SECOND, changedSinceRecord, standIn, withAgent } from "./guards-agent-fixture.test.js";
@@ -443,7 +443,7 @@ test("many takes and leaves", () => {
     const mine = standIn(`remove(${JSON.stringify(folder)}); write(${JSON.stringify(join(folder, "notes.txt"))}, "mine");`);
     const ran = await withAgent(await changedSinceRecord(), ["--output", keep], mine);
     assert.equal(ran.code, 1);
-    assert.equal(ran.stderr, `spex verify: --output ${keep}: ${GUARD}/${REPORT}: ${folder} was not kept by spex verify\n`);
+    assert.equal(ran.stderr, `spex verify: --output ${keep}: ${GUARD}/${REPORT}: ${realpathSync.native(folder)} was not kept by spex verify\n`);
     assert.ok(ran.stdout.endsWith("0 of 1 guards pass.\n"), ran.stdout);
     assert.deepEqual(readdirSync(folder), ["notes.txt"]);
     assert.equal(readFileSync(join(folder, "notes.txt"), "utf8"), "mine");
