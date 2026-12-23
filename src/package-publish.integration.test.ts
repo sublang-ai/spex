@@ -376,6 +376,29 @@ test("cli-16: publish by name to the registry spex.yaml names, named by its own 
   }
 });
 
+test("cli-16: a version raised while the registry answers is the one printed and uploaded", async () => {
+  const dir = project();
+  const name = "acme/moving";
+  writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+  const folder = await makeRelease(join(dir, "spex-packages", name), manifestOf(name, "1.0.0", ["skills/help"]), skillFiles("help", "1.0.0"));
+  const meta = join(folder, "meta.yaml");
+  const start = registry.script.requests.length;
+  const sent = (): string[] => registry.script.requests.slice(start);
+  registry.script.delayOrgs(1_000);
+  try {
+    let ended = false;
+    const running = spexAt(PUBLISHER, dir, "publish", name).finally(() => { ended = true; });
+    while (!ended && !sent().includes("GET /api/v1/account/orgs")) await new Promise((resolveWait) => setTimeout(resolveWait, 5));
+    writeFileSync(meta, readFileSync(meta, "utf8").replace("1.0.0", "2.0.0"));
+    const ran = await running;
+    assert.equal(ran.code, 0, ran.stdout + ran.stderr);
+    assert.deepEqual(sent().filter((request) => request.startsWith("PUT ")), [`PUT /api/v1/packages/${name}/2.0.0`]);
+    assert.equal(ran.stdout, `Publishing ${name}@2.0.0 to ${REGISTRY}\nPublished: ${registry.url}/${name}\n`, "[cli-9] the version printed is the one uploaded");
+  } finally {
+    registry.script.delayOrgs(0);
+  }
+});
+
 test("cli-26: retained translations need the original structure before refresh, preview or upload, and localized sections pass", async () => {
   const dir = project();
   writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));

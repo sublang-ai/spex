@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# `spex publish acme/kit` in a project developing the spec package
+# acme/kit, which `spex export` built into spex-packages/acme/kit/ with
+# its meta.yaml, its README.md and one skill, on a device signed in for
+# publishing at the registry the project's spex.yaml names, as an
+# account that registry lets publish to `acme`, while the person may
+# rewrite the description in that meta.yaml, the body of the skill's
+# SKILL.md or README.md, or take the license out of that meta.yaml,
+# before a publication, while it waits for the registry or while it
+# captures the folder.
+format: 1
+values:
+  # The bytes a file of a release sent holds, compared with that file in
+  # the folder:
+  # `before`: as it was when this publication began;
+  # `after`: as it is once the person's rewrites during this publication
+  # are done, where that differs from `before`;
+  # `other`: neither, or no such file in the release.
+  bytes:
+    declared: [before, after, other]
+events:
+  # `spex publish acme/kit` runs in the project from beginning to end.
+  # Only while no other publication waits.
+  publish:
+    # The five fields as `finish` gives them.
+    effect: { sent: bool, manifest: bytes?, skill: bytes?, readme: bytes?, whole: bool? }
+  # `spex publish acme/kit` begins in the project, reads the folder a
+  # first time to see that it may be published, asks the registry which
+  # orgs the account may publish to and, once answered, captures the
+  # folder; readings count below from that answer on.
+  # `at` 0: it waits for that answer, nothing captured yet;
+  # `at` 1: it waits just after it has read meta.yaml for the capture,
+  # README.md read before it, SKILL.md not read yet;
+  # `at` 2: it waits just after it has read every file of the folder
+  # for the capture.
+  # Only while no other publication waits.
+  begin:
+    params: { at: 0..2 }
+    # `waits`: whether the publication came to that point and waits
+    # there; false where it ended without coming to it. What it sends,
+    # `finish` gives.
+    effect: { waits: bool }
+  # The person rewrites the text of the `description` in
+  # spex-packages/acme/kit/meta.yaml, and nothing else in that file;
+  # whether or not a publication waits. Every rewrite gives the file
+  # bytes it has not held before, and leaves the release valid for
+  # publication under its name and version.
+  rewriteManifest: {}
+  # The person rewrites the body of the skill's SKILL.md in that folder,
+  # as above.
+  rewriteSkill: {}
+  # The person rewrites a word of README.md in that folder, as above.
+  rewriteReadme: {}
+  # The person takes the `license` line out of the meta.yaml in that
+  # folder, which leaves a release no publication may send; whether or
+  # not a publication waits. Nobody puts the line back, so this comes at
+  # most once.
+  dropLicense: {}
+  # The publication `begin` began goes on, where it waits, and ends.
+  # This comes once after every `begin`, before another publication.
+  finish:
+    # `sent`: whether the publication, from its beginning to its end,
+    # sent a release to the registry, whatever the registry answered.
+    # `manifest`, `skill`, `readme`: the bytes the release it sent holds
+    # of meta.yaml, SKILL.md and README.md; missing where it sent none.
+    # `whole`: whether the release it sent holds each of the folder's
+    # files with its executable bit and no further file; missing where it
+    # sent none.
+    effect: { sent: bool, manifest: bytes?, skill: bytes?, readme: bytes?, whole: bool? }
+files:
+  - src
+  - tsconfig.json
+  - package.json
+# The code the rule depends on: the command, which asks the registry for
+# the account's orgs and uploads the release it captured; the capture,
+# check and packing of the release for publication; the reading of the
+# folder; and the registry the command uploads through (review.md).
+code:
+  - src/commands/publish.ts
+  - src/lib/environment/archive.ts
+  - src/lib/environment/builtins.ts
+  - src/lib/environment/release.ts
+  - src/lib/environment/capture.ts
+commands:
+  # The library's TypeScript build, into dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+# The calls that upload a release, and the one that forwards it to the
+# remote registry (review.md).
+sinks: ["registry.publish(", "remote.publish("]

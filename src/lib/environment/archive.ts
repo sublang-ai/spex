@@ -92,7 +92,7 @@ export interface PublicationFields { org: string; license: string }
 const SUPPLIED = ["org", "license"] as const;
 
 /** The captured `meta.yaml` with the supplied org and license set in it
- * and every other byte kept (environments-93): a field already holding
+ * and every other byte kept (environments-101): a field already holding
  * the supplied value is left as it is; one holding another value has
  * that value's text, a plain or quoted scalar on one line with no
  * anchor or tag, replaced by the value written as a JSON string; an

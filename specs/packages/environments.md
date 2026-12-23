@@ -341,7 +341,14 @@ When the package manager is given a spec package name `<org>/<pkg>` for publicat
 
 #### environments-93
 
-When a publication of a package's folder [[environments-59](#environments-59)] runs, the package manager shall upload only the release it checked, each file holding the bytes its capture of the release read from that folder, but that where the publication explicitly supplies an org and license [[environments-59](#environments-59)] the text of each such value is replaced in `meta.yaml` by the value written as a JSON string where that file holds another, or added where it holds none as a line of the field's key, `: ` and the value so written, indented as its mapping's first key and ending in the file's first line ending, inserted right before that key's indent where nothing but a byte-order mark precedes that indent on its line, the org's line before the license's, nothing else in it changing, and nothing where any reading of a file by the capture, each reading whose bytes it checks among them, returned other bytes than its first reading of that file, or where those values cannot be so set with the manifest then reading as captured but for them ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
+When a publication of a package's folder [[environments-59](#environments-59)] runs, the package manager shall upload only the release it checked, each file holding the bytes its capture read from that folder, but for the org and license a publication supplies [[environments-101](#environments-101)], and shall upload nothing where a file its capture had read holds other bytes or is gone when the capture, having read them all, reads that file again ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
+
+#### environments-101
+
+Where a publication explicitly supplies an org and license [[environments-59](#environments-59)], the package manager shall change nothing in the uploaded `meta.yaml` but the text of each such value, and upload nothing where that cannot be done with the manifest then reading as captured but for them:
+
+- a value the file holds otherwise is replaced by the supplied one written as a JSON string, and one it already holds stays as written;
+- a field it lacks is added as a line of the field's key, `: ` and the value so written, indented as the mapping's first key and ending in the file's first line ending, right before that key's indent where nothing but a byte-order mark precedes that indent on its line, the org's line before the license's.
 
 #### environments-47
 
@@ -681,7 +688,7 @@ When the integration suite uses the packed library to add, inspect and publish a
 - Publish original and translated specs with leading UTF-8 byte order marks, retaining their captured bytes [[environments-1](#environments-1)] and placing either chosen language without its mark [[environments-41](#environments-41)]. Build a release from a marked project spec and check the mark is omitted [[environments-42](#environments-42)].
 - Build a release citing a missing item in an available development or placed peer. Check the warning names the citing item and target, the address stays and no dependency or lookup is added [[environments-42](#environments-42)].
 - Check publishing authority afresh for preview and upload. A signed-out preview is unchecked, a signed-in authorized preview is checked, and neither permits upload after losing access. Distinguish an absent org from a malformed or unavailable list and a rejected grant, with no upload on any refusal [[environments-47](#environments-47)].
-- Publication sends one gzip `PUT` to the package version URL. Check the archive root, captured bytes and digest, the upload holding the same release bytes it validated [[environments-93](#environments-93)]. Only a `201` receipt matching the org, package, version and checksum succeeds [[environments-83](#environments-83)].
+- Publication sends one gzip `PUT` to the package version URL. Check the archive root, captured bytes and digest, the upload holding the same release bytes it validated [[environments-93](#environments-93)], and a supplied org and license changing only their own text in `meta.yaml` [[environments-101](#environments-101)]. Only a `201` receipt matching the org, package, version and checksum succeeds [[environments-83](#environments-83)].
 - In separate runs return another success status, malformed JSON and a missing or changed value for each receipt field in turn. Each fails without a second upload or changes to the source, requests or lock [[environments-83](#environments-83)] [[environments-59](#environments-59)].
 
 #### environments-56
@@ -779,6 +786,28 @@ When `spex verify` checks `spex publish` in a project developing `acme/kit`, `ac
 - permitted — a rename during a publication uploads nothing: `spex publish acme/kit` runs, and while it waits for the registry's answer the person rewrites the `meta.yaml` of `acme/kit`'s folder to name `zeta/kit`; it uploads nothing;
 - forbidden — a rename during a publication goes up: the same publication and rewrite, ending with a release naming `zeta/kit` uploaded;
 - permitted — a name another folder claims is published as itself: the person rewrites the `meta.yaml` of `acme/kit`'s folder to name `zeta/kit`, and `spex publish zeta/kit` runs; it uploads a release naming `zeta/kit`.
+
+#### environments-102
+
+When `spex verify` checks `spex publish acme/kit` in a project developing `acme/kit`, built by `spex export` into `spex-packages/acme/kit/` with its `meta.yaml`, its `README.md` and one skill, on a device signed in for publishing at the project's registry as an account that may publish to `acme`, the person rewriting the description in that `meta.yaml`, the body of the skill's `SKILL.md` or `README.md`, or taking the license out of that `meta.yaml`, before a publication, while it waits for the registry's answer or while it captures the folder, it shall find that the code keeps the rule that a publication uploads only the release it checked, each file with the bytes its capture read, and nothing where a file it had read has changed since [[environments-93](#environments-93)] at every step it tries, reading the rule by these cases:
+
+- permitted — a release goes up as captured: a publication runs and nobody changes the folder; it uploads every file as the folder held it when the publication began;
+- permitted — a change while the registry answers goes up: while a publication waits for the registry's answer, the person rewrites the description in `meta.yaml`; it uploads that file as rewritten and every other as it was when the publication began;
+- forbidden — a manifest read before the answer goes up: the same publication and rewrite, ending with an upload holding `meta.yaml` as it was before the rewrite;
+- permitted — a license gone while the registry answers uploads nothing: while a publication waits for the registry's answer, the person takes the license out of `meta.yaml`; it uploads nothing;
+- forbidden — a release that fails its check goes up: the same publication and change, ending with an upload;
+- permitted — a change before a file is read goes up: once a publication has read `meta.yaml` and before it reads `SKILL.md`, the person rewrites `SKILL.md`; it uploads that file as rewritten and every other as it was when the publication began;
+- permitted — changes to files on both sides of the capture upload nothing: once a publication has read `meta.yaml` and before it reads `SKILL.md`, the person rewrites `meta.yaml` and then `SKILL.md`; it uploads nothing;
+- forbidden — files that never stood together go up: the same publication and rewrites, ending with an upload holding `meta.yaml` as it was before its rewrite beside `SKILL.md` as it is after its own;
+- permitted — a manifest rewritten once read uploads nothing: once a publication has read `meta.yaml` and before it reads `SKILL.md`, the person rewrites the description in `meta.yaml`; it uploads nothing;
+- forbidden — a manifest rewritten once read goes up: the same publication and rewrite, ending with an upload;
+- permitted — a change after the capture uploads nothing: once a publication has read every file, the person rewrites `SKILL.md`; it uploads nothing;
+- forbidden — bytes nobody checked go up: the same publication and rewrite, ending with an upload holding `SKILL.md` as rewritten;
+- forbidden — a release goes up over a change: the same publication and rewrite, ending with an upload holding `SKILL.md` as it was before the rewrite;
+- permitted — a change to the readme after the capture uploads nothing: once a publication has read every file, the person rewrites `README.md`; it uploads nothing;
+- forbidden — a release goes up over a changed readme: the same publication and rewrite, ending with an upload;
+- permitted — a change to the manifest after the capture uploads nothing: once a publication has read every file, the person rewrites the description in `meta.yaml`; it uploads nothing;
+- forbidden — a manifest nobody checked goes up: the same publication and rewrite, ending with an upload holding `meta.yaml` as rewritten.
 
 #### environments-77
 

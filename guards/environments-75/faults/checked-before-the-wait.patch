@@ -3,10 +3,13 @@ Restores the behavior before the fix that checks the name of the release publish
 diff --git a/src/commands/publish.ts b/src/commands/publish.ts
 --- a/src/commands/publish.ts
 +++ b/src/commands/publish.ts
-@@ -226,9 +226,8 @@
+@@ -226,12 +226,11 @@
      const { prepared: captured, data: uploadingFiles } = await capturePublication(folder);
      const uploading = `${captured.manifest.org}/${captured.manifest.name}`;
 -    if (uploading !== name) throw another(uploading);
+     // The version named is the one uploaded, whatever the first reading
+     // held (cli-9).
+     announce(captured.manifest.version);
      for (const warning of skillDescriptionWarnings(path, uploadingFiles)) console.error(warning);
      await publicationAdvice(env.registryClientAt(instance), registryName, captured.manifest);
      version = captured.manifest.version;

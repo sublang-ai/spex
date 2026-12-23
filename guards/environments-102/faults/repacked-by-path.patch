@@ -1,0 +1,31 @@
+Restores the publication before 153026d0, where the folder was read and
+checked and each declared file was then read again by its path for the
+archive, with no comparison of those bytes with the ones checked: a file
+changed between the two readings goes up unchecked. Its two removals are
+one defect, the archive built from a second reading that nothing checks.
+
+diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
+index 8d996efa..7a6071b9 100644
+--- a/src/lib/environment/archive.ts
++++ b/src/lib/environment/archive.ts
+@@ -175,18 +175,8 @@ export async function preparePublication(dir: string, publication?: PublicationF
+  * the working folder again or changing the public publication result. */
+ export async function capturePublication(dir: string, publication?: PublicationFields) {
+   const release = await readReleaseFolderData(dir, { publication: true });
+-  for (const file of release.files) {
+-    let again: Uint8Array | null;
+-    try {
+-      again = await readFile(join(dir, ...file.path.split("/")));
+-    } catch {
+-      again = null;
+-    }
+-    if (again === null || sha256Hex(again) !== file.sha256) {
+-      throw new FormatError([{ path: file.path, rule: "changed", message: "changed while preparing publication; retry" }]);
+-    }
+-  }
+-  const captured = release.files.map((file) => ({ path: file.path, executable: file.executable, data: Buffer.from(release.data.get(file.path)!) }));
++  // Each file is read again by its path for the archive.
++  const captured = await Promise.all(release.files.map(async (file) => ({ path: file.path, executable: file.executable, data: Buffer.from(await readFile(join(dir, ...file.path.split("/")))) })));
+   const meta = captured.find((file) => file.path === "meta.yaml")!;
+   const source = release.manifest;
+   if (publication) {

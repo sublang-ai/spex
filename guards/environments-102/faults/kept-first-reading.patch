@@ -1,0 +1,19 @@
+Keeps the second reading of each file but lets a difference pass: only a
+file that cannot be read again is refused, and the archive is packed
+from the first readings. A file changed while the capture read the
+folder goes up as first read, beside files read after that change.
+
+diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
+index 8d996efa..b857b22a 100644
+--- a/src/lib/environment/archive.ts
++++ b/src/lib/environment/archive.ts
+@@ -182,7 +182,8 @@ export async function capturePublication(dir: string, publication?: PublicationF
+     } catch {
+       again = null;
+     }
+-    if (again === null || sha256Hex(again) !== file.sha256) {
++    // A difference is let pass: the archive takes the first reading.
++    if (again === null) {
+       throw new FormatError([{ path: file.path, rule: "changed", message: "changed while preparing publication; retry" }]);
+     }
+   }
