@@ -142,7 +142,7 @@ interface Outcome { value?: string; code?: string | null; kind?: string; message
 function lockFile(home: string): () => void {
   const lock = join(home, "local", "credentials.yaml.lock");
   writeFileSync(lock, JSON.stringify({ pid: process.pid, host: hostname(), createdAt: new Date().toISOString() }));
-  return () => rmSync(lock);
+  return () => rmSync(lock, { force: true });
 }
 
 /** Another process on `home`, its clock `ahead`: `said` waits for a line
@@ -358,6 +358,23 @@ test("git-host-43, git-host-44: an unanswered refresh ends, and a lock another p
     };
     return [
       kept("call", TOKEN).then((message) => assert.match(message, /renewed this sign-in, but it could not be saved; sign in again$/)),
+      (async () => {
+        const at = await service(t, scope);
+        const { home, store } = signedIn(t, at, 0);
+        const refresh = at.hold(TOKEN);
+        const signOut = start(t, at, home, "sign-out");
+        await refresh.arrived;
+        const unlock = lockFile(home);
+        const revocation = at.hold(REVOKE);
+        refresh.open();
+        // The sign-out gives up on the pair its refresh got and revokes with it.
+        await revocation.arrived;
+        unlock();
+        revocation.open();
+        assert.equal((await signOut.ended).value, "revoked");
+        assert.deepEqual(at.requests.filter((request) => request.path === REVOKE), [{ path: REVOKE, bearer: "access-1" }]);
+        assert.equal(await store.read(), null);
+      })(),
       kept("sign-out", REVOKE).then((message) => assert.match(message, /could not be removed from this computer; sign out again$/)),
       (async () => {
         const at = await service(t, scope);

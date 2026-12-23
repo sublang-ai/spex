@@ -156,7 +156,9 @@ The refresh lock below, with `withRefreshLock`, is not in 8.0.0. Until the next 
   renewed or revoked the sign-in and only the file could not be changed.
 - Library consumers: a `CredentialStore` of your own keeps working. If
   several processes share it, give it `withRefreshLock` so that they
-  take turns to refresh, as they do with `fileCredentialStore()`.
+  take turns to refresh, as they do with `fileCredentialStore()`. Give
+  it `assertWritable` too if its writes can throw `CredentialsBusy`, so
+  that Spex renews no sign-in it cannot save.
 - Library consumers: `install()` in `@sublang/spex/environment`, handed
   no `registries`, no longer asks its `registry` about a package the
   lock records from another registry. Hand `registries` that map each

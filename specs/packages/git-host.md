@@ -52,9 +52,9 @@ When a call or sign-out needs a pair stored in the home refreshed, the shared cl
 - where another pair stands, a call uses it, first refreshing it if its access secret expires within a minute, while a sign-out sends no refresh and leaves that pair stored [[storage-66](storage.md#storage-66)];
 - where no pair stands, nothing is sent and a call ends as signed out;
 - nothing is sent while the credential file's lock cannot be taken [[storage-69](storage.md#storage-69)], and the call fails with the credential unchanged;
-- a new pair that cannot be stored because another process holds that lock is tried again for 20 seconds, after which the call fails saying that the renewed sign-in could not be saved;
-- a rate limit is waited out before the lock is taken, and a refresh without an answer is abandoned after 30 seconds;
-- a call that cannot take the lock fails with the credential unchanged, while a sign-out that gets no new pair still attempts revocation and removal with the pair it read [[git-host-31](#git-host-31)].
+- a new pair that cannot be stored because another process holds the credential file's lock is tried again for 20 seconds, after which a call fails saying that the renewed sign-in could not be saved, while a sign-out asks revocation with the new access secret and removes the pair it read [[git-host-31](#git-host-31)];
+- a rate limit is waited out before the refresh lock is taken, and a refresh without an answer is abandoned after 30 seconds;
+- a call that cannot take the refresh lock fails with the credential unchanged, while a sign-out that gets no new pair still attempts revocation and removal with the pair it read [[git-host-31](#git-host-31)].
 
 #### git-host-44
 
@@ -89,7 +89,7 @@ When real processes sharing a scratch home call an HTTP service fixture that ret
 - while one process awaits its refresh answer, another process's sign-out sends no second refresh and leaves the resulting pair stored [[git-host-43](#git-host-43)];
 - a pair removed while a call waits for the lock ends that call as signed out without a refresh request [[git-host-43](#git-host-43)];
 - while another running process holds the credential file's lock, a call that needs a refresh and a sign-out fail with no request sent and the pair unchanged [[git-host-43](#git-host-43)] [[git-host-31](#git-host-31)];
-- a refresh answered while that lock is held stores its pair once the lock is free, three seconds later, after one refresh request, while a lock kept ends the call, and a sign-out already answered, after 20 seconds with what could not be stored named [[git-host-43](#git-host-43)] [[git-host-31](#git-host-31)];
+- a refresh answered while that lock is held stores its pair once the lock is free, three seconds later, after one refresh request, while a lock kept ends the call, and a sign-out already answered, after 20 seconds with what could not be stored named, and one kept only until a sign-out's own refresh gives up leaves the device revoked with the new access secret and no pair stored [[git-host-43](#git-host-43)] [[git-host-31](#git-host-31)];
 - a call waiting out a rate limit leaves the lock free, and an unanswered refresh releases it with the pair unchanged [[git-host-43](#git-host-43)];
 - while one process awaits its refresh answer, another process's call refused for the retired access secret fails as changed and leaves the resulting pair stored [[git-host-44](#git-host-44)];
 - with a separate home for each operation and another running process having just taken each lock, operations started together end after one shared wait: a call that needs a refresh and a refused call fail with the pair unchanged, and a sign-out that needs a refresh still attempts revocation and removes the pair [[git-host-43](#git-host-43)] [[git-host-44](#git-host-44)].
