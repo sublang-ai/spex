@@ -1456,6 +1456,41 @@ test("environments-100: records and links a clone carries lead an install to not
   }
 });
 
+test("environments-100: a broken link that leaves the project through another link of it leads an install to nothing outside", async (t) => {
+  const base = join(SCRATCH, "through");
+  mkdirSync(base, { recursive: true });
+  try {
+    symlinkSync("nothing", join(base, "probe"));
+  } catch (error) {
+    // Windows asks for a privilege or its developer mode.
+    if (process.platform !== "win32" || (error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+    return t.skip("this Windows account may not make links");
+  }
+  // A system follows `inner` before the `..` after it: each names a place beside the project.
+  const cases = [
+    { link: ".gitattributes", text: "inner/../escaped" },
+    { link: ".claude/skills", text: "../inner/../escaped" },
+    { link: ".claude", text: "inner/../escaped" },
+    // By its text it leaves the project, though the junction's target is deeper in it.
+    ...(process.platform === "win32" ? [{ link: ".gitattributes", text: "mods/kit/../../../escaped" }] : []),
+  ];
+  for (const [index, { link, text }] of cases.entries()) {
+    const dir = workingFolder(join(base, String(index), "project"));
+    await makeRelease(join(dir, "tools", "kit"), manifestOf("acme/kit", "1.0.0", ["skills/kit"]), skillFiles("kit", "1.0.0"));
+    writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: { "acme/kit": { path: "tools/kit" } } }));
+    symlinkSync(".", join(dir, "inner"));
+    mkdirSync(join(dir, "mods", "deep", "a", "b"), { recursive: true });
+    symlinkSync(join(dir, "mods", "deep", "a", "b"), join(dir, "mods", "kit"), "junction");
+    mkdirSync(join(dir, link, ".."), { recursive: true });
+    symlinkSync(text, join(dir, link));
+    const said = await ok(dir, "install");
+    assert.deepEqual(readdirSync(join(base, String(index))), ["project"], `[environments-99] ${link}: nothing made beside the project`);
+    assert.equal(existsSync(join(dir, "escaped")), false, `[environments-99] ${link}: nor in it by the link's text`);
+    assert.ok(said.includes(`Warning: ${link} is a link to a place that is not inside this project`), `[cli-4] ${link}: named: ${said}`);
+    assert.ok(existsSync(join(dir, ".agents", "skills", "kit", "SKILL.md")), `${link}: the skill is placed in the other folder`);
+  }
+});
+
 test("environments-100, cli-18: a skills folder a link puts outside the project is named and left as it was, with nothing selected and with a skill and a spec to place", async () => {
   const base = join(SCRATCH, "linked-skills");
   const warning = (path: string): string => `Warning: ${path} is a link to a place that is not inside this project, so Spex changed nothing there — replace it with a folder or remove it, then run spex install\n`;
