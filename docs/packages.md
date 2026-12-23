@@ -14,7 +14,7 @@ running Spex app. The behavior is specified in
 Use Node.js 22.15 or later. For an existing project, coordinate the
 [upgrade](upgrading.md#spec-package-format-3) before changing its files.
 
-Format 3 packages need Spex 8:
+Format 3 packages need Spex 8 or later:
 
 ```sh
 npm install -g @sublang/spex

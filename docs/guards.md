@@ -549,7 +549,7 @@ lock-9 — checks the rule lock-3:
              the proof system 451dd89 and its solvers are sound: not checked
              the module reports every event truly and in order: checked in part, by each kept fault
              the tests reach the behavior that matters: not checked; the module tries each step of the model once
-    Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system 451dd89 (SPEX_TLAPM), Java 21.0.13.1
+    Spex 9.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system 451dd89 (SPEX_TLAPM), Java 21.0.13.1
     its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
     revision 7d20553, copied files sha256 7a75ef9494e7
     limits: 60 seconds for each run of a tool and each command
@@ -688,7 +688,7 @@ The record holds digests and versions, and nothing else:
   "model": {
     "proofs": "451dd89",
     "sha256": "ac586f19990e5ddf776f45090d1185c64d2ced5f10b364aa585e505b04800a13",
-    "spex": "5.0.0",
+    "spex": "9.0.0",
     "tlc": "2.19"
   }
 }
@@ -751,7 +751,7 @@ lock-9 — checks the rule lock-3:
              the tests reach the behavior that matters: not checked; the module tries each step of the model once
              the check record is true of this model: not checked
              the check record is true of these kept faults: not checked
-    Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system 451dd89 (SPEX_TLAPM), Java 21.0.13.1
+    Spex 9.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system 451dd89 (SPEX_TLAPM), Java 21.0.13.1
     its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
     revision a2c3dc3, copied files sha256 7a75ef9494e7
     limits: 60 seconds for each run of a tool and each command
@@ -912,7 +912,7 @@ lock-9 — checks the rule lock-3:
              the module reports every event truly and in order: checked in part, by each kept fault
              the tests reach the behavior that matters: not checked; the module tries each step of the model once
              the check record is true of this model: not checked
-    Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system 451dd89 (SPEX_TLAPM), Java 21.0.13.1
+    Spex 9.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system 451dd89 (SPEX_TLAPM), Java 21.0.13.1
     its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
     revision 0d59061, copied files sha256 6f933d829dc1
     limits: 60 seconds for each run of a tool and each command
@@ -952,7 +952,7 @@ lock-9 — checks the rule lock-3:
              the proof system 451dd89 and its solvers are sound: not checked
              the module reports every event truly and in order: checked in part, by each kept fault
              the tests reach the behavior that matters: not checked; the module tries each step of the model once
-    Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system 451dd89 (SPEX_TLAPM), Java 21.0.13.1
+    Spex 9.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system 451dd89 (SPEX_TLAPM), Java 21.0.13.1
     its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
     revision 2957c47, copied files sha256 6f933d829dc1
     limits: 60 seconds for each run of a tool and each command
@@ -1162,7 +1162,7 @@ Here is part of one, from a run that found a defect in the code:
 ```text
 {
   "format": 1,
-  "spex": "5.0.0",
+  "spex": "9.0.0",
   "guard": "lock-9",
   "passes": false,
   "result": "Violated on the code",
