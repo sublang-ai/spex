@@ -388,8 +388,10 @@ function standing(path: string): boolean {
  * followed to that target, and names that stand nowhere kept as written.
  * A `..` in a link's text so leaves the folder the names before it lead
  * to, which another link may put anywhere. Two agent folders that are one
- * folder by a link resolve alike, before the folder exists too. */
-function realLocation(path: string): string {
+ * folder by a link resolve alike, before the folder exists too.
+ * `byText` reads a broken link by its text alone: `..` leaves the folder
+ * as named, a link or not. */
+function realLocation(path: string, byText = false): string {
   const names = (text: string): string[] => text.split(process.platform === "win32" ? /[\\/]/ : "/").reverse();
   const full = resolve(path);
   let current = parse(full).root;
@@ -421,9 +423,10 @@ function realLocation(path: string): string {
       continue;
     }
     followed += 1;
-    const { root } = parse(link);
+    const target = byText ? resolve(current, link) : link;
+    const { root } = parse(target);
     if (root !== "") current = resolve(current, root);
-    left.push(...names(link.slice(root.length)));
+    left.push(...names(target.slice(root.length)));
   }
   return current;
 }
@@ -432,13 +435,19 @@ function realLocation(path: string): string {
  * that leads to any place but one below the root, by its own path; null
  * where none does. A clone can carry such a link, and what stands beyond
  * it is not the environment's to change (environments-99). A link to a
- * place not made yet leads there all the same. */
+ * place not made yet leads there all the same. On Windows a `..` in a
+ * broken link's text may leave a junction by its name or by its target,
+ * so a link that leads outside by either reading does. */
 export function linkedOutside(root: string, path: string): string | null {
   const top = realLocation(resolve(root));
   const parts = path.split("/");
+  const readings = process.platform === "win32" ? [false, true] : [false];
   for (let end = 1; end <= parts.length; end += 1) {
-    const below = relative(top, realLocation(join(resolve(root), ...parts.slice(0, end))));
-    if (below === "" || below === ".." || below.startsWith(`..${sep}`) || isAbsolute(below)) return parts.slice(0, end).join("/");
+    const at = join(resolve(root), ...parts.slice(0, end));
+    for (const byText of readings) {
+      const below = relative(top, realLocation(at, byText));
+      if (below === "" || below === ".." || below.startsWith(`..${sep}`) || isAbsolute(below)) return parts.slice(0, end).join("/");
+    }
   }
   return null;
 }
