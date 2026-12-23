@@ -417,8 +417,9 @@ function settledTarget(path: string): string {
 }
 
 /** Whether the commit at HEAD holds exactly these bytes for `file`, as
- * Git would store them. Its status cannot tell: it is empty for an
- * ignored file. */
+ * Git would store them or as they stand: a file committed with CRLF line
+ * endings is stored otherwise once `core.autocrlf` is on. Its status
+ * cannot tell: it is empty for an ignored file. */
 function isHeldByHead(file: string, bytes: Buffer): boolean {
   const git = (args: string[], input?: Buffer): string =>
     execFileSync("git", args, {
@@ -433,7 +434,8 @@ function isHeldByHead(file: string, bytes: Buffer): boolean {
   } catch {
     return false; // HEAD has no such file, or there is no commit.
   }
-  return held === git(["hash-object", "--stdin", `--path=${basename(file)}`], bytes);
+  return held === git(["hash-object", "--stdin", `--path=${basename(file)}`], bytes) ||
+    held === git(["hash-object", "--stdin", "--no-filters"], bytes);
 }
 
 export function refreshPristineSeeds(

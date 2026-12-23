@@ -412,7 +412,7 @@ Where `--update` is exercised on a repository whose `specs/` contains a legacy d
 Where `--update` replaces a framework file, the test suite shall run the real CLI and cover both the warn and the quiet paths:
 
 - given a framework file ([[scaffold-19](#scaffold-19)]) whose committed content matches no recognized bundled version, the suite asserts the run exits zero, the file's indicator is `(overwritten — user-modified)` with the bytes equal to the bundled current ([[scaffold-14](#scaffold-14)]), and a stderr warning names the file and points to reviewing and reconciling the replaced content ([[scaffold-11](#scaffold-11)]);
-- given such a committed customization whose line endings Git converts at checkout, the suite asserts the same outcome and that `HEAD` still holds the replaced content [[scaffold-43](#scaffold-43)];
+- given such a committed customization whose line endings Git converts at checkout, or one committed with CRLF line endings before Git was set to convert them, the suite asserts the same outcome and that `HEAD` still holds the replaced content [[scaffold-43](#scaffold-43)];
 - given another recognized bundled version saved after the file is read and before it is replaced, the suite asserts the run exits zero with an `(updated)` indicator and the bytes equal to the bundled current [[scaffold-14](#scaffold-14)];
 - given a pre-localization specs tree whose `specs/meta.md` is a recognized older bundled version carrying no authoring-language declaration, the suite asserts the run exits zero, refreshes `specs/meta.md` to the bundled current with an `(updated)` indicator ([[scaffold-18](#scaffold-18)]), and prints no replaced-user-content warning.
 
