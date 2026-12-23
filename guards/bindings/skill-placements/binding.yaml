@@ -84,3 +84,4 @@ sinks: [PLACED_MARK, removeExports]
 apart:
   - src/commands/export.ts
   - src/lib/environment/exports.test.ts
+  - src/lib/environment/placement.integration.test.ts

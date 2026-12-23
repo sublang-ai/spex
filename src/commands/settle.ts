@@ -29,6 +29,8 @@ import {
   install,
   InstallError,
   InstalledTreeBusyError,
+  LinkedSpexDirError,
+  linkedOutside,
   LockMismatchError,
   MissingDependencyError,
   installedPackages,
@@ -304,6 +306,13 @@ async function conflictMessage(
 
 interface WriteProblem { cause: string; action: string }
 
+/** What is wrong with a link of the project leading out of it, and the
+ * repair (environments-99). */
+function outsideProblem(path: string): WriteProblem {
+  const kind = path === ".gitattributes" ? "file" : "folder";
+  return { cause: `${path} is a link to a place that is not inside this project`, action: `replace it with a ${kind} or remove it` };
+}
+
 /** Find the first existing obstacle. An absent directory is normally
  * creatable. A link whose target is absent occupies the name. */
 export function placementBlocker(root: string, folder: string, createsLinkTarget = false): WriteProblem | null {
@@ -316,8 +325,10 @@ export function placementBlocker(root: string, folder: string, createsLinkTarget
       if (entry.isSymbolicLink()) {
         const target = statSync(path, { throwIfNoEntry: false });
         // Skill placement makes the directory at a link's destination.
-        if (!target && createsLinkTarget) return null;
-        if (!target) return { cause: `${shown(root, path)} is a broken link`, action: "repair it or move it aside" };
+        if (!target && !createsLinkTarget) return { cause: `${shown(root, path)} is a broken link`, action: "repair it or move it aside" };
+        const outside = linkedOutside(root, shown(root, path));
+        if (outside !== null) return outsideProblem(outside);
+        if (!target) return null;
         if (!target.isDirectory()) return { cause: `${shown(root, path)} links to a file`, action: "point it to a folder or move it aside" };
       } else if (!entry.isDirectory()) {
         return { cause: `${shown(root, path)} is a file`, action: "move it aside" };
@@ -331,6 +342,10 @@ export function placementBlocker(root: string, folder: string, createsLinkTarget
 function writeFailure(root: string, error: unknown): WriteProblem | null {
   if (error instanceof InstalledTreeBusyError || error instanceof FileBusyError) {
     return { cause: `${shown(root, error.file)} is busy`, action: "wait for the other writer to finish" };
+  }
+  const linked = error instanceof InstallError ? error.cause : error;
+  if (linked instanceof LinkedSpexDirError) {
+    return { cause: `${shown(root, linked.path)} is a link`, action: "replace it with a folder or remove it" };
   }
   const cause = (error instanceof InstallError ? error.cause : error) as (NodeJS.ErrnoException & { dest?: string }) | undefined;
   const denied = cause?.code === "EACCES" || cause?.code === "EPERM" || cause?.code === "EROFS";
@@ -547,9 +562,17 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
   return {
     before, priorGitVersions, staleBefore, lock, requests: read?.requests ?? null, indexes,
     resolved: needsResolve, lockWritten, install: report, exported,
-    replacedYanks: yanks.replaced, warnings: [...warnings, ...yanks.warnings],
+    replacedYanks: yanks.replaced, warnings: [...warnings, ...outsideWarnings(exported), ...yanks.warnings],
     installedNow: new Set(report.installed.filter((name) => !intact.has(name))),
   };
+}
+
+/** What placement left alone beyond a link of the project. */
+function outsideWarnings({ outside }: ExportReport): string[] {
+  return [...new Set(outside)].sort().map((path) => {
+    const { cause, action } = outsideProblem(path);
+    return `Warning: ${cause}, so Spex changed nothing there — ${action}, then run spex install`;
+  });
 }
 
 // -- what a reader is told ----------------------------------------------------
@@ -628,7 +651,7 @@ export function skillPlaces(root: string, lock: Lock, name: string, state: Packa
     .filter((entry) => entry.path !== "spec")
     .sort((a, b) => a.exportedName < b.exportedName ? -1 : a.exportedName > b.exportedName ? 1 : 0);
   const folders = projectFolders().map((entry) => ({
-    ...entry, blocker: inspection ? placementBlocker(root, entry.folder, true) : null,
+    ...entry, blocker: placementBlocker(root, entry.folder, true),
     skills: new Set(inspection?.skills.get(join(root, entry.folder)) ?? exportedIn(root, entry.folder)),
   }));
   return skills.map(({ exportedName: skill, path }) => {
@@ -687,7 +710,11 @@ export function skillLines(root: string, lock: Lock, name: string, state: Packag
 
 /** Moving a package's copy aside would only make the next install put
  * it back. Free its claim instead, accounting for dependencies. */
-function blockedAdvice({ path, provider }: NonNullable<SpecPlacement["blockedBy"]>, lock: Lock): string {
+function blockedAdvice({ path, provider, outside }: NonNullable<SpecPlacement["blockedBy"]>, lock: Lock): string {
+  if (outside) {
+    const { cause, action } = outsideProblem(path);
+    return `${cause}. ${action[0]!.toUpperCase()}${action.slice(1)}, then run spex install`;
+  }
   if (provider) {
     const requiredBy = lock.packages[provider]!.requiredBy;
     const remedy = requiredBy.length

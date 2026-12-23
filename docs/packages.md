@@ -274,6 +274,18 @@ under its name, remove the folder and put yours in its place. A copy of
 a placed folder that keeps its `.spex-placed` file is still taken as
 Spex's, so leave that file out of a folder you mean to keep.
 
+You can link one agent folder to another inside the project, such as
+`.claude/skills` to `../.agents/skills`, and Spex places skills through
+the link. If a link leads out of the project (the folder holding
+`spex.yaml`), Spex changes nothing there, since a project you cloned
+could carry one to any folder of yours. It names the link, places the
+rest and exits with status 0. That holds for the agent folders, `specs`,
+`specs/packages` and `.gitattributes`. Replace the link with a folder or
+file, or remove it, then run `spex install`. If an earlier version
+placed skills through such a link, they stay where they are, so remove
+them yourself. Links in your own home, such as `~/.claude`, are followed
+wherever they lead.
+
 A spec listed in `main` is placed in your `specs/` as
 `specs/packages/<pkg>.md`, its first line naming the package and
 version, for you to commit with your code. A file of that name of
@@ -508,6 +520,8 @@ Spex suggests a close match when it finds only one. For example,
   If a project file blocks placement, including a regular file at
   `specs/packages`, the command succeeds with `spec not placed`.
   Move the named file outside `specs/`, then run `spex install`.
+  If it names a link leading out of the project, replace or remove the
+  link instead.
   A project with no `specs/` reads `spec needs specs/ — spex scaffold, then spex install`.
   If a copy was deleted or hasn't been placed yet, including in a fresh
   clone, `spec not placed yet` means `spex install` can place it.

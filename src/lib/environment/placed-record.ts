@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { writeWorkingBytes } from "../files.js";
+import { isPackageName, parsePackageName } from "./format.js";
 import { SPEX_DIR } from "./layout.js";
 
 /** The placed specs' record, beside the installed packages under
@@ -44,9 +45,19 @@ export function placedRecordPath(root: string): string {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-function placedSpec(value: unknown): PlacedSpec | null {
-  if (!isObject(value)) return null;
+/** The path from the root the spec `<pkg>` is placed at (environments-41). */
+export function placedSpecPath(id: string): string {
+  return `specs/packages/${id}.md`;
+}
+
+/** The entry `value` holds for the package `name`, or null where it is
+ * none: a clone can hold a record no install wrote, and an entry naming
+ * another path than the one its package's spec is placed at would lead a
+ * removal to a file that was never placed (environments-99). */
+function placedSpec(name: string, value: unknown): PlacedSpec | null {
+  if (!isPackageName(name) || !isObject(value)) return null;
   const { path, version, sha256, waiting } = value;
+  if (path !== placedSpecPath(parsePackageName(name).pkg)) return null;
   if (typeof path !== "string" || typeof version !== "string" || typeof sha256 !== "string" || !isObject(waiting)) return null;
   const counts = Object.entries(waiting);
   if (!counts.every(([, count]) => typeof count === "number" && Number.isInteger(count) && count >= 0)) return null;
@@ -54,7 +65,7 @@ function placedSpec(value: unknown): PlacedSpec | null {
 }
 
 /** The record a text holds, or null where it holds none: one that is no
- * JSON, a format other than 1, or an entry of another shape — so a
+ * JSON, a format other than 1, or an entry of another shape or path — so a
  * reader never takes for placed what the record does not vouch for. */
 export function parsePlacedRecord(text: string): PlacedRecord | null {
   let value: unknown;
@@ -66,7 +77,7 @@ export function parsePlacedRecord(text: string): PlacedRecord | null {
   if (!isObject(value) || value.format !== 1 || !isObject(value.specs)) return null;
   const specs: [string, PlacedSpec][] = [];
   for (const [name, entry] of Object.entries(value.specs)) {
-    const spec = placedSpec(entry);
+    const spec = placedSpec(name, entry);
     if (spec === null) return null;
     specs.push([name, spec]);
   }

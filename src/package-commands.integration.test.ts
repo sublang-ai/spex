@@ -18,7 +18,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1407,4 +1407,93 @@ test("cli-15: a lock recording the app's built-in at a checksum no registry serv
   assert.equal(refused.code, 1, `${refused.stdout}${refused.stderr}`);
   assert.equal(refused.stderr, `spex install: demo/gone: not at ${REGISTRY}, or private — spex login, then retry\n`, "[cli-4] a hidden package may be private");
   assert.equal(existsSync(join(failing, ".spex", "packages")), false, "[cli-4] nothing installed");
+});
+
+test("environments-100: records and links a clone carries lead an install to nothing outside the project", async () => {
+  const base = join(SCRATCH, "carried");
+  const sha = (text: string): string => createHash("sha256").update(text).digest("hex");
+  const manifest = (skills: string[], format: number): string => JSON.stringify({ format, skills });
+  const cases: { what: string; carry: (dir: string) => void; code?: number; says?: RegExp; after?: (dir: string) => void }[] = [
+    { what: "a format 1 manifest naming a path", carry: (dir) => writeFileSync(join(dir, ".claude", "skills", ".spex-exports.json"), manifest(["../../../outside/theirs"], 1)) },
+    { what: "a format 2 manifest naming a path to a marked folder", carry: (dir) => writeFileSync(join(dir, ".claude", "skills", ".spex-exports.json"), manifest(["../../../outside/theirs"], 2)) },
+    { what: "a placement record naming a file outside", carry: (dir) => {
+      mkdirSync(join(dir, ".spex"));
+      writeFileSync(join(dir, ".spex", "placed.json"), JSON.stringify({ format: 1, specs: { "acme/gone": { path: "../outside/notes.md", version: "1.0.0", sha256: sha("Notes.\n"), waiting: {} } } }));
+    } },
+    { what: "a linked .spex", code: 1, says: /\.spex is a link/, carry: (dir) => symlinkSync(join(dir, "..", "outside"), join(dir, ".spex"), "junction") },
+    ...(process.platform === "win32" ? [] : [{ what: "linked files where Spex writes its own", carry: (dir: string): void => {
+      mkdirSync(join(dir, ".spex"));
+      symlinkSync("../../outside/notes.md", join(dir, ".spex", ".gitignore"));
+      symlinkSync("../../../outside/notes.md", join(dir, ".claude", "skills", ".spex-exports.json"));
+    }, after: (dir: string): void => {
+      for (const path of [".spex/.gitignore", ".claude/skills/.spex-exports.json"]) assert.ok(lstatSync(join(dir, ...path.split("/"))).isFile(), `[environments-99] ${path} stands as Spex's own file`);
+    } }]),
+  ];
+  for (const [index, { what, carry, code = 0, says, after }] of cases.entries()) {
+    const dir = workingFolder(join(base, String(index), "project"));
+    const outside = join(base, String(index), "outside");
+    mkdirSync(join(outside, "theirs"), { recursive: true });
+    mkdirSync(join(outside, "skills", "mine"), { recursive: true });
+    writeFileSync(join(outside, "notes.md"), "Notes.\n");
+    writeFileSync(join(outside, "theirs", "work.md"), "Work.\n");
+    writeFileSync(join(outside, "theirs", ".spex-placed"), "");
+    writeFileSync(join(outside, "skills", "mine", "SKILL.md"), "Mine.\n");
+    mkdirSync(join(dir, "specs"), { recursive: true });
+    mkdirSync(join(dir, ".claude", "skills"), { recursive: true });
+    mkdirSync(join(dir, "tools", "kit", "skills", "kit"), { recursive: true });
+    writeFileSync(join(dir, "tools", "kit", "meta.yaml"), stringifyYaml({ format: 3, org: "acme", name: "kit", version: "1.0.0", main: ["skills/kit"] }));
+    writeFileSync(join(dir, "tools", "kit", "skills", "kit", "SKILL.md"), "---\nname: kit\ndescription: The kit skill\n---\n");
+    writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: { "acme/kit": { path: "tools/kit" } } }));
+    carry(dir);
+    const before = snapshot(outside);
+    const ran = await spexAt(join(base, String(index), "home"), dir, "install");
+    assert.equal(ran.code, code, `${what}: ${ran.stderr}`);
+    if (says) assert.match(ran.stderr, says, `[environments-99] ${what}: named`);
+    assert.deepEqual(snapshot(outside), before, `[environments-99] ${what}: nothing outside the project changed`);
+    assert.doesNotMatch(ran.stdout, /Removed/, `[environments-99] ${what}: nothing reported removed`);
+    if (code === 0) assert.ok(existsSync(join(dir, ".claude", "skills", "kit", "SKILL.md")), `${what}: the skill is placed`);
+    after?.(dir);
+  }
+});
+
+test("environments-100, cli-18: a skills folder a link puts outside the project is named and left as it was, with nothing selected and with a skill and a spec to place", async () => {
+  const base = join(SCRATCH, "linked-skills");
+  const warning = (path: string): string => `Warning: ${path} is a link to a place that is not inside this project, so Spex changed nothing there — replace it with a folder or remove it, then run spex install\n`;
+  const cases = [".claude/skills", ".claude"].flatMap((link) => [1, 2].flatMap((format) => [false, true].map((select) => ({ link, format, select }))));
+  for (const [index, { link, format, select }] of cases.entries()) {
+    const what = `${link}, format ${format}, ${select ? "kit selected" : "nothing selected"}`;
+    const dir = workingFolder(join(base, String(index), "project"));
+    const outside = join(base, String(index), "outside");
+    const skills = join(outside, "skills");
+    for (const name of ["mine", "kit"]) {
+      mkdirSync(join(skills, name), { recursive: true });
+      writeFileSync(join(skills, name, "SKILL.md"), "Mine.\n");
+      if (format === 2) writeFileSync(join(skills, name, ".spex-placed"), "");
+    }
+    writeFileSync(join(skills, ".spex-exports.json"), JSON.stringify({ format, skills: ["kit", "mine"] }));
+    mkdirSync(join(dir, link, ".."), { recursive: true });
+    symlinkSync(link === ".claude" ? outside : skills, join(dir, link), "junction");
+    await makeRelease(join(dir, "tools", "kit"), manifestOf("acme/kit", "1.0.0", ["spec", "skills/kit"]), { "spec/kit.md": OTHER_MD.replaceAll("other", "kit"), ...skillFiles("kit", "1.0.0") });
+    writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: select ? { "acme/kit": { path: "tools/kit" } } : {} }));
+    const before = snapshot(outside);
+    const said = await ok(dir, "install");
+    assert.deepEqual(snapshot(outside), before, `[environments-99] ${what}: nothing outside the project changed`);
+    assert.doesNotMatch(said, /Removed/, `[environments-99] ${what}: nothing reported removed`);
+    assert.ok(said.includes(warning(link)), `[cli-4] ${what}: the link named with the repair: ${said}`);
+    if (!select) continue;
+    assert.match(said, /^ {2}kit {2}\.agents\/skills$/m, `[cli-4] ${what}: the skill placed in the other folder alone`);
+    const listed = await ok(dir, "list");
+    assert.ok(listed.includes(`\n${link} is a link to a place that is not inside this project — replace it with a folder or remove it, then run spex install\n`), `[cli-6] ${what}: ${listed}`);
+    assert.doesNotMatch(listed, /yours is there|missing from/, `[cli-6] ${what}: no other reason given`);
+    rmSync(join(dir, link));
+    assert.match(await ok(dir, "install"), /^ {2}kit {2}\.agents\/skills, \.claude\/skills$/m, `[cli-4] ${what}: placed once the link is gone`);
+  }
+  // The same for the specs, whose line names the link.
+  const dir = join(base, "1", "project");
+  const outside = join(base, "specs");
+  mkdirSync(join(outside, "packages"), { recursive: true });
+  symlinkSync(outside, join(dir, "specs"), "junction");
+  const line = "  spec not placed — specs is a link to a place that is not inside this project. Replace it with a folder or remove it, then run spex install\n";
+  for (const command of ["install", "list"]) assert.ok((await ok(dir, command)).includes(line), `[${command === "install" ? "cli-4" : "cli-6"}] the spec's line names the link`);
+  assert.deepEqual(snapshot(outside), { "packages/": "" }, "[environments-99] no spec placed outside the project");
 });

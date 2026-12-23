@@ -45,6 +45,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   translated structure, item IDs, same-file citation targets and skill
   metadata before shipping. Ordinary release reads and offline migration
   remain compatible with existing format 3 packages.
+- `spex install`, `add`, `update` and `remove` no longer change anything
+  outside the project through a link a clone carries at `.claude`,
+  `.agents`, their `skills` folders, `specs`, `specs/packages` or
+  `.gitattributes`. A folder there could be removed or written over. Spex
+  names the link, leaves what it leads to alone and places the rest.
+  Links between folders of the project still work. If you shared one
+  skills folder among projects by such a link, Spex stops placing skills
+  through it.
+  Library consumers: `ExportReport.outside` lists those links,
+  `SpecPlacement.blockedBy.outside` marks one that blocks a spec, and
+  `removeExports()` leaves what they lead to.
 - During a [format 3 upgrade](docs/upgrading.md#spec-package-format-3),
   search and sign-in commands work before you convert the project.
   Migration warns when rewriting the manifest will drop comments.

@@ -8,7 +8,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { withFileLockSync } from "@openclaw/fs-safe/file-lock";
 import { isObject } from "../files.js";
-import { ensureSpexDir, installedDir, spexDir } from "./layout.js";
+import { assertOwnSpexDir, ensureSpexDir, installedDir, spexDir } from "./layout.js";
 import { isPathSource, sourceValue, type Lock, type Resolution } from "./lock.js";
 
 /** The installed tree's record of what it holds, beside the packages. */
@@ -48,6 +48,7 @@ function writerGone({ payload, lockPath, heldByThisProcess = false }: { payload:
 /** A swap and a placement both need this environment's installed tree
  * to stand throughout their synchronous update (environments-7). */
 export function withInstalledTree<T, R>(root: string, check: () => T, update: (current: T) => R, report?: { changed: boolean }): R {
+  assertOwnSpexDir(root);
   // An overtaken first install must not even create .spex/. Check
   // again under the lock, since another writer may get there first.
   if (!existsSync(spexDir(root))) {
