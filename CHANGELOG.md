@@ -38,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and list explain when a saved range keeps a newer release out.
   For an edited spec, Spex explains how to save your changes and take
   the waiting version.
+- `spex publish` prints the version it uploads, even if you change
+  `version` in `meta.yaml` while the registry answers.
 - Export asks you to choose between differing source copies and keeps
   placement markers out of the release. Export and publication check
   translated structure, item IDs, same-file citation targets and skill

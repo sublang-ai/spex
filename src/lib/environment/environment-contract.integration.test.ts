@@ -378,6 +378,15 @@ test("environments-93: a publication reads each file once for what it checks and
     assert.equal(readings.length, 2, "[environments-93] the skill is read once, then once again to compare");
     assert.deepEqual(sent, [], "[environments-93] nothing is uploaded");
 
+    // Removed after its first reading: there is no second reading.
+    writeFileSync(skill, original);
+    readings = [];
+    after = (count) => { if (count === 1) fs.unlinkSync(skill); };
+    await assert.rejects(publishRelease(counting, dir),
+      (error: unknown) => error instanceof FormatError && error.issues.some((issue) => issue.path === "skills/capture/SKILL.md" && issue.rule === "changed"),
+      "[environments-93] a file gone when read again is refused");
+    assert.deepEqual(sent, [], "[environments-93] nothing is uploaded where a file is gone");
+
     // Rewritten after its first reading and put back just before the
     // next: no reading lies in between, so every reading returns what
     // goes up.
@@ -396,7 +405,7 @@ test("environments-93: a publication reads each file once for what it checks and
   }
 });
 
-test("environments-93: an explicitly supplied org and license change only their own values in the captured meta.yaml", async () => {
+test("environments-101: an explicitly supplied org and license change only their own values in the captured meta.yaml", async () => {
   const dir = await makeRelease(join(scratchDir("spex-supplied-"), "kit"),
     manifestOf("kit/kit", "1.0.0", ["skills/kit"]), skillFiles("kit"));
   const metaOf = (archive: Uint8Array): string =>
@@ -409,7 +418,7 @@ test("environments-93: an explicitly supplied org and license change only their 
   const same = `format: 3\r\norg: acme # the owner\r\nname: kit\r\nversion: 1.0.0\r\ndescription: Kit\r\nlicense: MIT\r\n${mainList}`;
   write(same);
   assert.equal(metaOf((await preparePublication(dir, { org: "acme", license: "MIT" })).archive), same,
-    "[environments-93] supplied values the manifest holds change no byte");
+    "[environments-101] supplied values the manifest holds change no byte");
 
   // Other values: only their text changes; an absent license is a line
   // of its own in the file's line ending.
@@ -417,7 +426,7 @@ test("environments-93: an explicitly supplied org and license change only their 
   const prepared = await preparePublication(dir, { org: "acme", license: "Apache-2.0" });
   assert.equal(metaOf(prepared.archive),
     `license: "Apache-2.0"\r\nformat: 3\r\norg: "acme" # the owner\r\nname: kit\r\nversion: 1.0.0\r\ndescription: Kit\r\n${mainList}`,
-    "[environments-93] only the supplied values' text changes");
+    "[environments-101] only the supplied values' text changes");
   assert.equal(`${prepared.manifest.org}/${prepared.manifest.name}`, "acme/kit");
 
   // A document opened by `---` and ending with an end marker and a
@@ -426,21 +435,21 @@ test("environments-93: an explicitly supplied org and license change only their 
   const ended = `format: 3\norg: acme\nname: kit\nversion: 1.0.0\ndescription: Kit\n${mainList.replaceAll("\r\n", "\n")}`;
   write(`---\n${ended}...\n# footer\n`);
   assert.equal(metaOf((await preparePublication(dir, { org: "acme", license: "MIT" })).archive),
-    `---\nlicense: "MIT"\n${ended}...\n# footer\n`, "[environments-93] an added license lands before the first key, every other byte kept");
+    `---\nlicense: "MIT"\n${ended}...\n# footer\n`, "[environments-101] an added license lands before the first key, every other byte kept");
 
   // Supplied values the manifest already holds as an anchor or block
   // value leave them as they are.
   const anchored = `format: 3\norg: &owner acme\nname: kit\nversion: 1.0.0\ndescription: Kit\nlicense: >-\n  MIT\n${mainList.replaceAll("\r\n", "\n")}`;
   write(anchored);
   assert.equal(metaOf((await preparePublication(dir, { org: "acme", license: "MIT" })).archive), anchored,
-    "[environments-93] equal anchored or block values stay intact");
+    "[environments-101] equal anchored or block values stay intact");
 
   // An org another field is tied to by an alias cannot be set alone:
   // the publication is refused, never sent as another package.
   write(`format: 3\norg: &owner kit\nname: *owner\nversion: 1.0.0\ndescription: Kit\nlicense: MIT\n${mainList.replaceAll("\r\n", "\n")}`);
   await assert.rejects(preparePublication(dir, { org: "acme", license: "MIT" }),
     (error: unknown) => error instanceof FormatError && error.issues.some((issue) => issue.path === "meta.yaml" && /org/.test(issue.message)),
-    "[environments-93] an aliased org is refused rather than renaming the package");
+    "[environments-101] an aliased org is refused rather than renaming the package");
 
   // A license written as a block scalar is refused, as is a flow mapping
   // lacking a supplied field.
@@ -449,16 +458,16 @@ test("environments-93: an explicitly supplied org and license change only their 
   write(`format: 3\norg: kit\nname: kit\nversion: 1.0.0\ndescription: Kit\nlicense: !!str MIT\n${mainList.replaceAll("\r\n", "\n")}`);
   await assert.rejects(preparePublication(dir, { org: "acme", license: "Apache-2.0" }),
     (error: unknown) => error instanceof FormatError && error.issues.some((issue) => /license/.test(issue.message)),
-    "[environments-93] a tagged license is refused rather than rewritten");
+    "[environments-101] a tagged license is refused rather than rewritten");
   write(`? format\n: 3\norg: kit\nname: kit\nversion: 1.0.0\ndescription: Kit\n${mainList.replaceAll("\r\n", "\n")}`);
   await assert.rejects(preparePublication(dir, { org: "acme", license: "MIT" }),
     (error: unknown) => error instanceof FormatError && error.issues.some((issue) => issue.path === "meta.yaml" && /first entry/.test(issue.message)),
-    "[environments-93] a first key that does not start its line is refused when a field must be added");
+    "[environments-101] a first key that does not start its line is refused when a field must be added");
   write(`{format: 3, org: kit, name: kit, version: 1.0.0, description: Kit, main: [skills/kit]}\n`);
   await assert.rejects(preparePublication(dir, { org: "acme", license: "MIT" }), FormatError);
 });
 
-test("environments-93: a missing supplied field is added before the mapping's first key and nothing else changes, for every opening, last entry and ending", async () => {
+test("environments-101: a missing supplied field is added before the mapping's first key and nothing else changes, for every opening, last entry and ending", async () => {
   const supplied = { org: "acme", license: "MIT" };
   const dir = await makeRelease(join(scratchDir("spex-supplied-matrix-"), "kit"),
     manifestOf("acme/kit", "1.0.0", ["skills/kit"]), skillFiles("kit"));
@@ -528,7 +537,7 @@ test("environments-93: a missing supplied field is added before the mapping's fi
             writeFileSync(join(dir, "meta.yaml"), render(lead, opening.indent, lines, tail, ending.ended, eol));
             const expected = render(lead, opening.indent, replaced(lines), tail, ending.ended, eol, state.license ? [] : ["license"]);
             assert.equal(metaOf((await preparePublication(dir, supplied)).archive), expected,
-              `[environments-93] ${openingName}, ${entryName}, ${endingName}, ${JSON.stringify(eol)}, ${stateName}: only the supplied lines are added and values replaced`);
+              `[environments-101] ${openingName}, ${entryName}, ${endingName}, ${JSON.stringify(eol)}, ${stateName}: only the supplied lines are added and values replaced`);
             cases += 1;
           }
           // A manifest lacking its org, which the library function alone
@@ -539,7 +548,7 @@ test("environments-93: a missing supplied field is added before the mapping's fi
             const input = render(lead, opening.indent, lines, tail, ending.ended, eol);
             const expected = render(lead, opening.indent, replaced(lines), tail, ending.ended, eol, missing);
             assert.equal(Buffer.from(setPublicationFields(Buffer.from(input), supplied)).toString("utf8"), expected,
-              `[environments-93] ${openingName}, ${entryName}, ${endingName}, ${JSON.stringify(eol)}, ${missing.join(" and ")} missing`);
+              `[environments-101] ${openingName}, ${entryName}, ${endingName}, ${JSON.stringify(eol)}, ${missing.join(" and ")} missing`);
             cases += 1;
           }
         }
@@ -549,7 +558,7 @@ test("environments-93: a missing supplied field is added before the mapping's fi
   assert.equal(cases, 7 * 14 * 7 * 2 * 5);
 });
 
-test("environments-93: every manifest the project's own serializer writes takes a supplied org and license as stated", async () => {
+test("environments-101: every manifest the project's own serializer writes takes a supplied org and license as stated", async () => {
   const supplied = { org: "acme", license: "MIT" };
   const dir = await makeRelease(join(scratchDir("spex-supplied-serialized-"), "kit"),
     manifestOf("acme/kit", "1.0.0", ["skills/kit"]), skillFiles("kit"));
@@ -572,7 +581,7 @@ test("environments-93: every manifest the project's own serializer writes takes 
           const replaced = lines.map((line) => line === "org: kit" ? 'org: "acme"' : line === "license: Apache-2.0" ? 'license: "MIT"' : line).join("\n");
           const expected = `${license ? "" : 'license: "MIT"\n'}${replaced}`;
           assert.equal(metaOf((await preparePublication(dir, supplied)).archive), expected,
-            `[environments-93] serialized with description ${JSON.stringify(description)}, org ${org}, license ${license}`);
+            `[environments-101] serialized with description ${JSON.stringify(description)}, org ${org}, license ${license}`);
           cases += 1;
         }
       }

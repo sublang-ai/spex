@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# The cases of environments-102 as steps. A step states an effect field only
+# where the case's plain words speak of it.
+format: 1
+binding: publication-bytes
+limits: { seconds: 300 }
+cases:
+  - case: a release goes up as captured
+    steps:
+      - event: publish
+        effect: { sent: true, manifest: before, skill: before, readme: before, whole: true }
+  - case: a change while the registry answers goes up
+    steps:
+      - event: begin
+        params: { at: 0 }
+      - event: rewriteManifest
+      - event: finish
+        effect: { sent: true, manifest: after, skill: before, readme: before, whole: true }
+  - case: a manifest read before the answer goes up
+    steps:
+      - event: begin
+        params: { at: 0 }
+      - event: rewriteManifest
+      - event: finish
+        effect: { sent: true, manifest: before }
+  - case: a license gone while the registry answers uploads nothing
+    steps:
+      - event: begin
+        params: { at: 0 }
+      - event: dropLicense
+      - event: finish
+        effect: { sent: false }
+  - case: a release that fails its check goes up
+    steps:
+      - event: begin
+        params: { at: 0 }
+      - event: dropLicense
+      - event: finish
+        effect: { sent: true }
+  - case: a change before a file is read goes up
+    steps:
+      - event: begin
+        params: { at: 1 }
+      - event: rewriteSkill
+      - event: finish
+        effect: { sent: true, manifest: before, skill: after, readme: before, whole: true }
+  - case: changes to files on both sides of the capture upload nothing
+    steps:
+      - event: begin
+        params: { at: 1 }
+      - event: rewriteManifest
+      - event: rewriteSkill
+      - event: finish
+        effect: { sent: false }
+  - case: files that never stood together go up
+    steps:
+      - event: begin
+        params: { at: 1 }
+      - event: rewriteManifest
+      - event: rewriteSkill
+      - event: finish
+        effect: { sent: true, manifest: before, skill: after }
+  - case: a manifest rewritten once read uploads nothing
+    steps:
+      - event: begin
+        params: { at: 1 }
+      - event: rewriteManifest
+      - event: finish
+        effect: { sent: false }
+  - case: a manifest rewritten once read goes up
+    steps:
+      - event: begin
+        params: { at: 1 }
+      - event: rewriteManifest
+      - event: finish
+        effect: { sent: true }
+  - case: a change after the capture uploads nothing
+    steps:
+      - event: begin
+        params: { at: 2 }
+      - event: rewriteSkill
+      - event: finish
+        effect: { sent: false }
+  - case: bytes nobody checked go up
+    steps:
+      - event: begin
+        params: { at: 2 }
+      - event: rewriteSkill
+      - event: finish
+        effect: { sent: true, skill: after }
+  - case: a release goes up over a change
+    steps:
+      - event: begin
+        params: { at: 2 }
+      - event: rewriteSkill
+      - event: finish
+        effect: { sent: true, skill: before }
+  - case: a change to the readme after the capture uploads nothing
+    steps:
+      - event: begin
+        params: { at: 2 }
+      - event: rewriteReadme
+      - event: finish
+        effect: { sent: false }
+  - case: a release goes up over a changed readme
+    steps:
+      - event: begin
+        params: { at: 2 }
+      - event: rewriteReadme
+      - event: finish
+        effect: { sent: true }
+  - case: a change to the manifest after the capture uploads nothing
+    steps:
+      - event: begin
+        params: { at: 2 }
+      - event: rewriteManifest
+      - event: finish
+        effect: { sent: false }
+  - case: a manifest nobody checked goes up
+    steps:
+      - event: begin
+        params: { at: 2 }
+      - event: rewriteManifest
+      - event: finish
+        effect: { sent: true, manifest: after }

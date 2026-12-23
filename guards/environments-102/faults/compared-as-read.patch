@@ -1,0 +1,41 @@
+Compares each file with a second reading right after its first, one file
+at a time while the folder is walked, and no longer once every file has
+been read: a file changed after its own comparison, while the capture
+still reads the others, goes up as first read beside files read after
+that change.
+
+diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
+index 8d996efa..b5f6019f 100644
+--- a/src/lib/environment/archive.ts
++++ b/src/lib/environment/archive.ts
+@@ -175,17 +175,6 @@ export async function preparePublication(dir: string, publication?: PublicationF
+  * the working folder again or changing the public publication result. */
+ export async function capturePublication(dir: string, publication?: PublicationFields) {
+   const release = await readReleaseFolderData(dir, { publication: true });
+-  for (const file of release.files) {
+-    let again: Uint8Array | null;
+-    try {
+-      again = await readFile(join(dir, ...file.path.split("/")));
+-    } catch {
+-      again = null;
+-    }
+-    if (again === null || sha256Hex(again) !== file.sha256) {
+-      throw new FormatError([{ path: file.path, rule: "changed", message: "changed while preparing publication; retry" }]);
+-    }
+-  }
+   const captured = release.files.map((file) => ({ path: file.path, executable: file.executable, data: Buffer.from(release.data.get(file.path)!) }));
+   const meta = captured.find((file) => file.path === "meta.yaml")!;
+   const source = release.manifest;
+diff --git a/src/lib/environment/capture.ts b/src/lib/environment/capture.ts
+index be15c645..08154b4e 100644
+--- a/src/lib/environment/capture.ts
++++ b/src/lib/environment/capture.ts
+@@ -52,6 +52,8 @@ export async function captureFolder(dir: string, layout: LegacyLayout | 3, retai
+   const directories = new Set<string>();
+   async function captureFile(path: string, mode: number): Promise<void> {
+     const bytes = await readFile(join(dir, path), { flag: constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) });
++    // Compared at once, before the next file is read.
++    if (!bytes.equals(await readFile(join(dir, path)))) issues.push({ path, rule: "changed", message: "changed while preparing publication; retry" });
+     if (retain) data.set(path, bytes);
+     files.push({ path, size: bytes.length, sha256: sha256Hex(bytes), executable: (mode & 0o100) !== 0 });
+   }

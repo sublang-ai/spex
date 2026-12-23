@@ -1,0 +1,19 @@
+Leaves the fields a publication requires to the command's own check,
+made before it asked the registry, and no longer checks the captured
+release for them: a license taken out while the registry answered goes
+up missing.
+
+diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
+index 8d996efa..447be623 100644
+--- a/src/lib/environment/archive.ts
++++ b/src/lib/environment/archive.ts
+@@ -197,7 +197,8 @@ export async function capturePublication(dir: string, publication?: PublicationF
+   }
+   const archive = packFiles(source.name, captured);
+   const checked = unpackRelease(archive, source.name);
+-  const issues = [...checked.issues, ...(checked.manifest ? publicationIssues(checked.manifest) : [])];
++  // The required fields were checked before the registry was asked.
++  const issues = [...checked.issues];
+   if (!checked.manifest || issues.length) throw new FormatError(issues, "publishing");
+   // The archive holds exactly the captured files, as captured but for
+   // the supplied fields in meta.yaml: what is uploaded is what was checked.
