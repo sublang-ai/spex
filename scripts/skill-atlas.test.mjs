@@ -3333,12 +3333,14 @@ describe('servers sharing a state folder (skill-atlas-25)', () => {
     fs.utimesSync(lock(), at, at);
   };
   const MINUTE = 60_000;
-  const uptime = os.uptime() * 1000;
+  // Read when a test runs: the machine has been up for longer by then
+  // than when this file was loaded, by minutes on a slow one.
+  const uptime = () => os.uptime() * 1000;
 
   for (const [name, age, holder, taken] of [
-    ['a running process of this machine, long since', 60 * MINUTE < uptime ? 60 * MINUTE : uptime / 2, { pid: process.pid }, false],
+    ['a running process of this machine, long since', () => Math.min(60 * MINUTE, uptime() / 2), { pid: process.pid }, false],
     ['a process of this machine that has ended', 0, { pid: endedPid() }, true],
-    ['a running process, from before the machine started', uptime + MINUTE, { pid: process.pid }, true],
+    ['a running process, from before the machine started', () => uptime() + MINUTE, { pid: process.pid }, true],
     ['another machine, a minute ago', MINUTE, { pid: endedPid(), host: `not-${os.hostname()}` }, false],
     ['another machine, over ten minutes ago', 11 * MINUTE, { pid: process.pid, host: `not-${os.hostname()}` }, true],
     ['no process it names, a minute ago', MINUTE, null, false],
@@ -3346,7 +3348,7 @@ describe('servers sharing a state folder (skill-atlas-25)', () => {
   ]) {
     test(`a save ${taken ? 'takes over' : 'answers 503 over'} a lock of ${name} (skill-atlas-41)`, async () => {
       const etag = (await servers[0].request({ pathname: '/api/pipelines' })).headers.etag;
-      leave(age, holder);
+      leave(typeof age === 'function' ? age() : age, holder);
       try {
         const answer = await put(servers[0], `Over ${name}`, etag);
         assert.equal(answer.status, taken ? 200 : 503, answer.text);
