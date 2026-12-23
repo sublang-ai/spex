@@ -25,6 +25,7 @@ import { quoted, seconds, type Shop } from "./checks.js";
 import { AGREEMENT_PROVED, RULE_PROVED, declarationModule } from "./declaration.js";
 import type { Proof } from "./files.js";
 import { runProcess, type Ran } from "./processes.js";
+import { progress } from "./progress.js";
 import { javaEnv, javaWords, parserFaults } from "./tlc.js";
 import { endedAs, tlapmArgs, tlapmEnv, tlapmVerdict, type ProofSystem } from "./tlapm.js";
 import { ASCII_ONLY, bare, oneModule, oneModuleRule, otherCharacter, type Translation } from "./translation.js";
@@ -550,7 +551,7 @@ export async function checkProofs(shop: Shop): Promise<ProofCheck> {
   if (shop.keep !== null) freshFolder(join(shop.keep, "statements"), statementFiles(shop, first, guard.translations), []);
   const system = tools.proof;
   if (system.kind === "none") return { kind: "not accepted", reason: system.cause };
-  for (const translation of guard.translations) {
+  for (const [index, translation] of guard.translations.entries()) {
     const proof = guard.proofs.find((one) => one.name === translation.name);
     if (proof === undefined) {
       return {
@@ -563,6 +564,7 @@ export async function checkProofs(shop: Shop): Promise<ProofCheck> {
       const at = fault.line === null ? "" : `:${fault.line}:${fault.col ?? 1}`;
       return { kind: "not accepted", reason: `${proof.file}${at}: ${fault.why}` };
     }
+    progress({ kind: "proofs", at: index + 1, of: guard.translations.length });
     const parsed = await parseProof(shop, system, translation, proof, first);
     if (parsed !== null) return { kind: "not accepted", reason: parsed };
     const proved = await prove(shop, system, translation, proof, first);

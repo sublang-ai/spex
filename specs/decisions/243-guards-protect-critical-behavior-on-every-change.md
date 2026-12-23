@@ -46,6 +46,7 @@ Take prior evidence only as [DR-260](260-a-guard-keeps-a-record-of-what-was-chec
 Report what each guard proved and validated, naming its rule and, where available, the assumptions behind the result ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
 Include versions, revision, copy digest, time limit, records matched and unjudged, rule applications and model coverage where available [[guards-26](../packages/guards.md#guards-26)].
 Show the sequence for a model breach, code violation or difference.
+A run can take minutes, so say on standard error which guard and step it is at, and keep standard output for the report [[guards-93](../packages/guards.md#guards-93)].
 A guard that cannot be checked cannot pass.
 An unexpected error while checking one guard leaves it unchecked and the others still run.
 

@@ -5,13 +5,14 @@
  * Guards package (guards-16, guards-26, guards-27), DR-252: every
  * word `spex verify` and `spex approve` print. Reports go to standard
  * output and a refusal's cause to standard error. Nothing else in the
- * guards code prints.
+ * guards code prints but `progress.ts`, whose line is taken away first.
  */
 
 import { misuse } from "../commands/run.js";
 import { itemLabel, type ApprovalState } from "./approval.js";
 import { seconds, type Cannot, type Comparison, type Shown } from "./checks.js";
 import type { Guard } from "./files.js";
+import { clearProgress } from "./progress.js";
 import { TLC_PIN } from "./tlc.js";
 import { markedText, sameWords, wrapText } from "./marked.js";
 import { byText, showFields, showValue, type Call, type Fields } from "./types.js";
@@ -22,11 +23,13 @@ const WIDTH = 100;
 
 /** Print lines on standard output. */
 function out(lines: readonly string[]): void {
+  clearProgress();
   process.stdout.write(`${lines.join("\n")}\n`);
 }
 
 /** Print a refusal's cause on standard error. */
 export function refuse(command: string, cause: string): void {
+  clearProgress();
   process.stderr.write(`spex ${command}: ${cause}\n`);
 }
 
