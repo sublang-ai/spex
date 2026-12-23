@@ -1348,6 +1348,10 @@ test('--output must be a new or empty folder outside the project; the default te
   // and one the replay made under the system's temp folder goes.
   refused(replay(['--guard', 'demo-1', '--at', OUTLINK], { keep: path.join(outside, 'no-parent', 'in-it', 'out') }), /the tree holds a link that leads out of it/);
   assert.ok(!fs.existsSync(path.join(outside, 'no-parent')), 'the parents it made go too');
+  const parent = path.join(outside, 'empty-parent');
+  fs.mkdirSync(parent);
+  refused(replay(['--guard', 'demo-1', '--at', OUTLINK], { keep: path.join(parent, 'new', 'out') }), /the tree holds a link that leads out of it/);
+  assert.deepEqual(fs.readdirSync(parent), [], 'and one that was there stays');
   refused(replay(['--guard', 'demo-1', '--at', OUTLINK], { keep: empty }), /the tree holds a link that leads out of it/);
   assert.deepEqual(fs.readdirSync(empty), []);
   const fresh = path.join(outside, 'temp-of-a-refusal');
