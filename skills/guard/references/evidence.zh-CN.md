@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=0a2a188eb7da45f143a52a6ecadeb5115c423ee9705e27cd1d65c14f12a88b21 own=28a960793559bff488b3dafabab8917f25394647ae7e70dbf841b3ce9f2b851a -->
+<!-- skill-atlas:source sha256=fd57e0d32d08f4228a5376ac3235451f8d28a56c67bc2c501baf5176af226566 own=dda0cfded5818e7f5c294ce313c2d6bc87c7ffa8dd8d8b8a7114736115c4a7a1 -->
 > 本文件是 `evidence.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 选择和加强证据
@@ -49,7 +49,7 @@
 遵循步骤 5 和[探针格式](formats.zh-CN.md)。设置了 `SPEX_RECORDS` 时，如果本应提供观测结果的测试在序列中没有记录任何事件，就让该测试失败。
 未开启记录时，保留测试原有的断言和行为。
 
-在项目外新建一个文件夹，用它运行 `spex verify --keep <folder> <guard>`。如果报告显示 `Not run again: the kept faults, …`，说明没有在任何留存缺陷的副本上运行：加上 `--full`，重新试验它们。在 `<folder>/<guard>/` 下逐项核查。
+在项目外新建一个文件夹，用它运行 `spex verify --output <folder> <guard>`。如果报告显示 `Not run again: the kept faults, …`，说明没有在任何留存缺陷的副本上运行：加上 `--full`，重新试验它们。在 `<folder>/<guard>/` 下逐项核查。
 
 1. 对于干净副本，在 `lines/*.jsonl` 中找到用户要求或审查说明所依赖的每个测试，再在 `sequences.txt` 中找到对应的完整、非空序列。核对实际输入和效果、交给 TLC 的记录数以及测试命令的退出状态。确认 TLC 确实判定了相关记录。仅有开始行和结束行、驱动模块通过检查或各来源的记录总数，都无法证明这一点。检查是否有测试被跳过或被过滤掉。
    探针可以使用已声明集合中的其他成员。说明这些值演练了什么。单独报告超出声明值的匹配记录。它们不会增加模型搜索的步数。

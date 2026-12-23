@@ -118,7 +118,7 @@ export type Proof = {
 };
 
 /** A guard that loads but for its translations: it has none yet. Its
- * declaration is there for `spex verify --keep` to leave in TLA+. */
+ * declaration is there for `spex verify --output` to leave in TLA+. */
 export class NoTranslation extends GuardError {
   constructor(
     message: string,

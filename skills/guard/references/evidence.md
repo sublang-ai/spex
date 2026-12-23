@@ -43,7 +43,7 @@ In `review.md`, name the tests considered or where you looked, the risk each sou
 
 Follow Step 5 and [the probe format](formats.md). When `SPEX_RECORDS` is set, fail a test that promises observations if its sequence contains no event. Preserve ordinary assertions and behavior when recording is off.
 
-Run `spex verify --keep <folder> <guard>` with a fresh folder outside the project. Where the report says `Not run again: the kept faults, …`, no kept fault's copy ran: add `--full` to try them afresh. Under `<folder>/<guard>/` check the following.
+Run `spex verify --output <folder> <guard>` with a fresh folder outside the project. Where the report says `Not run again: the kept faults, …`, no kept fault's copy ran: add `--full` to try them afresh. Under `<folder>/<guard>/` check the following.
 
 1. On the clean copy, find each requested test and each test the review note relies on in `lines/*.jsonl`. Match it to a whole, nonempty sequence in `sequences.txt`. Check actual inputs and effects, the number handed to TLC and the test command's exit status. Confirm TLC judged the relevant record. A start and an end alone, a passing driver or combined record counts cannot establish this. Check for skipped or filtered tests.
    A probe may use other members of a declared set. Explain what they exercise. Report matches beyond the declared values separately. They do not add steps to the model search.

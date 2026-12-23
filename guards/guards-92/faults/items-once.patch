@@ -53,7 +53,7 @@ index 43d71ca..0402b9f 100644
 +  index?: () => ItemIndex;
    /** Java and the jar, found once; a GuardError where they are not. */
    tools: () => Promise<Tools>;
-   /** The folder of `--keep`, or null. */
+   /** The folder of `--output`, or null. */
 @@ -1365,7 +1368,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
    let core: GuardCore | null = null;
    if (!full && read.record !== null) {
@@ -64,7 +64,7 @@ index 43d71ca..0402b9f 100644
        // The load below reports the error.
      }
 @@ -1414,7 +1417,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
-   // the same: `--keep` leaves it in TLA+, for those who draft one.
+   // the same: `--output` leaves it in TLA+, for those who draft one.
    let guard: Guard;
    try {
 -    guard = loadGuard(root, name);

@@ -7,7 +7,7 @@
 
 Accepted (2026-11-25); revised (2026-12-23).
 Amends [DR-145](145-merge-on-green.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md).
-Amended by [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-264](264-checks-for-skills-and-documentation.md), [DR-265](265-checks-follow-what-a-change-can-affect.md).
+Amended by [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-264](264-checks-for-skills-and-documentation.md), [DR-265](265-checks-follow-what-a-change-can-affect.md), [DR-268](268-a-program-reads-a-guards-report-as-data.md).
 
 ## Context
 
@@ -47,7 +47,7 @@ Have probes write nothing when `SPEX_RECORDS` is unset, preserving ordinary test
 ### Comparable copies
 
 For validation, build fresh copies of the declared files and binding outside the project, one for the code and one per fault tried, applying each patch before building.
-Refuse an OS temporary folder inside the project and keep `--keep` output outside it even for ignored directories.
+Refuse an OS temporary folder inside the project and keep `--output` output outside it even for ignored directories.
 A copy must never include itself, and no reliable test separates kept output from project files inside the project.
 A mark on kept output decides only which folder a later run may replace.
 Follow links within the project, refusing loops and links out so the copy does not rely on files outside a checkout.

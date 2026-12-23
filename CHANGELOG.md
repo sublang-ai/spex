@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [9.0.0] - 2026-12-23
+
 ### Added
 
 - `spex verify` shows where it is while it runs: the guard, the step and,
@@ -23,9 +25,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with `SPEX_REPORT=short`.
 - Where a run checks several guards, the report names those that don't
   pass just above the count.
+- `spex verify --output <folder>` leaves each guard's report as data in
+  `<folder>/<guard>/report.json`, so that a program no longer has to read
+  the printed report. A run that can't write one says so and exits 1.
 
 ### Changed
 
+- **Breaking:** `spex verify --keep <folder>` is now `--output <folder>`,
+  and `--keep` is refused. Each run now empties the folder of every guard
+  it checks before it starts. The `guard` skill 4.0.0 and `guard-history`
+  2.0.0 need this version of the CLI: run `npx skills update` when you
+  upgrade.
+- `guard-history` 2.0.0 reads a guard's report file and nothing of the
+  printed report. The replay script's own `--keep` is `--output` too, and
+  `--read` no longer takes a folder an earlier version kept.
 - The GitHub release of each CLI version includes the package published
   to npm. A `cli-v` tag now appears only after that package has passed
   every release check on Linux, macOS and Windows.
@@ -125,10 +138,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a Git source.
 - Placing skills keeps your lines in `.git/info/exclude` when the closing
   marker of Spex's entries is missing.
-- Dependency resolution no longer stops after 20,000 trials. Spex
-  finds a compatible set or shows which packages require conflicting
-  versions. If a missing or private dependency forces an older choice,
-  Spex names the release it skipped.
 - If a Space login cannot be recorded or undone, it still says why it
   could not be recorded. It also says what is left on this computer or
   at the Space and what to do about it.
@@ -137,20 +146,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `spex logout --space` revokes and removes a sign-in that a stopped
   login left on this computer, even if the Space is listed as signed out
   or isn't listed.
-- Install checks the dependencies and versions in a lock before
-  replacing packages. Add refuses sources inside `.spex/` and restores
-  requests and the lock if a file blocks placement.
-- Update shows Git commit moves and skills placed or removed. Update
-  and list explain when a saved range keeps a newer release out.
-  For an edited spec, Spex explains how to save your changes and take
-  the waiting version.
 - `spex publish` prints the version it uploads, even if you change
   `version` in `meta.yaml` while the registry answers.
-- Export asks you to choose between differing source copies and keeps
-  placement markers out of the release. Export and publication check
-  translated structure, item IDs, same-file citation targets and skill
-  metadata before shipping. Ordinary release reads and offline migration
-  remain compatible with existing format 3 packages.
 - `spex install`, `add`, `update` and `remove` no longer change anything
   outside the project through a link a clone carries at `.claude`,
   `.agents`, their `skills` folders, `specs`, `specs/packages` or
@@ -162,14 +159,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Library consumers: `ExportReport.outside` lists those links,
   `SpecPlacement.blockedBy.outside` marks one that blocks a spec, and
   `removeExports()` leaves what they lead to.
-- During a [format 3 upgrade](docs/upgrading.md#spec-package-format-3),
-  search and sign-in commands work before you convert the project.
-  Migration warns when rewriting the manifest will drop comments.
-- Login and whoami distinguish invalid HTTP replies from connection
-  failures while transient server failures still offer a retry. If the
-  service doesn't confirm revocation, logout removes the local sign-in
-  and gives you a link to sign out the device. Space logout succeeds
-  locally when no credential pair remains to revoke.
 - Skill Atlas 2.0.1 no longer loses a pipelines save when another atlas
   server or `pipelines --put` was suspended partway through its own. A
   running process keeps its lock on the state folder, and a save that
@@ -460,6 +449,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   install tells its own folders from yours, and each agent folder's
   `.spex-exports.json` is written with `format: 2`. See
   [upgrading](docs/upgrading.md#from-7x).
+- Dependency resolution no longer stops after 20,000 trials. Spex
+  finds a compatible set or shows which packages require conflicting
+  versions. If a missing or private dependency forces an older choice,
+  Spex names the release it skipped.
+- Install checks the dependencies and versions in a lock before
+  replacing packages. Add refuses sources inside `.spex/` and restores
+  requests and the lock if a file blocks placement.
+- Update shows Git commit moves and skills placed or removed. Update
+  and list explain when a saved range keeps a newer release out.
+  For an edited spec, Spex explains how to save your changes and take
+  the waiting version.
+- Export asks you to choose between differing source copies and keeps
+  placement markers out of the release. Export and publication check
+  translated structure, item IDs, same-file citation targets and skill
+  metadata before shipping. Ordinary release reads and offline migration
+  remain compatible with existing format 3 packages.
+- During a [format 3 upgrade](docs/upgrading.md#spec-package-format-3),
+  search and sign-in commands work before you convert the project.
+  Migration warns when rewriting the manifest will drop comments.
+- Login and whoami distinguish invalid HTTP replies from connection
+  failures while transient server failures still offer a retry. If the
+  service doesn't confirm revocation, logout removes the local sign-in
+  and gives you a link to sign out the device. Space logout succeeds
+  locally when no credential pair remains to revoke.
 
 ## [7.0.0] - 2026-12-06
 
@@ -1105,7 +1118,8 @@ into this release. npm users upgrade straight from 0.3.0.
 - Integration tests exercising the CLI binary end-to-end
 - RELEASE spec package with package hygiene and pre-release checks
 
-[Unreleased]: https://github.com/sublang-ai/spex/compare/cli-v8.0.0...HEAD
+[Unreleased]: https://github.com/sublang-ai/spex/compare/cli-v9.0.0...HEAD
+[9.0.0]: https://github.com/sublang-ai/spex/compare/cli-v8.0.0...cli-v9.0.0
 [8.0.0]: https://github.com/sublang-ai/spex/compare/cli-v7.0.0...cli-v8.0.0
 [7.0.0]: https://github.com/sublang-ai/spex/compare/cli-v6.0.0...cli-v7.0.0
 [6.0.0]: https://github.com/sublang-ai/spex/compare/cli-v5.0.0...cli-v6.0.0

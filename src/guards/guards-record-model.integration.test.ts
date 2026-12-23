@@ -58,7 +58,7 @@ import {
 
 useFixture();
 
-const USAGE = "Usage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]";
+const USAGE = "Usage: spex verify [--full | --revise] [--output <folder>] [<guard>…]";
 
 /** A comment line added after a TLA+ file's `EXTENDS` line. */
 function commented(text: string, extends_: string): string {

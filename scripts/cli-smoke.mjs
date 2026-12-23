@@ -176,7 +176,7 @@ try {
 
   begin("guard-compatibility");
   const help = exec("spex", ["verify", "--help"], { cwd: scratch }).stdout;
-  for (const flag of ["--full", "--revise", "--keep"]) {
+  for (const flag of ["--full", "--revise", "--output"]) {
     assert(help.includes(flag), `installed spex verify lacks ${flag} required by the guard skill`);
   }
   // Full CI provides TLAPM. Reuse only the fixture files from the build,
@@ -189,18 +189,24 @@ try {
     const kept = join(scratch, "kept");
     const options = { cwd, env };
     exec("spex", ["approve", GUARD], options);
-    const pass = exec("spex", ["verify", "--full", "--keep", kept, GUARD], options);
+    const pass = exec("spex", ["verify", "--full", "--output", kept, GUARD], options);
     assert(pass.stdout.includes("1 of 1 guards pass."), pass.stdout);
     assert(existsSync(join(cwd, RECORD)), `missing ${RECORD}`);
+    const report = JSON.parse(read(join(kept, GUARD, "report.json")));
+    assert(
+      report.passes === true && report.result === "Rule proved, code validated",
+      `the report file does not say what the run printed: passes ${report.passes}, result ${report.result}`,
+    );
     for (const name of ["a", "b"]) {
       const statement = join(kept, GUARD, "statements", `SpexStatements_${name}.tla`);
       assert(existsSync(statement), `missing ${statement}`);
     }
 
     git(cwd, "apply", FAULT_FILE);
-    const fail = spex(["verify", GUARD], options);
+    const fail = spex(["verify", "--output", kept, GUARD], options);
+    const violated = JSON.parse(read(join(kept, GUARD, "report.json")));
     assert(
-      fail.status === 1 && fail.stdout.includes("Result: Violated on the code"),
+      fail.status === 1 && violated.passes === false && violated.result === "Violated on the code",
       `expected a violation on the faulty lock:\n${fail.stdout}${fail.stderr}`,
     );
   }

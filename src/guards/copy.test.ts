@@ -231,7 +231,7 @@ describe("guards-12: copy: the files a run copies", () => {
     removeCopy(copy);
   });
 
-  it("copies a folder `--keep` wrote like any other folder: the mark leaves nothing out", () => {
+  it("copies a folder `--output` wrote like any other folder: the mark leaves nothing out", () => {
     const root = projectOf({
       ...FILES,
       [`pkg/src/out/g/${KEPT_FILE}`]: `${KEPT_MARK}\nguard g\n`,

@@ -110,7 +110,7 @@ test("cli-15: --help prints the usage, every command its lines and options, --ve
     const options = command === "export" ? ["--spec <file>", "--skill <folder>", "--language <tag>", "--description <text>", "--license <id>"]
       : command === "publish" ? ["--registry <url>", "--dry-run"]
       : ["login", "logout", "whoami"].includes(command) ? ["--registry <url>", "--space <url>", ...(command === "login" ? ["--force"] : [])]
-      : command === "verify" ? ["--full", "--revise", "--keep <folder>"]
+      : command === "verify" ? ["--full", "--revise", "--output <folder>"]
       : command === "approve" ? ["--full"] : [];
     for (const option of options) assert.ok(help.split("\n").some((row) => row.startsWith(`  ${option}  `)), `[cli-21] ${command}'s help lists ${option}`);
   }

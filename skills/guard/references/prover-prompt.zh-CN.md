@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=3bdf687b3eccea3489d102fe12a5ee3baf8178b80c831c52be6e1a7c340e1e15 own=db981cececc81563ca4c940b58663b71c59e1ea99731bacf13bc90594addcf6c -->
+<!-- skill-atlas:source sha256=35e82286a12cc24460cc6814a080f6735d3710eef9cb7f23fc2e2413068cf13b own=df6c7b93e2b694cad82ec36de53ecc7a4985201ee0637e4b8569a7a9d76a4efb -->
 > 本文件是 `prover-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Prover 提示词
@@ -23,7 +23,7 @@
 | `<assignment>` | 从下表中选出只适用于这份转译的指示 |
 | `<first>` | 按名字顺序的第一份转译，其他每份转译都要被证明与它一致 |
 | `<rule-item>`、`<guard-item>`、`<cited-items>` | 规则的全文、守卫条目连同其用例的全文，以及这两个条目引用的其他每个条目的全文，或 `none` |
-| `<folder>` | `spex verify --keep <keep> <guard>` 为所有 Prover 留下的文件夹 `<keep>/<guard>/statements/` |
+| `<folder>` | `spex verify --output <output> <guard>` 为所有 Prover 留下的文件夹 `<output>/<guard>/statements/` |
 | `<statements>` | 该文件夹中的整个文件 `SpexStatements_<name>.tla` |
 | `<declaration-in-tla>` | 该文件夹中的整个文件 `Declaration.tla` |
 | `<translations>` | 该文件夹中的每份转译，各自放在其文件名之下 |

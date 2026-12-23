@@ -17,9 +17,9 @@ import {
 
 useFixture();
 
-it("the first mention decides the order even with --full and --keep (guards-34)", async () => {
+it("the first mention decides the order even with --full and --output (guards-34)", async () => {
   const dir = await project({ ...SECOND, [GUARD_FILE]: "cases: [", [OTHER_GUARD_FILE]: "cases: [" }, { approve: false });
-  const ran = await spex(dir, ["verify", "--full", "--keep", join(scratch, "kept"), GUARD, OTHER, OTHER, GUARD]);
+  const ran = await spex(dir, ["verify", "--full", "--output", join(scratch, "kept"), GUARD, OTHER, OTHER, GUARD]);
   assert.equal(ran.stderr, "", ran.stdout);
   assert.deepEqual(ran.stdout.split("\n").filter((line) => line === GUARD || line === OTHER), [GUARD, OTHER], ran.stdout);
   assert.ok(ran.stdout.endsWith("0 of 2 guards pass.\n"), ran.stdout);

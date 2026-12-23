@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { KEPT_FILE, KEPT_MARK, checkForm, judgeRecords, prepareKeep, runFolder, seconds, tableOf, type Shop } from "./checks.js";
+import { KEPT_FILE, KEPT_MARK, REPORT_FILE, checkForm, judgeRecords, leaveReport, prepareKeep, runFolder, seconds, tableOf, type Shop } from "./checks.js";
 import type { Guard } from "./files.js";
 import { TRANSLATION_A } from "./guards-fixture.test.js";
 import { HAND_4711, HAND_4712, LOCK, LOCK_PARTS, ORDER_W1, line, withRecords } from "./records-fixture.test.js";
@@ -99,7 +99,7 @@ describe("checks: TLC's table of the model's steps", () => {
   });
 });
 
-describe("checks: the folder of --keep", () => {
+describe("checks: the folder of --output", () => {
   it("makes a marked folder, replaces one it marked and leaves any other alone", () => {
     const keep = realpathSync(mkdtempSync(join(tmpdir(), "spex-guards-keep-")));
     try {
@@ -116,7 +116,7 @@ describe("checks: the folder of --keep", () => {
         () => prepareKeep(keep, "mine"),
         (error) =>
           error instanceof GuardError &&
-          error.message === `--keep: ${join(keep, "mine")} was not kept by spex verify — remove it, or name another folder`,
+          error.message === `--output: ${join(keep, "mine")} was not kept by spex verify — remove it, or name another folder`,
       );
       assert.equal(readFileSync(join(keep, "mine", "notes.txt"), "utf8"), "x");
       // A file of that name without the mark makes no folder Spex's to replace.
@@ -149,7 +149,7 @@ describe("checks: the folder of --keep", () => {
           () => prepareKeep(keep, guard),
           (error) =>
             error instanceof GuardError &&
-            error.message === `--keep: ${join(keep, guard)} was not kept by spex verify — remove it, or name another folder`,
+            error.message === `--output: ${join(keep, guard)} was not kept by spex verify — remove it, or name another folder`,
         );
       };
       // A folder elsewhere that Spex marked, and a file there that holds the mark.
@@ -180,6 +180,48 @@ describe("checks: the folder of --keep", () => {
     } finally {
       rmSync(keep, { recursive: true, force: true });
       rmSync(elsewhere, { recursive: true, force: true });
+    }
+  });
+
+  it("leaves a report file whole, and only in a folder that bears the mark", () => {
+    const keep = realpathSync(mkdtempSync(join(tmpdir(), "spex-guards-keep-")));
+    try {
+      const folder = prepareKeep(keep, "lock-9");
+      assert.equal(leaveReport(keep, "lock-9", "one"), null);
+      assert.equal(leaveReport(keep, "lock-9", "two"), null);
+      assert.equal(readFileSync(join(folder, REPORT_FILE), "utf8"), "two");
+      assert.deepEqual(readdirSync(folder).sort(), [REPORT_FILE, KEPT_FILE].sort(), "no other name is left");
+
+      // What cannot be written over stays, with no part of the file beside it.
+      rmSync(join(folder, REPORT_FILE));
+      mkdirSync(join(folder, REPORT_FILE, "mine"), { recursive: true });
+      assert.match(String(leaveReport(keep, "lock-9", "three")), /report\.json/);
+      assert.deepEqual(readdirSync(folder).sort(), [REPORT_FILE, KEPT_FILE].sort());
+      assert.deepEqual(readdirSync(join(folder, REPORT_FILE)), ["mine"]);
+
+      // A folder without the mark, and none at all.
+      writeFileSync(join(folder, KEPT_FILE), "my own notes\n");
+      for (const guard of ["lock-9", "gone"]) {
+        assert.equal(leaveReport(keep, guard, "four"), `${join(keep, guard)} was not kept by spex verify`);
+      }
+      assert.deepEqual(readdirSync(folder).sort(), [REPORT_FILE, KEPT_FILE].sort());
+      assert.equal(existsSync(join(keep, "gone")), false);
+    } finally {
+      rmSync(keep, { recursive: true, force: true });
+    }
+  });
+
+  it("writes a report file in the place of a link, not where it leads", { skip: process.platform === "win32" }, () => {
+    const keep = realpathSync(mkdtempSync(join(tmpdir(), "spex-guards-keep-")));
+    try {
+      const folder = prepareKeep(keep, "lock-9");
+      writeFileSync(join(keep, "mine.txt"), "x");
+      symlinkSync(join(keep, "mine.txt"), join(folder, REPORT_FILE));
+      assert.equal(leaveReport(keep, "lock-9", "one"), null);
+      assert.equal(lstatSync(join(folder, REPORT_FILE)).isFile(), true);
+      assert.equal(readFileSync(join(keep, "mine.txt"), "utf8"), "x");
+    } finally {
+      rmSync(keep, { recursive: true, force: true });
     }
   });
 
@@ -261,7 +303,7 @@ describe("checks: TLC judges the records (real TLC)", () => {
         version: { tlc: null },
       };
       const check = await judgeRecords(shop, "records", { ...translation, text: options.text ?? TRANSLATION_A }, sequences, book, options.most);
-      // What --keep left of each run, read before the folder goes.
+      // What --output left of each run, read before the folder goes.
       const folders = readdirSync(keep).sort();
       const texts = new Map<string, string>();
       for (const folder of folders) {

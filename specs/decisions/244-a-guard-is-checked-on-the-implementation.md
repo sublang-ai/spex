@@ -6,7 +6,7 @@
 ## Status
 
 Accepted (2026-11-25); revised (2026-12-23).
-Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md).
+Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md), [DR-268](268-a-program-reads-a-guards-report-as-data.md).
 
 ## Context
 
@@ -168,7 +168,7 @@ When the proof system is found, report its version and the solvers as it names t
 ### Extending and repeating checks
 
 Admit a new engine only if it catches a past or held-out defect missed by a real project's tests.
-With `spex verify --keep <folder>` preserve each run's files and exact tool commands, plus the recorded lines, for replay without Spex [[guards-41](../packages/guards.md#guards-41)].
+With `spex verify --output <folder>` preserve each run's files and exact tool commands, plus the recorded lines, for replay without Spex, with the guard's report as data [[guards-41](../packages/guards.md#guards-41)].
 
 ## Consequences
 

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 // The module of the binding kept-folders: the person's things put at
-// <folder>/<guard>, and runs of the built CLI's `spex verify --keep
+// <folder>/<guard>, and runs of the built CLI's `spex verify --output
 // <folder> <guard>` in a project of its own outside <folder>.
 
 import { spawnSync } from "node:child_process";
@@ -15,7 +15,8 @@ import { fileURLToPath } from "node:url";
 const CLI = fileURLToPath(new URL("../../../dist/cli.js", import.meta.url));
 
 // The guard of the project the runs check. It has no translation yet,
-// so a run prepares <folder>/<guard> and stops there, with no Java.
+// so a run prepares <folder>/<guard>, leaves the report file there and
+// stops, with no Java.
 const GUARD = "x-2";
 const MARK = "Kept by spex verify.";
 // The first line `text` names; 0 is no file at all.
@@ -71,7 +72,7 @@ function put(path, text) {
 }
 
 // A fresh state for one sequence: a project with the one guard, the
-// folder named after --keep, empty, and nothing at <folder>/<guard>.
+// folder named after --output, empty, and nothing at <folder>/<guard>.
 export function start() {
   const root = mkdtempSync(join(tmpdir(), "spex-guard-kept-"));
   const project = join(root, "project");
@@ -129,7 +130,7 @@ export const events = {
   run(state) {
     const stood = describe(state.entry);
     const before = JSON.stringify({ stood, elsewhere: describe(state.elsewhere) });
-    const ran = spawnSync(process.execPath, [CLI, "verify", "--keep", state.keep, GUARD], {
+    const ran = spawnSync(process.execPath, [CLI, "verify", "--output", state.keep, GUARD], {
       cwd: state.project,
       // Git finds no repository above the project: the project is the
       // folder the run is started in.
@@ -137,7 +138,10 @@ export const events = {
       encoding: "utf8",
     });
     if (ran.error) throw ran.error;
-    // The guard has no translation, or --keep is refused: either way
+    // A CLI from before the option's name was --output refuses every run
+    // and touches nothing: that says nothing of the rule.
+    if (ran.stderr.includes("unknown option")) throw new Error(ran.stderr);
+    // The guard has no translation, or --output is refused: either way
     // the run ends with status 1 (review.md).
     if (ran.status !== 1) {
       throw new Error(`spex verify ended with ${ran.status ?? ran.signal}: ${ran.stderr}`);

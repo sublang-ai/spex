@@ -138,9 +138,22 @@ You can upgrade the skill independently of the Spex CLI.
 Ask your agent to [find rules to guard](../README.md#find-rules-to-guard).
 It checks the available specs, guards and project evidence before recommending rules.
 
+## From 8.x
+
+- Write `spex verify --output <folder>` where you wrote `--keep <folder>`,
+  which is refused. A program that read the printed report can read
+  [`report.json`](guards.md#keeping-a-runs-files) there instead.
+- Run `npx skills update` if you installed the `guard` or `guard-history`
+  skill. `guard` 4.0.0 and `guard-history` 2.0.0 need Spex 9.0.0 or later,
+  and earlier versions of them use `--keep`.
+- Library consumers: a versioned write and `updateHomeFile()` may throw
+  `FileBusyError` (code `file_busy`) from `@sublang/spex/files` where
+  another process holds the file. Nothing was changed, and the write may
+  be tried again.
+
 ## From 7.x
 
-The refresh lock below, with `withRefreshLock`, is not in 8.0.0. Until the next release it needs a [source build](packages.md#install-the-package-cli).
+The refresh lock below, with `withRefreshLock`, needs Spex 9.0.0 or later.
 
 - Library consumers: `GitHostClient.signOutRefused` in
   `@sublang/spex/git-host` takes the credential pair a registry call

@@ -77,7 +77,7 @@ function stepLine(number: number, call: Call, effect: string | null): string {
 }
 
 /** An effect on one line; `{}` for an effect with no field. */
-function effectWords(effect: string): string {
+export function effectWords(effect: string): string {
   return effect === "" ? "{}" : effect;
 }
 
@@ -213,7 +213,7 @@ function casesLines(report: Checked): string[] {
   const { cases } = report;
   const opening = "  Cases, without the code:";
   const translations = cases.translations.length;
-  const stopped = report.causes.find((cause) => cause.kind === "stopped" && cause.cause.endsWith("the cases"));
+  const stopped = report.causes.find((cause) => cause.kind === "stopped" && cause.during === undefined);
   if (stopped?.kind === "stopped") return [`${opening} not checked — ${stopped.cause}`];
   if (cases.failures.length === 0) {
     const who = translations === 1 ? "the translation" : `each of ${translations} translations`;
@@ -414,41 +414,49 @@ function codeLines(report: Checked): string[] {
   return lines;
 }
 
-/** The lines under the result for what left the checks short. */
-function causeLines(found: Cause): string[] {
-  const indent = "    ";
+/** What left the checks short, in the words of its first line. */
+export function causeWords(found: Cause): string {
   switch (found.kind) {
     case "cases":
-      return [`${indent}the check of cases without the code failed`];
+      return "the check of cases without the code failed";
     case "differ":
-      return [`${indent}the translations differ`];
+      return "the translations differ";
     case "not compared":
-      return [`${indent}the translations were not compared: ${found.cause}`];
+      return `the translations were not compared: ${found.cause}`;
     case "stopped":
-      return [`${indent}a timeout: ${found.cause}`];
+      return `a timeout: ${found.cause}`;
     case "never applied":
-      return [`${indent}the rule applied at no step of the model`];
+      return "the rule applied at no step of the model";
     case "binding":
-      return [`${indent}a failing binding: ${found.cause}`];
+      return `a failing binding: ${found.cause}`;
     case "outside":
-      return [`${indent}a project file loaded from outside the copy: ${found.file}`];
+      return `a project file loaded from outside the copy: ${found.file}`;
     case "timeout":
-      return [`${indent}a timeout: not done after ${seconds(found.seconds)}`];
+      return `a timeout: not done after ${seconds(found.seconds)}`;
     case "said":
-      return [`${indent}${found.text}`];
     case "judged differently":
-      return [`${indent}${found.text}`, ...disputeLines(found.shown, `${indent}  `)];
+      return found.text;
     case "proofs":
-      return [`${indent}the proofs were not accepted: ${found.reason}`];
+      return `the proofs were not accepted: ${found.reason}`;
     case "not repeated":
-      return [
-        `${indent}a sequence did not repeat: caused again, its last step gave another effect`,
-        ...sequenceLines([...found.steps, { call: found.last, effect: null }], `${indent}  `, [
-          `first  ${effectWords(found.gave)}`,
-          `again  ${effectWords(found.other)}`,
-        ]),
-      ];
+      return "a sequence did not repeat: caused again, its last step gave another effect";
   }
+}
+
+/** The lines under the result for what left the checks short: its
+ * words, and under them the sequence it is about, where there is one. */
+function causeLines(found: Cause): string[] {
+  const lines = [`    ${causeWords(found)}`];
+  if (found.kind === "judged differently") lines.push(...disputeLines(found.shown, "      "));
+  if (found.kind === "not repeated") {
+    lines.push(
+      ...sequenceLines([...found.steps, { call: found.last, effect: null }], "      ", [
+        `first  ${effectWords(found.gave)}`,
+        `again  ${effectWords(found.other)}`,
+      ]),
+    );
+  }
+  return lines;
 }
 
 /** The result, and under it what left the checks short. */

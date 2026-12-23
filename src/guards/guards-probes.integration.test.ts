@@ -5,11 +5,11 @@
  * Guards package (guards-58), DR-244 and DR-252: `spex verify` on the
  * second guard of `guards-probes-fixture.test.ts`, whose binding has
  * probes alone, as it is, with the first binding's module too, under
- * `--keep`, and after an edit to its approved probe; and where the
+ * `--output`, and after an edit to its approved probe; and where the
  * tests, not the module, reproduce its forbidden case on the kept
  * fault's copy, or nothing does (guards-71). The fixture's
  * guard, a module alone, is in `guards-pass.integration.test.ts`: its
- * block with the line of counts, and `--keep` leaving `records` in
+ * block with the line of counts, and `--output` leaving `records` in
  * `guards-commands.integration.test.ts`.
  */
 
@@ -137,7 +137,7 @@ describe("spex verify: a binding with probes", { concurrency: 3 }, () => {
     assert.equal(ran.lines.at(-1), verdict("Rule proved, code validated"));
   });
 
-  it("--keep leaves each file of lines byte for byte, a line for each sequence, and runs TLC can make again", async () => {
+  it("--output leaves each file of lines byte for byte, a line for each sequence, and runs TLC can make again", async () => {
     const second = sequence("1", "a lock left free", [take("bob", true, "bob", []), leave("bob", null, 0), take("cy", true, "cy", [])]);
     const keep = join(scratch, "keep-probes");
     mkdirSync(keep);

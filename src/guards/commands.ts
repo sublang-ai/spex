@@ -4,7 +4,7 @@
 /*
  * Guards package (guards-16, guards-17, guards-27, guards-41),
  * DR-252, DR-260: the two commands.
- * `spex verify [--full | --revise] [--keep <folder>] [<guard>…]`
+ * `spex verify [--full | --revise] [--output <folder>] [<guard>…]`
  * checks every guard, or the ones named, and exits 0 only when each
  * passes. `spex approve <guard>` prints what a person is approving
  * and writes the approval record: the whole review, or with a last
@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { resolveBase } from "../resolve-base.js";
 import { compareApproval, itemLabel, prepareApproval, readApproval, type Inputs } from "./approval.js";
-import { keptBySpex } from "./checks.js";
+import { REPORT_FILE, keptBySpex, leaveReport, prepareKeep } from "./checks.js";
 import { inside, removeCopies } from "./copy.js";
 import { listGuards, loadGuard, type Guard } from "./files.js";
 import { earlierTexts } from "./history.js";
@@ -26,10 +26,11 @@ import { stopProcesses } from "./processes.js";
 import { readRecord } from "./record.js";
 import { agentWords, barredReasons, broughtReasons, headState, newAgentRun, notFit, settleLate } from "./agent.js";
 import { refuse, refuseUse, sayApproved, sayBroughtInStep, sayCount, sayGuard, sayHeading, sayNoGuards, sayChanges, sayReview, type Since as Approved } from "./report.js";
+import { reportFile } from "./report-json.js";
 import { findTools, type Tools } from "./tlc.js";
 import { formFaults } from "./translation.js";
 import { GuardError } from "./types.js";
-import { UNEXPECTED, checkGuard, passes, type GuardReport } from "./verify.js";
+import { UNEXPECTED, checkGuard, passes, spexVersion, type GuardReport } from "./verify.js";
 import { endProgress, progressOn, startProgress } from "./progress.js";
 
 /** The first option among a command's words, if any. */
@@ -91,7 +92,7 @@ function tempFault(root: string): string | null {
 }
 
 /**
- * Why `--keep <folder>` cannot be used, or null: the folder, links
+ * Why `--output <folder>` cannot be used, or null: the folder, links
  * followed, lies in the project. What a run generates is kept outside
  * it alone, ignored by Git or not, so that no guard, of this run or of
  * a later one, meets it among the files it copies
@@ -107,13 +108,14 @@ function keepFault(root: string, keep: string): string | null {
 }
 
 /**
- * `spex verify [--full | --revise] [--keep <folder>] [<guard>…]`
+ * `spex verify [--full | --revise] [--output <folder>] [<guard>…]`
  * (guards-17). With `--revise`, the agent `SPEX_AGENT` names brings
  * a guard whose code changed and model did not in step (guards-64);
  * without it, no agent is called, whatever `SPEX_AGENT` holds
  * (guards-70). Returns the exit status: 0 when every guard it
  * checked passes or there is none, 3 where an agent's command revised
- * a file and the run is fit to publish, else 1. An interrupt stops the
+ * a file and the run is fit to publish, else 1; and 1 where a report
+ * file `--output` asks for could not be written. An interrupt stops the
  * copy being checked, removes every copy and exits 130 at once; a
  * quit exits 131, a request to end 143 and a hangup 129 the same way
  * (guards-27).
@@ -127,10 +129,10 @@ export async function verify(words: string[]): Promise<number> {
     const word = words[at];
     if (word === "--full") full = true;
     else if (word === "--revise") revise = true;
-    else if (word === "--keep" || word.startsWith("--keep=")) {
-      const value = word === "--keep" ? words[++at] : word.slice("--keep=".length);
+    else if (word === "--output" || word.startsWith("--output=")) {
+      const value = word === "--output" ? words[++at] : word.slice("--output=".length);
       if (value === undefined || value === "") {
-        refuseUse("verify", "--keep needs a folder");
+        refuseUse("verify", "--output needs a folder");
         return 1;
       }
       kept = value;
@@ -179,11 +181,11 @@ export async function verify(words: string[]): Promise<number> {
       keep = realPath(kept);
       fault = keepFault(root, keep);
     } catch (error) {
-      refuse("verify", `--keep ${kept}: ${causeOf(error)}`);
+      refuse("verify", `--output ${kept}: ${causeOf(error)}`);
       return 1;
     }
     if (fault !== null) {
-      refuse("verify", `--keep ${kept}: ${fault}`);
+      refuse("verify", `--output ${kept}: ${fault}`);
       return 1;
     }
     // What a run writes is `<folder>/<guard>`: a guard named as a
@@ -198,15 +200,15 @@ export async function verify(words: string[]): Promise<number> {
       taken = names.find((name) => !absent(join(keep as string, name)) && !keptBySpex(join(keep as string, name)));
     } catch (error) {
       // The folder lies where this user may not look.
-      refuse("verify", `--keep ${kept}: ${causeOf(error)}`);
+      refuse("verify", `--output ${kept}: ${causeOf(error)}`);
       return 1;
     }
     if (holds !== undefined) {
-      refuse("verify", `--keep ${kept}: ${join(resolve(kept), holds)} holds the project \u2014 name another folder`);
+      refuse("verify", `--output ${kept}: ${join(resolve(kept), holds)} holds the project \u2014 name another folder`);
       return 1;
     }
     if (taken !== undefined) {
-      refuse("verify", `--keep ${kept}: ${join(resolve(kept), taken)} was not kept by spex verify \u2014 remove it, or name another folder`);
+      refuse("verify", `--output ${kept}: ${join(resolve(kept), taken)} was not kept by spex verify \u2014 remove it, or name another folder`);
       return 1;
     }
   }
@@ -245,6 +247,30 @@ export async function verify(words: string[]): Promise<number> {
     // Each guard's check record as it stood before any agent's command
     // ran, the one whose parts a run keeps (guards-76).
     const agent = words === null ? null : { words, run: newAgentRun(), records: new Map(names.map((name) => [name, readRecord(root, name)])) };
+    // Every guard's folder is made anew before the first is checked, so
+    // that nothing an earlier run left for any of them is taken for
+    // what this one found, however far it comes (guards-41).
+    for (const name of keep === null ? [] : names) {
+      try {
+        prepareKeep(keep as string, name);
+      } catch (error) {
+        refuse("verify", `--output ${kept}: ${causeOf(error).replace(/^--output: /, "")}`);
+        return 1;
+      }
+    }
+    // The report files that could not be written, told once the whole
+    // report is printed: the run then exits 1, whatever else it found
+    // (guards-27).
+    const unwritten: string[] = [];
+    const leave = (report: GuardReport): void => {
+      if (keep === null) return;
+      const cause = leaveReport(keep, report.name, reportFile(report, spexVersion()));
+      if (cause !== null) unwritten.push(`--output ${kept}: ${report.name}/${REPORT_FILE}: ${cause}`);
+    };
+    const end = (status: number): number => {
+      for (const cause of unwritten) refuse("verify", cause);
+      return unwritten.length === 0 ? status : 1;
+    };
     startProgress(names.length);
     sayHeading();
     let passing = 0;
@@ -269,10 +295,11 @@ export async function verify(words: string[]): Promise<number> {
       }
       if (passes(report)) passing += 1;
       sayGuard(report);
+      leave(report);
     }
     if (agent === null) {
       sayCount(passing, names.length);
-      return passing === names.length ? 0 : 1;
+      return end(passing === names.length ? 0 : 1);
     }
     // What a process an agent's command left running did after the
     // command ended is that command's doing (guards-65).
@@ -288,13 +315,15 @@ export async function verify(words: string[]): Promise<number> {
       if (passes(report)) passing += 1;
       sayGuard(report);
     }
+    // The reasons are complete only now that every block is printed.
+    for (const report of held) leave(report);
     sayCount(passing, names.length);
-    if (head === null) return passing === names.length ? 0 : 1;
+    if (head === null) return end(passing === names.length ? 0 : 1);
     // A run in which an agent's command revised a file exits 3 where it
     // is fit to publish, and 1 otherwise (guards-27).
     const lines = notFit(agent.run, head);
     sayBroughtInStep(lines);
-    return lines === null ? 3 : 1;
+    return end(lines === null ? 3 : 1);
   } catch (error) {
     // Nothing about a guard: the run itself could not go on.
     refuse("verify", causeOf(error));

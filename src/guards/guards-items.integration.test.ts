@@ -179,7 +179,7 @@ describe("spex verify: the checks TLC makes without the code", { concurrency: 3 
   it("where the rule is broken on the model and the code does the same, the result is Violated on the code", async () => {
     const dir = await project({ ...GRANTS, [SRC]: swap(CODE, "  return false;", '  return who === "cy" && lock.holder === "bob";') });
     const keep = join(scratch, "kept-broken");
-    const ran = await spex(dir, ["verify", "--keep", keep]);
+    const ran = await spex(dir, ["verify", "--output", keep]);
     const lines = block(ran.stdout);
     assert.equal(lineOf(lines, "  Cases"), CASES_OK);
     assert.equal(lineOf(lines, "  Translations"), AGREE, "agreement shows the translations read the items alike, not that the reading is free of conflict");

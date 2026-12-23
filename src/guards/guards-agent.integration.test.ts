@@ -91,7 +91,7 @@ describe("spex verify with an agent that brings the guard in step (guards-68)", 
     const dir = await changedSinceRecord([SRC, NAMES]);
     const agent = standIn("");
     const before = standing(dir);
-    const usage = "Usage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]";
+    const usage = "Usage: spex verify [--full | --revise] [--output <folder>] [<guard>…]";
     const cases: [string[], string | null, string][] = [
       [["--revise"], null, "spex verify: --revise needs an agent — name its command in SPEX_AGENT"],
       [["--revise"], "", "spex verify: --revise needs an agent — name its command in SPEX_AGENT"],

@@ -318,7 +318,7 @@ function freshFolder(folder: string, files: Record<string, string>, empty: reado
   for (const one of empty) mkdirSync(join(folder, one));
 }
 
-/** Leave a run's folder under `--keep`, its empty folders emptied,
+/** Leave a run's folder under `--output`, its empty folders emptied,
  * with the lines that run it again there. */
 function keepFolder(shop: Shop, folder: string, kept: string, empty: readonly string[], commands: readonly string[]): void {
   if (shop.keep === null) return;

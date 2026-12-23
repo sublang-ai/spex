@@ -3333,12 +3333,14 @@ describe('servers sharing a state folder (skill-atlas-25)', () => {
     fs.utimesSync(lock(), at, at);
   };
   const MINUTE = 60_000;
-  const uptime = os.uptime() * 1000;
+  // Read when a test runs: the machine has been up for longer by then
+  // than when this file was loaded, by minutes on a slow one.
+  const uptime = () => os.uptime() * 1000;
 
   for (const [name, age, holder, taken] of [
-    ['a running process of this machine, long since', 60 * MINUTE < uptime ? 60 * MINUTE : uptime / 2, { pid: process.pid }, false],
+    ['a running process of this machine, long since', () => Math.min(60 * MINUTE, uptime() / 2), { pid: process.pid }, false],
     ['a process of this machine that has ended', 0, { pid: endedPid() }, true],
-    ['a running process, from before the machine started', uptime + MINUTE, { pid: process.pid }, true],
+    ['a running process, from before the machine started', () => uptime() + MINUTE, { pid: process.pid }, true],
     ['another machine, a minute ago', MINUTE, { pid: endedPid(), host: `not-${os.hostname()}` }, false],
     ['another machine, over ten minutes ago', 11 * MINUTE, { pid: process.pid, host: `not-${os.hostname()}` }, true],
     ['no process it names, a minute ago', MINUTE, null, false],
@@ -3346,7 +3348,7 @@ describe('servers sharing a state folder (skill-atlas-25)', () => {
   ]) {
     test(`a save ${taken ? 'takes over' : 'answers 503 over'} a lock of ${name} (skill-atlas-41)`, async () => {
       const etag = (await servers[0].request({ pathname: '/api/pipelines' })).headers.etag;
-      leave(age, holder);
+      leave(typeof age === 'function' ? age() : age, holder);
       try {
         const answer = await put(servers[0], `Over ${name}`, etag);
         assert.equal(answer.status, taken ? 200 : 503, answer.text);
@@ -3714,8 +3716,8 @@ describe('the repository\'s skills', () => {
     assert.ok(finish.length > 100 && finish.length < proofs.length, 'the sixth step ends with the finish');
     const check = `${binding}\n${finish}`;
     assert.match(binding, /Run the code before any proof is written\./);
-    assert.match(binding, /every translation needs its proofs`[^\n]*That is expected: go on to Step 6[^\n]*Give these runs `--keep <folder>`, with one folder outside the project[^\n]*Step 6 takes the statements from it/);
-    assert.match(proofs, /Take the statements from the kept run that ended Step 5\. Where there is none, run `spex verify --keep <folder> <guard>` once/);
+    assert.match(binding, /every translation needs its proofs`[^\n]*That is expected: go on to Step 6[^\n]*Give these runs `--output <folder>`, with one folder outside the project[^\n]*Step 6 takes the statements from it/);
+    assert.match(proofs, /Take the statements from the kept run that ended Step 5\. Where there is none, run `spex verify --output <folder> <guard>` once/);
     assert.match(proofs, /Start once Step 5 shows that the code matches the model\. While the rule is broken, on the model or on the code, or a case fails, have no proofs written/);
     assert.match(items, /Reuse an existing requirement or write a supporting behavior item only if leaving it out would make the outcome ambiguous/);
     assert.match(items, /Cite it directly in the rule[^\n]*guard item focused on one rule/);
@@ -3768,7 +3770,7 @@ describe('the repository\'s skills', () => {
     const text = fs.readFileSync(guard.file, 'utf8');
     const reference = (name) => fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8');
     assert.match(translations, /Use fresh Drafters for every redraft/);
-    assert.match(translations, /Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project\.\s+Keep that folder[^\n]*out of the Drafters' inputs[\s\S]*Run `spex verify --keep <folder> <guard>`/);
+    assert.match(translations, /Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project\.\s+Keep that folder[^\n]*out of the Drafters' inputs[\s\S]*Run `spex verify --output <folder> <guard>`/);
     assert.match(translations, /one translation left[^\n]*change to approved inputs[^\n]*declaration's sets or events change/);
     assert.match(translations, /Adding declared values alone or working on proofs alone needs no redraft/);
     const beforeMove = translations.split('Before a full redraft, move')[0];
@@ -3939,7 +3941,7 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /Never change the rule or a case to settle it/, 'never by changing the rule or a case');
     assert.match(proofs, /`guards\/<guard>\/proofs\/<name>_proofs\.tla`/, 'the fifth step has the proof files written as <name>_proofs.tla');
     assert.match(proofs, /each missing proof file, [^\n]+ in any order/);
-    assert.match(proofs, /`spex verify --keep <folder> <guard>` once/);
+    assert.match(proofs, /`spex verify --output <folder> <guard>` once/);
     assert.match(proofs, /Add `--full` only if the check record would skip the proof check and you need the statements/);
     assert.match(proofs, /If no proof changed, read the kept run's `Proofs:` line, or go on to \[the finish\]\(#the-finish\) for `Not run again:` even without TLAPM/);
     assert.match(proofs, /After adding or correcting proofs, run `spex verify <guard>`/);
@@ -3960,17 +3962,17 @@ describe('the repository\'s skills', () => {
     }
     assert.match(proofs, /previously accepted step fails[^\n]*reported timeout[^\n]*unproved step[^\n]*Neither alone establishes that load was the cause/);
     assert.match(proofs, /Save the report, tool versions[^\n]*proofs-<n>\/prove\/<n>_proofs\.tlapm/);
-    assert.match(proofs, /one fresh check under ordinary load on unchanged inputs with `spex verify --full --keep <fresh-folder> <guard>`/);
+    assert.match(proofs, /one fresh check under ordinary load on unchanged inputs with `spex verify --full --output <fresh-folder> <guard>`/);
     assert.match(proofs, /`Not run again:` means reuse[^\n]*Report both outcomes[^\n]*Never retry until it passes/);
     assert.match(guardZh, /原先通过的证明步骤失败[^\n]*超时与未能证明的步骤[^\n]*不能断定原因是机器负载/);
     assert.match(guardZh, /保存报告、工具版本[^\n]*proofs-<n>\/prove\/<n>_proofs\.tlapm/);
-    assert.match(guardZh, /正常负载下保持输入不变[^\n]*`spex verify --full --keep <fresh-folder> <guard>` 重新检查一次/);
+    assert.match(guardZh, /正常负载下保持输入不变[^\n]*`spex verify --full --output <fresh-folder> <guard>` 重新检查一次/);
     assert.match(guardZh, /`Not run again:` 表示复用了记录[^\n]*报告两次结果[^\n]*不要一直重试直到通过/);
     assert.match(proofs, /Tell each Prover whether its translation is first in name order[^\n]*only for `RuleProved`[^\n]*`RuleProved` and `AgreementProved`[^\n]*naming the first/);
     assert.match(proofs, /failed obligation[^\n]*overlapping `CASE` arms with different results[^\n]*arm priority[^\n]*report[^\n]*Step 4 for evidence[^\n]*Step 3 for the redraft limit/);
     for (const file of ['prover-prompt.md', 'prover-prompt.zh-CN.md']) {
       const prompt = reference(file);
-      assert.ok(prompt.includes('`<keep>/<guard>/statements/`'), 'all Provers use the same kept folder');
+      assert.ok(prompt.includes('`<output>/<guard>/statements/`'), 'all Provers use the same kept folder');
       const [write, complete] = prompt.split('```markdown').slice(1).map((block) => block.split('```')[0]);
       const assignments = Object.fromEntries([...prompt.matchAll(/^\| `(first|later)` \| (.+) \|$/gm)].map(([, role, line]) => [role, line]));
       const fill = (name, first) => write.replace('<assignment>', assignments[name === first ? 'first' : 'later'])
@@ -4227,9 +4229,9 @@ describe('the repository\'s skills', () => {
     assert.match(text, /\bWhen an item of the guard changes\b[^\n]*\bDraft the translations and their proofs again, from Step 3[^\n]*\bbefore you ask for approval\b/, 'a changed item has the translations and their proofs drafted again');
     assert.match(String(guard.frontmatter.compatibility), /\bRequires the spex command\b/, 'the compatibility field says the skill needs the spex command');
     assert.match(String(guard.frontmatter.compatibility), /\bJava 11 or later\b/, 'and Java');
-    assert.match(text, /`spex verify --help` for `--full`, `--revise` and `--keep`[^\n]*`npx @sublang\/spex verify --help`/);
+    assert.match(text, /`spex verify --help` for `--full`, `--revise` and `--output`[^\n]*`npx @sublang\/spex verify --help`/);
     assert.match(text, /A CLI without `--revise` calls the agent `SPEX_AGENT` names unasked/, 'what a CLI without --revise does');
-    assert.match(guardZh, /`--full`、`--revise` 和 `--keep`[^\n]*没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理/);
+    assert.match(guardZh, /`--full`、`--revise` 和 `--output`[^\n]*没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理/);
     assert.match(text, /`spex --version` or `npx @sublang\/spex --version`/);
     assert.match(text, /If an option is missing, report the missing options[^\n]*Stop without switching builds/);
     for (const instructions of [text, guardZh]) {
@@ -4314,7 +4316,7 @@ describe('the repository\'s skills', () => {
 
     for (const guide of [enGuide, zhGuide]) {
       for (const key of ['approval.json', 'SPEX_TLAPM', 'binding.yaml', 'review.md', 'SPEX_RECORDS',
-        'spex verify --keep <folder> <guard>', 'lines/*.jsonl', 'sequences.txt', 'SpexRecords.user']) {
+        'spex verify --output <folder> <guard>', 'lines/*.jsonl', 'sequences.txt', 'SpexRecords.user']) {
         assert.ok(guide.includes('`' + key + '`'), `the evidence guide names ${key}`);
       }
     }

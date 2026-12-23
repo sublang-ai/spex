@@ -197,7 +197,7 @@ spex verify                     # check every guard under guards/
 spex verify lock-9              # check the guards you name
 spex verify --full              # run every step, taking nothing from the check records
 spex verify --revise            # have the agent SPEX_AGENT names bring guards in step
-spex verify --keep ../kept      # also leave every file TLC ran on
+spex verify --output ../kept    # also leave each guard's report as data and every file TLC ran on
 spex approve lock-9             # record your approval of the rule and its cases
 spex approve --full lock-9      # the same, printing the whole review even where little changed
 ```
@@ -205,18 +205,18 @@ spex approve --full lock-9      # the same, printing the whole review even where
 With guard names on the command line, Spex checks each guard once, in the order you first name it.
 
 ```text
-Usage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]
+Usage: spex verify [--full | --revise] [--output <folder>] [<guard>…]
 
 Guards
-  verify [--full | --revise] [--keep <folder>] [<guard>…]  Check that each guard's protected behavior still holds
+  verify [--full | --revise] [--output <folder>] [<guard>…]  Check that each guard's protected behavior still holds
 
 Options
-  <guard>…         The guards to check, by name (every guard under guards/ by default)
-  --full           Run every step, taking nothing from the check records
-  --revise         Have the agent SPEX_AGENT names bring a guard whose code changed in step
-  --keep <folder>  Leave every file generated for TLC and the proof system, with their command lines, in <folder>
-  SPEX_REPORT=all  Set in the environment: print every line of the report in a terminal too; short prints the short report everywhere
-  -h, --help       Show this help
+  <guard>…           The guards to check, by name (every guard under guards/ by default)
+  --full             Run every step, taking nothing from the check records
+  --revise           Have the agent SPEX_AGENT names bring a guard whose code changed in step
+  --output <folder>  Leave each guard's report as data, and every file generated for TLC and the proof system with their command lines, in <folder>
+  SPEX_REPORT=all    Set in the environment: print every line of the report in a terminal too; short prints the short report everywhere
+  -h, --help         Show this help
 ```
 
 ## What `spex verify` needs
@@ -261,8 +261,8 @@ If the host blocks a required command, use a host where the proof system can run
 
 Spex says `the proof system was stopped after <n> seconds` when it enforces the time limit.
 An unproved step alone does not tell you whether load mattered or whether the statement is false.
-Save the report and tool versions, and the failed run's `proofs-<n>/prove/<n>_proofs.tlapm` if you used `--keep` and the prover ran.
-For comparison, run `spex verify --full --keep <fresh-folder> <guard>` once under ordinary load on unchanged inputs, using a new folder outside the project.
+Save the report and tool versions, and the failed run's `proofs-<n>/prove/<n>_proofs.tlapm` if you used `--output` and the prover ran.
+For comparison, run `spex verify --full --output <fresh-folder> <guard>` once under ordinary load on unchanged inputs, using a new folder outside the project.
 A run reporting `Not run again: the model check and the proofs, …` reused recorded proofs.
 If you report the failure to the guard's author, include both outcomes and any change of failing step.
 
@@ -454,7 +454,7 @@ It leaves out:
 
 - what the result assumes;
 - the versions, unless TLC is not the pinned copy;
-- each kept fault that was caught, unless no kept fault reproduces a forbidden case.
+- each kept fault that was caught, unless a forbidden case is reproduced by no kept fault.
 
 Every line of a guard's block is one of the whole report.
 Below the last block, `What each result means:` gives the address of [Results](#results) in this guide.
@@ -487,7 +487,8 @@ What each result means: https://github.com/sublang-ai/spex/blob/main/docs/guards
 0 of 1 guards pass.
 ```
 
-A pipe or a file gets the whole report, so CI logs and tools that read it have every line.
+A pipe or a file gets the whole report, so a CI log has every line.
+A program should read [the report file](#keeping-a-runs-files) instead.
 Every other sample of a report in this guide is from the whole report, which the text describes too.
 To choose yourself, set `SPEX_REPORT` to `all` or `short`:
 
@@ -660,9 +661,9 @@ A guard with an error in its files, with no translation, or whose guard item lac
 
 | `spex verify` ends | Status |
 | --- | --- |
-| Every guard it checked passes, or there is none | `0` |
-| An agent revised a file, and the run is fit to publish ([below](#bringing-a-guard-in-step)) | `3` |
-| Otherwise: a guard does not pass or cannot be checked, or an agent revised a file and the run is not fit to publish | `1` |
+| Every guard it checked passes, or there is none, and with `--output` every report file was written | `0` |
+| An agent revised a file, the run is fit to publish ([below](#bringing-a-guard-in-step)), and with `--output` every report file was written | `3` |
+| Otherwise: a guard does not pass or cannot be checked, an agent revised a file and the run is not fit to publish, or a report file could not be written, which standard error says after the report | `1` |
 | Interrupted (SIGINT); hung up (SIGHUP), quit (SIGQUIT) or asked to end (SIGTERM) | `130`; `129`, `131`, `143` |
 
 Before it exits on a signal, it stops every process it started and removes the folders it made.
@@ -1150,16 +1151,51 @@ The drafters never see the case steps in `guard.yaml`.
 
 ## Keeping a run's files
 
-`spex verify --keep <folder>` leaves, for each guard, in `<folder>/<guard>/`, every file each run of TLC, TLC's parser and the proof system read and wrote, with its exact command line.
-Anyone can then run each step again with the standard TLA+ tools, without Spex.
+`spex verify --output <folder>` leaves two things for each guard in `<folder>/<guard>/`: its report as data, `report.json`, and every file each run of TLC, TLC's parser and the proof system read and wrote, with its exact command line.
+Each run makes the folder of every guard it checks anew, so give each `<folder>` to one run at a time.
+A refused run, which exits `1` and prints nothing on standard output, does not renew them, so read `report.json` only after a run that printed its report.
+
+`report.json` is for programs, so that none has to read the printed report.
+It says whether the guard passes, its result, what left the checks short, by a `kind` for each cause, and the reasons the report's last line gives.
+Here is part of one, from a run that found a defect in the code:
+
+```text
+{
+  "format": 1,
+  "spex": "5.0.0",
+  "guard": "lock-9",
+  "passes": false,
+  "result": "Violated on the code",
+  "reasons": [
+    "the result is Violated on the code",
+    "kept fault grants-twice not caught"
+  ],
+  …
+  "faults": [
+    {
+      "name": "grants-twice",
+      "outcome": "not-caught",
+      "reason": {
+        "kind": "also-on-the-code",
+        "text": "every violation on this copy was also found on the code as it stands"
+      },
+      …
+```
+
+A program should go by `passes`, `result`, each `kind` and the other keys, pass over a key it does not know and refuse a `format` it does not know.
+[guards-97](../specs/packages/guards.md#guards-97) gives the whole form, and [guards-99](../specs/packages/guards.md#guards-99) what may change within one `format`.
+What stands under `text` and `reasons` is the printed report's own wording, for a person to read, and may change in any release.
+A check the run took from [the check record](#the-check-record) is `null`.
+
+With the other files, anyone can run each step again with the standard TLA+ tools, without Spex.
 Where the binding has probes, it also leaves each file of lines your tests wrote, and `sequences.txt`, which lists each sequence and whether it is whole.
 The folder must lie outside your project: a run copies the folders its binding names as they stand, and would test kept output as code.
-For a guard that has no translation yet, the run needs no Java, and leaves `spex-verify.txt` and the declaration in TLA+, `Declaration.tla`, for the drafters.
+For a guard that has no translation yet, the run needs no Java, and leaves `report.json`, `spex-verify.txt` and the declaration in TLA+, `Declaration.tla`, for the drafters.
 
 Once the run reaches the proof check, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each.
 You can draft all missing proofs in any order from that one run, even with no proof files or TLAPM installed.
 Spex needs TLAPM to check the proofs and stops at the first failure in name order.
-Use `spex verify --full --keep <folder> <guard>` if a check record would skip the proof check.
+Use `spex verify --full --output <folder> <guard>` if a check record would skip the proof check.
 Where the kept faults were taken from the record, no fault's copy ran and none of its files are left: add `--full` to keep them.
 
 ## Drafting a guard

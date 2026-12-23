@@ -30,7 +30,7 @@ After(s, e) ==
 Effect(s, e) ==
   IF e.event = "stand" THEN <<>> ELSE [gone |-> Marked(s)]
 
-\* guards-88: when spex verify --keep runs, while something stands at
+\* guards-88: when spex verify --output runs, while something stands at
 \* <folder>/<guard> other than a folder and no link holding a
 \* spex-verify.txt that is a file and no link whose first line is the
 \* mark and nothing more, the run removes or changes none of it.

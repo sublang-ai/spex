@@ -887,7 +887,7 @@ describe("guards-18: files: one whole guard", () => {
     });
   });
 
-  it("lists a folder `--keep` wrote in the binding's folder among its files, the mark leaving nothing out", () => {
+  it("lists a folder `--output` wrote in the binding's folder among its files, the mark leaving nothing out", () => {
     withProject(
       {
         [`guards/bindings/ents/kept/entitlements-3/${KEPT_FILE}`]: `${KEPT_MARK}\n`,

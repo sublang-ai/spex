@@ -21,7 +21,7 @@ Text in angle brackets is filled in by the lead.
 | `<assignment>` | The instruction for this translation alone, selected below |
 | `<first>` | The first translation in name order, which every other translation is proved to agree with |
 | `<rule-item>`, `<guard-item>`, `<cited-items>` | The whole text of the rule, of the guard item with its cases, and of every other item those two cite, or `none` |
-| `<folder>` | The folder `<keep>/<guard>/statements/` that `spex verify --keep <keep> <guard>` left for all Provers |
+| `<folder>` | The folder `<output>/<guard>/statements/` that `spex verify --output <output> <guard>` left for all Provers |
 | `<statements>` | The whole file `SpexStatements_<name>.tla` from that folder |
 | `<declaration-in-tla>` | The whole file `Declaration.tla` from that folder |
 | `<translations>` | Every translation from that folder, each under its file's name |

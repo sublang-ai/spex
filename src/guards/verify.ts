@@ -146,6 +146,9 @@ export type Finding = {
   /** The tests' sequence it was found in, by its name; null for a
    * sequence the module caused. */
   sequence: string | null;
+  /** Its sequence's name, the module's too, as `sequences.txt` of
+   * `--output` lists it. */
+  name: string;
   /** The case the module caused it in, by its kind and label, or null. */
   case: { kind: Case["kind"]; label: string } | null;
   /** Its place in the sequence, from 1. */
@@ -177,23 +180,58 @@ export type Dispute = { earlier: number; steps: Shown[]; last: Call; gave: strin
 
 /** A stated effect field, of those a case compares, the code did not give;
  * `sequence` names the tests' sequence it opened, or is null where
- * the module caused it. */
-export type CaseEffect = { case: string; step: number; field: string; stated: Value; observed: Value; sequence: string | null };
+ * the module caused it, and `name` names either. */
+export type CaseEffect = { case: string; step: number; field: string; stated: Value; observed: Value; sequence: string | null; name: string };
+
+/** How a process ended where it did not end as it should: `error` is
+ * the module's own failure, as the copy's process reported it. */
+export type Ended = { ended: "not-started" | "signal" | "timeout" | "error" } | { ended: "status"; status: number };
+
+/** What a cause or a kept fault's reason is, for the report file
+ * (guards-97). It is said where the sentence for a person is built, so
+ * that nothing has to be read back out of the sentence. */
+export type What =
+  | {
+      kind:
+        | "binding-failed"
+        | "tests-left-processes"
+        | "sequence-not-whole"
+        | "case-not-seen"
+        | "rule-applied-at-no-record"
+        | "not-validated"
+        | "patch-does-not-apply"
+        | "patch-changes-nothing"
+        | "also-on-the-code"
+        /** Its sequence is the fault's `dispute`. */
+        | "judged-differently";
+    }
+  | ({ kind: "command-failed"; command: number } & Ended)
+  | ({ kind: "module-failed" | "tests-failed" } & Ended)
+  | { kind: "outside-file"; file: string }
+  | { kind: "tlc-halted"; during: "records" }
+  | { kind: "nothing-forbidden"; unit: "steps" | "records"; count: number; differing: number };
+
+const BINDING_FAILED: What = { kind: "binding-failed" };
+const RECORDS_HALTED: What = { kind: "tlc-halted", during: "records" };
 
 /** What left the checks short of a result, in the order found. */
 export type Cause =
   | { kind: "cases" }
   | { kind: "differ" }
   | { kind: "not compared"; cause: string }
-  | { kind: "stopped"; cause: string }
+  /** Which run was stopped; the check of cases where it is not said. */
+  | { kind: "stopped"; cause: string; during?: "model" | "steps" | "records" }
   | { kind: "never applied" }
-  | { kind: "binding"; cause: string }
+  | { kind: "binding"; cause: string; what: What }
   | { kind: "outside"; file: string }
-  | { kind: "timeout"; seconds: number }
+  | { kind: "timeout"; seconds: number; what: What }
   | { kind: "not repeated"; steps: Shown[]; last: Call; gave: string; other: string }
-  | { kind: "said"; text: string }
+  | { kind: "said"; text: string; what: What }
   | { kind: "judged differently"; text: string; shown: Dispute }
   | { kind: "proofs"; reason: string };
+
+/** What ended the module's process before every sequence was caused. */
+type Short = Extract<Cause, { kind: "binding" | "outside" | "timeout" }>;
 
 /** What TLC found on the model of the judging translation. */
 export type OnModel =
@@ -253,6 +291,10 @@ export type OnCode = {
    * tests were not run. */
   tests: { sequences: number; whole: number } | null;
   counts: Counts;
+  /** The runs of TLC made to judge the records under the judging
+   * translation, and what ended the last of them, which then judged
+   * nothing; null where each came to its end. */
+  judged: { runs: number; halted: Halted["kind"] | null };
   /** The first record the rule forbids and the first other record the
    * model does not match, in the order of sequences. */
   violation: Finding | null;
@@ -266,15 +308,20 @@ export type OnCode = {
 export type FaultCheck = {
   name: string;
   tried: boolean;
-  caught: Finding | null;
-  reason: string | null;
+  /** How the judging of its copy's records ended, where TLC was given
+   * them, whether or not the fault is caught. */
+  judged?: OnCode["judged"];
   /** The sequence the reason names, where the translations judge it
    * differently. */
   dispute?: Dispute | null;
   /** The forbidden cases it reproduced, in the item's order, each with
    * the first sequence of its copy that reproduced it (guards-71). */
   reproduced: Reproduced[];
-};
+} & (
+  | { caught: Finding; reason: null }
+  /** Why it was not, in words and as the report file says it. */
+  | { caught: null; reason: string | null; why: What }
+);
 
 /** A forbidden case and the first sequence that showed it on a copy. */
 export type Reproduced = { label: string; sequence: string };
@@ -424,6 +471,11 @@ function becauseOf(said: string): string {
   return cause === "" ? "" : `: ${cause}`;
 }
 
+/** How a process that ended by itself, or by a signal, ended. */
+function endedWith(code: number | null): Ended {
+  return code === null ? { ended: "signal" } : { ended: "status", status: code };
+}
+
 /** How the test command ended: its words, why it could not start,
  * its status, whether it was stopped at the limit, the cause it gave
  * and how long it took. */
@@ -443,8 +495,8 @@ type TestsRan = {
 type CopyRun =
   | { kind: "patch"; cause: string }
   | { kind: "nothing" }
-  | { kind: "binding"; cause: string }
-  | { kind: "timeout" }
+  | { kind: "binding"; cause: string; what: What }
+  | { kind: "timeout"; what: What }
   | {
       kind: "done";
       /** The effects the module observed, by the sequence's place in
@@ -452,7 +504,7 @@ type CopyRun =
       observed: Map<number, Fields[]>;
       /** What ended the module's process before every sequence was
        * caused. */
-      short: Cause[];
+      short: Short[];
       /** The test command, or null where it was not run. */
       tests: TestsRan | null;
       /** The lines the tests wrote, or null where none were read. */
@@ -511,7 +563,7 @@ async function runCopy(
   const { guard } = shop;
   const { binding, limits } = guard;
   const lacks = lacking(binding);
-  if (lacks !== null) return { digest: null, run: { kind: "binding", cause: lacks } };
+  if (lacks !== null) return { digest: null, run: { kind: "binding", cause: lacks, what: BINDING_FAILED } };
   let copy: Copy;
   let copiedCode: string | undefined;
   try {
@@ -520,7 +572,7 @@ async function runCopy(
     copiedCode = inputs?.digest();
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error);
-    return { digest: null, run: { kind: "binding", cause: `the copy could not be made: ${cause}` } };
+    return { digest: null, run: { kind: "binding", cause: `the copy could not be made: ${cause}`, what: BINDING_FAILED } };
   }
   // The binding's folder as the copy holds it and as it was when the
   // guard was loaded: a file not then there is a change too, so that
@@ -534,7 +586,7 @@ async function runCopy(
   if (moved !== null) {
     removeCopy(copy);
     const cause = `the copy could not be made: the project's files changed while the guard was checked${moved}`;
-    return { digest: null, run: { kind: "binding", cause } };
+    return { digest: null, run: { kind: "binding", cause, what: BINDING_FAILED } };
   }
   // The revision is read with the copy of the project's code, so that
   // it names what was copied: the declared paths, and each place a
@@ -554,17 +606,18 @@ async function runCopy(
       const shown = `command ${index + 1} (${command.join(" ")})`;
       const program = command[0] === "node" ? process.execPath : command[0];
       const ran = await runIn(copy, program, command.slice(1), limits.seconds);
-      if (ran.failed !== null) return done({ kind: "binding", cause: told(`${shown} could not start: ${ran.failed}`) });
-      if (ran.timedOut) return done({ kind: "timeout" });
+      const failed = (ended: Ended): What => ({ kind: "command-failed", command: index + 1, ...ended });
+      if (ran.failed !== null) return done({ kind: "binding", cause: told(`${shown} could not start: ${ran.failed}`), what: failed({ ended: "not-started" }) });
+      if (ran.timedOut) return done({ kind: "timeout", what: failed({ ended: "timeout" }) });
       if (ran.code !== 0) {
         const status = ran.code === null ? "ended early" : `ended with status ${ran.code}`;
-        return done({ kind: "binding", cause: told(`${shown} ${status}${becauseOf(ran.errors)}`) });
+        return done({ kind: "binding", cause: told(`${shown} ${status}${becauseOf(ran.errors)}`), what: failed(endedWith(ran.code)) });
       }
     }
 
     // The module's sequences, where the binding has a module.
     const observed = new Map<number, Fields[]>();
-    const short: Cause[] = [];
+    const short: Short[] = [];
     if (binding.module) {
       const job: Job = {
         root: realpathSync.native(guard.root),
@@ -593,16 +646,17 @@ async function runCopy(
         }
         if (line.kind === "observed") observed.set(line.at, line.effects);
         else if (line.kind === "outside") short.push({ kind: "outside", file: line.file });
-        else if (line.kind === "ended") short.push({ kind: "binding", cause: told(line.cause) });
+        else if (line.kind === "ended") short.push({ kind: "binding", cause: told(line.cause), what: { kind: "module-failed", ended: "error" } });
         else if (line.kind === "finished") finished = true;
       }
       if (!finished && short.length === 0) {
-        if (ran.timedOut) short.push({ kind: "timeout", seconds: limits.seconds });
+        if (ran.timedOut) short.push({ kind: "timeout", seconds: limits.seconds, what: { kind: "module-failed", ended: "timeout" } });
         else {
           const status = ran.code === null ? "" : ` (status ${ran.code})`;
           short.push({
             kind: "binding",
             cause: told(`the process ended before every sequence was caused${status}${becauseOf(ran.failed ?? ran.errors)}`),
+            what: { kind: "module-failed", ...(ran.failed !== null ? { ended: "not-started" } : endedWith(ran.code)) },
           });
         }
       }
@@ -726,7 +780,7 @@ type Assessed = {
   unsettled: string | null;
   /** The first sequence the translations judge differently, or null. */
   dispute: Dispute | null;
-  /** The sequences, for what `--keep` leaves. */
+  /** The sequences, for what `--output` leaves. */
   sequences: Sequence[];
   /** On the project's copy, every prefix ending in a violation. */
   violations: Set<string>;
@@ -867,8 +921,8 @@ async function assess(
         halt === null
           ? null
           : halt.kind === "timeout"
-            ? { kind: "stopped", cause: `${halt.cause} under translation ${other.name}` }
-            : { kind: "said", text: `${halt.cause} under translation ${other.name}` };
+            ? { kind: "stopped", cause: `${halt.cause} under translation ${other.name}`, during: "records" }
+            : { kind: "said", text: `${halt.cause} under translation ${other.name}`, what: RECORDS_HALTED };
       if (stoppedHere !== null) stoppedOthers.push(stoppedHere);
       again.forEach((_, k) => {
         const first = judged[k] as Judged;
@@ -941,6 +995,7 @@ async function assess(
         stated: arranged(declared[one.field], one.stated, places),
         observed: arranged(declared[one.field], one.observed, places),
         sequence,
+        name: sequences[k].name,
       });
     }
     return true;
@@ -1004,6 +1059,7 @@ async function assess(
     casesAsStated,
     tests: tests === null ? null : { sequences: read?.sequences.length ?? 0, whole: read?.sequences.filter((one) => one.why === null).length ?? 0 },
     counts,
+    judged: { runs: check.runs, halted: halted?.kind ?? null },
     violation: null,
     difference: null,
     failed,
@@ -1022,6 +1078,7 @@ async function assess(
     const record = book.records[sequence.handed[answer.matched]];
     return {
       sequence: source.kind === "tests" ? sequence.name : null,
+      name: sequence.name,
       case: source.kind === "case" ? { kind: source.entry.kind, label: source.entry.label } : null,
       at: answer.matched + 1,
       earlier,
@@ -1103,43 +1160,45 @@ async function assess(
   // What the test command and its lines leave short, in the order of
   // the run's steps (guards-53, guards-51, guards-52, guards-56).
   if (tests !== null) {
+    const ended = (how: Ended): What => ({ kind: "tests-failed", ...how });
     if (tests.failed !== null) {
-      causes.push({ kind: "binding", cause: `the test command (${tests.words.join(" ")}) could not start: ${tests.failed}` });
+      causes.push({ kind: "binding", cause: `the test command (${tests.words.join(" ")}) could not start: ${tests.failed}`, what: ended({ ended: "not-started" }) });
     } else if (tests.timedOut) {
-      causes.push({ kind: "said", text: `a timeout: the tests were not done after ${seconds(shop.guard.limits.seconds)}` });
+      causes.push({ kind: "said", text: `a timeout: the tests were not done after ${seconds(shop.guard.limits.seconds)}`, what: ended({ ended: "timeout" }) });
     } else if (tests.code === null) {
-      causes.push({ kind: "said", text: `the tests were ended before they finished${tests.because}` });
+      causes.push({ kind: "said", text: `the tests were ended before they finished${tests.because}`, what: ended(endedWith(tests.code)) });
     } else if (tests.code !== 0) {
-      causes.push({ kind: "said", text: `the tests ended with status ${tests.code}${tests.because}` });
+      causes.push({ kind: "said", text: `the tests ended with status ${tests.code}${tests.because}`, what: ended(endedWith(tests.code)) });
     }
-    if (tests.left) causes.push({ kind: "said", text: "the tests left processes running when they ended" });
+    if (tests.left) causes.push({ kind: "said", text: "the tests left processes running when they ended", what: { kind: "tests-left-processes" } });
   }
   if (read !== null) {
     const [one, ...more] = read.refused;
     if (one !== undefined) {
       const others = more.length === 0 ? "" : `, and ${more.length} more ${more.length === 1 ? "line" : "lines"}`;
-      causes.push({ kind: "binding", cause: `a probe wrote what is no line of the binding: ${one.file}:${one.line}: ${one.cause}${others}` });
+      causes.push({ kind: "binding", cause: `a probe wrote what is no line of the binding: ${one.file}:${one.line}: ${one.cause}${others}`, what: BINDING_FAILED });
     }
-    for (const stray of read.strays) causes.push({ kind: "binding", cause: `${printedName(stray)} in the folder of records is no file of records` });
+    for (const stray of read.strays) causes.push({ kind: "binding", cause: `${printedName(stray)} in the folder of records is no file of records`, what: BINDING_FAILED });
     if (run.unread !== null) {
-      causes.push({ kind: "binding", cause: `the folder of records could not be read: ${run.unread}` });
+      causes.push({ kind: "binding", cause: `the folder of records could not be read: ${run.unread}`, what: BINDING_FAILED });
     } else if (read.sequences.length === 0 && !tests?.timedOut) {
       causes.push({
         kind: "binding",
         cause: "the tests wrote no sequence of records: a probe appends its lines to a file <name>.jsonl in the folder SPEX_RECORDS names",
+        what: BINDING_FAILED,
       });
     }
     const broken = read.sequences.filter((sequence) => sequence.why !== null);
     if (broken.length > 0) {
       const more = broken.length > 1 ? `, and ${broken.length - 1} more` : "";
-      causes.push({ kind: "said", text: `a sequence of records is not whole: ${broken[0].name}: ${broken[0].why}${more}` });
+      causes.push({ kind: "said", text: `a sequence of records is not whole: ${broken[0].name}: ${broken[0].why}${more}`, what: { kind: "sequence-not-whole" } });
     }
   }
-  for (const label of notSeen) causes.push({ kind: "said", text: `a permitted case was not seen on the code: "${label}"` });
+  for (const label of notSeen) causes.push({ kind: "said", text: `a permitted case was not seen on the code: "${label}"`, what: { kind: "case-not-seen" } });
   if (halted !== null) {
-    causes.push(halted.kind === "timeout" ? { kind: "stopped", cause: halted.cause } : { kind: "said", text: halted.cause });
+    causes.push(halted.kind === "timeout" ? { kind: "stopped", cause: halted.cause, during: "records" } : { kind: "said", text: halted.cause, what: RECORDS_HALTED });
   } else if (counts.applied === 0 && counts.matched + counts.forbidden + counts.differs > 0) {
-    causes.push({ kind: "said", text: "the rule applied at no record" });
+    causes.push({ kind: "said", text: "the rule applied at no record", what: { kind: "rule-applied-at-no-record" } });
   }
   // What the other translations left unsettled (guards-61): a run
   // stopped at the time limit before one out of memory, as listed.
@@ -1184,7 +1243,7 @@ async function assess(
   return { code, notRepeated, causes, halted, unsettled, dispute, sequences, violations, inherited: inherited.size > 0, reproduced };
 }
 
-/** What `--keep` leaves of one copy's sequences: one line for each,
+/** What `--output` leaves of one copy's sequences: one line for each,
  * with its run and its number there, each line refused, then the test
  * command as run (guards-41). */
 function keepSequences(keep: string, name: string, assessed: Assessed, run: Extract<CopyRun, { kind: "done" }>): void {
@@ -1216,7 +1275,8 @@ function keepSequences(keep: string, name: string, assessed: Assessed, run: Extr
 // One guard
 // ---------------------------------------------------------------
 
-function spexVersion(): string {
+/** The version of this CLI. */
+export function spexVersion(): string {
   try {
     const manifest = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
       version?: unknown;
@@ -1293,7 +1353,7 @@ export function assumptions(proof: Checked["versions"]["proof"], kind: BindingKi
 export type Run = {
   /** Java and the jar, found once; a GuardError where they are not. */
   tools: () => Promise<Tools>;
-  /** The folder of `--keep`, or null. */
+  /** The folder of `--output`, or null. */
   keep: string | null;
   /** With `--full`, nothing is taken from any check record and no
    * agent is called (guards-63). */
@@ -1328,20 +1388,20 @@ function revisedByAgent(root: string, guard: GuardCore, run: AgentRun): boolean 
   return false;
 }
 
+/** Why a kept fault was not caught, in words and as the report file
+ * says it. */
+type Reason = { reason: string; why: What };
+
 /** Why a kept fault was not caught on a copy whose module's process
  * did not cause every sequence. */
-function shortReason(cause: Cause, limits: Limits): string {
+function shortReason(cause: Short, limits: Limits): Reason {
   switch (cause.kind) {
     case "binding":
-      return `the binding failed: ${cause.cause}`;
+      return { reason: `the binding failed: ${cause.cause}`, why: cause.what };
     case "timeout":
-      return `a timeout: not done after ${seconds(limits.seconds)}`;
+      return { reason: `a timeout: not done after ${seconds(limits.seconds)}`, why: cause.what };
     case "outside":
-      return `a project file was loaded from outside the copy: ${cause.file}`;
-    case "stopped":
-      return cause.cause;
-    default:
-      return "the tests did not end";
+      return { reason: `a project file was loaded from outside the copy: ${cause.file}`, why: { kind: "outside-file", file: cause.file } };
   }
 }
 
@@ -1417,7 +1477,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   }
 
   // 1. Load. A guard with no translation yet has its declaration all
-  // the same: `--keep` leaves it in TLA+, for those who draft one.
+  // the same: `--output` leaves it in TLA+, for those who draft one.
   let guard: Guard;
   try {
     guard = loadGuard(root, name);
@@ -1619,26 +1679,35 @@ async function together<T extends readonly unknown[]>(runs: T): Promise<{ -reado
 
 /** Why a kept fault whose copy was judged was not caught: the first
  * that holds in the order of the run's steps (guards-24). */
-function faultReason(guard: Guard, made: Extract<CopyRun, { kind: "done" }>, assessed: Assessed): string {
+function faultReason(guard: Guard, made: Extract<CopyRun, { kind: "done" }>, assessed: Assessed): Reason {
   const { limits, binding } = guard;
-  if (assessed.inherited) return "every violation on this copy was also found on the code as it stands";
+  if (assessed.inherited) return { reason: "every violation on this copy was also found on the code as it stands", why: { kind: "also-on-the-code" } };
   // No record's effect is forbidden under every translation: the
   // first translation found one, or another did (guards-61).
-  if (assessed.unsettled !== null) return assessed.unsettled;
+  if (assessed.unsettled !== null) {
+    return { reason: assessed.unsettled, why: assessed.dispute === null ? RECORDS_HALTED : { kind: "judged-differently" } };
+  }
   if (made.short.length > 0) return shortReason(made.short[0], limits);
   const { tests } = made;
-  if (tests?.failed != null) return `the binding failed: the test command (${tests.words.join(" ")}) could not start: ${tests.failed}`;
-  if (tests?.timedOut) return `a timeout: the tests were not done after ${seconds(limits.seconds)}`;
+  if (tests?.failed != null) {
+    const reason = `the binding failed: the test command (${tests.words.join(" ")}) could not start: ${tests.failed}`;
+    return { reason, why: { kind: "tests-failed", ended: "not-started" } };
+  }
+  if (tests?.timedOut) {
+    return { reason: `a timeout: the tests were not done after ${seconds(limits.seconds)}`, why: { kind: "tests-failed", ended: "timeout" } };
+  }
   const failing = assessed.causes.find((cause) => cause.kind === "binding");
-  if (failing?.kind === "binding") return `the binding failed: ${failing.cause}`;
-  if (assessed.halted !== null) return assessed.halted.cause;
+  if (failing?.kind === "binding") return { reason: `the binding failed: ${failing.cause}`, why: failing.what };
+  if (assessed.halted !== null) return { reason: assessed.halted.cause, why: RECORDS_HALTED };
   const found = assessed.code;
   if (binding.kind === "module") {
     const other = found.differs + found.notReached;
-    return (
-      `the code gave no effect the rule forbids in ${found.tested} ${found.tested === 1 ? "step" : "steps"} tested` +
-      (other === 0 ? "" : `; ${other} did not give the model's effect`)
-    );
+    return {
+      reason:
+        `the code gave no effect the rule forbids in ${found.tested} ${found.tested === 1 ? "step" : "steps"} tested` +
+        (other === 0 ? "" : `; ${other} did not give the model's effect`),
+      why: { kind: "nothing-forbidden", unit: "steps", count: found.tested, differing: other },
+    };
   }
   const { counts } = found;
   const judged = counts.matched + counts.forbidden + counts.differs;
@@ -1649,12 +1718,14 @@ function faultReason(guard: Guard, made: Extract<CopyRun, { kind: "done" }>, ass
         ? "; the tests were ended before they finished"
         : `; the tests ended with status ${tests.code}`;
   const left = tests?.left ? "; the tests left processes running when they ended" : "";
-  return (
-    `the code gave no effect the rule forbids in ${judged} ${judged === 1 ? "record" : "records"} judged` +
-    (counts.differs === 0 ? "" : `; ${counts.differs} not matched`) +
-    status +
-    left
-  );
+  return {
+    reason:
+      `the code gave no effect the rule forbids in ${judged} ${judged === 1 ? "record" : "records"} judged` +
+      (counts.differs === 0 ? "" : `; ${counts.differs} not matched`) +
+      status +
+      left,
+    why: { kind: "nothing-forbidden", unit: "records", count: judged, differing: counts.differs },
+  };
 }
 
 async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): Promise<{ name: string; cannot: Cannot[] } | Checked> {
@@ -1713,8 +1784,8 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   // rule: where it is stopped, the code is not validated, and that the
   // rule applies is taken from the check record.
   const listing = stepsOnly && model.kind === "not checked" ? `${model.cause} while it listed the model's steps` : null;
-  if (listing !== null) causes.push({ kind: "stopped", cause: listing });
-  else if (model.kind === "not checked") causes.push({ kind: "stopped", cause: `${model.cause} while it checked the model` });
+  if (listing !== null) causes.push({ kind: "stopped", cause: listing, during: "steps" });
+  else if (model.kind === "not checked") causes.push({ kind: "stopped", cause: `${model.cause} while it checked the model`, during: "model" });
   if (!stepsOnly && model.kind === "checked" && model.applied === 0) causes.push({ kind: "never applied" });
 
   // Where the checks without the code first fell short.
@@ -1747,7 +1818,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   const steps = onward && model.kind === "broken" ? await checkModel(shop, judging, true, "steps") : model;
   if (steps.kind === "cannot") return { name, cannot: steps.cannot };
   const unlisted = onward && steps.kind === "not checked" ? `${steps.cause} while it listed the model's steps` : null;
-  if (unlisted !== null) causes.push({ kind: "stopped", cause: unlisted });
+  if (unlisted !== null) causes.push({ kind: "stopped", cause: unlisted, during: "steps" });
 
   // Why the code is not validated, where it is not.
   const notValidated = onward ? unlisted : short;
@@ -1775,7 +1846,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   const faults: FaultCheck[] = [];
   if (notValidated !== null || steps.kind !== "checked") {
     for (const fault of guard.faults) {
-      faults.push({ name: fault.name, tried: false, caught: null, reason: notValidated, reproduced: [] });
+      faults.push({ name: fault.name, tried: false, caught: null, reason: notValidated, why: { kind: "not-validated" }, reproduced: [] });
     }
   } else {
     const { table } = steps;
@@ -1791,8 +1862,8 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     digest = copied.digest;
     copiedCode = copied.copiedCode ?? null;
     revised = copied.revision ?? null;
-    if (copied.run.kind === "binding") causes.push({ kind: "binding", cause: copied.run.cause });
-    else if (copied.run.kind === "timeout") causes.push({ kind: "timeout", seconds: limits.seconds });
+    if (copied.run.kind === "binding") causes.push({ kind: "binding", cause: copied.run.cause, what: copied.run.what });
+    else if (copied.run.kind === "timeout") causes.push({ kind: "timeout", seconds: limits.seconds, what: copied.run.what });
     else if (copied.run.kind === "done") {
       const assessed = await assess(shop, "records", judging, others, caused, table, copied.run, null);
       if ("cannot" in assessed) return { name, cannot: assessed.cannot };
@@ -1820,21 +1891,21 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     // so no fault is tried (guards-24).
     const without = faultsTaken ? null : digest === null && copied.run.kind === "binding" ? copied.run.cause : null;
     for (const fault of without === null ? [] : guard.faults) {
-      faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${without}`, reproduced: [] });
+      faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${without}`, why: BINDING_FAILED, reproduced: [] });
     }
     for (const [index, fault] of (without === null && !faultsTaken ? guard.faults : []).entries()) {
       progress({ kind: "fault", at: index + 1, of: guard.faults.length });
       const patched = await runCopy(shop, sequences, fault, copied.state ?? null);
-      const notCaught = (reason: string): void => {
-        faults.push({ name: fault.name, tried: true, caught: null, reason, reproduced: [] });
+      const notCaught = (reason: string, why: What): void => {
+        faults.push({ name: fault.name, tried: true, caught: null, reason, why, reproduced: [] });
       };
       const made = patched.run;
       if (patched.digest === null && made.kind === "binding") {
-        faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${made.cause}`, reproduced: [] });
-      } else if (made.kind === "patch") notCaught(`the patch does not apply: ${made.cause}`);
-      else if (made.kind === "nothing") notCaught("the patch changes nothing");
-      else if (made.kind === "binding") notCaught(`the binding failed: ${made.cause}`);
-      else if (made.kind === "timeout") notCaught(`a timeout: not done after ${seconds(limits.seconds)}`);
+        faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${made.cause}`, why: made.what, reproduced: [] });
+      } else if (made.kind === "patch") notCaught(`the patch does not apply: ${made.cause}`, { kind: "patch-does-not-apply" });
+      else if (made.kind === "nothing") notCaught("the patch changes nothing", { kind: "patch-changes-nothing" });
+      else if (made.kind === "binding") notCaught(`the binding failed: ${made.cause}`, made.what);
+      else if (made.kind === "timeout") notCaught(`a timeout: not done after ${seconds(limits.seconds)}`, made.what);
       else {
         const folder = `records-${fault.name}`;
         const assessed = await assess(shop, folder, judging, others, caused, table, made, project);
@@ -1844,10 +1915,11 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
         const { reproduced } = assessed;
         if (found !== null) faults.push({ name: fault.name, tried: true, caught: found, reason: null, reproduced });
         else {
-          const reason = faultReason(guard, made, assessed);
+          const { reason, why } = faultReason(guard, made, assessed);
           const dispute = reason === assessed.unsettled ? assessed.dispute : null;
-          faults.push({ name: fault.name, tried: true, caught: null, reason, dispute, reproduced });
+          faults.push({ name: fault.name, tried: true, caught: null, reason, why, dispute, reproduced });
         }
+        faults[faults.length - 1].judged = assessed.code.judged;
       }
     }
   }

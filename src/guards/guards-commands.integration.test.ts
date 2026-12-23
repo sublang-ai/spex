@@ -4,7 +4,7 @@
 /*
  * Guards package (guards-30, guards-34), DR-244, DR-252 and DR-260:
  * `spex approve`, an approval record that is a link, `spex verify
- * --keep`, the refusals of both commands and an interrupt, in the
+ * --output`, the refusals of both commands and an interrupt, in the
  * fixture project of `guards-fixture.test.ts`.
  */
 
@@ -93,10 +93,10 @@ function checkStatements(dir: string, folder: string, names: string[]): void {
 }
 
 describe("spex verify and spex approve: the commands", { concurrency: 3 }, () => {
-  it("spex verify --keep leaves every generated file with the command line that reruns TLC", async () => {
+  it("spex verify --output leaves every generated file with the command line that reruns TLC", async () => {
     const dir = await project();
     const keep = join(scratch, "kept-1");
-    const ran = await spex(dir, ["verify", "--keep", keep]);
+    const ran = await spex(dir, ["verify", "--output", keep]);
     // Without a proof system the guard does not pass, and no run of the proofs is kept.
     const passing = PROVED ? 0 : 1;
     assert.equal(ran.code, passing, ran.stdout);
@@ -112,6 +112,7 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
         "model",
         "records",
         "records-grants-twice",
+        "report.json",
         "sequences.txt",
         "sequences-grants-twice.txt",
         "statements",
@@ -188,7 +189,7 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     cpSync(tools.jar, spaced);
     const kept = join(scratch, "kept-4");
     // With --full, every step runs again, as the first run's (guards-63).
-    assert.equal((await spex(dir, ["verify", "--full", "--keep", kept], { env: { SPEX_TLC_JAR: spaced } })).code, passing);
+    assert.equal((await spex(dir, ["verify", "--full", "--output", kept], { env: { SPEX_TLC_JAR: spaced } })).code, passing);
     const line = read(join(kept, GUARD), "cases/command.txt").trim().split("\n").at(-1) as string;
     assert.ok(line.includes(` -cp '${spaced}' tlc2.TLC `), line);
     if (process.platform !== "win32") {
@@ -197,17 +198,17 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     }
 
     // A second run replaces what the first kept; a folder Spex did not keep is left alone.
-    assert.equal((await spex(dir, ["verify", "--keep", keep])).code, passing);
+    assert.equal((await spex(dir, ["verify", "--output", keep])).code, passing);
     const foreign = join(scratch, "kept-2");
     mkdirSync(join(foreign, GUARD), { recursive: true });
-    const refused = await spex(dir, ["verify", "--keep", foreign]);
+    const refused = await spex(dir, ["verify", "--output", foreign]);
     assert.equal(refused.code, 1);
-    assert.equal(refused.stderr, `spex verify: --keep ${foreign}: ${join(foreign, GUARD)} was not kept by spex verify — remove it, or name another folder\n`);
+    assert.equal(refused.stderr, `spex verify: --output ${foreign}: ${join(foreign, GUARD)} was not kept by spex verify — remove it, or name another folder\n`);
     // A folder in the project is refused, wherever it lies and though it is not there yet:
     // what a run generates is kept outside the project alone.
     const refusedInside = async (named: string): Promise<void> => {
-      const ran = await spex(dir, ["verify", "--keep", named]);
-      assert.equal(ran.stderr, `spex verify: --keep ${named}: the folder lies in the project — name a folder outside it\n`, `[guards-28] ${named}`);
+      const ran = await spex(dir, ["verify", "--output", named]);
+      assert.equal(ran.stderr, `spex verify: --output ${named}: the folder lies in the project — name a folder outside it\n`, `[guards-28] ${named}`);
       assert.equal(ran.code, 1);
     };
     for (const named of ["kept", "src/left", "guards/kept"]) {
@@ -238,8 +239,8 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     const file = join(scratch, "kept-file");
     write(scratch, "kept-file", "notes\n");
     for (const named of [file, join(file, "below")]) {
-      const ran = await spex(dir, ["verify", "--keep", named]);
-      assert.equal(ran.stderr, `spex verify: --keep ${named}: ${realpathSync.native(file)} is no folder\n`, "[guards-41]");
+      const ran = await spex(dir, ["verify", "--output", named]);
+      assert.equal(ran.stderr, `spex verify: --output ${named}: ${realpathSync.native(file)} is no folder\n`, "[guards-41]");
       assert.equal(ran.code, 1);
       assert.equal(ran.stdout, "");
     }
@@ -249,14 +250,14 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     const named = join(scratch, "holds", GUARD);
     mkdirSync(dirname(named), { recursive: true });
     cpSync(dir, named, { recursive: true });
-    const holds = await spex(named, ["verify", "--keep", dirname(named)]);
-    assert.equal(holds.stderr, `spex verify: --keep ${dirname(named)}: ${named} holds the project — name another folder\n`, "[guards-28]");
+    const holds = await spex(named, ["verify", "--output", dirname(named)]);
+    assert.equal(holds.stderr, `spex verify: --output ${dirname(named)}: ${named} holds the project — name another folder\n`, "[guards-28]");
     assert.equal(holds.code, 1);
     assert.ok(existsSync(join(named, "guards", GUARD, "guard.yaml")), "the project stands as it was");
   });
 
   // guards-40, guards-41
-  it("spex verify --keep leaves all three translations' statements before the first missing or unfinished proof stops the check", async () => {
+  it("spex verify --output leaves all three translations' statements before the first missing or unfinished proof stops the check", async () => {
     const names = ["a", "b", "c"];
     const dir = await project({ [PROOFS]: null, [`${TRANSLATIONS}/c.tla`]: swap(TRANSLATION_B, "MODULE b", "MODULE c") });
     const keep = join(scratch, "kept-statements");
@@ -268,7 +269,7 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
         }
       }
       const before = filesOf(dir);
-      const ran = await spex(dir, ["verify", "--keep", keep]);
+      const ran = await spex(dir, ["verify", "--output", keep]);
       assert.equal(ran.code, 1, ran.stdout);
       const why = missing ? "not found — every translation needs its proofs" : "it holds no theorem RuleProved, which proves KeepsRule";
       assert.equal(lineOf(block(ran.stdout), "  Proofs:"), PROVED ? `  Proofs: not accepted — ${PROOF_A_FILE}: ${why}` : PROOFS_OK);
@@ -280,10 +281,10 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     }
   });
 
-  it("spex verify --keep leaves, for each translation's proofs, the files of TLC's parser and of the proof system with their command lines", async () => {
+  it("spex verify --output leaves, for each translation's proofs, the files of TLC's parser and of the proof system with their command lines", async () => {
     const dir = await project();
     const keep = join(scratch, "kept-5");
-    const ran = await spex(dir, ["verify", "--keep", keep]);
+    const ran = await spex(dir, ["verify", "--output", keep]);
     checkStatements(dir, join(keep, GUARD), ["a", "b"]);
     const folder = join(keep, GUARD, "proofs-b");
     if (!PROVED) {
@@ -345,13 +346,13 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     assert.match(`${proved.stdout}${proved.stderr}`, /File "\.\/SpexProved_b\.tla", line 1, character 1 to line 6, character 4:\n\[INFO\]: All 4 obligations proved\./);
   });
 
-  it("spex verify --keep leaves the declaration in TLA+ for a guard with no translation yet", async () => {
+  it("spex verify --output leaves the declaration in TLA+ for a guard with no translation yet", async () => {
     const dir = await project({ [A]: null, [B]: null, [PROOF_B_FILE]: null }, { approve: false });
     const keep = join(scratch, "kept-3");
-    const ran = await spex(dir, ["verify", "--keep", keep]);
+    const ran = await spex(dir, ["verify", "--output", keep]);
     assert.deepEqual(block(ran.stdout), [GUARD, `  Cannot be checked — ${TRANSLATIONS}: no translation; a guard needs two or more`]);
     assert.equal(ran.code, 1);
-    assert.deepEqual(readdirSync(join(keep, GUARD)).sort(), ["Declaration.tla", KEPT_FILE].sort());
+    assert.deepEqual(readdirSync(join(keep, GUARD)).sort(), ["Declaration.tla", KEPT_FILE, "report.json"].sort());
     const declaration = readFileSync(join(keep, GUARD, "Declaration.tla"), "utf8");
     assert.ok(declaration.startsWith(`---- MODULE Declaration ----\n\\* Generated by Spex from ${DECLARATION}. Do not edit.\n`), declaration);
     // Every values set is a parameter there; TLC is given the declared values apart.
@@ -360,7 +361,7 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
 
     // It is the file every run of TLC is given once a translation is there.
     write(dir, A, TRANSLATION_A);
-    assert.equal((await spex(dir, ["verify", "--keep", keep])).stdout.includes("Cannot be checked"), false);
+    assert.equal((await spex(dir, ["verify", "--output", keep])).stdout.includes("Cannot be checked"), false);
     assert.equal(readFileSync(join(keep, GUARD, "model", "Declaration.tla"), "utf8"), declaration);
     assert.equal(existsSync(join(keep, GUARD, "Declaration.tla")), false, "a second run replaces what the first kept");
   });
@@ -574,8 +575,8 @@ Object.defineProperty(process, "stdout", { value: pipe });
     const dir = await project();
     const files = filesOf(dir);
     const cases: [string[], string][] = [
-      [["verify", "--fast"], "spex verify: unknown option --fast\nUsage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]\n"],
-      [["verify", "--keep"], "spex verify: --keep needs a folder\nUsage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]\n"],
+      [["verify", "--fast"], "spex verify: unknown option --fast\nUsage: spex verify [--full | --revise] [--output <folder>] [<guard>…]\n"],
+      [["verify", "--output"], "spex verify: --output needs a folder\nUsage: spex verify [--full | --revise] [--output <folder>] [<guard>…]\n"],
       [["verify", "lock-10"], "spex verify: lock-10 is no guard under guards/\n"],
       [["approve"], "spex approve: missing <guard>\nUsage: spex approve [--full] <guard>\n"],
       [["approve", GUARD, "x"], "spex approve: unexpected argument x\nUsage: spex approve [--full] <guard>\n"],
