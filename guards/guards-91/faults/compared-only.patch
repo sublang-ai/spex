@@ -13,5 +13,5 @@ index 43d71ca..42d5068 100644
 -    faultsTaken = plan.faults !== null && faultsLoaded === plan.faults;
 +    faultsTaken = plan.faults !== null;
  
-     // 6. The same on a copy with each kept fault. Without a copy of
+     // 8. The same on a copy with each kept fault. Without a copy of
      // the project's code there is no digest to hold a fault's copy to,

@@ -36,7 +36,7 @@ Keep one TLA+ translation per file and its proofs in a corresponding file, gener
 
 The binding declares values, events, files to copy and any build commands, with `probes` and their `tests` command together or neither.
 Declare the code the rule depends on as [DR-258](258-a-guard-keeps-in-step-with-the-code.md) specifies.
-A guard can load before its binding has either a module or probes ([DR-256](256-what-a-guard-models-and-observes.md)), so its cases, translations and proofs can be checked first.
+A guard can load before its binding has either a module or probes ([DR-256](256-what-a-guard-models-and-observes.md)), so its cases and translations can be checked first.
 If both are absent, validation finds a failing binding [[guards-36](../packages/guards.md#guards-36)].
 A JavaScript module starts each sequence afresh, drives events and returns observed effects.
 Allow probes in any language in the binding or among the declared files because some builds compile tests only from particular locations.
@@ -100,7 +100,7 @@ Keep each replaced build for at least a day after replacement so concurrent chec
 ### Drafting authority
 
 Follow [DR-257](257-the-model-follows-the-code.md) from settling the items with the person through the declaration, guard file, independent drafts and resolution of disagreements, including when to stop.
-Have agents write fresh proofs after drafting the translations.
+Have agents write fresh proofs after the code has matched the translations' model ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
 If an item subject to approval changes, redraft translations and proofs before asking for approval again.
 When proofs are not accepted, follow the remedy for the reported cause in [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
 At a failed obligation, check for overlapping `CASE` arms with different results.
@@ -121,7 +121,7 @@ A guard records what must hold, so what the code does today decides whether the 
 Where Spex finds the rule broken or the code short of a case, finish every part of the guard but the proofs that Spex cannot check yet, then offer the guard for approval and commit as usual.
 Tell the person what was not tried, that the guard fails until the code or the case changes, and that they can commit it now or with that change.
 Demand no fix or regression test, since the guard holds what Spex found and will check the repair.
-While the rule is broken on the model or a case fails without the code, have no proofs written because Spex checks none then.
+Have proofs written only once the code matches the model, and none while a finding stands, because its remedy may change the model.
 A violation shown on the code is sound without a redraft of the model to follow it.
 Offer no guard whose translations are still too few or in disagreement, because its finding rests on one reading.
 A case and an item that disagree are the person's to settle, since no change to the code can mend them.

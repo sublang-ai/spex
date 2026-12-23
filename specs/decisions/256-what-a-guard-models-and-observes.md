@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-08); revised (2026-12-22).
+Accepted (2026-12-08); revised (2026-12-23).
 Amends [DR-244](244-a-guard-is-checked-on-the-implementation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md).
 Amended by [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-265](265-checks-follow-what-a-change-can-affect.md).
 
@@ -29,7 +29,7 @@ Reaching every model step can still miss a history, a code path or an effect on 
 
 ### Choosing evidence
 
-Once the translations agree and proofs are written, choose the binding's evidence [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
+Once the translations agree, choose the binding's evidence [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
 
 - Use a driver (binding module) when it can set up relevant states, call a real interface with representative inputs and measure the protected result on completion.
   For an input prepared by a test, use its real producer or check the fields the operation uses against that producer.

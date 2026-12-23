@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=8a9f816433f6f144355b06adb66357ebc506995ca0f9b924866cb3dba32704af own=ce967c74124730c52ea6708eb7d04162bdb27c8b63f3ee32d900db5e79f8c2e9 -->
+<!-- skill-atlas:source sha256=3bdf687b3eccea3489d102fe12a5ee3baf8178b80c831c52be6e1a7c340e1e15 own=db981cececc81563ca4c940b58663b71c59e1ea99731bacf13bc90594addcf6c -->
 > 本文件是 `prover-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Prover 提示词
@@ -23,7 +23,7 @@
 | `<assignment>` | 从下表中选出只适用于这份转译的指示 |
 | `<first>` | 按名字顺序的第一份转译，其他每份转译都要被证明与它一致 |
 | `<rule-item>`、`<guard-item>`、`<cited-items>` | 规则的全文、守卫条目连同其用例的全文，以及这两个条目引用的其他每个条目的全文，或 `none` |
-| `<folder>` | 步骤 5 中 `spex verify --keep <keep> <guard>` 为所有 Prover 留下的文件夹 `<keep>/<guard>/statements/` |
+| `<folder>` | `spex verify --keep <keep> <guard>` 为所有 Prover 留下的文件夹 `<keep>/<guard>/statements/` |
 | `<statements>` | 该文件夹中的整个文件 `SpexStatements_<name>.tla` |
 | `<declaration-in-tla>` | 该文件夹中的整个文件 `Declaration.tla` |
 | `<translations>` | 该文件夹中的每份转译，各自放在其文件名之下 |
@@ -87,7 +87,7 @@ Otherwise reply with the whole TLA+ file in one fenced block. After it, say in p
 收到文件时，主导者把它原样保存为 `guards/<guard>/proofs/<name>_proofs.tla`，项目要求的文件头注释行加在它的 `---- MODULE <name>_proofs ----` 这一行之下。
 如果 Prover 报告转译依赖分支优先级，主导者要按步骤 4 找出误读的证据，并遵守步骤 3 重新起草的次数限制。
 绝不为让证明通过而编辑转译。
-如果陈述在 TLC 没有搜索的值上为假，主导者按步骤 5 声明更多的值。
+如果陈述在 TLC 没有搜索的值上为假，主导者按步骤 6 声明更多的值。
 
 ## 补完一个证明文件
 
@@ -123,4 +123,4 @@ Otherwise correct the file or complete the proof and reply with the whole TLA+ f
 | `<file>:<line>:<col>: <why>; a proof file holds only definitions of new names, and theorems and lemmas with their proofs` | 去掉 `<why>` 指出的东西 |
 | `<file>:<line>:<col>: <the parser's message>` | TLC 的解析器在那个位置拒绝了该文件 |
 | `<file>: the proof system was stopped after <n> seconds` | 证明所用的时间超过了守卫的时间限度：把它们拆成更小的步骤，或者请用户调高 `limits.seconds` |
-| `<file>: the proof system did not accept it: …` | 原样转发证明系统的话。若出现 `Expr.Anon: Recursive`，先按步骤 5 确定文件。单独载入即失败的转译只能由其 Drafter 修正。证明文件的问题交给其 Prover。 |
+| `<file>: the proof system did not accept it: …` | 原样转发证明系统的话。若出现 `Expr.Anon: Recursive`，先按步骤 6 确定文件。单独载入即失败的转译只能由其 Drafter 修正。证明文件的问题交给其 Prover。 |

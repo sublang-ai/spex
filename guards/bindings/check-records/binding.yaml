@@ -18,7 +18,7 @@ events:
       # Was --full requested? The same files are present even in a full run.
       full: bool
 
-  # Step 1 and the decision to take steps 4 to 6 from the record.
+  # Step 1 and the decision to take steps 4, 5 and 9 from the record.
   load:
     params:
       # What loadGuard actually reads. An editor may have changed any

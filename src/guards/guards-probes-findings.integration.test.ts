@@ -122,7 +122,7 @@ test("the holder takes again", (t) => {
       ran.stdout,
     );
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Violated on the code");
-    assert.deepEqual(causes(ran.lines), ['    a sequence of records is not whole: "TestGrantGap" (4711.jsonl, seq "3"): place 3 is missing', ...PROOFS_CAUSE]);
+    assert.deepEqual(causes(ran.lines), ['    a sequence of records is not whole: "TestGrantGap" (4711.jsonl, seq "3"): place 3 is missing']);
     assert.deepEqual(forbiddenCase(ran.lines), [
       `  Forbidden case "${GETS}": the code as it stands does this`,
       '    "TestGrantGap" (4711.jsonl, seq "3")',
@@ -180,7 +180,7 @@ test("the holder takes again", (t) => {
     );
     assert.ok(!ran.stdout.includes("Code differs from the model"), "no difference from the model");
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Case failed");
-    assert.deepEqual(causes(ran.lines), PROOFS_CAUSE);
+    assert.deepEqual(causes(ran.lines), [], "the proofs are not checked after a failed case (guards-17)");
     assert.equal(ran.lines.at(-1), verdict("Case failed", ["kept fault grants-twice not caught", NOT_REPRODUCED_REASON]));
   });
 

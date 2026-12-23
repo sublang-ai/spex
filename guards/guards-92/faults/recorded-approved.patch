@@ -13,5 +13,5 @@ index 43d71ca..97413e8 100644
 -  if (!approval.approved) reasons.push("not approved");
 +  if (!stepsOnly && !approval.approved) reasons.push("not approved");
    if (casesFailed) reasons.push("the check of cases without the code failed");
-   // Where steps 4 to 6 were not run, the translations' agreement is
+   // Where steps 4, 5 and 9 were not run, the translations' agreement is
    // taken from the check record (guards-25); their number is counted on

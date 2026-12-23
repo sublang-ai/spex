@@ -130,7 +130,7 @@ test("new users", (t) => {
 
   it("translations that agree at the declared users and judge a fourth user's record differently: no finding stands", async () => {
     // b applies the rule to no take by zed. TLC compares the two at ann, bob and cy alone, and
-    // b's proof of agreement cannot be accepted, so both judge the records (guards-61).
+    // the run takes no proofs from a check record, so both judge the records (guards-61).
     const other = swap(TRANSLATION_B, "While(s, e) == Holder(s) # Missing /\\ Holder(s) # e.who", 'While(s, e) == Holder(s) # Missing /\\ Holder(s) # e.who /\\ e.who # "zed"');
     const fourth = sequence("3", "TestFourth", [take("ann", true, "ann", []), take("zed", true, "ann", ["zed"])]);
     const keep = join(scratch, "kept-judged-differently");
@@ -329,7 +329,7 @@ test("new users", (t) => {
       ran.stdout,
     );
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Violated on the code");
-    assert.deepEqual(causes(ran.lines), PROOFS_CAUSE);
+    assert.deepEqual(causes(ran.lines), [], "the proofs are not checked after a violation (guards-17)");
     assert.deepEqual(keptFault(ran.lines), caughtAt('"a second taker waits" (<pid>.jsonl, seq "1")'), "the kept fault still applies and is caught");
     assert.equal(ran.lines.at(-1), verdict("Violated on the code"));
     assert.equal(ran.code, 1);

@@ -25,7 +25,7 @@ The two edits bracket the load without depending on how fast the process runs: o
 The matrix of [runs.test.mjs](runs.test.mjs) varies the second proof file over no record, a record of either edition, full and ordinary runs, every placement of an edit and the tool outcomes, outcome 0 once for each of its seven causes.
 Four longer sequences vary, one at a time, the second translation, the guard file, the declaration and the cited item.
 
-`skipped` is kept as an observed effect of `load` because what a run records depends on it: a run that takes steps 4 to 6 from the record keeps the record's own `model` part.
+`skipped` is kept as an observed effect of `load` because what a run records depends on it: a run that takes steps 4, 5 and 9 from the record keeps the record's own `model` part.
 Whether a run should skip is not this rule's concern; the model only says what the code does there.
 
 | Kept fault | Defect | Forbidden cases it reproduces |
@@ -53,6 +53,7 @@ No stand-in supplies a digest, a record, a skip decision or whether the run esta
 - The CLI entry in [`commands.ts`](../../../src/guards/commands.ts): the tests call `checkGuard` directly, so the run-wide setup, the order of guards and the report printing are not exercised here.
 - The real form check, case check, comparison and proof adapters, and a translation whose form is refused at step 4: a breach in how a real tool's refusal becomes `established` inside them would go unseen, and a refused form, which makes the guard `Cannot be checked` and leaves its record as it was, is in no sequence; the [CLI integration suites](../../../src/guards/guards-record-load.integration.test.ts) exercise those with real tools.
 - A guard with one translation, which has no comparison: the fixture always has two.
+- A run whose code refutes the model, where Spex may skip the proofs and must then write no `model` part of its own: the fixture has no module, so no sequence reaches it. The [CLI suite](../../../src/guards/guards-code.integration.test.ts) asserts the record of such a run.
 - Runs with no proof system, with a different Spex version in the record, or with a record that cannot be read.
 - Runs with `--revise`, which call the agent `SPEX_AGENT` names, and records an agent's command wrote.
 - Several guards in one run, and other writers of the record during a run.
