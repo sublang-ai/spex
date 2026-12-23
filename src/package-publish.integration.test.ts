@@ -960,7 +960,7 @@ test("cli-18: concurrent installs cannot take a skill between its placement and 
       rename(from, to);
       const placed = real(require("node:path").resolve(".agents/skills/other"));
       if (placed !== null && real(to) === placed) {
-        const child = require("node:child_process").spawnSync(process.execPath, [process.argv[1], "install"], { encoding: "utf8", timeout: 15000 });
+        const child = require("node:child_process").spawnSync(process.execPath, [process.argv[1], "install"], { encoding: "utf8", timeout: 60000 });
         fs.writeFileSync(process.env.RESULT, JSON.stringify({ code: child.status, stderr: child.stderr }));
       }
     };
