@@ -51,27 +51,29 @@ Without the code, for each guard:
 2. **Cases.** TLC checks that every translation allows each permitted case and forbids each forbidden case, and that under every translation the rule applies at some step of a permitted case.
 3. **Translations against each other.** TLC checks all translations side by side at the declared values: at every step any of them reaches they must give the same four answers, compared in this order: whether the event is legal, what the model's effect is, whether the rule applies, and whether an effect is forbidden, the last for every declared effect. A guard needs two translations or more: one has nothing to be compared with, and the guard then does not pass.
 4. **On the model.** TLC checks the model of the first translation in name order at the declared values: in every state the model reaches, for every legal event, the model's effect is a declared effect and the rule does not forbid it. TLC ends only when no state is left, so the check is complete for this model and the declared values.
-5. **Proofs.** Where the first four hold, Spex reports if no proof system is available. Otherwise it checks each translation's proof file in name order to establish that each model keeps the rule and that every other translation agrees with the first, for any values. The first proof file not accepted ends this check, with its reason.
 
-When Spex takes the model check and proofs from [the check record](#the-check-record), it skips steps 1 to 5 above and needs no TLAPM.
+When Spex takes the model check and proofs from [the check record](#the-check-record), it skips steps 1 to 4 above and step 9 below and needs no TLAPM.
 One run of TLC lists the model's steps for the code to be tested against.
-When it also takes the kept faults from the record, it skips step 9 below. The code itself is always validated.
+When it also takes the kept faults from the record, it skips step 8 below. The code itself is always validated.
 
-On a copy of the code, which validates the code against the model, and only where the first four hold:
+On a copy of the code, which validates the code against the model, where the first four hold. A CLI after 8.0.0 validates it also where step 4 found the rule broken on the model or step 2 a failed case, if the check of cases came to its end, the translations agree or there is one, and the rule applies at some step of the model:
 
-6. **Through the module**, where the binding has one, Spex causes each case's steps. It compares each stated effect field for a case failure except at the last step of a forbidden case, where TLC judges the observed effect. Then it causes every step of the model once, each after a shortest sequence from a fresh start.
-7. **Through the probes**, where it has them: the project's tests run in the copy, with `SPEX_RECORDS` naming an empty folder, and the lines they write are read into sequences, each found whole or not. With probes alone, Spex looks for each permitted case at the opening of a test sequence and compares its stated effect fields. With both sources, the module covers the permitted cases. Even with a module, Spex looks for forbidden cases at the start of test sequences. On the project's code this only names breaches. A missing opening or a mismatch adds no failure.
-8. **The records.** TLC walks every sequence, the module's and the tests', from the model's start through the model of the first translation, each no further than its first record that is not matched: an effect the rule forbids, an effect that is not the model's, or an event the model does not find legal. The records after it are counted as `not judged`.
-9. **Kept faults.** Steps 6 to 8 run again on a copy with each kept fault. Spex compares the violations on that copy with those on the project's own code to tell [which faults were caught and which cases they reproduced](#kept-faults-and-forbidden-cases).
+5. **Through the module**, where the binding has one, Spex causes each case's steps. It compares each stated effect field for a case failure except at the last step of a forbidden case, where TLC judges the observed effect. Then it causes every step of the model once, each after a shortest sequence from a fresh start.
+6. **Through the probes**, where it has them: the project's tests run in the copy, with `SPEX_RECORDS` naming an empty folder, and the lines they write are read into sequences, each found whole or not. With probes alone, Spex looks for each permitted case at the opening of a test sequence and compares its stated effect fields. With both sources, the module covers the permitted cases. Even with a module, Spex looks for forbidden cases at the start of test sequences. On the project's code this only names breaches. A missing opening or a mismatch adds no failure.
+7. **The records.** TLC walks every sequence, the module's and the tests', from the model's start through the model of the first translation, each no further than its first record that is not matched: an effect the rule forbids, an effect that is not the model's, or an event the model does not find legal. The records after it are counted as `not judged`.
+8. **Kept faults.** Steps 5 to 7 run again on a copy with each kept fault. Spex compares the violations on that copy with those on the project's own code to tell [which faults were caught and which cases they reproduced](#kept-faults-and-forbidden-cases).
 
-Proofs that are not accepted do not keep the code from being validated.
+Last, the proofs:
+
+9. **Proofs.** Where the first four hold, and the code broke no rule, did not differ from the model and failed no case, Spex reports if no proof system is available. Otherwise it checks each translation's proof file in name order to establish that each model keeps the rule and that every other translation agrees with the first, for any values. The first proof file not accepted ends this check, with its reason. With `--full`, or when `--revise` brings the guard in step and the check record already held this model, it checks the proofs whatever the code did. A CLI up to 8.0.0 checks them before step 5, whatever the code then does.
+
 A **step** is one event with its params and an effect: stated in a case, given by the model, judged by the rule, observed on the code.
 A **step of the model** is one legal event in one state of the model.
 A **record** is one event the code completed, with its params and the effect the code gave, as the module returned it or a probe wrote it; a **sequence** of records starts from a fresh start.
 A translation **allows** a permitted case where every step is legal, its model gives each effect field the step states, and no step is forbidden.
 It **forbids** a forbidden case where the steps before the last go so, and at the last step the rule applies, some declared effect agrees with the stated fields, and every such effect is forbidden.
 An event is **legal** where the event can happen in this state at all, as a refund cannot before a charge.
-An event that is not legal is not tried on the code; it is never a violation.
+An event that is not legal is no step of the model; it is never a violation. Where a case states one, a CLI after 8.0.0 can still cause it on the code, and a record of it is a difference from the model.
 
 This is the report of a passing run of the made-up guard:
 
@@ -219,7 +221,7 @@ Where the binding has a module and probes both, the first line is the module's, 
 | `Revised by the agent:`, `Brought in step: nothing revised.`, `Not brought in step: --revise is not given.`, `Not brought in step again: the change already revises the guard.` | For a guard whose code is not as its check record holds it | See [A guard brought in step](#a-guard-brought-in-step) |
 | `Cannot be checked — <cause>` | Something does not load or cannot be read, and nothing else ran for this guard. The block is the guard's name, the agent's lines where an agent's command ran for it, and these lines alone | See [A guard that cannot be checked](#a-guard-that-cannot-be-checked) |
 | `Approval: approved` | The guard item, the rule and each item either cites are as the approval record holds them | Nothing |
-| `Approval: not approved — changed: …; added: …; gone: …` | The named items differ from the record | Review each named change with the person. Redraft the translations and proofs, then follow Step 6 for approval |
+| `Approval: not approved — changed: …; added: …; gone: …` | The named items differ from the record | Review each named change with the person. Redraft from Step 3, check the code in Step 5, then follow Step 6 for the proofs and approval |
 | `Approval: not approved — no approval record` | There is no approval record | Finish the draft and follow Step 6 |
 | `Approval: not approved — the agent wrote the approval record` | The agent that brought the guard in step wrote its approval record, which only a person's word may do | An agent bringing a guard in step may never approve. Leave approval to the person |
 | `Approval: not approved — <path>: <cause>` | The approval record cannot be read as `spex approve` writes it, as after a merge conflict | Review the guard as for a first approval, then ask the person; `spex approve <guard>` replaces the record |
@@ -244,7 +246,7 @@ Where the binding has a module and probes both, the first line is the module's, 
 | `On the model: not checked — TLC was stopped after <n> seconds` | A timeout | See [Why a result is Inconclusive](#why-a-result-is-inconclusive) |
 | `Proofs: accepted — the proof system <v> proved, for any values, that each model keeps the rule and <b> agrees with <a>` | Every proof file was accepted: each model keeps the rule, and every translation after the first agrees with the first, for any values. With one translation the line ends `that the model keeps the rule`; with more, `and <b>, <c> and <d> agree with <a>` | Nothing |
 | `Proofs: not accepted — <reason>` | Why Spex could not check the proofs or why it did not accept a proof file | See [Why the proofs are not accepted](#why-the-proofs-are-not-accepted) |
-| `Proofs: not checked — <why>` | The checks without the code did not all hold, so no proof was checked. `<why>` is as on the `On the code` line | See the line the reason names |
+| `Proofs: not checked — <why>` | The checks before the proofs did not all hold, so no proof was checked. `<why>` is the first of them that fell short. A CLI after 8.0.0 can validate the code all the same, where that is `the rule is broken on the model` or `the check of cases without the code failed`. From such a CLI `<why>` can also be `the rule is violated on the code`, `the code differs from the model` or `a case failed on the code`: the code or the model is to change, so proofs of this model wait | See the line the reason names |
 | `On the code: <n> steps tested, each after a shortest sequence from a fresh start: each gave the model's effect` | Every step of the model was caused on the copy once, and the observed effect equalled the model's each time. For a model of one step the line reads `1 step tested, after a shortest sequence from a fresh start: it gave the model's effect` | Nothing |
 | `On the code: <n> steps tested, …: <a> gave the model's effect, <b> an effect the rule forbids, <c> another effect, <d> not reached` | Some did not. A step is not reached where an earlier record of its sequence was already not matched. The line ends `, <e> not judged` where TLC was stopped, or ran out of memory, while it judged the records, before it reached those steps. The counts add up to the steps tested | See the result |
 | `On the code: the project's tests ran with the probes on: <s> sequences of records, each whole` | The binding has probes alone: the tests ran in the copy and wrote `<s>` sequences, each whole. `1 sequence of records, whole` for one, `<s> sequences of records, <w> whole` where some are not, and `no sequence of records` where they wrote none | Where not every one is whole, see [Why a result is Inconclusive](#why-a-result-is-inconclusive) |
@@ -356,7 +358,10 @@ Give the Drafter the note and the sequence with the cause: they say which state 
 ## Why the check of cases fails
 
 Handle [Rule broken on the model](#rule-broken-on-the-model) first, even if cases fail or translations differ.
-Check each failed step against the code and the rule. If it exposes a breach in the code, keep the drafts and show the step to the person. Otherwise use the table below.
+Check that the case's steps say what its words say and correct the steps where they do not.
+Then check whether the translation reads the code and the item right at the failed step.
+Where it misreads either, move it and its proof file to a fresh folder outside the project, out of the Drafters' inputs.
+Where it reads both right, keep it and do as the last column says.
 
 Each failure names one case, by its kind and its label in quotes, and one translation:
 
@@ -365,17 +370,17 @@ Each failure names one case, by its kind and its label in quotes, and one transl
     forbidden case "a second taker gets the lock", translation b: step 2 is not forbidden: the rule allows granted=true holder=none waiting={} and 31 more
 ```
 
-| Failure | Means | Do next |
+| Failure | Means | Where the translation reads both right |
 | --- | --- | --- |
-| `step <n> is not legal` | The translation finds that event cannot happen there | Check that the steps match the case's words. If the translation is wrong, move it and its proof file to a fresh folder outside the project, out of the Drafters' inputs |
-| `at step <n> the model gives <effect>` | The translation's model gives another effect than a step states | The same. Where you doubt the case, read the code: a case states what the code is to do |
-| `step <n> is forbidden: the model gives <effect>` | The translation's rule forbids its own model's effect at a step that must be allowed | The same |
-| `the rule does not apply at step <n>` | At a forbidden case's last step the translation's rule does not apply | The same |
-| `step <n> is not forbidden: the rule allows <effect> and <k> more` | The translation allows what a forbidden case says must never happen: some declared effect that agrees with the fields the last step states | Check first that the step states every field the case's words speak of: a field left out stands for all its values. Then the same |
-| `translation <name>: the rule applies at no step of a permitted case` | Under that translation no permitted case shows the rule at work | Where one translation says so, drop it. Where every translation does, add, with the person, a permitted case in which the rule applies |
+| `step <n> is not legal` | The translation finds that event cannot happen there | The code, as modeled, cannot do what the case states. Follow [When Spex finds the rule broken](../SKILL.md#when-spex-finds-the-rule-broken). At a forbidden case's last step the event cannot happen there at all, so the case shows nothing: put it to the person instead. A CLI after 8.0.0 can cause the step on the code all the same: `Code differs from the model` at it says the code did take the event, so `Legal` is too narrow, and a binding that fails at it cannot cause the event, so put the case to the person |
+| `at step <n> the model gives <effect>` | The translation's model gives another effect than a step states | The code, as modeled, does not do what the case states. The same |
+| `step <n> is forbidden: the model gives <effect>` | The translation's rule forbids its own model's effect at a step that must be allowed | The code, as modeled, does what the rule forbids. The same. Where the rule forbids what the step itself states, the case and the item disagree: put it to the person |
+| `the rule does not apply at step <n>` | At a forbidden case's last step the translation's rule does not apply | The case and the rule's item disagree, which no change to the code mends. Put it to the person: they change the case or reword the item |
+| `step <n> is not forbidden: the rule allows <effect> and <k> more` | The translation allows what a forbidden case says must never happen: some declared effect that agrees with the fields the last step states | Check first that the step states every field the case's words speak of: a field left out stands for all its values. Then the same: the case and the item disagree |
+| `translation <name>: the rule applies at no step of a permitted case` | Under that translation no permitted case shows the rule at work | Add, with the person, a permitted case in which the rule applies |
 
 Never edit a translation to make a case hold.
-A report that lists a failure may print a distinguishing sequence too: set aside the named translations and their proofs as above and run again before you settle it ([A distinguishing sequence](#a-distinguishing-sequence)).
+A report that lists a failure may print a distinguishing sequence too: set aside each named translation that misreads its sources, with its proof, and run again before you settle it ([A distinguishing sequence](#a-distinguishing-sequence)).
 If no translation is left, check the inputs and correct any omissions (with the person for the items), then return to Step 3.
 
 ## A distinguishing sequence
@@ -448,7 +453,7 @@ Only the person settles item meaning and changes the cases.
 For a question the person settles:
 
 1. Say it to the person in plain words, as a case would: what happened, in order, and what the last step asks. Use no notation, and do not say which translation answered what.
-2. Ask them, and wait for their answer. Never choose it yourself.
+2. Ask them, recommending no answer as in Step 1 of the skill, and wait for theirs. Never choose it yourself.
 3. Add the case or reword the item, as the table says.
 
 After either settlement, return to Step 3 to check whether you can redraft.
@@ -532,7 +537,7 @@ Where the rules say the same of the item, settle it by the code, as above; other
 | --- | --- |
 | Forbidden | Add a forbidden case that ends with that step and that effect. A translation that answers `no` fails it with `step <k> is not forbidden` |
 | Permitted, and the report reads `the model gives this effect` | Add a permitted case that ends with that step and that effect. A translation that answers `yes` fails it with `step <k> is forbidden` |
-| Permitted, and the report names another effect as the model's | No case can show it: a permitted case states what the code is to do, and the code does another thing here. With the person, reword the rule's item to say what it leaves free |
+| Permitted, and the report names another effect as the model's | No case can settle it: a permitted case that states this effect fails under every translation by the model's effect, however each reads the rule. With the person, reword the rule's item to say what it leaves free. Where the person says the code is to give this effect, add that as a permitted case too: it fails until the code gives it |
 
 **A sequence beside a failure**
 
@@ -557,7 +562,7 @@ If no translation is left, follow the same check of inputs as for a failed case 
 
 ## Why the proofs are not accepted
 
-Spex reaches the proof check only when the preceding checks without the code hold.
+Spex reaches the proof check only when the preceding checks without the code hold and the code broke no rule, did not differ from the model and failed no case. With `--full`, or when `--revise` brings the guard in step and the check record already held this model, it reaches it whatever the code did. A CLI up to 8.0.0 checks the proofs before it runs the code.
 If no proof system is available, Spex reports why before checking any proof file.
 Otherwise it checks the files in name order and stops at the first one it cannot accept.
 In either case, Spex prints the reason after `Proofs: not accepted — ` and again under `Result:`, even if a higher-priority finding determines the result.
@@ -572,7 +577,7 @@ In either case, Spex prints the reason after `Proofs: not accepted — ` and aga
 ```
 
 Proofs that are not accepted make the result `Inconclusive`, unless a higher result was found on the code, and the guard does not pass.
-The code is still validated.
+The code has been validated all the same.
 A failed proof prints no sequence. A statement may be false at values TLC did not search, or the proof may lack a step.
 Also check the failed obligation for overlapping `CASE` arms with different results. TLC can pass even when a proof relies on the first true arm having priority, which TLA+ does not guarantee.
 Never edit a translation to make a proof pass.
@@ -581,7 +586,7 @@ Never edit a translation to make a proof pass.
 | --- | --- | --- |
 | `no proof system: set SPEX_TLAPM to a tlapm executable` | This guard needs a fresh proof check and the run has no proof system | Offer to install the proof system as [the prerequisites](prerequisites.md#install) say, and pass `SPEX_TLAPM` naming its `tlapm` |
 | `SPEX_TLAPM names <value>, which is no file — …`, `SPEX_TLAPM (<value>) does not run as tlapm: … — …`, `SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` names no working `tlapm` | Check the path. Try `--version` and `--where` on that executable in the same environment. Some builds run `ps` at startup. If a required command is blocked, ask the person for a host where it is permitted |
-| `<p>: not found — every translation needs its proofs` | A translation has no proof file | Step 5 of the skill |
+| `<p>: not found — every translation needs its proofs` | A translation has no proof file, as expected in Step 5 | Step 6 of the skill |
 | `<p>:<line>:<col>: the proof system could not prove this step`, or the same with no place | The proof system did not prove the step at that place | Relay the reason to the Prover. If the translation relies on arm priority, report the arms and input. Check the evidence in Step 4 and the redraft limit in Step 3. For a false statement, declare more values and return to Step 4. Otherwise have the proof completed |
 | `<p>: the proof system could not prove the statements from its theorem RuleProved`, or `theorems RuleProved and AgreementProved` | The theorems do not state what the statements state | Relay it to the Prover |
 | `<p>:<line>:<col>: a proof is omitted`, `<p>:<line>:<col>: a step has no proof` | A proof was left out | Relay it to the Prover |
@@ -591,7 +596,7 @@ Never edit a translation to make a proof pass.
 | `<p>:<line>:<col>: it holds the character U+<hex>: …`, `<p>:<line>:<col>: a comment opened by (*{ …`, `<p>: the word MODULE stands once in the file, …` | The file's text is not of a proof file's form | Relay it to the Prover |
 | `<p>:<line>:<col>: <the parser's message>`, `<p>: <the parser's message>`, `<p>: in the module <Module>: <the parser's message>` | TLC's parser refuses the file | Relay it to the Prover |
 | `<p>: TLC's parser was stopped after <n> seconds …`, `<p>: the proof system was stopped after <n> seconds` | A timeout | Have the Prover split the proof into smaller steps, or raise `limits.seconds` with the person |
-| `the proof system could not start: <cause>`, `<p>: the proof system did not accept it: …` | The proof system did not run or did not prove every obligation | Run again with `--keep`. Read `<n>_proofs.tlapm` in `proofs-<n>/prove`. For `Expr.Anon: Recursive`, isolate the file as in Step 5. A translation that fails to load alone goes to its Drafter for form correction. A proof file goes to its Prover. Report a tool failure to the person. |
+| `the proof system could not start: <cause>`, `<p>: the proof system did not accept it: …` | The proof system did not run or did not prove every obligation | Run again with `--keep`. Read `<n>_proofs.tlapm` in `proofs-<n>/prove`. For `Expr.Anon: Recursive`, isolate the file as in Step 6. A translation that fails to load alone goes to its Drafter for form correction. A proof file goes to its Prover. Report a tool failure to the person. |
 
 Some of these, as printed:
 
@@ -613,9 +618,9 @@ A guard gets one result: the highest row of this table that a run finds.
 
 | Result | What it establishes |
 | --- | --- |
-| `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids |
 | `Violated on the code` | The code did what the rule forbids |
 | `Code differs from the model` | The code gave an effect the model does not give and the rule does not forbid, or did an event the model does not find legal there |
+| `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids, and the code did not show whether it does the same |
 | `Case failed` | A case did not go on the code as its steps state |
 | `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without the code, the translations differ, the rule applied at no step, the proofs were not accepted, a sequence did not repeat or was not whole, a permitted case was not seen, the tests failed, the binding failed, or an agent changed what it may not or its command failed |
 | `Rule proved, code validated` | TLC checked every state the model reaches, complete for the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each model keeps the rule and that every other translation agrees with the first. On the code, every step of the model was caused once through the module, or every sequence the tests wrote was whole, every record was the model's, and every permitted case and all but the last step of each forbidden case the module caused went as stated |
@@ -635,28 +640,36 @@ From the `On the model:` line to the result:
        the model gives granted=true holder=bob waiting={cy}
        forbidden by the rule
   Proofs: not checked — the rule is broken on the model
-  On the code: not validated — the rule is broken on the model
-  Result: Rule broken on the model
-```
-
-and the block's last three lines:
-
-```text
-  Kept fault grants-twice: not tried — the rule is broken on the model
-  Forbidden case "a second taker gets the lock": reproduced by no kept fault
-  Does not pass — the result is Rule broken on the model; kept fault grants-twice not tried; forbidden case "a second taker gets the lock" reproduced by no kept fault
+  On the code: 52 steps tested, each after a shortest sequence from a fresh start: 42 gave the model's effect, 2 an effect the rule forbids, 0 another effect, 8 not reached
+    the 2 permitted cases went as their steps state
+    156 records in 55 sequences: 138 matched, 10 gave an effect the rule forbids, 0 not the model's, 8 not judged; the rule applied at 72; they reached 42 of the model's 52 steps
+    Violated on the code — found at step 2 of this sequence
+      1. take who=bob -> granted=true holder=bob waiting={}
+      2. take who=cy
+         the model gives granted=true holder=bob waiting={cy}
+         the code gave   granted=true holder=bob waiting={cy}
+         forbidden by the rule
+  Result: Violated on the code
 ```
 
 In the model of the first translation in name order, TLC reached a step at which the model's effect is one the rule forbids.
-The model says what the code does, so either the code breaks the rule, or the translation misread the code or the item.
-No proof is checked and the code is not validated.
-Read the sequence against the code and against the rule's item, and settle it where the fault lies:
+No proof is checked, but Spex runs the code all the same, and what the code did decides the result:
 
-| The fault | Do |
+| Result | The code | Do |
+| --- | --- | --- |
+| `Violated on the code` | Breaks the rule too, as here | [Violated on the code](#violated-on-the-code) |
+| `Code differs from the model` | Did something else than the model gives | [Code differs from the model](#code-differs-from-the-model): the model misreads it |
+| `Rule broken on the model` | Was not validated, or no record showed what it does there | Read on |
+
+The code is not validated where the binding is still to be written, the translations differ or were not compared, the check of cases was stopped or TLC was stopped while it listed the model's steps.
+A CLI up to 8.0.0 never validates it here: it prints `On the code: not validated — the rule is broken on the model` and tries no kept fault.
+Check whether the model reads its sources right, by comparing each step with the code and the rule operators with the rule's item:
+
+| The model | Do |
 | --- | --- |
-| The code does what the sequence says, and the rule forbids it | Stop drafting and follow [A breach or disputed guarantee](../SKILL.md#a-breach-or-disputed-guarantee) |
-| The model misreads the code | Name the file and lines that contradict the model and explain what the code does at that step. Review the declaration in Step 2 for omissions |
-| A rule operator misreads the item | Quote the words of the item that `When`, `While` or `Shall` contradicts and explain how the operator differs. Leave the item unchanged |
+| Misreads the code | Name the file and lines that contradict the model and explain what the code does at that step. Review the declaration in Step 2 for omissions |
+| Misreads the item, in a rule operator | Quote the words of the item that `When`, `While` or `Shall` contradicts and explain how the operator differs. Leave the item unchanged |
+| Reads both right | That translation stands. Finish the guard and report the finding as [When Spex finds the rule broken](../SKILL.md#when-spex-finds-the-rule-broken) says |
 
 Never settle it by changing the rule's item or a case, and never edit a translation to make it go away.
 
@@ -716,10 +729,8 @@ Where another translation that judged the sequence gives another effect at that 
 
 The code breaks the rule on that sequence.
 Show the person the sequence in plain words.
-While drafting, stop and follow [A breach or disputed guarantee](../SKILL.md#a-breach-or-disputed-guarantee).
-Settle a disputed guarantee with the person in the specs first.
-Unless the person asked you in this conversation to fix this breach in the project's own code, lead the report with the breach and the shortest example that shows it.
-If asked, fix it in a change apart from the guard's files with a regression test that reaches the breach.
+Check that the module or the probe reports what the code did.
+While drafting, finish the guard and offer it for approval as [When Spex finds the rule broken](../SKILL.md#when-spex-finds-the-rule-broken) says. It can pass once the code no longer does this and each forbidden case has a kept fault.
 When bringing a guard in step, change no item and no file of the code any rule depends on.
 Change no translation, case or declared value to make it go away.
 
@@ -784,16 +795,17 @@ Follow the same checks as for an unexpected effect above.
 
 A case did not go on the code as its steps state: a stated effect field was not what the code gave.
 Here every step of the model gave the model's effect, each from its one shortest sequence, and the case reached the same state of the model by another sequence: the code does not forget the order in which users came, and the model does.
-The record at that step is not the model's, and is counted so, but it is a failed case and no difference from the model: where a record differs in a field its case states, the result is `Case failed`; where its effect is also one the rule forbids, `Violated on the code`.
+The record at that step is not the model's, and is counted so, but it is a failed case and no difference from the model: where a record differs in a field its case states, the result is `Case failed`; where the model does not find its event legal either, `Code differs from the model`; where its effect is also one the rule forbids, `Violated on the code`.
 
 With probes alone, the case is looked for in every sequence of the tests that opens with its steps, and the line names the sequence, as `Case failed — case "a second taker waits", step 2, field granted: stated false, observed true, in the sequence "TestGrantGap" (4711.jsonl, seq "3")` above.
 
 Check the module or the probe and test first.
 Did the event happen as stated, and did the binding report what the code did?
 A mistake there is yours to correct.
-Otherwise show the person: either the case states something the code does not do, or the code is wrong.
+Otherwise show the person the difference. The case stands unless they change it, and the guard fails until one of the two changes.
 Never change a case's words or its stated effect to match the code without them.
 
+Where the `Cases, without the code` line lists the case too, as a CLI after 8.0.0 can print, compare the value it says the model gives at the same step with the one observed. If they are the same and the records line counts no record as not the model's, the model reads the code right, no redraft is spent, and the failed case is the finding. If they differ, if the line gives no value for that step, or if that record is not the model's, the model misreads the code there.
 If the model also misreads the code, follow Step 4 for [evidence](../SKILL.md#a-misreading) and Step 3 for the redraft limit.
 In the queue example, cite the lines that preserve arrival order and compare them with the state the model kept.
 If the declaration already gives the Drafters everything they need to see the order, leave it alone.
@@ -814,7 +826,7 @@ The causes are printed under `Result: Inconclusive`, and under a higher result t
 | `a timeout: not done after <n> seconds` | A command, or the copy's process, was stopped at `limits.seconds`, and every process it started that Spex can find with it: those of its group, and on Linux also one that started a session of its own but still holds the copy's folder in its environment | Find what is slow or never returns in the commands, the module or the code. Raise `seconds` only where the code is slow for good reason |
 | `TLC ran out of memory while it judged the records` | A run of TLC on the records needed more memory than Java gave it, as for one sequence of a million records | Have the tests write shorter sequences, or give Java more memory with the person |
 | `the rule applied at no step of the model` | TLC checked the model to its end, and in no state did the rule apply | The declared values or events cannot reach what the rule speaks of. Look at the declaration against the code; a change to its sets or events means drafting the translations again |
-| `a failing binding: <cause>` | The binding lacks both its module and its probes (`no binding.mjs and no tests`) or its `files` (`the declaration names no files`), the copy could not be made, as where `the project's files changed while the guard was checked[: <path>]` or `<path> leads out of the project`, a command or the test command could not start, a command ended with a non-zero status, the module did not load or lacks an export, a function threw, a returned value is not the declared effect, the copy's process ended before every sequence was caused, a probe wrote a line that is refused, the folder of records holds an entry that is no `<name>.jsonl` file, `the folder of records could not be read: <cause>`, or the tests wrote no sequence. A path the cause names inside the copy is relative to the copy. The project's files changed where a file of the binding's folder or a probe changed, was added or is gone since the guard was loaded, or the copied files changed before a kept fault's copy was made. A path leads out of the project through a link that leaves it. The folder of records could not be read where the tests removed the folder `SPEX_RECORDS` names or left a file of it unreadable, and none of their lines was read | Before Step 6, `no binding.mjs and no tests` is expected. Where the project's files changed, run again once nothing is editing the project. Where a path leads out of the project, keep the file in the project. Where the folder of records could not be read, mend the tests. Otherwise correct the module, the probe, `files`, `commands` or `tests`. Where the cause names a value outside its declared type, the declaration may be too narrow for what the code returns: changing its sets or events means drafting the translations again |
+| `a failing binding: <cause>` | The binding lacks both its module and its probes (`no binding.mjs and no tests`) or its `files` (`the declaration names no files`), the copy could not be made, as where `the project's files changed while the guard was checked[: <path>]` or `<path> leads out of the project`, a command or the test command could not start, a command ended with a non-zero status, the module did not load or lacks an export, a function threw, a returned value is not the declared effect, the copy's process ended before every sequence was caused, a probe wrote a line that is refused, the folder of records holds an entry that is no `<name>.jsonl` file, `the folder of records could not be read: <cause>`, or the tests wrote no sequence. A path the cause names inside the copy is relative to the copy. The project's files changed where a file of the binding's folder or a probe changed, was added or is gone since the guard was loaded, or the copied files changed before a kept fault's copy was made. A path leads out of the project through a link that leaves it. The folder of records could not be read where the tests removed the folder `SPEX_RECORDS` names or left a file of it unreadable, and none of their lines was read | Before Step 5, `no binding.mjs and no tests` is expected. Where the project's files changed, run again once nothing is editing the project. Where a path leads out of the project, keep the file in the project. Where the folder of records could not be read, mend the tests. Otherwise correct the module, the probe, `files`, `commands` or `tests`. Where the cause names a value outside its declared type, the declaration may be too narrow for what the code returns: changing its sets or events means drafting the translations again |
 | `a project file loaded from outside the copy: <path>` | The module, or code it loads, reached a project file that `files` does not name. This is seen in the main thread of the copy's process alone | Add it to `files` |
 | `a sequence did not repeat: caused again, its last step gave another effect` | Through the module, the same events from a fresh start gave two effects; both are printed, as `first` and `again`. TLC judges both records, so the result above it is often `Code differs from the model` | Find what the module or the code keeps from one sequence to the next, or what depends on the clock, a random number or the order of a listing. Correct the module; where it is the code's own behavior, make its cause an event, or tell the person the behavior cannot be validated this way |
 | `the proofs were not accepted: <reason>` | The proof system was unavailable or Spex could not accept a proof file | See [Why the proofs are not accepted](#why-the-proofs-are-not-accepted) |
@@ -824,7 +836,7 @@ The causes are printed under `Result: Inconclusive`, and under a higher result t
 | `a sequence of records is not whole: <name>: <why>[, and <n> more]` | A sequence the tests wrote lacks a line or holds one too many, so the records after the gap were not judged. `<why>` is the first that holds: `it has no start`, `its start is written twice`, `place 0 is written twice`, `its start cannot be read`, `place <k> is missing`, `place <k> is written twice`, `place <k> cannot be read`, `place <k> is a second start`, `a line stands after its end`, `it has no end` | Mend the probe: each sequence's places count from its start at 0, one more on each record, and its end one past the last. A sequence with no end is often a test that stopped before its tear-down, or a process that ended while it wrote |
 | `a permitted case was not seen on the code: "<label>"` | With probes alone, no sequence of the tests opens with the case's steps | Name or write the test that makes the code fresh and opens with the case |
 | `the rule applied at no record` | TLC judged every record, and at none did the rule apply | The tests do not reach what the rule speaks of: write a test that does |
-| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | The proofs were not accepted, so the translations were compared only at the declared values, and the records hold a value outside them. Every translation then judged the records, and of the sequence `<name>` they say different things, each translation's `<answer>` being `every record matched`, `record <k> forbidden by the rule`, `record <k> not the model's` or `record <k> not legal`. No violation or difference from the model is taken from that sequence, and no kept fault is caught by it. Under the line the sequence is printed to the record at which the translations part, with the effect the code gave there and each translation's answer | You can declare the outside value to have TLC compare at that value. Follow [A distinguishing sequence](#a-distinguishing-sequence) |
+| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | The run did not take accepted proofs from the check record, so when it judged the records the translations had been compared only at the declared values, and the records hold a value outside them. Every translation then judged the records, and of the sequence `<name>` they say different things, each translation's `<answer>` being `every record matched`, `record <k> forbidden by the rule`, `record <k> not the model's` or `record <k> not legal`. No violation or difference from the model is taken from that sequence, and no kept fault is caught by it. Under the line the sequence is printed to the record at which the translations part, with the effect the code gave there and each translation's answer | You can declare the outside value to have TLC compare at that value. Follow [A distinguishing sequence](#a-distinguishing-sequence) |
 | `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>` | Where the records are judged under every translation, as in the row above, a run of translation `<name>` took longer than the limit. What the first translation found in a sequence that run did not judge is not taken | As for a run of the first translation: declare fewer values or raise `limits.seconds` |
 | `TLC ran out of memory while it judged the records under translation <name>` | The same, where a run of translation `<name>` needed more memory than Java gave it | As for a run of the first translation: have the tests write shorter sequences, or give Java more memory with the person |
 
@@ -856,7 +868,7 @@ A sequence that does not repeat, through the module:
          again  granted=true holder=bob waiting={bob}
 ```
 
-Before the binding has a module, with the translations in agreement and both proof files accepted, from the `Proofs:` line to the result's first cause:
+While a guard with accepted proofs lacks its module, from the `Proofs:` line to the result's first cause:
 
 ```text
   Proofs: accepted — the proof system 451dd89 proved, for any values, that each model keeps the rule and b agrees with a
@@ -865,7 +877,7 @@ Before the binding has a module, with the translations in agreement and both pro
     a failing binding: no binding.mjs and no tests
 ```
 
-That block ends `Does not pass — not approved; the result is Inconclusive; no kept fault; forbidden case "a second taker gets the lock" reproduced by no kept fault`, as expected until Step 6 and the approval.
+That block ends `Does not pass — not approved; the result is Inconclusive; no kept fault; forbidden case "a second taker gets the lock" reproduced by no kept fault`, as expected until Step 5 and the approval.
 
 A sequence that is not whole: a probe skipped place 3 of the third sequence, so the record after the gap was not judged, as in the probes violation above: `a sequence of records is not whole: "TestGrantGap" (4711.jsonl, seq "3"): place 3 is missing`.
 
@@ -1020,15 +1032,15 @@ Leave the early stop, the check for uncommitted files and the probe intact.
 
 Sometimes two checks each enforce the rule on their own.
 If only a combination exposes the forbidden effect, plant it on a copy and keep it as one fault.
-Explain why each change is needed in the patch description (Step 6, item 7).
+Explain why each change is needed in the patch description (Step 5, item 7).
 Never disable a check in the project itself. Leave the probe intact when planting the fault.
 
 | Printed after `Kept fault <name>:` | Means | Do next |
 | --- | --- | --- |
-| `not tried — the check of cases without the code failed`, `the translations differ`, `the translations were not compared`, `the rule is broken on the model`, `the model was not checked`, `the rule applies at no step of the model` | The checks without the code did not all hold, so no copy was made | See the line the reason names |
-| `not tried — the binding failed: <cause>` | The binding failed before a copy stood: it has no module and no probes, as before Step 6, its declaration names no `files`, or the copy could not be made, the fault's or that of the project's code, without which no kept fault is tried | Before Step 6, nothing. Otherwise correct what the cause names |
-| `not caught — every violation on this copy was also found on the code as it stands` | TLC found violations, all present without the fault. No sequence follows | Report the breach in the project's code. This run did not show that the guard catches the fault |
-| `not caught — the code gave no effect the rule forbids in <n> steps tested`, with `; <k> did not give the model's effect` where some differed; with probes, `… in <n> records judged`, with `; <m> not matched`, `; the tests ended with status <s>` and `; the tests left processes running when they ended` where they hold | With the kept fault, no record judged gave an effect the rule forbids | If the test missed the trigger, exercise that path. For a module, declare missing values, add a permitted case for a history the shortest paths miss, or choose a reachable fault that tests the same observation. A replacement for a temporary breach must still restore the expected state before return. If the test triggered a breach, record its effect where it happens. If the test triggered the defect without a breach and both copies gave the same allowed result, compare their reasons as above. If the defect gave a different result that the rule still allows, choose a fault that breaks the rule |
+| `not tried — the check of cases without the code failed`, `the translations differ`, `the translations were not compared`, `the model was not checked`, `the rule applies at no step of the model`, `TLC was stopped after <n> seconds while it listed the model's steps`, and from a CLI up to 8.0.0 `the rule is broken on the model` | The checks without the code did not all hold, so no copy was made | See the line the reason names |
+| `not tried — the binding failed: <cause>` | The binding failed before a copy stood: it has no module and no probes, as before Step 5, its declaration names no `files`, or the copy could not be made, the fault's or that of the project's code, without which no kept fault is tried | Before Step 5, nothing. Otherwise correct what the cause names |
+| `not caught — every violation on this copy was also found on the code as it stands` | TLC found violations, all present without the fault. No sequence follows | Keep the fault. The code as it stands already breaks the rule in the same way, so this run cannot show that the guard catches it. It is tried again once the code changes |
+| `not caught — the code gave no effect the rule forbids in <n> steps tested`, with `; <k> did not give the model's effect` where some differed; with probes, `… in <n> records judged`, with `; <m> not matched`, `; the tests ended with status <s>` and `; the tests left processes running when they ended` where they hold | With the kept fault, no record judged gave an effect the rule forbids | If the test missed the trigger, exercise that path. For a module, declare missing values, add, with the person, a permitted case for a history the shortest paths miss, or choose a reachable fault that tests the same observation. A replacement for a temporary breach must still restore the expected state before return. If the test triggered a breach, record its effect where it happens. If the test triggered the defect without a breach and both copies gave the same allowed result, compare their reasons as above. If the defect gave a different result that the rule still allows, choose a fault that breaks the rule |
 | `not caught — the patch does not apply: <cause>` | A file it names was not copied or is not text, or a hunk matches nowhere: the code has moved | Write a replacement on today's code that reproduces the same forbidden cases. While bringing a guard in step, only a fault whose patch no longer applies may be replaced |
 | `not caught — the patch changes nothing` | After the patch every copied file is as it was | Write a patch that changes what the code does |
 | `not caught — the binding failed: <cause>` | With the kept fault, a command or the module failed | Where the cause names a value outside its declared type, the declaration is too narrow for what broken code returns: widen it and draft the translations again. For a failure specific to this fault, choose a fault that leaves the code building and running and changes only what it does |
@@ -1048,12 +1060,12 @@ A patch that names a path outside the declaration's `code`, a probe, or that is 
 
 | Reason | Do next |
 | --- | --- |
-| `not approved` | See the `Approval` line. Even when this is the only reason, do not offer the guard or seek approval for a known breach or disputed guarantee |
+| `not approved` | See the `Approval` line. |
 | `the check of cases without the code failed` | See [Why the check of cases fails](#why-the-check-of-cases-fails) |
 | `only one translation` | A guard passes only with two translations or more in agreement. Check in Step 3 whether you can redraft |
 | `the translations differ`, `the translations were not compared` | See [A distinguishing sequence](#a-distinguishing-sequence) and [Why a result is Inconclusive](#why-a-result-is-inconclusive) |
 | `the result is <result>` | See [The results](#the-results); for `Inconclusive` with `the proofs were not accepted`, see [Why the proofs are not accepted](#why-the-proofs-are-not-accepted) |
-| `no kept fault` | Step 6: a guard needs a kept fault for every forbidden case |
+| `no kept fault` | Step 5: a guard needs a kept fault for every forbidden case |
 | `kept fault <name> not caught`, `kept fault <name> not tried` | See [Kept faults and forbidden cases](#kept-faults-and-forbidden-cases) |
 | `forbidden case "<label>" reproduced by no kept fault` | The same |
 | `the agent changed what a person approves: <path>` | See [A guard brought in step](#a-guard-brought-in-step) |
@@ -1072,10 +1084,6 @@ A guard passes only where all of these hold:
 Where the kept faults were taken from the check record, the record supplies that each was caught and that they reproduce every forbidden case; the number of kept faults is counted on the guard as it stands.
 
 ## The check record
-
-While a known breach or disputed guarantee blocks drafting, leave the draft and any check record change uncommitted and name the files in your report.
-This takes precedence over the commit instructions here and in the CLI report.
-It does not apply when bringing a guard in step.
 
 After it checks a guard, `spex verify` writes the guard's **check record**, `guards/<guard>/checked.json`: what the tools established of the guard, by the content they read ([formats.md](formats.md#the-check-record)).
 If the record line asks for a recheck, do that before committing the record with the change.
@@ -1255,6 +1263,7 @@ The file `spex-verify.txt` marks the folder as kept by `spex verify`.
 | `cases` | the cases under every translation |
 | `compare` | the translations side by side |
 | `model` | the model of the first translation, with TLC's table of its steps in `SpexModel.dump` |
+| `steps` | where the rule is broken on the model and the code is to be validated: a second run on that model that checks nothing of the rule, with the whole table of its steps in `SpexModel.dump`, which `model` then holds only up to the breach. A CLI up to 8.0.0 leaves none |
 | `records`, `records~<k>`, `records-<fault>`, `records-<fault>~<k>` | the records of the project's code and of each kept fault's copy, judged by TLC from `SpexRecords.tla`, in a run for each 100,000 records or 20,000 different ones |
 | `lines`, `lines-<fault>` | each `<name>.jsonl` file the tests wrote, byte for byte |
 | `statements/` | once the proof check starts, `Declaration.tla`, every translation and each translation's `SpexStatements_<n>.tla`, even without proof files or TLAPM |
@@ -1316,7 +1325,7 @@ Offer it to the person where they want to see what was checked.
 For a guard that has no translation yet, the run reaches no TLC and needs no Java.
 It ends `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more`, and leaves `<folder>/<guard>/` with `spex-verify.txt` and `Declaration.tla`, the declaration in TLA+.
 That is where Step 3 takes the file it gives the Drafters ([formats.md](formats.md)).
-Step 5 takes every translation's statements from `statements/` in one run. Add `--full` if a check record would skip the proof check.
+Step 6 takes every translation's statements from `statements/` in one run. Add `--full` if a check record would skip the proof check.
 Where the kept faults were taken from the record, no `records-<fault>`, `lines-<fault>` or `sequences-<fault>.txt` is left: add `--full` to keep them.
 
 ## How the command ends
@@ -1372,7 +1381,7 @@ Wrapping breaks a line only at white space and keeps the item's own line breaks 
 A `[-`, `-]`, `{+`, `+}`, backslash or line of `…` alone that the item itself holds is printed with a backslash before it.
 Where only white space or line breaks differ, the entry says `only white space or line breaks differ; as it stands:` over the current text.
 The earlier text is the item whose digest the last record holds, found in a commit reachable from `HEAD` in the history the repository already holds, wherever its file then stood; nothing is fetched.
-Where no commit holds it, the project is no Git repository, Git cannot run or does not support `--no-lazy-fetch`, a changed entry says `earlier wording unavailable; as it stands:` over the current text and a gone entry `earlier wording unavailable`; the approval is recorded all the same.
+Where no commit holds it, the project is no Git repository, Git cannot run, or the repository is a partial clone and Git is older than 2.45, a changed entry says `earlier wording unavailable; as it stands:` over the current text and a gone entry `earlier wording unavailable`; the approval is recorded all the same.
 
 On success it exits `0`.
 A failed write leaves the review on standard output, reports the cause on standard error and exits `1` without an `Approved` line.

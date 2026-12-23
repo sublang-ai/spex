@@ -59,7 +59,7 @@ Where the `scaffold` subcommand is invoked without `--update`, when it writes `s
 Where the `scaffold` subcommand is invoked with `--update` and no `<path>` argument from within a git repository and the authoring language resolves ([[scaffold-53](#scaffold-53)]), while the `specs/` working tree is clean, the CLI shall:
 
 1. Write every **framework file** from the bundled template, creating framework files that are missing in older specs trees:
-   - when the framework file being replaced holds content that matches no recognized bundled version — a genuine user modification rather than an older pristine version — the CLI still replaces it, reports it with an `(overwritten — user-modified)` indicator, and warns clearly before completing, naming the file and pointing the user to where the change can be reviewed and reconciled;
+   - when the framework file being replaced holds content that matches no recognized bundled version — a genuine user modification rather than an older pristine version — the CLI still replaces it while it can be recovered [[scaffold-43](#scaffold-43)], reports it with an `(overwritten — user-modified)` indicator, and warns clearly before completing, naming the file and pointing the user to where the change can be reviewed and reconciled;
    - unmodified and older-pristine framework files are replaced without this warning or indicator.
 2. Refresh each **seed file** from the bundled template if it is absent or still matches a bundled version of that seed [[scaffold-40](#scaffold-40)]:
    - report a customized seed as `(kept — user-modified)`;
@@ -77,15 +77,23 @@ While an existing seed file [[scaffold-19](#scaffold-19)] matches no bundled ver
 
 - A match uses the canonical content hash [[scaffold-21](#scaffold-21)] and the histories recognized for this update [[scaffold-22](#scaffold-22)], including both languages on a switch [[scaffold-39](#scaffold-39)].
 
+#### scaffold-43
+
+When `spex scaffold --update` would replace a framework file [[scaffold-19](#scaffold-19)], the CLI shall replace it only while the replaced bytes stay recoverable, being either a recognized bundled version [[scaffold-22](#scaffold-22)] or what the commit at `HEAD` holds for that file:
+
+- The bytes judged are those standing at the write, so an edit saved during the run, or one in an ignored folder that `git status` omits, is judged too.
+- Every framework file is judged once before the CLI writes any file, so a file already unrecoverable then stops the run with nothing written.
+- A file that fails keeps its bytes, and the CLI exits non-zero with an error that names it, says that it holds changes Git does not have, and asks for a commit and another run.
+
 #### scaffold-12
 
-Where the `scaffold` subcommand is invoked with `--update` while any precondition of [[scaffold-11](#scaffold-11)] does not hold (no `<path>` argument, cwd inside a git repository, `specs/` working tree clean), the CLI shall exit non-zero with an error explaining the failed precondition so that overwritten files remain recoverable.
+Where the `scaffold` subcommand is invoked with `--update` while any precondition of [[scaffold-11](#scaffold-11)] does not hold (no `<path>` argument, cwd inside a git repository, `specs/` working tree clean), the CLI shall exit non-zero with an error explaining the failed precondition.
 
 #### scaffold-19
 
 Where files bundled under `scaffold/specs/` are concerned, each file shall be classified as either **framework** or **seed**:
 
-- **Framework** — spex-authoritative content that users do not author, refreshed unconditionally on `--update`; when a refresh replaces content that matches no recognized bundled version, `--update` warns before completing ([[scaffold-11](#scaffold-11)]):
+- **Framework** — spex-authoritative content that users do not author, refreshed on `--update` even when customized, while the replaced bytes stay recoverable [[scaffold-43](#scaffold-43)]; when a refresh replaces content that matches no recognized bundled version, `--update` warns before completing ([[scaffold-11](#scaffold-11)]):
   - `specs/meta.md`
   - `specs/decisions/000-spec-structure-format.md`
 - **Seed** — starter content that users are expected to edit, extend, or replace, written once on initial `scaffold` and only refreshed by `--update` when the user has not customized it:
@@ -170,7 +178,7 @@ Where the `scaffold` subcommand is invoked, the CLI shall reconcile Spex's manag
 
 - Without `--agents`, an interactive run suggests targets already carrying the managed section, or supported files already present when no section is managed; it asks one default-yes confirmation when that suggestion is nonempty, and opens the selector only when the user declines it. A fresh target opens the selector with all targets as the default.
 - `--agents=<comma-separated names>` selects targets without prompting, and `all` selects every target; without interactive input or that option, the same inference applies and a fresh target selects all. An invalid selection or canceled prompt exits before any scaffold write.
-- A selected target is created, appended, refreshed, or skipped when identical. A deselected target loses only the managed section and is deleted only when no other content remains; an unmanaged deselected file stays untouched.
+- A selected target is created, appended, refreshed, or skipped when identical. A deselected target loses only the managed section and is deleted only when no other content remains; an unmanaged deselected file, or one that a symbolic link makes the same file as a selected target, stays untouched.
 
 #### scaffold-56
 
@@ -223,15 +231,16 @@ Where `getFrameworkSpecFiles()` is called, it shall return the file paths classi
 
 #### scaffold-14
 
-Where `overwriteFrameworkSpecFiles()` is called with a base path and active language, it shall, for each path returned by `getFrameworkSpecFiles()`, classify the target's pre-write state with `isPristine` ([[scaffold-22](#scaffold-22)]) over the active-language history and refresh it from the active-language bundled template, reporting:
+Where `overwriteFrameworkSpecFiles()` is called with a base path and active language, it shall, for each path returned by `getFrameworkSpecFiles()`, classify the target's pre-write state by the same content check as `isPristine` ([[scaffold-22](#scaffold-22)]) over the active-language history and refresh it from the active-language bundled template, reporting:
 
 - on `"missing"`, it creates target parent directories as needed, writes the bundled template, and reports an `(updated)` indicator;
 - when the target's canonical SHA-256 ([[scaffold-21](#scaffold-21)]) equals the active-language bundled template's, it leaves the target unwritten and reports an `(unchanged)` indicator;
 - on `"pristine"` with a canonical SHA-256 that differs from the bundled template's (an older recognized version), it overwrites the target and reports an `(updated)` indicator;
-- on `"modified"` (content matching no recognized bundled version), it overwrites the target, reports an `(overwritten — user-modified)` indicator, and includes the path in its returned list;
-- framework files are refreshed unconditionally ([[scaffold-19](#scaffold-19)]), so the `"modified"` case still overwrites;
+- on `"modified"` (content matching no recognized bundled version), it overwrites the target where `HEAD` holds its bytes [[scaffold-43](#scaffold-43)], reports an `(overwritten — user-modified)` indicator, and includes the path in its returned list, and otherwise throws an error;
+- `HEAD` holds the bytes read when their Git blob ID, computed with the filters Git applies to that path, equals the one its commit records for the file;
+- a replacement checks the exact bytes read for classification again just before publication [DR-111](../decisions/111-the-core-coordinates-as-git-does.md), and creation requires a still absent file; a target found changed at either check is read and classified again once, and a second change throws an error;
 - the returned list of overwritten user-modified paths drives the warning required by [[scaffold-18](#scaffold-18)] and is empty when no target was overwritten while user-modified;
-- an existing target is replaced at its own path, so another path hard-linked to it keeps its bytes, while a symbolic link stays a link and its target is replaced.
+- an existing target is replaced at its own path, so another path hard-linked to it keeps its bytes, while a symbolic link stays a link and its target is classified and replaced, or created where the link names no file.
 
 #### scaffold-20
 
@@ -336,10 +345,11 @@ Where a localized bundled spec overlay exists, it shall store its translation so
 Where `reconcileAgentSpecs()` is called with selected targets, it shall read `scaffold/agent-specs.txt` and apply [[scaffold-5](#scaffold-5)] to `CLAUDE.md`, `AGENTS.md`, and `GEMINI.md` at the base path:
 
 - detection parses each file as Markdown and matches the H2 heading `Specs (Source of Truth)` case-sensitively, so a lookalike inside a code fence neither starts the section nor ends it;
-- replacement or removal spans from that heading to the next H2 heading or end of file, preserving all content outside the managed section;
+- replacement or removal spans from that heading to the next H1 or H2 heading, in ATX or setext form, or end of file, preserving all content outside the managed section;
 - removal rejoins the survivors with the line-ending style the surviving content evidences, never the removed section's;
 - when a selected file has no matching heading, the managed content is appended;
-- an existing file is rewritten at its own path, so another path hard-linked to it keeps its bytes, while a symbolic link stays a link and its target is rewritten.
+- an existing file is rewritten at its own path, so another path hard-linked to it keeps its bytes, while a symbolic link stays a link and its target is rewritten;
+- a rewrite or deletion checks the exact bytes the file was read with again just before it takes effect ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)), and creation requires a still absent file; a file found changed at either check is read and reconciled again once, and a second change throws an error naming the file, which stays as it is.
 
 ## Verification
 
@@ -378,7 +388,7 @@ Where `--update` is exercised ([[scaffold-11](#scaffold-11)]), the test suite sh
 | --- | --- | --- | --- |
 | framework | hash equals bundled current | `(unchanged)` | bytes unchanged |
 | framework | hash is in history but not current | `(updated)` | bytes equal bundled current |
-| framework | hash is not in history (user-modified) | `(overwritten — user-modified)` | bytes equal bundled current |
+| framework | hash is not in history (user-modified), committed | `(overwritten — user-modified)` | bytes equal bundled current |
 | framework | file absent (including missing parent directories) | `(updated)` | bytes equal bundled current |
 | seed | hash is in history and equals bundled current | `(unchanged)` | bytes unchanged |
 | seed | hash is in history but not current | `(updated)` | bytes equal bundled current |
@@ -402,7 +412,17 @@ Where `--update` is exercised on a repository whose `specs/` contains a legacy d
 Where `--update` replaces a framework file, the test suite shall run the real CLI and cover both the warn and the quiet paths:
 
 - given a framework file ([[scaffold-19](#scaffold-19)]) whose committed content matches no recognized bundled version, the suite asserts the run exits zero, the file's indicator is `(overwritten — user-modified)` with the bytes equal to the bundled current ([[scaffold-14](#scaffold-14)]), and a stderr warning names the file and points to reviewing and reconciling the replaced content ([[scaffold-11](#scaffold-11)]);
+- given such a committed customization whose line endings Git converts at checkout, or one committed with CRLF line endings before Git was set to convert them, the suite asserts the same outcome and that `HEAD` still holds the replaced content [[scaffold-43](#scaffold-43)];
+- given another recognized bundled version saved after the file is read and before it is replaced, the suite asserts the run exits zero with an `(updated)` indicator and the bytes equal to the bundled current [[scaffold-14](#scaffold-14)];
 - given a pre-localization specs tree whose `specs/meta.md` is a recognized older bundled version carrying no authoring-language declaration, the suite asserts the run exits zero, refreshes `specs/meta.md` to the bundled current with an `(updated)` indicator ([[scaffold-18](#scaffold-18)]), and prints no replaced-user-content warning.
+
+#### scaffold-44
+
+Where a framework file holds content that is neither a recognized bundled version nor committed, the test suite shall run the real `--update` in each case below and assert that the file keeps its bytes and the run exits non-zero, naming the file and asking for a commit and another run [[scaffold-43](#scaffold-43)]:
+
+- An edit saved while the agent-selection prompt waits.
+- An edit under a `specs/` that Git ignores, where the other framework file, an older seed and the agent files also stay as they were, and where committing the edit and running again replaces it with the warning [[scaffold-11](#scaffold-11)].
+- An edit saved after the file is read and before it is replaced, and a file that arrives while a missing one is created [[scaffold-14](#scaffold-14)].
 
 ### License Coverage
 
@@ -450,6 +470,9 @@ Where agent-instruction reconciliation is exercised ([[scaffold-5](#scaffold-5)]
 
 - selected files are created, appended, refreshed, or skipped as applicable;
 - deselection removes only the parsed managed section ([[scaffold-10](#scaffold-10)]), preserving other content and its line-ending style in both the CRLF and LF directions, and deleting a managed-only file;
+- refresh and removal both keep the text under an H1 or a setext heading that follows the managed section, whose own code fence holds a heading lookalike [[scaffold-10](#scaffold-10)];
+- where a symbolic link makes a selected and a deselected target one file, in either direction, that file keeps its other content and exactly one managed section, and the link stays a link [[scaffold-5](#scaffold-5)] [[scaffold-10](#scaffold-10)];
+- an edit saved after a file is read and before it is appended to, refreshed, cleared of its section, deleted or created stands beside the reconciled section, and a file changed again during the second try stays as last saved, the run exiting non-zero and naming it [[scaffold-10](#scaffold-10)];
 - an invalid selection or canceled prompt leaves the target tree unchanged.
 
 #### scaffold-55

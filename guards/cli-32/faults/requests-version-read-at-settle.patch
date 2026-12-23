@@ -1,0 +1,17 @@
+Reads the version spex.yaml is written under as settling starts, not with
+the reading the add worded its request from: an edit made while the add
+waited for its first answer is replaced.
+
+diff --git a/src/commands/settle.ts b/src/commands/settle.ts
+index 6d64de9f..cbf7cf6f 100644
+--- a/src/commands/settle.ts
++++ b/src/commands/settle.ts
+@@ -375,7 +375,7 @@ function writeFailure(root: string, error: unknown): WriteProblem | null {
+  * edits before writing either file, so a legacy source changes neither. */
+ export async function settle(env: Environment, mode: SettleMode, edit?: RequestEdit): Promise<Settled | null> {
+   const read = edit
+-    ? { ...requestCandidate(edit.prior?.text ?? null, edit.name, edit.request), version: edit.prior?.version ?? null }
++    ? { ...requestCandidate(edit.prior?.text ?? null, edit.name, edit.request), version: fileVersion(env.requestsFile) }
+     : env.readRequests();
+   if (read === null && mode === "resolve") return null;
+   const locked = mode === "resolve" && !edit ? env.readLockForUpdate() : env.readLock();

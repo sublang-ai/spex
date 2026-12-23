@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-08); revised (2026-12-14).
+Accepted (2026-12-08); revised (2026-12-23).
 Amends [DR-244](244-a-guard-is-checked-on-the-implementation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md).
 Amended by [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-265](265-checks-follow-what-a-change-can-affect.md).
 
@@ -21,13 +21,15 @@ Observing grants and releases in the order they take effect can expose the overl
 
 Start with what the rule protects and when, including between calls or throughout a call.
 Keep the smallest set of steps and state that distinguishes a permitted execution from a violation, including outside actions that change what the software should do next.
+Give each event, param and effect field a case that needs it.
+Where several checks in the code protect the rule, include a moment at which each is the only one left, since an earlier check otherwise hides the loss of a later one.
 Describe them in product terms so renaming a function or rewriting a test leaves the model usable.
 Before settling events under [DR-257](257-the-model-follows-the-code.md), compare a proposed driver with the project's tests and locate where each could reveal a breach.
 Reaching every model step can still miss a history, a code path or an effect on a resource a fixture replaces.
 
 ### Choosing evidence
 
-Once the translations agree and proofs are written, choose the binding's evidence [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
+Once the translations agree, choose the binding's evidence [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
 
 - Use a driver (binding module) when it can set up relevant states, call a real interface with representative inputs and measure the protected result on completion.
   For an input prepared by a test, use its real producer or check the fields the operation uses against that producer.

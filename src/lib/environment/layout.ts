@@ -8,10 +8,10 @@
 // `.gitignore` of `*`, so the reader commits the two files and Git never
 // sees the installed tree.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { VersionConflictError } from "../files.js";
+import { VersionConflictError, writeWorkingBytes } from "../files.js";
 
 /** The folder at an environment's root holding what Spex installs and
  * generates for it (environments-26). */
@@ -36,18 +36,37 @@ export function skillsDir(root: string): string {
 
 const SPEX_GITIGNORE = "*\n";
 
+/** `<root>/.spex` is a link, as a clone can carry one: what an install
+ * replaces there would be another folder's (environments-99). */
+export class LinkedSpexDirError extends Error {
+  constructor(readonly path: string) {
+    super(`${path} is a link, and Spex writes only in a folder of its own there \u2014 replace the link with a folder, or remove it, then retry`);
+    this.name = "LinkedSpexDirError";
+  }
+}
+
+/** Refuse a `<root>/.spex` that is a link before anything is written
+ * or removed in it (environments-99). */
+export function assertOwnSpexDir(root: string): void {
+  const dir = spexDir(root);
+  if (lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink()) throw new LinkedSpexDirError(dir);
+}
+
 /** Make `<root>/.spex/` with its `.gitignore` of one line, `*`, so Git
  * ignores everything in it (environments-26). The root itself is never
  * made: one gone meanwhile fails here. */
 export function ensureSpexDir(root: string, report?: { changed: boolean }): string {
   const dir = spexDir(root);
   if (!existsSync(root)) throw new VersionConflictError(root);
+  assertOwnSpexDir(root);
   mkdirSync(dir, { recursive: true });
   const ignore = join(dir, ".gitignore");
   let current: string | null = null;
   try { current = readFileSync(ignore, "utf8"); } catch { current = null; }
   if (current !== SPEX_GITIGNORE) {
-    writeFileSync(ignore, SPEX_GITIGNORE);
+    // A replacement, never a write through a link a clone carries there
+    // (environments-99).
+    writeWorkingBytes(ignore, SPEX_GITIGNORE);
     if (report) report.changed = true;
   }
   return dir;

@@ -78,7 +78,9 @@ const TAKE = { event: 'take', params: { who: 'ann' } };
 // translation, the declared vocabulary and the lock's behavior.
 let table, toolsVersion;
 export async function checkModel(shop, translation, stepsOnly = false) {
-  run.listed = stepsOnly;
+  // The first search tells whether the run takes the checks from the
+  // record: one that finds the rule broken lists the steps after it.
+  run.listed ??= stepsOnly;
   if (!table) {
     table = await checks.checkModel(shop, translation);
     toolsVersion = shop.version.tlc;

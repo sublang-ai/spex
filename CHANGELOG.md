@@ -10,15 +10,82 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `spex verify` shows where it is while it runs: the guard, the step and,
+  in a terminal, the time the step has taken. Where its output is no
+  terminal, as in most CI logs, it prints a line as each step begins.
+  These lines go to standard error, so the report on standard output is
+  as before.
+
 ### Changed
 
 - The GitHub release of each CLI version includes the package published
   to npm. A `cli-v` tag now appears only after that package has passed
   every release check on Linux, macOS and Windows.
+- The `guard` skill 3.15.0 drafts guards that miss less. It splits a
+  rule that holds two promises by asking which fault breaks one alone,
+  keeps only the events and effects a case needs, and looks for a moment
+  at which each protective check in your code is the only one left, so
+  that removing it can't go unseen. It lets someone else act at every
+  wait between reading a value and writing from it, and both after and
+  before the two halves of a compare-and-write.
+- The `guard` skill 3.17.0 finishes your guard even when your code
+  breaks the rule. It used to stop there and ask for a fix with a
+  regression test first. Now the agent only models what your code does,
+  and `spex verify` finds whether that keeps the rule. You get the
+  shortest sequence that breaks the rule and a guard to approve, which
+  fails until the code is fixed. A permitted case now says what the code
+  is to do, whether or not today's code does it.
+- When a guard's rule is broken on the model, or a case fails without
+  your code, `spex verify` now runs your code too. It tells you whether
+  the code really does it (`Violated on the code`, `Case failed`) or the
+  model misread the code (`Code differs from the model`). Before, it
+  stopped at the model. What the code did now decides the result ahead
+  of `Rule broken on the model`. The `guard` skill 3.18.0 uses this.
+- `spex verify` runs your code before it checks a guard's proofs. If the
+  code breaks the rule, differs from the model or fails a case, it skips
+  the proofs, since the code or the model has to change first. It still
+  checks them with `--full`, and when `--revise` brings a guard in step
+  and leaves its model as the check record held it. The `guard` skill
+  3.19.0 follows the same order: it runs your code as soon as the model
+  is ready and has proofs written only once your code matches the model.
+- `guard-candidates` 2.2.1 no longer marks a rule `fix needed first`. It
+  says that the rule's guard will fail until the code changes.
+- `guard-candidates` 2.2.0 finds the rest of a promise you already guard.
+  It reads what each guard's tests can cause and lists the routes,
+  writers and stored values left open, asks who else could have written
+  what your program trusts, and names a test, or stages the input itself
+  in a scratch folder, for each stored record that says what to remove or
+  overwrite. Ask for the smallest complete set to leave the number of
+  rules open. The report adds guards to strengthen and requirements that
+  need an ordinary test instead.
+- `guard-history` 1.1.0 fits more past trees and says better what a
+  replay proves: when a later commit may stand in as the control, whose
+  defect a difference is, and which evidence was written with the fix in
+  view.
+- The `guard-history` replay script reads a finished replay again. With
+  `--read <folder>` it prints the summary, and any kept sequence with
+  `--sequence`, without building or verifying anything. For a kept fault
+  that is not caught but doesn't give the model's effect everywhere, it
+  shows the first such sequence. For a forbidden case the code did not
+  carry out though its sequence broke the rule, it says which other
+  effect came, and at which record. It lists the code's other forbidden
+  sequences after the named cases, and puts the cases with nothing to
+  report in one list. It no longer doubts a verdict on a kept fault that
+  the report settles, and no longer prints why `node_modules` was linked
+  instead of cloned.
 - The pull request check names each guard a change removes.
 
 ### Fixed
 
+- A sign-in is no longer lost when another process holds
+  `credentials.yaml` for longer than a second. Spex checks that it can
+  save the renewed sign-in before it asks for one, and `spex logout`
+  checks the same before it revokes. If the file becomes locked after
+  that, Spex keeps trying for 20 seconds, then says what could not be
+  saved instead of "nothing was changed". `CredentialStore` in
+  `@sublang/spex/git-host` gains an optional `assertWritable`.
 - Several Spex processes changing `spex.yaml`, `spex.lock`, `home.yaml`
   or another shared file at once no longer lose each other's changes. If
   one keeps a file for more than a second, the other says the file is
@@ -27,10 +94,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Library consumers: a versioned write and `updateHomeFile()` may now
   throw `FileBusyError` (code `file_busy`) from `@sublang/spex/files`.
   Nothing was changed, and the write may be tried again.
+- `spex scaffold --update` no longer overwrites changes to
+  `specs/meta.md` or the spec-format decision record that Git doesn't
+  have, such as an edit saved while it asks for your agents or one in an
+  ignored `specs/`. It names the file and asks you to commit it first.
+- `spex scaffold` keeps an edit saved to `CLAUDE.md`, `AGENTS.md` or
+  `GEMINI.md` while it updates that file.
+- `spex scaffold --agents=claude` keeps Spex's instructions when
+  `CLAUDE.md` is a symbolic link to `AGENTS.md`, or the reverse.
+- `spex scaffold` keeps text under a level-1 heading that follows its
+  section in an agent instruction file.
+- Refreshing a package with `spex export` no longer overwrites a change
+  saved in its `spex-packages/` folder while the refresh runs. It names
+  the changed file and asks you to retry.
+- Resolving or installing a Git source no longer trusts files altered in
+  the home's `cache/git-trees/`. Spex checks them against the commit and
+  exports it again where they differ.
+- Library consumers: a project playbook whose files are missing no longer
+  launches the global environment's playbook of the same name.
+  `moduleLocations()` now lists it with `present: false`, and
+  `launchModules()` reports it. `version` on such an entry is `null` for
+  a Git source.
+- Placing skills keeps your lines in `.git/info/exclude` when the closing
+  marker of Spex's entries is missing.
 - Dependency resolution no longer stops after 20,000 trials. Spex
   finds a compatible set or shows which packages require conflicting
   versions. If a missing or private dependency forces an older choice,
   Spex names the release it skipped.
+- If a Space login cannot be recorded or undone, it still says why it
+  could not be recorded. It also says what is left on this computer or
+  at the Space and what to do about it.
+- `spex scaffold --update` no longer refuses a framework file that was
+  committed with CRLF line endings where `core.autocrlf` is on.
+- `spex logout --space` revokes and removes a sign-in that a stopped
+  login left on this computer, even if the Space is listed as signed out
+  or isn't listed.
 - Install checks the dependencies and versions in a lock before
   replacing packages. Add refuses sources inside `.spex/` and restores
   requests and the lock if a file blocks placement.
@@ -45,6 +143,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   translated structure, item IDs, same-file citation targets and skill
   metadata before shipping. Ordinary release reads and offline migration
   remain compatible with existing format 3 packages.
+- `spex install`, `add`, `update` and `remove` no longer change anything
+  outside the project through a link a clone carries at `.claude`,
+  `.agents`, their `skills` folders, `specs`, `specs/packages` or
+  `.gitattributes`. A folder there could be removed or written over. Spex
+  names the link, leaves what it leads to alone and places the rest.
+  Links between folders of the project still work. If you shared one
+  skills folder among projects by such a link, Spex stops placing skills
+  through it.
+  Library consumers: `ExportReport.outside` lists those links,
+  `SpecPlacement.blockedBy.outside` marks one that blocks a spec, and
+  `removeExports()` leaves what they lead to.
 - During a [format 3 upgrade](docs/upgrading.md#spec-package-format-3),
   search and sign-in commands work before you convert the project.
   Migration warns when rewriting the manifest will drop comments.
@@ -60,12 +169,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `spex approve` marks changed words with a Git older than 2.45, such as
   Ubuntu 24.04's, except in a partial clone, where that Git could fetch
   and Spex still says the earlier wording is unavailable.
+- The `guard-history` replay script runs with a Git older than 2.45 too,
+  and says so where a partial clone needs a newer one.
 - Spex processes sharing a home no longer sign you out by refreshing
   the same registry or Space sign-in at once. They take turns, and the
   others use the refreshed sign-in. This covers only processes with
   this fix, so update every Spex that uses the home.
   `CredentialStore` in `@sublang/spex/git-host` gains an optional
   `withRefreshLock`.
+- `spex install` no longer creates a file outside the project where a
+  broken `.gitattributes` link leaves it through another link of the
+  project, such as `inner/../rules` with `inner` a link.
 
 ## [8.0.0] - 2026-12-21
 

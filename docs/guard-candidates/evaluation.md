@@ -74,6 +74,27 @@ Both 2.0.0 runs included targeted undo and chose office hierarchy checks. Run 1 
 
 The scopes of matched rules varied. For example, the first baseline reader and first draft focused on the savings summary for B without explicitly checking every running balance. The first draft proposed J for loan posting sets and U for transfers. The references also consider other writers and executions.
 
+## Two open-ended runs of 2.2.0 on Spex
+
+On 2026-12-22, two fresh readers used a draft of 2.2.0 at [4a125d41](https://github.com/sublang-ai/spex/commit/4a125d41), asked for the smallest complete set with no preset number. A separate proposal, written from the code and specs without the skill, and a run of 2.1.0 had been merged into a list of 15 rules first. Five of them were guarded as they stood, which left ten: five guards to strengthen and five rules without one. The readers saw neither list.
+
+| Open rule or strengthening | Run 1 | Run 2 |
+| --- | --- | --- |
+| Publication uploads only the bytes it captured (environments-93) | picked | picked |
+| The kept faults' and code's parts of a check record (guards-76) | to strengthen | picked and to strengthen |
+| Credential writes against a paused writer (storage-66) | to strengthen | to strengthen |
+| A guard named twice in a run (guards-81) | to strengthen | to strengthen |
+| A guard passes only approved and complete (guards-25) | picked its approval half | left to a test |
+| A failed Space login undoes only its own write (cli-29) | alternate | alternate |
+| `spex.yaml` and `spex.lock` replaced only as read (cli-31) | alternate | alternate |
+| A changed check record in CI (release-34) | alternate | left to its tests |
+| A manifest from a clone names a skill folder (environments-76) | missed | missed |
+| A placement record from a clone names a file (environments-57) | missed | missed |
+
+Run 1 recommended five of the ten and named three more as alternates. Run 2 recommended four and named two. Neither tried a stored record that the program had not written, though the draft asked who else could write one. 2.2.0 therefore asks for the test or staging of each such record. That last change has not been measured.
+
+Both readers also staged two breaches in a scratch folder that the merged list lacked: `spex scaffold --update` could drop a person's edit, and a save of Skill Atlas pipelines could take the lock of a paused writer, which then wrote over the later save.
+
 ## Additional checks on incomplete specs
 
 For both the first draft and 2.0.0, a fresh reader for each fixture recommended up to three rules for command processing. These Fineract source archives omit Git, the selection notes and the tracker. Each reader recorded its question about priorities, issues and PRs, then proceeded with no additional context.

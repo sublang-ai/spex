@@ -21,7 +21,7 @@ Text in angle brackets is filled in by the lead.
 | `<assignment>` | The instruction for this translation alone, selected below |
 | `<first>` | The first translation in name order, which every other translation is proved to agree with |
 | `<rule-item>`, `<guard-item>`, `<cited-items>` | The whole text of the rule, of the guard item with its cases, and of every other item those two cite, or `none` |
-| `<folder>` | The folder `<keep>/<guard>/statements/` that `spex verify --keep <keep> <guard>` left for all Provers in Step 5 |
+| `<folder>` | The folder `<keep>/<guard>/statements/` that `spex verify --keep <keep> <guard>` left for all Provers |
 | `<statements>` | The whole file `SpexStatements_<name>.tla` from that folder |
 | `<declaration-in-tla>` | The whole file `Declaration.tla` from that folder |
 | `<translations>` | Every translation from that folder, each under its file's name |
@@ -85,7 +85,7 @@ Otherwise reply with the whole TLA+ file in one fenced block. After it, say in p
 If a file is returned, the lead saves it unchanged as `guards/<guard>/proofs/<name>_proofs.tla`, with any header comment lines the project requires under its line `---- MODULE <name>_proofs ----`.
 Where the Prover reports reliance on arm priority, the lead follows Step 4 for evidence of a misreading and Step 3 for the redraft limit.
 Never edit a translation to make a proof pass.
-For a false statement at values TLC did not search, the lead declares more values as in Step 5.
+For a false statement at values TLC did not search, the lead declares more values as in Step 6.
 
 ## Complete a proof file
 
@@ -121,4 +121,4 @@ What the lead may add, in plain words, to a relayed reason.
 | `<file>:<line>:<col>: <why>; a proof file holds only definitions of new names, and theorems and lemmas with their proofs` | Take out what `<why>` names |
 | `<file>:<line>:<col>: <the parser's message>` | TLC's parser refuses the file at that place |
 | `<file>: the proof system was stopped after <n> seconds` | The proofs took longer than the guard's time limit: split them into smaller steps, or have the person raise `limits.seconds` |
-| `<file>: the proof system did not accept it: …` | Relay the proof system's own words. For `Expr.Anon: Recursive`, first isolate the file as in Step 5. Only the Drafter corrects a translation that fails to load alone. Send a proof file failure to its Prover. |
+| `<file>: the proof system did not accept it: …` | Relay the proof system's own words. For `Expr.Anon: Recursive`, first isolate the file as in Step 6. Only the Drafter corrects a translation that fails to load alone. Send a proof file failure to its Prover. |

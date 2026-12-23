@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# The cases of cli-32 as steps. A step states an effect field only
+# where the case's plain words speak of it.
+format: 1
+binding: request-files
+limits: { seconds: 1200 }
+cases:
+  - case: nobody else writes
+    steps:
+      - event: begin
+        params: { add: true, fresh: false, early: null }
+      - event: resolve
+        params: { atWrite: null }
+        effect: { waits: true, requests: written, lock: written }
+      - event: finish
+        params: { denied: false, late: null }
+        effect: { requests: written, lock: written }
+  - case: an edit while resolving
+    steps:
+      - event: begin
+        params: { add: true, fresh: false, early: null }
+      - event: edit
+        params: { lock: false, to: second }
+      - event: resolve
+        params: { atWrite: null }
+        effect: { waits: false, requests: kept, lock: kept }
+  - case: an edit while resolving is lost
+    steps:
+      - event: begin
+        params: { add: true, fresh: false, early: null }
+      - event: edit
+        params: { lock: false, to: second }
+      - event: resolve
+        params: { atWrite: null }
+        effect: { requests: written }
+  - case: an edit while the add words its request is lost
+    steps:
+      - event: begin
+        params: { add: true, fresh: false, early: requests }
+      - event: resolve
+        params: { atWrite: null }
+        effect: { requests: written }
+  - case: a lock changed while resolving is lost
+    steps:
+      - event: begin
+        params: { add: false, fresh: false, early: null }
+      - event: edit
+        params: { lock: true, to: second }
+      - event: resolve
+        params: { atWrite: null }
+        effect: { lock: written }
+  - case: an edit at the write
+    steps:
+      - event: begin
+        params: { add: true, fresh: false, early: null }
+      - event: resolve
+        params: { atWrite: requests }
+        effect: { waits: false, requests: kept, lock: kept }
+  - case: an edit at the write is lost
+    steps:
+      - event: begin
+        params: { add: true, fresh: false, early: null }
+      - event: resolve
+        params: { atWrite: requests }
+        effect: { requests: written }
+  - case: a lock edited at its write
+    steps:
+      - event: begin
+        params: { add: false, fresh: false, early: null }
+      - event: resolve
+        params: { atWrite: lock }
+        effect: { lock: kept }
+  - case: a lock edited at its write is lost
+    steps:
+      - event: begin
+        params: { add: false, fresh: false, early: null }
+      - event: resolve
+        params: { atWrite: lock }
+        effect: { lock: written }
+  - case: a denied placement is undone
+    steps:
+      - event: begin
+        params: { add: true, fresh: false, early: null }
+      - event: resolve
+        params: { atWrite: null }
+        effect: { waits: true, requests: written, lock: written }
+      - event: finish
+        params: { denied: true, late: null }
+        effect: { requests: kept, lock: kept }
+  - case: a new file is taken back
+    steps:
+      - event: begin
+        params: { add: true, fresh: true, early: null }
+      - event: resolve
+        params: { atWrite: null }
+        effect: { waits: true, requests: written, lock: written }
+      - event: finish
+        params: { denied: true, late: null }
+        effect: { requests: kept, lock: kept }
+  - case: an edit before the undo
+    steps:
+      - event: begin
+        params: { add: true, fresh: false, early: null }
+      - event: resolve
+        params: { atWrite: null }
+        effect: { waits: true, requests: written, lock: written }
+      - event: finish
+        params: { denied: true, late: requests }
+        effect: { requests: kept, lock: kept }
+  - case: the undo writes over an edit
+    steps:
+      - event: begin
+        params: { add: true, fresh: false, early: null }
+      - event: resolve
+        params: { atWrite: null }
+        effect: { waits: true, requests: written, lock: written }
+      - event: finish
+        params: { denied: true, late: requests }
+        effect: { requests: other }
+  - case: the undo removes an edit
+    steps:
+      - event: begin
+        params: { add: true, fresh: true, early: null }
+      - event: resolve
+        params: { atWrite: null }
+        effect: { waits: true, requests: written, lock: written }
+      - event: finish
+        params: { denied: true, late: requests }
+        effect: { requests: other }
+  - case: the undo writes over a lock
+    steps:
+      - event: begin
+        params: { add: true, fresh: false, early: null }
+      - event: resolve
+        params: { atWrite: null }
+        effect: { waits: true, requests: written, lock: written }
+      - event: finish
+        params: { denied: true, late: lock }
+        effect: { lock: other }
+  - case: bytes put back
+    steps:
+      - event: begin
+        params: { add: true, fresh: false, early: null }
+      - event: edit
+        params: { lock: false, to: second }
+      - event: edit
+        params: { lock: false, to: first }
+      - event: resolve
+        params: { atWrite: null }
+        effect: { waits: true, requests: written, lock: written }

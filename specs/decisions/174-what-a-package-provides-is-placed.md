@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-01); revised (2026-12-20).
+Accepted (2026-11-01); revised (2026-12-22).
 Amends [DR-012](012-spec-package-files.md), [DR-104](104-spec-package-format-and-client-environments.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
 Amended by [DR-200](200-publishing-names-need-registry-authority.md), [DR-266](266-spec-package-format-3.md).
 
@@ -31,6 +31,10 @@ Files supporting them install without a placement.
 | applet | the installed applet folder or the path source's folder in place ([DR-161](161-an-applet-is-a-page-the-ide-serves.md)) |
 
 If the reader's own folder occupies the name of a public or generated skill, Spex skips that skill only in the affected agent folder.
+
+A clone can carry a link leading anywhere, so a project's install changes nothing beyond one that leads out of the project.
+It names the link and places the rest, because the other agents' skills do not depend on it.
+A link between folders of the project is followed, and so is one in the user's own home.
 
 ### A placed spec is Spex's copy, derived once per install
 

@@ -495,7 +495,12 @@ export let template = "";
 export let tools: Tools;
 let made = 0;
 
-export type Ran = { code: number | null; stdout: string; stderr: string };
+/** `stderr` is what a run printed there but the lines that say where it
+ * is, which `progress` holds (guards-93). */
+export type Ran = { code: number | null; stdout: string; stderr: string; progress: string[] };
+
+/** A line that says where a run is. */
+const PROGRESS = /^\S+ \(\d+ of \d+\): .*\n/gm;
 
 /** Run the built CLI in `cwd` with a temp folder of its own and the
  * jar the suite found, and check that the run left nothing in that
@@ -522,7 +527,7 @@ export function spex(cwd: string, args: string[], options: { node?: string[]; en
     child.on("close", (code) => {
       try {
         assert.deepEqual(readdirSync(temp), [], `spex ${args.join(" ")} leaves no folder under the OS temp folder`);
-        done({ code, stdout, stderr });
+        done({ code, stdout, stderr: stderr.replace(PROGRESS, ""), progress: (stderr.match(PROGRESS) ?? []).map((line) => line.trimEnd()) });
       } catch (error) {
         failed(error);
       }
@@ -616,11 +621,11 @@ export function lineOf(lines: string[], opening: string): string {
  * guard's block. The run leaves the project's files as they were. */
 export async function verified(
   change: Change = {},
-  options: { approve?: boolean; env?: Record<string, string | null> } = {},
+  options: { approve?: boolean; args?: string[]; env?: Record<string, string | null> } = {},
 ): Promise<Ran & { dir: string; lines: string[] }> {
   const dir = await project(change, options);
   const files = filesOf(dir, { records: false });
-  const ran = await spex(dir, ["verify"], { env: options.env });
+  const ran = await spex(dir, ["verify", ...(options.args ?? [])], { env: options.env });
   assert.deepEqual(filesOf(dir, { records: false }), files, "the project holds the same files with the same bytes but the check record");
   return { ...ran, dir, lines: block(ran.stdout) };
 }

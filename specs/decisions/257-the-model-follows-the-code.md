@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-10); revised (2026-12-14).
+Accepted (2026-12-10); revised (2026-12-23).
 Amends [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md).
 
 ## Context
@@ -57,8 +57,8 @@ Field definitions may explain meaning but must never reveal the answer either.
 After either settlement redraft and compare again until agreement or the stop below.
 Never edit a translation to agree.
 
-For **Rule broken on the model**, read TLC's sequence against the code and the item.
-Where the code breaks the rule, follow [DR-252](252-a-guard-is-kept-beside-the-code.md) on stopping and a separate fix.
+For **Rule broken on the model** or a failed case, check only whether the model reads the code right and the rule operators read the item right.
+Where both do, that translation stands and the finding is Spex's to report ([DR-252](252-a-guard-is-kept-beside-the-code.md)), unless the case and the item themselves disagree, which the person settles.
 Never change the rule or cases to suit the code.
 Agreement can hide a shared misreading even when **Code differs from the model** or **Case failed** reveals it first.
 Before redrafting for a misreading of the code, cite the lines the model contradicts, explain what happens there and correct any declaration gaps as for a code question.
@@ -68,7 +68,7 @@ Keep both readings from the drafters.
 ### One redraft on unchanged facts
 
 For each redraft have fresh drafters replace all translations under the same independence rules.
-If case failures leave fewer than two translations, use at least three fresh drafters on the next permitted redraft so another failure can leave a pair.
+If misreadings behind case failures leave fewer than two translations, use at least three fresh drafters on the next permitted redraft so another failure can leave a pair.
 After the first draft or a draft from changed facts, allow at most one redraft per guard on unchanged facts for any reason, since chance agreement could hide a breach.
 Count changes in the facts the drafters receive, including the wording of the items and cases, the declaration and the declared code itself [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
 If another redraft on those facts would be needed, keep the drafts, report the finding, any sequence and unresolved question and the reading of the code or item to the person, and stop drafting.

@@ -22,8 +22,8 @@ No AI judges a guard.
 TLA+ tools that people already trust do the judging:
 
 - TLC, the model checker, checks a model of your code against the rule, at a few values the guard declares;
-- the TLA+ proof system proves the rule on that model for any values;
-- your code is then tested against the model, through a JavaScript module that drives it, through probes that record what it does while your own tests run, or through both.
+- your code is then tested against the model, through a JavaScript module that drives it, through probes that record what it does while your own tests run, or through both;
+- last, the TLA+ proof system proves the rule on that model for any values.
 
 Agents write the model, the proofs and the tests.
 An agent can also bring a guard in step when the code changes ([below](#bringing-a-guard-in-step)).
@@ -35,7 +35,7 @@ A guard needs no app and no account.
 
 The rule is a behavior item.
 The guard item cites it and lists *cases* in plain words, each marked permitted or forbidden.
-A permitted case is something the code does that the rule allows.
+A permitted case is something the code is to do and the rule allows, whether or not today's code does it.
 A forbidden case is something the code must never do.
 
 ```markdown
@@ -409,25 +409,46 @@ For each guard, in order:
    - that the translations answer alike at every step any of them reaches, with two translations or more;
    - the model of the first translation: in every state it reaches, for every legal event, its effect is one the rule does not forbid.
      TLC ends only when no state is left, so this check is complete at the declared values.
-6. The proof system checks each translation's proofs, for any values.
-   Spex writes what they must prove: that the model keeps the rule and, for every other translation, that it agrees with the first.
-   A proof file may define names and prove theorems, and nothing more, so a proof rests only on what the declaration assumes.
-7. On a copy of the files the binding names, in a temporary folder, the code is tested:
+6. On a copy of the files the binding names, in a temporary folder, the code is tested:
    - through the module, each case is caused, permitted and forbidden, then every step of the model once, each after a shortest sequence from a fresh start;
    - through the probes, your tests run with `SPEX_RECORDS` naming a folder, and the lines the probes wrote there are read into sequences.
-8. TLC walks every sequence of records through the model, from its start, and judges each record.
-9. Steps 7 and 8 run again on a copy with each kept fault.
+7. TLC walks every sequence of records through the model, from its start, and judges each record.
+8. Steps 6 and 7 run again on a copy with each kept fault.
    A fault is *caught* at the first violation on its copy that TLC did not also find on your code.
+9. Last, the proof system checks each translation's proofs, for any values.
+   Spex writes what they must prove: that the model keeps the rule and, for every other translation, that it agrees with the first.
+   A proof file may define names and prove theorems, and nothing more, so a proof rests only on what the declaration assumes.
+   This step is skipped where your code broke the rule, differed from the model or failed a case, since the code or the model is then to change.
+   It runs whatever your code did with `--full`, and when `--revise` brings the guard in step and the check record already held this model.
 
 A *step* is one event with its params and an effect.
 An event is *legal* where it can happen in this state at all: a holder does not take the lock again.
 An event that is not legal is never a breach.
 On the code, a forbidden case's last step is judged like any record: the code passes it by giving the model's effect.
 
-Where the check record holds the model as it stands, steps 4 to 6 are not run again ([below](#the-check-record)).
-Where it also holds the kept faults' inputs as they stand, step 9 is not run again either; your code itself is tested on every run.
-Proofs that are not accepted do not stop the tests on your code.
+Where the check record holds the model as it stands, steps 4, 5 and 9 are not run again ([below](#the-check-record)).
+Where it also holds the kept faults' inputs as they stand, step 8 is not run again either; your code itself is tested on every run.
+Your code is tested before any proof is checked, so proofs of a new model wait until your code matches it.
 The guard file sets one time limit, `limits.seconds`, for each run of a tool and each command, the agent's included.
+
+### While it runs
+
+A run can take minutes, so Spex says which guard it is at, and which step, as each begins:
+
+```text
+lock-9 (1 of 1): reading the guard
+lock-9 (1 of 1): finding Java, TLC and the proof system
+lock-9 (1 of 1): checking the model
+lock-9 (1 of 1): testing the code
+lock-9 (1 of 1): trying kept fault 1 of 1
+lock-9 (1 of 1): checking the proofs, 1 of 2
+lock-9 (1 of 1): checking the proofs, 2 of 2
+```
+
+Where standard output and standard error are both a terminal, this is one line, rewritten in place, with the time the step has taken: `lock-9 (1 of 1): testing the code, 12s`.
+Trying the kept faults often takes longest, since Spex tests a copy of your code with each one.
+These lines go to standard error.
+The report goes to standard output: each guard's block when its checks end or, with `--revise`, every block at the end of the run.
 
 ## A sample run
 
@@ -489,9 +510,9 @@ A guard gets one result, the first row that holds:
 
 | Result | What it means |
 | --- | --- |
-| `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids. The sequence is printed. |
 | `Violated on the code` | The code did what the rule forbids. Spex prints the sequence up to the first violation and names each forbidden case your code carried out. |
 | `Code differs from the model` | The code gave an effect the model does not give and the rule does not forbid, or an event the model does not find legal there. The rule was not seen broken, and the check cannot go on from there. |
+| `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids, and nothing the code did shows whether it does the same. The sequence is printed. |
 | `Case failed` | A case did not go on the code as its steps state. |
 | `Inconclusive` | The check could not settle: time ran out, a case did not hold without your code, the translations differ, the rule applied at no step, a sequence did not repeat or was not whole, a permitted case was not seen, your tests failed, the binding failed, the translations judge a sequence differently, the proofs were not accepted, or an agent changed what it may not. |
 | `Rule proved, code validated` | None of these. TLC checked every state of the model at the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each translation's model keeps the rule and that the others agree with the first. On the code, every step of the model was caused once through the module, or every sequence your tests recorded was whole, every record matched the model, and every permitted case and all but the last step of each forbidden case the module caused went as stated. |
@@ -514,9 +535,18 @@ If every violation was already present, no sequence follows the fault's line.
 If the fault also causes a different violation, Spex shows the first such sequence under the fault.
 The case your code carried out already rules out a pass, so it adds no separate reason about missing reproduction.
 
-`Rule broken on the model` has its fault in one of three places:
+When TLC finds the rule broken on the model, Spex goes on to run your code, so the result tells you more than the model could:
 
-- the code is wrong and needs a separate fix with a regression test that reaches the breach.
+- `Violated on the code`: your code really does it, if the rule is read right. Spex prints the sequence it ran. Where a permitted case also fails with `step <n> is forbidden`, have your agent compare the translations' reading of the rule with the item first.
+- `Code differs from the model`: your code does something else, so the model misreads it. Your agent corrects the model.
+- `Rule broken on the model`: the code was not run, or no test went where the model breaks the rule.
+
+Spex still runs the code when a case fails without it, so `Case failed` tells you that your code does not do what the case says.
+It does not run the code where the translations differ, a check without the code was stopped, or the rule applies at no step.
+
+A rule broken on the model alone has its fault in one of three places:
+
+- the code does what the rule forbids. The guard has done its work, and can pass once the code is changed and your agent has finished the guard.
 - the model misreads the code. The drafting agent names the lines the model contradicts, explains what the code does there and corrects any omissions in the shared declaration.
 - a rule operator misreads the item. The agent quotes the words that `When`, `While` or `Shall` contradicts and explains how the operator differs. The item stays unchanged.
 
@@ -755,6 +785,7 @@ The command runs with the environment `spex verify` was given, less `SPEX_AGENT`
 
 The agent reads the changed code and revises what the change requires: the declaration, the case steps, the translations and proofs, the module, the probes and your tests.
 It may replace a kept fault of that guard only where the fault's patch no longer applies, and the kept faults must still reproduce every forbidden case.
+It adds one for a forbidden case none reproduces.
 It drops no sink, and lists a file under `apart` only where it is a test of the sink, saying why in the binding's review note.
 For shared files it reports other affected guards.
 It never approves.
@@ -899,7 +930,7 @@ A run is fit to publish only where no agent changed what it may not or failed, e
 The check record Spex writes after the agent counts too: where it differs from the one the agent committed, it is a change that is not committed.
 
 Where the changed code can do what the rule forbids, the agent still revises the model to say what the code does.
-It changes neither the code, the rule nor a case, and TLC then finds `Rule broken on the model` for a person to decide.
+It changes neither the code, the rule nor a case, and leaves what Spex then finds, `Rule broken on the model` or `Violated on the code`, for a person to decide.
 
 ## Set up CI
 
@@ -1017,9 +1048,8 @@ Two or more translations are drafted independently, none seeing another's.
 Where they differ, the report prints TLC's shortest sequence to the difference, with the one question its last step puts and each translation's answer.
 That sequence is not run on your code.
 
-A model that faithfully reflects a bug can fail a permitted case.
-If Spex reports `Rule broken on the model`, the agent shows you TLC's sequence and checks it against the rule and code first.
-Otherwise it checks any failed cases before settling a difference.
+The model says what your code does, bugs included, so it can break the rule or fail a permitted case.
+If Spex reports either, the agent first checks that the model reads the code and the item right, then settles any difference.
 
 | Question | What settles it |
 | --- | --- |
@@ -1071,25 +1101,25 @@ Where the kept faults were taken from the record, no fault's copy ran and none o
 
 With you, it writes the rule and the cases.
 It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently.
-Even if it spots a possible bug, it runs `spex verify` and shows you [the result](#results) before suggesting or making a fix.
-Once the cases pass, [the translations agree](#where-translations-differ) and the model passes its check, the agent proceeds to proofs, the binding, its review note and a fault for every forbidden case.
+It models what the code does and leaves it to Spex to find whether that keeps the rule.
+Once the cases pass, [the translations agree](#where-translations-differ) and the model passes its check, the agent writes the binding, its review note and a fault for every forbidden case, and has the proofs written only once your code matches the model.
 At a failed proof step it checks for overlapping `CASE` arms with different results.
 TLA+ gives the first true arm no priority, even if TLC passed.
 If a translation relies on that priority, the same evidence and [redraft limit](#when-to-redraft) apply.
 Otherwise the agent declares more values so that TLC searches further or has the proof completed. It changes no statement, assumption or translation to make a proof pass.
 It plants faults only on copies and never changes your project's own code to make a fault reproducible.
 The review note lists paths the tests miss.
-A known breach, even on one of those paths, blocks the offer of a guard even if it passes.
-If the guarantee is in dispute, settle it in the specs first.
-Unless you asked the agent in this conversation to fix the breach, it leads its report with the breach and the shortest example that shows it.
-Asking for a guard alone gives no permission to change your code.
-If you requested a fix, it makes the fix in a change apart from the guard with a regression test that reaches the breach, then revisits the declaration.
+If Spex finds the rule broken, the agent finishes the guard all the same, shows you the shortest sequence, says whether Spex ran it on your code or found it on the model alone, and asks for your approval.
+Your approval covers the rule and the cases, not the finding.
+That guard fails `spex verify`, in CI too, until the code changes. Commit it now or with the fix. Once the code is fixed, ask your agent to finish the guard. A finding the model shows too stays in the report until the agent has updated the model, even after Spex ran it on your code: the result is then `Code differs from the model`. One found on your code alone goes, but leaves kept faults to write. `spex verify --revise` calls no agent for a guard that never passed.
+Its proofs wait for the changed code, because the change may alter the model they prove.
+If the guarantee is in dispute, settle it in the specs before you approve.
+Asking for a guard gives no permission to change your code. If you ask for a fix too, the agent makes it apart from the guard, then finishes the guard on the changed code with a kept fault that restores the old behavior.
 Before changing an exported contract, it reads the code that uses it.
 Before splitting an item or changing shared files, it checks which guards depend on them. After editing, it reports affected guards before verification can update their records.
-If only approval is missing, it shows you all the inputs in full and the cases with their steps.
+Before asking for approval, it shows you all the inputs in full and the cases with their steps.
 It stops at `awaiting approval` unless you expressly authorized it to approve those inputs in this conversation.
-While a breach or dispute blocks drafting, the agent leaves the draft and any check record changes uncommitted and names the files in its report.
-Otherwise commit the guard with the check record its last `spex verify` left.
+Commit the guard with the check record its last `spex verify` left, if any.
 
 ## Strengthen an existing guard
 

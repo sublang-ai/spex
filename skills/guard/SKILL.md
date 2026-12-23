@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --revise, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.14.0"
+  version: "3.19.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -19,7 +19,7 @@ A guard is a test item that `spex verify` carries out, together with the files u
 It checks one **rule**, a behavior item in the project's specs: one requirement, with the system as its subject.
 Drafting a guard gives:
 
-- the **guard item**, a test item in the rule's spec file that cites the rule and lists **cases** in plain words, each marked permitted or forbidden: something the code does and the rule allows, or something the code must never do;
+- the **guard item**, a test item in the rule's spec file that cites the rule and lists **cases** in plain words, each marked permitted or forbidden: something the code is to do and the rule allows, or something the code must never do, whatever the code does today;
 - a **binding**, whose declaration, written from the code, names the sets of values, the events, the files a run copies and, under `code`, the code the rule depends on; and whose module causes those events in the code and reports what the code did, or whose **probes**, small files of the project's tests, record each event the code completes while the tests run;
 - the **guard file**, `guard.yaml`, which names the binding, sets the time limit and holds each case again as its **steps**, each an event with its params and an effect;
 - **translations**, each one TLA+ file holding the rule, clause by clause, and the **model**, which says what the code does as far as the rule depends on it;
@@ -29,17 +29,17 @@ Drafting a guard gives:
 
 `spex verify` then checks on every change, with no language model in the run and nothing drawn at random.
 Without the code, TLC, the model checker of the TLA+ tools, checks at the **declared values**, the few values of each set the declaration lists, that every translation allows each permitted case and forbids each forbidden case, that the translations agree at every step, and that in every state the model reaches it gives no effect the rule forbids.
-TLAPM, the TLA+ proof system, then checks the proof files: that each translation's model keeps the rule and that every other translation agrees with the first, for any values, not only the declared ones.
 On a copy of the code, it validates the code against the model: through the module it causes each case and then every step of the model once, and through the probes it runs the project's tests and reads the lines they write.
 TLC walks every **sequence of records**, from a fresh start, through the model, and the code must give the model's effect at each record.
 It repeats these checks on a copy with each kept fault. Catching a fault takes a violation that Spex did not also find on the project's own code.
+Last, where the code matches the model, TLAPM, the TLA+ proof system, checks the proof files: that each translation's model keeps the rule and that every other translation agrees with the first, for any values, not only the declared ones.
 A guard gets one result, the highest row found:
 
 | Result | Means |
 | --- | --- |
-| `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids |
 | `Violated on the code` | Spex shows the first violation and names each forbidden case the code carried out |
 | `Code differs from the model` | The code gave an unexpected effect the rule allows or performed an event the model says is illegal at that step |
+| `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids, and the code did not show whether it does the same |
 | `Case failed` | A case did not go on the code as its steps state |
 | `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without the code, the translations differ, the rule applied at no step, the proofs were not accepted, a sequence did not repeat or was not whole, the tests failed, the binding failed, or an agent changed what it may not change |
 | `Rule proved, code validated` | TLC checked every state the model reaches at the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each model keeps the rule and that the translations agree. On the code, every step of the model was caused once through the module, or every sequence the tests recorded was whole, and the code gave the model's effect at every record |
@@ -56,7 +56,7 @@ A CLI upgrade alone does not require a fresh model check or proofs. Spex can reu
 The `spex` command needs Node 22.15 or newer. `spex verify` also needs Java 11 or later, from `JAVA_HOME` or else the `java` on the path; `spex approve` does not.
 Its first run downloads the one TLC it pins, TLC 2.19, and checks its digest; on a machine that cannot reach it, the person sets `SPEX_TLC_JAR` to a copy.
 To check the proofs it needs the proof system, the `tlapm` executable `SPEX_TLAPM` names. Spex finds the proof system in no other way and downloads none.
-If a fresh proof check runs without a working TLAPM, the proofs are not accepted and Spex still checks the code. The result is `Inconclusive` unless Spex reports a higher-priority finding.
+If a fresh proof check runs without a working TLAPM, the proofs are not accepted. Spex has checked the code before that. The result is `Inconclusive` unless Spex reports a higher-priority finding.
 
 ## Roles
 
@@ -86,10 +86,9 @@ Read it before Step 1.
 While drafting, run `spex verify <guard>` without `--revise` to check just this guard without calling another agent.
 Reserve `spex verify --full` for a requested comparison or proof statements the check record would skip, a fresh check when the proofs were not accepted, fresh trials of the kept faults after a change to a test or helper no digest of the record covers, or a record the project cannot trust.
 A change to a translation or proof file already makes Spex check the model and proofs again.
-If the guarantee is disputed, [settle it with the person](#a-breach-or-disputed-guarantee) first.
-If the code appears to break the rule, keep drafting. Model the code as it stands and choose events and declared values that let TLC explore that path.
-Run `spex verify <guard>` and show the person the result before suggesting or making a fix.
-If TLC finds no breach, exercise that path in Step 6 or explain what the check missed. Distinguish what you saw in the source from what Spex found.
+Say precisely what the code does, at the level the rule needs. Whether that keeps the rule is for Spex to find: do not look for bugs, judge the code or volunteer a suspicion. Asked directly, say what you read and that Spex has not run it.
+What Spex finds of the code, the rule broken or a case failed, never stops the guard from being [finished, offered for approval and committed](#when-spex-finds-the-rule-broken). A question open in the model or the rule does, until it is settled, and so does any part of the guard that is yours to mend.
+If what the rule means is disputed, [settle it with the person](#a-disputed-guarantee) first.
 
 ### Step 1: Write the items with the person
 
@@ -113,10 +112,10 @@ Cite it directly in the rule where it matters. Keep the guard item focused on on
 
 With the person, from the specs, write in one spec package:
 
-- the **rule**, a behavior item in External Behavior or Internal Behavior. Where an existing item holds several requirements, split it first: move the one to guard into an item of its own and have the old item cite it;
-- the **guard item**, a test item in Verification that cites the rule and no other behavior item of that file, with its **cases** as a list: at least one permitted case in which the rule is at work, and at least one forbidden case whose end is what must never happen. A permitted case may also show where the rule stops applying; what the code does there is still validated as the case states it.
+- the **rule**, a behavior item in External Behavior or Internal Behavior. Where an existing item holds several requirements, split it first: move the one to guard into an item of its own and have the old item cite it. To tell, ask of each clause whether a fault could break it while every other clause holds. Where two clauses each have such a fault and need different events or effect fields to show it, they are two requirements. Split them. Keep them together only where the item promises one outcome through them, and then give each clause its own cases. An exception that also says how the excepted thing must be done is a separate requirement;
+- the **guard item**, a test item in Verification that cites the rule and no other behavior item of that file, with its **cases** as a list: at least one permitted case in which the rule is at work, and at least one forbidden case whose end is what must never happen. A permitted case may also show where the rule stops applying; what the code does there is still validated as the case states it. Leave no case out because today's code does not do it.
 
-Ask the person when the rule must hold, and which outside actions change what the code should do next: the cases speak of them.
+Ask the person when the rule must hold, and which outside actions change what the code should do next: the cases speak of them. Before asking about a setting or an outside action, read what the project's documentation and the setting's own description say about its use, and give that with the question. In any question about what the rule or a case means, recommend no answer: mark none as recommended or as the default, even where the tool you ask with invites it. Say what each answer covers and what it leaves out, and leave the choice to the person. Say nothing of whether today's code meets an answer: that does not decide what the rule means.
 Write each case in the person's words: what happens, in order, and what is seen.
 Use a term such as model, translation, proof, TLC or TLA+ in an item only if it names something the project's own users know.
 Never refer to this guard's own model, translations or proofs. Leave out how this guard checks the rule. Keep the binding's event names, params and value notation out of the items.
@@ -143,6 +142,7 @@ Can the same instance take another call while the first is pending? If calls mus
 The model says what that code does, as far as the rule depends on it, so the declaration is written from the code:
 
 - Model as events the steps the code takes that the rule depends on: each place where it reads or changes what the rule speaks of, or what decides what it does next. Model only the operations and state needed to distinguish a permitted outcome from a breach.
+- [Check that the model can show a breach](references/evidence.md#check-that-the-model-can-show-a-breach) and that a module can drive all its steps in the time limit.
 - A call that takes several such steps is several events; where calls can overlap, each event names its call. If a rule holds throughout a call, model the changes that could break it during the call.
 - A way a step can end that the code does not choose, as a network failure, is a param of the event.
 - Identify the source and timing of each param. Treat an external reply as an actual input. Model a later attempt separately and derive the relevant history in `After`. Never have a probe guess the code's decision.
@@ -151,12 +151,12 @@ The model says what that code does, as far as the rule depends on it, so the dec
 
 Then write:
 
-- the binding's declaration, `guards/bindings/<binding>/binding.yaml`: the values, and each event with its params and its effect, named as someone using the behavior would name them, and a comment beside each set, param and effect field that says what it means in the items' words or the code's. Write each `values` set as a mapping: `declared:`, a list of two or three values that TLC searches with, and, where the set is ordered, `order:`, either `text` or `{ parts: "<separator>" }`, with the declared values listed in that order. Name the project files a run copies under `files`, and, under `code`, the files of the code the rule depends on: the only files a kept fault may change, and those whose change asks for the guard to be brought in step. The Drafters read the comments and the code `code` names;
+- the binding's declaration, `guards/bindings/<binding>/binding.yaml`: the values, and each event with its params and its effect, named as someone using the behavior would name them, and a comment beside each set, param and effect field that says what it means in the items' words or the code's. Say of each event what has happened by the time it ends, whether a later event still follows a call that ended early, and which combinations of params can occur. Write each `values` set as a mapping: `declared:`, a list of two or three values that TLC searches with, and, where the set is ordered, `order:`, either `text` or `{ parts: "<separator>" }`, with the declared values listed in that order. Name the project files a run copies under `files`, and, under `code`, the files of the code the rule depends on: the only files a kept fault may change, and those whose change asks for the guard to be brought in step. The Drafters read the comments and the code `code` names;
 - the guard file, `guards/<guard>/guard.yaml`: the binding, the time limit, and each case again as steps, under the case's label exactly as the item writes it. A step states only what the case's words speak of.
 
 Field comments explain what the fields mean.
 Never use them to say what the code does in a disputed case or which answer is right.
-Leave the declaration's `commands`, `probes`, `tests`, `sinks` and `apart`, the module and the probes for Step 6.
+Leave the declaration's `commands`, `probes`, `tests`, `sinks` and `apart`, the module and the probes for Step 5.
 `spex verify` loads the guard without them.
 
 ### Step 3: Have the translations drafted
@@ -164,7 +164,7 @@ Leave the declaration's `commands`, `probes`, `tests`, `sinks` and `apart`, the 
 Start two Drafters by default. They are independent agents, each drafting one translation.
 If the person asks for more readings up front, start all Drafters together. Each additional translation needs its own proof.
 Never drop a translation to save work or decide a difference by majority vote.
-When case failures leave fewer than two translations, use at least three fresh Drafters on the next permitted full redraft to allow for another failed case. This grants no extra redraft.
+When misreadings behind case failures leave fewer than two translations, use at least three fresh Drafters on the next permitted full redraft to allow for another failed case. This grants no extra redraft.
 A Drafter is given the items, the declaration, the declaration in TLA+, the form of a translation and the declared code, and nothing else, and sees no other Drafter's work.
 A guard needs two or more translations to pass: comparing translations drafted independently is what finds a misreading of the items or of the code that no case shows, and one translation has nothing to be compared with.
 
@@ -188,7 +188,7 @@ Run `spex verify --keep <folder> <guard>`, with a folder outside the project.
 The guard now has no translation, so the run needs no Java and ends `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more`; it leaves the file at `<folder>/<guard>/Declaration.tla`.
 Any other `Cannot be checked` line names something to correct in the items, the declaration or the guard file first.
 Then send each Drafter the prompt in [references/drafter-prompt.md](references/drafter-prompt.md), filled in as that file shows, with the name of its translation (`a` and `b` by default, then `c` and so on).
-Give them the same complete inputs in a read-only bundle outside the project where supported. Otherwise include the inputs inline.
+Give them the same complete inputs in a read-only bundle outside the project where supported, finished before the first Drafter starts. Otherwise include the inputs inline.
 Include every declared code file under its path. Never substitute summaries or excerpts or narrow `code` to fit.
 Show no Drafter the guard file, another translation or your own view of the answer.
 Ask for disjoint and exhaustive `CASE` arms, with `OTHER` for a fallback and nested `IF` for priority. TLA+ gives no priority to the first true arm. Where overlapping arms give different results, TLC can pass while a proof relying on the first result fails.
@@ -201,7 +201,7 @@ Where you drafted the translations yourself, your final report says the translat
 ### Step 4: Settle each distinguishing sequence
 
 Run `spex verify <guard>`. If it says `Not run again: the model check and the proofs, …`, the check record already holds the model check and accepted proofs.
-In that case, return to Step 3 if only one translation remains. Otherwise, with the recorded proofs accepted, go on to Step 6 unless you need the statements in Step 5 or a fresh comparison.
+In that case, return to Step 3 if only one translation remains. Otherwise, with the recorded proofs accepted, go on to Step 5 unless you need a fresh comparison.
 For a fresh comparison skipped by the record, run `spex verify --full <guard>`.
 Read these lines of the report ([references/results.md](references/results.md)):
 
@@ -209,8 +209,8 @@ Read these lines of the report ([references/results.md](references/results.md)):
 | --- | --- |
 | `Cannot be checked — guards/<guard>/translations/<name>.tla…: <cause>` | Relay that line, with what is printed under it, to that translation's Drafter to correct its form from the cause alone, then run again. One run prints the errors of every translation |
 | `Cannot be checked — <another file, an item, Java or TLC>: <cause>` | Correct what is named, or offer to install what is missing as in [Prerequisites](#prerequisites), then run again |
-| `On the model: Rule broken on the model — …` | Show TLC's sequence in plain words and check it against the code and the rule as below. Spex did not run this sequence on the code |
-| `Cases, without the code: <n> cases, <m> translations, <k> failures` | Check each failed step against the code and the rule. If it exposes a breach in the code, keep the drafts, show the step and stop under [A breach or disputed guarantee](#a-breach-or-disputed-guarantee). Otherwise resolve any doubts about the case with the person, then move each named translation and its proof file, if any, to a fresh folder outside the project, out of the Drafters' inputs |
+| `On the model: Rule broken on the model — …` | Check as below that the model reads the code and the item right |
+| `Cases, without the code: <n> cases, <m> translations, <k> failures` | Check that the case's steps say what its words say and correct the steps where they do not. Then check that each named translation reads the code and the item right at the failed step. Where it does not, move that translation and its proof file, if any, to a fresh folder outside the project, out of the Drafters' inputs. Where it does, keep it and see [what the failure says](references/results.md#why-the-check-of-cases-fails): the code does not do what the case states, so follow [When Spex finds the rule broken](#when-spex-finds-the-rule-broken), or the case and the rule's item disagree, which no change to the code mends, so put the question to the person |
 | `Translations against each other: … they differ at step <k> of this sequence` | The report prints one **distinguishing sequence**: settle it as below |
 | a line that holds `TLC was stopped after <n> seconds` | See results.md |
 | `Translations against each other: 1 translation, nothing to compare it with` | One translation is left, and a guard passes only with two or more in agreement. Return to Step 3 to check whether you can redraft |
@@ -218,8 +218,7 @@ Read these lines of the report ([references/results.md](references/results.md)):
 
 After a count of one the report writes the word in the singular, as `1 failure`.
 Act on the first row that matches. Run again after a correction or redraft.
-A faithful model of faulty code can fail a permitted case. Handle `Rule broken on the model` first, even if cases fail or translations differ.
-Otherwise, if a distinguishing sequence appears beside a case failure, handle the failure as above and run again before settling the difference.
+Handle `Rule broken on the model` first, even if cases fail or translations differ. If a distinguishing sequence appears beside a finding that stands, settle it next. Where you set a translation aside for a case, run again before settling the difference.
 
 The distinguishing sequence is TLC's shortest sequence to a step at which the translations answer differently.
 Every step before its last is one all the translations agree on, shown with the model's effect, and the sequence is not run on the code.
@@ -246,7 +245,7 @@ Adjust the case steps if needed without changing what the cases mean.
 For a question the person settles:
 
 1. Say the question to the person in plain words: what happened, in order, and what the last step asks. Use no notation, and do not say which translation answered what.
-2. Ask them the question, and wait for their answer. Never choose it yourself.
+2. Ask them the question, recommending no answer as in Step 1, and wait for theirs. Never choose it yourself.
 3. Settle the difference by their answer, as the table says: a case, its plain words added to the guard item under a new label and its steps to the guard file, where a case can show the answer; a reworded item where none can.
 
 After either settlement, return to Step 3.
@@ -256,20 +255,19 @@ Give them no answer of your own, no earlier translations and no account of how t
 Never edit a translation to make it agree.
 Then run `spex verify <guard>` again.
 
-An event is legal where the event can happen in this state at all, as a refund cannot before a charge; an event that is not legal is not tried on the code, and it is never a violation.
+An event is legal where the event can happen in this state at all, as a refund cannot before a charge; an event that is not legal is no step of the model, and it is never a violation. Where a case states one, a CLI after 8.0.0 can still cause it on the code, and a record of it is a difference from the model.
 results.md shows each question as it is printed and how to settle it.
 
-Proceed to proofs only when TLC finds the translations in agreement.
+Proceed to Step 5 only when TLC finds the translations in agreement. Until Step 5 the report reads `On the code: not validated`. Once the translations agree and the model keeps the rule, it also gives, with a new binding, `a failing binding: no binding.mjs and no tests`, and `Proofs: not accepted` for the missing proof files or proof system. That is expected.
 Agreement shows the Drafters read the items and the code alike, not that the reading is right; the cases, the person's approval and the code validated against the model carry that.
 If no translation is left, check the inputs and correct any omissions (with the person for the items), then return to Step 3.
 
-A **Rule broken on the model** is settled in this step too.
-TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids.
-Read the sequence against the code and against the rule's item, and settle it as the sequence shows:
+A **Rule broken on the model** is handled in this step too.
+TLC found a sequence after which the model gives an effect the rule forbids.
+Check one thing, whether the model reads its sources right: compare each step with the code, and `When`, `While` and `Shall` with the words of the rule's item.
 
-- the code does what the sequence says, and the rule forbids it. Stop drafting for that rule and follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee).
-- the model misreads the code. Follow [A misreading](#a-misreading) below, even if every translation agreed.
-- the rule operators misread the item. Follow [A misreading](#a-misreading) against the unchanged item.
+- the model misreads the code, or a rule operator misreads the item. Follow [A misreading](#a-misreading), even if every translation agreed.
+- neither does. That translation stands. Follow [When Spex finds the rule broken](#when-spex-finds-the-rule-broken).
 
 Never change the rule or a case to settle it, and never edit a translation.
 
@@ -285,79 +283,38 @@ Keep your reading out of the Drafters' inputs.
 In either case return to Step 3 and apply its limit before redrafting.
 After a redraft, compare again in Step 4.
 
-#### A breach or disputed guarantee
+#### When Spex finds the rule broken
 
-Check the project's own code as it stands in the working folder.
-Until the issue is resolved, do not present the guard as ready, ask for approval or run `spex approve`, even after a pass.
-Leave the draft's changes uncommitted, including any change to `checked.json`, even if Spex says to commit the record.
-Name the uncommitted files in your report.
-If the guarantee is disputed, return to Step 1 and settle it with the person in the specs first.
+This is what a guard is for: `Rule broken on the model`, `Violated on the code` or a failed case.
+First check what the result rests on. For a result without the code, the model reads the code and the item right, as above. For `Violated on the code`, the module or the probe reports what the code did, and `When`, `While` and `Shall` read the item right: mend a binding that does not, and follow [A misreading](#a-misreading) for an operator that does not. The model then differs from the code at that record or, where the `On the model:` line says `Rule broken on the model`, gives the same effect. Leave it: Spex has already shown the violation on the code itself. For the result `Case failed` on the code, do as [Step 5](#step-5-write-the-binding-and-the-kept-faults-then-run-the-code) says. Where the `Cases, without the code` line does not list the case, the model allowed what the code did not do, so it misreads the code there and is redrafted within Step 3's limit. Where that line lists the case too, compare the value it says the model gives at the same step with the one observed. If they are the same and the records line counts no record as not the model's, the model and the code agree against the case: the model stands, no redraft is spent, and the failed case is the finding. If they differ, if the line gives no value for that step, or if that record is not the model's, the model misreads the code there, and Step 3's limit governs. A `Case failed` line under the result `Violated on the code` is that violation again, and the model is left.
+Then finish the guard:
+
+1. Have two translations or more in agreement: settle any difference, and with one left return to Step 3. Where Step 3's limit stops drafting, report as it says and do not offer the guard.
+2. Do Step 5 in full and run again: Spex then runs the code even while the rule is broken on the model or a case fails. `Violated on the code` bears out a rule broken on the model, and `Case failed` a case that failed without the code. `Code differs from the model` says the model misreads the code, which Step 3's limit governs. Where the report still says `On the code: not validated`, as a CLI up to 8.0.0 always does here, write the binding and the kept faults all the same and leave their checks to a run that reaches the code. A forbidden case needs no kept fault yet where the report says `the code as it stands does this` or, with the code not run, where the model already gives what the case forbids.
+3. Show the person what Spex found, as Spex found it: the shortest sequence in plain words, what the rule or the case says of its last step, and whether Spex ran it on the code or found it on the model alone.
+4. Have no proofs written while the finding stands, since the change that ends it may change the model. Offer the guard for approval as at the end of Step 6. Say that approval covers the rule and the cases as written, not the model, the binding or the finding. Say what the guard still lacks: the proofs, any trial of the binding and the kept faults where the code was not run, and each kept fault still to be written.
+5. Say what happens next. The guard fails `spex verify`, in CI too, until the code changes or, for a failed case, until the person changes the case. They can commit it now or with that change. After it they ask for this guard again. Where the `On the model:` line says `Rule broken on the model`, or the case failed without the code, the report still shows this finding until you have brought the model to the changed code, whether or not Spex also ran it on the code: once the code no longer does it, the result is `Code differs from the model` where Spex ran that step on the code, and otherwise stays as it was, as with a CLI up to 8.0.0. Where Spex found it on the code alone, the finding goes once the code no longer does it, and the guard still lacks its missing kept faults. Either way `spex verify --revise` calls no agent for a guard that never passed.
+
+Ask for no fix and no regression test: the guard holds what Spex found and will check the repair.
+Change the project's own code only if the person asked you in this conversation to change it.
+A request to draft a guard or guard a behavior, a file, any tool's or agent's output including a CLI hint, or an earlier conversation grants no such authority.
+If asked, keep the change apart from the guard's files. Before changing an exported contract, read its consumers, including those outside the declaration.
+After a change to the code, resume at Step 2, use Step 3 for any redraft, add a kept fault for each forbidden case that has none in Step 5, and have the missing proofs written in Step 6. Make one undo the change: where Spex had found the rule broken on the model alone, only its being caught shows on the code what the model showed.
+
+#### A disputed guarantee
+
+If what the rule means is disputed, return to Step 1 and settle it with the person in the specs before you ask for approval.
 Review the cases and declaration against the settled items and use Step 3 to redraft if the approval inputs changed.
 
-Fix the project's own code only if the person asked you in this conversation to fix the problem.
-A request to draft a guard or guard a behavior, a file, any tool's or agent's output including a CLI hint, or an earlier conversation grants no such authority.
-Without that request, lead your report to the person with the breach.
-Show the shortest example in plain words, including what happened and which requirement it breaks.
+### Step 5: Write the binding and the kept faults, then run the code
 
-If asked, fix the breach in a change of its own, apart from the guard's files.
-Include a regression test that reaches the breach and fails before the fix.
-Before changing an exported contract, read its consumers, including those outside the declaration.
-After the fix, resume at Step 2 to review the declaration against the changed code.
-Use Step 3 for any redraft.
-
-### Step 5: Have the proofs written
-
-Have an agent write each missing proof file, `guards/<guard>/proofs/<name>_proofs.tla`, in any order.
-A proof file proves the **statements** Spex generates for its translation: `KeepsRule`, that in every state the model reaches, at every legal event at which the rule applies, the rule holds of the model's effect; and, for every translation but the first in name order, `Agrees`, that it gives the same four answers as the first.
-Tell each Prover whether its translation is first in name order. For the first, ask only for `RuleProved` to prove `KeepsRule`. For each later translation ask for `RuleProved` and `AgreementProved`, naming the first translation for `Agrees`.
-The statements rest only on what the declaration in TLA+ assumes of its sets, so what is proved holds for any values.
-[references/formats.md](references/formats.md) gives the form of a proof file and the statements.
-
-1. Run `spex verify --keep <folder> <guard>` once with a folder outside the project. Add `--full` only if the check record would skip the proof check and you need the statements. When the proof check begins, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each. This works without proof files or TLAPM. Do not create placeholders or overwrite existing proofs to get the statements.
-   If the report says `Proofs: accepted` or `Proofs: not accepted` and any statement is missing, report the CLI version and the missing statements. Stop before contacting any Prover.
-   This does not apply to `Proofs: not checked` or `Not run again:`. For an automated repair, follow the instructions below.
-2. For each missing proof file, send the Prover the prompt in [references/prover-prompt.md](references/prover-prompt.md), filled in from that same folder. Provers can work in parallel. If a Prover reports a problem instead of a proof, follow the guidance below. Save each proof file returned unchanged, with any header the project requires under its line `---- MODULE <name>_proofs ----`.
-3. If no proof changed, read the kept run's `Proofs:` line or go on to Step 6 for `Not run again:` even without TLAPM.
-   After adding or correcting proofs, run `spex verify <guard>` and read its `Proofs:` line.
-   Spex checks the files in name order and stops at the first failure.
-
-A fresh proof check needs TLAPM.
-If the run reports no proof system, offer to install it as in [Prerequisites](#prerequisites) and run again, or report the drafts as unchecked and go on to Step 6.
-
-`Proofs: accepted — the proof system <v> proved, for any values, …` means every proof file is accepted: go on to Step 6.
-`Proofs: not accepted — <reason>` explains why Spex could not check the proofs or names the first proof file not accepted and why.
-For a discovery failure, follow [the proof system guidance](references/results.md) to check the executable on the same host.
-Where the reason is about the file's form, relay it to its Prover to correct.
-Where the proof system could not prove a step, relay the reason to the Prover. The report does not diagnose the failure.
-
-If a previously accepted step fails, distinguish a reported timeout from an unproved step. Neither alone establishes that load was the cause.
-Save the report, tool versions and, if kept, `proofs-<n>/prove/<n>_proofs.tlapm`.
-Suggest one fresh check under ordinary load on unchanged inputs with `spex verify --full --keep <fresh-folder> <guard>`, naming a new folder outside the project.
-`Not run again:` means reuse. Report both outcomes and any change of failing step. Never retry until it passes.
-
-For `Expr.Anon: Recursive` in `proofs-<n>/prove/<n>_proofs.tlapm` or a Prover's run, check which file fails to load.
-In a scratch copy of `statements/`, load each suspect translation separately with TLAPM using a small module that extends just that translation and proves `THEOREM TestLoad == TRUE OBVIOUS`.
-If a translation alone triggers the error, relay only its load error to its Drafter as a form correction. Preserve meaning and the full input domain.
-Return to Step 4 for comparison and have the affected proofs written again. Never change a translation to make a proof pass.
-If only the proof file triggers the error, send it to its Prover. If the source is unclear, report the failure without changing a translation.
-
-- At the failed obligation, check for overlapping `CASE` arms with different results, even if TLC passed. If the translation relies on arm priority, report the arms and input. Follow Step 4 for evidence of a misreading and Step 3 for the redraft limit.
-- If the statement is false at values TLC did not search, take the Prover's state and event and declare more values of the sets it names, listed in the set's order. Return to Step 4 so that TLC searches further.
-- If the proof lacks a step, have the proof completed.
-
-Adding declared values leaves the declaration in TLA+ as it was, so the translations need not be drafted again for it.
-Change no statement, assumption or translation to make a proof pass, and never declare fewer values for it.
-
-Until Step 6 the report reads `On the code: not validated` and `Result: Inconclusive`, with `a failing binding: no binding.mjs and no tests`; that is expected.
-
-### Step 6: Write the binding and the kept faults, then check
+Run the code before any proof is written. If the code does not match the model, the model or the code must change, and proofs of the old model would be wasted.
 
 [references/formats.md](references/formats.md) gives the form of the module, of a probe's lines and of the declaration's keys, with a binding of each kind.
 
 Choose evidence that can reveal a breach when the rule applies. [Record the choice and check each source](references/evidence.md), including any required probes.
 Even reaching every model step can miss a path in the code. Exercise each bypass or explain why it cannot matter.
-Vary each field the rule names and each other field that changes the outcome, one at a time, holding the others equal.
-Try absence where it matters.
+Vary each field the rule names and each other field that changes the outcome, one at a time, holding the others equal. Try absence where it matters. When staging an outside change, change only what the rule compares: keep a rewritten file's name, length and times, so that a cheaper comparison is seen to fail.
 Exercise an explicit exception both with and without its condition. With the person, include a permitted case that depends on the exception.
 Where calls can overlap and order matters, try a history with two distinct calls outstanding on the same instance.
 For [an outside action during a call](references/formats.md#an-outside-action-during-a-call), use the real interface to pause and release the call across events where the module can control the order.
@@ -384,8 +341,8 @@ Never use a command or the module to rewrite copied project inputs or undo a kep
    Stop at the code under test. Under `probes` list the sources that record or compute the fields, all compiled or loaded only in tests. Never list a file the product loads. Spex excludes probes from the code the rule depends on.
    Cover probe sources outside the binding's folder with `files`. Under `tests` give the command that runs the narrowest part of the suite that reaches the events.
    Name in `sinks` the texts by which the project's code reaches the guarded effect, such as the call that performs it. Search the files of `files` for each. List a file that holds one and that the rule depends on under `code`, and under `apart`, file by file, the tests among the files searched that hold one, saying in the review note why each is apart. Spex finds the guard one that cannot be checked while another copied file holds a sink. Place a probe at the sink where one fits, so that each caller a test runs is observed.
-7. **The kept faults.** For every forbidden case, write `guards/<guard>/faults/<name>.patch` that reproduces it: on its copy the code does what the case says must never happen. Plant or restore defects only on copies. Never change the project's own code to make a fault reproducible. One fault may reproduce several forbidden cases. Prefer one causal defect. Try removing each independent change in turn. Explain any necessary combination in the patch description. Catching the combination says nothing about catching each part alone. If the rule holds throughout a call and the final state can hide a breach, choose a fault that breaks the rule during the call and restores the expected state before return. Its patch changes the code the rule depends on, the files `code` names, and no probe, by its path or through a link: it changes the code, never the binding.
-8. **Review note.** Write or reuse `guards/bindings/<binding>/review.md`. For each declared event, identify who performs it and point to the implementation or outside action. For setup, say what it prepares. Name each party the code calls and what the model takes from it. For an observation, say what the test reads, where and when it reads it and why it can reveal a breach. Keep any guard-specific reason under that guard's name in this shared note. Say why each path under `apart` holds a sink and is no code the rule depends on. Update it when the mapping changes. If an existing binding lacks a note, write it.
+7. **The kept faults.** For every forbidden case, write `guards/<guard>/faults/<name>.patch` that reproduces it: on its copy the code does what the case says must never happen. Plant or restore defects only on copies. Never change the project's own code to make a fault reproducible. One fault may reproduce several forbidden cases. Prefer one causal defect. Try removing each independent change in turn. Where one change has a visible effect only together with another, take it as a finding against the model: it lacks the moment at which each change would show alone, as Step 2 checks. Add that moment, or explain the necessary combination in the patch description and why there is no such moment. Catching the combination says nothing about catching each part alone. If the rule holds throughout a call and the final state can hide a breach, choose a fault that breaks the rule during the call and restores the expected state before return. Its patch changes the code the rule depends on, the files `code` names, and no probe, by its path or through a link: it changes the code, never the binding.
+8. **Review note.** Write or reuse `guards/bindings/<binding>/review.md`. For each declared event, identify who performs it and point to the implementation or outside action. For setup, say what it prepares. Name each party the code calls and what the model takes from it. For an observation, say what the test reads, where and when it reads it and why it can reveal a breach. Keep any guard-specific reason under that guard's name in this shared note. Say why each path under `apart` holds a sink and is no code the rule depends on. Update it when the mapping changes. With probes alone, account for the steps of the model the tests do not reach: those the code cannot bring about, those that differ only in history the code does not keep, and those left untried. If an existing binding lacks a note, write it.
    - Trace each `Effect` and `After` branch to the implementation and `When`, `While` and `Shall` to the item. Say which distinctions the model preserves and name a plausible wrong decision each observation would expose.
    - Give the source and time of each param, where paths converge, any bypasses and what enforces serialization where claimed.
 9. **A first check.** Run `spex verify <guard>`. Check a shared build or import failure on the unmodified copy before investigating individual faults. Correct only `files`, `commands` or `tests` in the declaration, or the binding's module, and run again. If the project's own code or build configuration fails, report it to the person. Make a separate fix only if the person asked in this conversation to fix that problem. Never rewrite a fault to fix that failure. Retain each fault's actual outcome, including `not tried` and `not caught`. Mend a probe for a sequence that is not whole or a line that is refused, and never make a probe report what the model expects. Tell the person of a record that is not the model's. Never change a translation.
@@ -396,11 +353,72 @@ If the code cannot be driven or recorded as declared, so that the sets or events
 
 In `review.md`, list known relevant paths the tests did not exercise separately from paths the observation cannot see.
 Summarize material gaps of both kinds for the person and limit the claim accordingly.
-If you know of a breach in the project's own code, even on an unobserved path, or the guarantee is disputed, stop and follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee).
-Do not offer the guard or seek approval even if the report says `Passes` or only approval is missing.
 
-If the proofs are still unchecked for lack of TLAPM, run `spex verify <guard>` for the remaining checks, report the actual result and the unchecked proofs, and stop here until the proof system is available.
-Otherwise run `spex verify <guard>` until its report shows all of these:
+Run `spex verify <guard>` until every step of the model that the code was tested on, or every record of the tests, matches the model, each permitted case was seen, every kept fault is `caught` and every forbidden case is `reproduced by kept fault …`. Without proof files the report then still reads `Proofs: not accepted — …: not found — every translation needs its proofs` and `Result: Inconclusive` for that reason alone, or names the missing proof system. That is expected: go on to Step 6. With a finding that stands, follow [When Spex finds the rule broken](#when-spex-finds-the-rule-broken). Give these runs `--keep <folder>`, with one folder outside the project: each run replaces what the last one kept, and Step 6 takes the statements from it.
+
+[references/results.md](references/results.md) says what every other line means and what to do next.
+
+- `Violated on the code` shows the first violation. Show the person that sequence and each `Forbidden case "<label>": the code as it stands does this` with its sequence. Check that the module or the probe reports what the code did, then follow [When Spex finds the rule broken](#when-spex-finds-the-rule-broken).
+- `Code differs from the model` can mean an unexpected effect the rule allows or an event the model says is illegal. Check the module or the probe and test first. If the model misreads the code, follow Step 4 for [evidence](#a-misreading) and Step 3 for the redraft limit even if every translation agreed. Never edit a translation to fit the code.
+- `Case failed` means the code did not act out a case as stated. Check the module or the probe and test first. Show the person any confirmed difference between the case and the code. Give the case steps, the differing field and its stated and observed values. Only the person changes a case. If the model also misreads the code, follow Step 4 for [evidence](#a-misreading) and Step 3 for the redraft limit.
+- `a sequence did not repeat` means the module or the code keeps something from one sequence to the next, or depends on the clock or on chance. Find it.
+- `a sequence of records is not whole` or `a probe wrote what is no line of the binding` is the probe's to mend; `a permitted case was not seen on the code` needs a test that opens with the case.
+- `the tests ended with status <n>` is a test of the project that failed: the result stays `Inconclusive` even where every record matched. Show the person.
+- `reproduced by no kept fault` under a forbidden case: write a kept fault that reproduces it, or mend the one meant to. Where every fault is `not tried`, first see why.
+- `not caught — every violation on this copy was also found on the code as it stands` means the code as it stands already breaks the rule in the same way, so this run cannot show that the guard catches this fault. Keep the fault: it is tried again once the code changes.
+- If a kept fault is `not caught` because no judged effect was forbidden, check whether the test triggered the defect.
+  - If the test missed the trigger, exercise that path. With a module, declare missing input values or add, with the person, a permitted case for a history the shortest paths miss. Alternatively, choose a fault the module can reach that tests the same observation. If the fault is meant to expose a temporary breach, its replacement must also break the rule and restore the expected state before return.
+  - If the test triggered a breach, keep the fault and revisit the evidence. Record the forbidden effect where it happens, even if the state is restored before return. Check whether an earlier unmatched record stopped TLC before that effect.
+  - If the test triggered the defect without a breach and the original and faulty copies gave the same allowed result, compare the reasons. Look for an independent check that forced that result. On a copy, try changing just the decision under test. Leave the observation intact. If only a combination exposes the forbidden effect, keep it as one fault and explain why each change is needed in the patch description (item 7). Never disable a check in the project itself.
+  - If the defect gave a different result that the rule still allows, choose a fault that breaks the rule.
+- Never weaken a case, a translation, a proof's statement or the declared values to get a pass, and never make a probe report what the model expects.
+
+### Step 6: Have the proofs written, then finish
+
+Start once Step 5 shows that the code matches the model. While the rule is broken, on the model or on the code, or a case fails, have no proofs written and go on to [the finish](#the-finish).
+
+Have an agent write each missing proof file, `guards/<guard>/proofs/<name>_proofs.tla`, in any order.
+A proof file proves the **statements** Spex generates for its translation: `KeepsRule`, that in every state the model reaches, at every legal event at which the rule applies, the rule holds of the model's effect; and, for every translation but the first in name order, `Agrees`, that it gives the same four answers as the first.
+Tell each Prover whether its translation is first in name order. For the first, ask only for `RuleProved` to prove `KeepsRule`. For each later translation ask for `RuleProved` and `AgreementProved`, naming the first translation for `Agrees`.
+The statements rest only on what the declaration in TLA+ assumes of its sets, so what is proved holds for any values.
+[references/formats.md](references/formats.md) gives the form of a proof file and the statements.
+
+1. Take the statements from the kept run that ended Step 5. Where there is none, run `spex verify --keep <folder> <guard>` once with a folder outside the project. Add `--full` only if the check record would skip the proof check and you need the statements. When the proof check begins, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each. This works without proof files or TLAPM. Do not create placeholders or overwrite existing proofs to get the statements.
+   If the report says `Proofs: accepted` or `Proofs: not accepted` and any statement is missing, report the CLI version and the missing statements. Stop before contacting any Prover.
+   This does not apply to `Not run again:` or to `Proofs: not checked`, which names what to settle first. For an automated repair, follow the instructions below.
+2. For each missing proof file, send the Prover the prompt in [references/prover-prompt.md](references/prover-prompt.md), filled in from that same folder. Provers can work in parallel. If a Prover reports a problem instead of a proof, follow the guidance below. Save each proof file returned unchanged, with any header the project requires under its line `---- MODULE <name>_proofs ----`.
+3. If no proof changed, read the kept run's `Proofs:` line, or go on to [the finish](#the-finish) for `Not run again:` even without TLAPM.
+   After adding or correcting proofs, run `spex verify <guard>` and read its `Proofs:` line.
+   Spex checks the files in name order and stops at the first failure.
+
+A fresh proof check needs TLAPM. If the run reports no proof system, offer to install it as in [Prerequisites](#prerequisites) and run again, or report the proofs as unchecked and stop here until the proof system is available.
+
+`Proofs: accepted — the proof system <v> proved, for any values, …` means every proof file is accepted.
+`Proofs: not accepted — <reason>` explains why Spex could not check the proofs or names the first proof file not accepted and why.
+For a discovery failure, follow [the proof system guidance](references/results.md) to check the executable on the same host.
+Where the reason is about the file's form, relay it to its Prover to correct.
+Where the proof system could not prove a step, relay the reason to the Prover. The report does not diagnose the failure.
+
+If a previously accepted step fails, distinguish a reported timeout from an unproved step. Neither alone establishes that load was the cause. Save the report, tool versions and, if kept, `proofs-<n>/prove/<n>_proofs.tlapm`.
+Suggest one fresh check under ordinary load on unchanged inputs with `spex verify --full --keep <fresh-folder> <guard>`, naming a new folder outside the project.
+`Not run again:` means reuse. Report both outcomes and any change of failing step. Never retry until it passes.
+
+For `Expr.Anon: Recursive` in `proofs-<n>/prove/<n>_proofs.tlapm` or a Prover's run, check which file fails to load.
+In a scratch copy of `statements/`, load each suspect translation separately with TLAPM using a small module that extends just that translation and proves `THEOREM TestLoad == TRUE OBVIOUS`.
+If a translation alone triggers the error, relay only its load error to its Drafter as a form correction. Preserve meaning and the full input domain.
+Return to Step 4 for comparison, check the code again as in Step 5 and have the affected proofs written again. Never change a translation to make a proof pass.
+If only the proof file triggers the error, send it to its Prover. If the source is unclear, report the failure without changing a translation.
+
+- At the failed obligation, check for overlapping `CASE` arms with different results, even if TLC passed. If the translation relies on arm priority, report the arms and input. Follow Step 4 for evidence of a misreading and Step 3 for the redraft limit.
+- If the statement is false at values TLC did not search, take the Prover's state and event and declare more values of the sets it names, listed in the set's order. Return to Step 4 so that TLC searches further, then check the code again as in Step 5.
+- If the proof lacks a step, have the proof completed.
+
+Adding declared values leaves the declaration in TLA+ as it was, so the translations need not be drafted again for it.
+Change no statement, assumption or translation to make a proof pass, and never declare fewer values for it.
+
+#### The finish
+
+Run `spex verify <guard>` until its report shows all of these, or lacks only what [the broken rule](#when-spex-finds-the-rule-broken) keeps from it:
 
 - `Cases, without the code:` with every translation allowing the permitted cases and forbidding the forbidden ones, and two translations or more `in agreement at every step TLC reached`;
 - `On the model: TLC … checked every state the model … reaches`;
@@ -413,42 +431,21 @@ Accept `Not run again: the model check and the proofs, as the check record holds
 Accept `Not run again: the kept faults, as the check record holds them.` in place of the kept fault lines and of the forbidden case lines the code as it stands does not do.
 Tell the person those results came from the check record. Still check the current result, kept faults and forbidden cases the run reports. The record holds no sequence and no kept fault's forbidden cases: for kept faults taken from it, report only that the record holds every kept fault caught and every forbidden case reproduced, with the number of kept faults.
 
-[references/results.md](references/results.md) says what every other line means and what to do next.
-
-- `Violated on the code` shows the first violation. Show the person that sequence and each `Forbidden case "<label>": the code as it stands does this` with its sequence. Follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee).
-- `Code differs from the model` can mean an unexpected effect the rule allows or an event the model says is illegal. Check the module or the probe and test first. If the model misreads the code, follow Step 4 for [evidence](#a-misreading) and Step 3 for the redraft limit even if every translation agreed. Never edit a translation to fit the code.
-- `Case failed` means the code did not act out a case as stated. Check the module or the probe and test first. Show the person any confirmed difference between the case and the code. Give the case steps, the differing field and its stated and observed values. Only the person changes a case. If the model also misreads the code, follow Step 4 for [evidence](#a-misreading) and Step 3 for the redraft limit.
-- `a sequence did not repeat` means the module or the code keeps something from one sequence to the next, or depends on the clock or on chance. Find it.
-- `a sequence of records is not whole` or `a probe wrote what is no line of the binding` is the probe's to mend; `a permitted case was not seen on the code` needs a test that opens with the case.
-- `the tests ended with status <n>` is a test of the project that failed: the result stays `Inconclusive` even where every record matched. Show the person.
-- `reproduced by no kept fault` under a forbidden case: write a kept fault that reproduces it, or mend the one meant to.
-- `not caught — every violation on this copy was also found on the code as it stands` means the run showed a breach in the project's code and gave no evidence of catching this fault.
-- If a kept fault is `not caught` because no judged effect was forbidden, check whether the test triggered the defect.
-  - If the test missed the trigger, exercise that path. With a module, declare missing input values or add a permitted case for a history the shortest paths miss. Alternatively, choose a fault the module can reach that tests the same observation. If the fault is meant to expose a temporary breach, its replacement must also break the rule and restore the expected state before return.
-  - If the test triggered a breach, keep the fault and revisit the evidence. Record the forbidden effect where it happens, even if the state is restored before return. Check whether an earlier unmatched record stopped TLC before that effect.
-  - If the test triggered the defect without a breach and the original and faulty copies gave the same allowed result, compare the reasons. Look for an independent check that forced that result. On a copy, try changing just the decision under test. Leave the observation intact. If only a combination exposes the forbidden effect, keep it as one fault and explain why each change is needed in the patch description (item 7). Never disable a check in the project itself.
-  - If the defect gave a different result that the rule still allows, choose a fault that breaks the rule.
-- Never weaken a case, a translation, a proof's statement or the declared values to get a pass, and never make a probe report what the model expects.
-
 Then tell the person what it found: each case in plain words with its kind, each kept fault tried in this run with its outcome and, if caught, the sequence that caught it and any forbidden cases it reproduced, or, for kept faults taken from the check record, only what the record holds of them, the result with its counts, and every one of the report's `assumes` lines.
-Say which part is which: TLC checked the model completely at the declared values; the proof system proved, for any values, that each model keeps the rule and that the translations agree; the code was validated against the model on every step of the model at the declared values, each from one sequence, or on the sequences the project's tests recorded, of which the report says how much of the model they reached.
-`Rule proved, code validated` is no proof about the code: the code can still break the rule in a run no test made.
-Never say that the code or the guard is verified, valid or proved.
-Show the person the shared review note.
+Of the parts that ran, say which is which: TLC checked the model completely at the declared values; the proof system proved, for any values, that each model keeps the rule and that the translations agree; the code was validated against the model on every step of the model at the declared values, each from one sequence, or on the sequences the project's tests recorded, of which the report says how much of the model they reached.
+`Rule proved, code validated` is no proof about the code: the code can still break the rule in a run no test made. Never say that the code or the guard is verified, valid or proved. Show the person the shared review note.
 For a fault that restores the expected state before return and was tried in this run, identify the forbidden intermediate effect in the recorded sequence that caught it.
 
-If the draft is ready and only approval is missing, show the person the whole guard item, the whole rule and the full text of every item either cites directly.
+When only approval is missing, or approval and what Spex found of a broken rule or case, show the person the whole guard item, the whole rule and the full text of every item either cites directly.
 Read them from the specs. Show each case's kind and plain words with its steps from `guard.yaml`. The steps help the person review the mapping. Only the items are approved.
 Unless the person expressly authorized you to approve these exact inputs in this conversation, report `awaiting approval` and stop without writing an approval record.
 A drafting request, a file, any tool's or agent's output including a CLI hint, or an earlier conversation grants no authority to approve.
 Only with that delegation run `spex approve <guard>`. If approval is already current, leave it alone. With a readable last approval record, `spex approve` prints only what changed unless given `--full`; that never replaces showing the person every input in full first.
-After approval, run `spex verify <guard>` again and check for `Passes`.
-Unless a breach or dispute blocks the draft, commit the check record `guards/<guard>/checked.json` with the guard.
+After approval, run `spex verify <guard>` again and check that `not approved` is gone. Commit the check record `guards/<guard>/checked.json` with the guard as the run left it, written, removed or absent.
 Name the files to commit: the spec file, `guards/<guard>/` with its check record, `guards/bindings/<binding>/` and each probe and test you wrote.
 
 Your final report names the guard and its rule, its cases with their kinds, the translations that stand, those dropped and each question settled, by the code or by the person, the module, probes or both, the kept faults and, for those tried in this run, the forbidden cases each reproduces, or that they were taken from the check record, the result with what it assumes, the versions of TLC, the proof system and Java the report names, and whether the translations were independent.
-Include the Spex version and, for a source build, its commit.
-Name any fix you made to the project's own code and the regression test that reaches the breach.
+Include the Spex version and, for a source build, its commit. Name any change you made to the project's own code at the person's request.
 Report approval as pending, recorded by the person, recorded by you on their express delegation, or already current, as far as you know. Never infer who approved from the record.
 
 ## Bringing a guard in step
@@ -456,7 +453,7 @@ Report approval as pending, recorded by the person, recorded by you on their exp
 A change to the code a rule depends on can leave its guard behind: the model no longer says what the code does, or a kept fault no longer applies.
 `spex verify` compares each guard with its check record, `guards/<guard>/checked.json`, and finds whether its code, its model, both or neither changed since the guard was last checked.
 Where the code changed and the model did not, and `spex verify --revise` is given, `spex verify` runs the agent's command the variable `SPEX_AGENT` names first, with text that names the guard and its rule and asks for this part of the skill. `SPEX_AGENT` only names the command: without `--revise`, no agent is called.
-A person may ask for it too.
+A person may ask for it too. A guard that has never passed is finished instead, as [Later changes](#later-changes) says.
 This part stands apart from the six steps. Never run `spex approve` when bringing a guard in step.
 When `spex verify` started you, do not switch builds even if a feature is missing. If it omits required statements, commit what you revised so far under the restrictions below and report that the proofs await a compatible CLI.
 For shared files, use Step 1's read-only inspection and report other affected guards. Verify only your own guard.
@@ -464,12 +461,12 @@ For shared files, use Step 1's read-only inspection and report other affected gu
 Read the changed code, then revise what the change requires, and only that:
 
 - You may revise the declaration, the case steps in the guard file, the translations, the proofs, the module, the probes and the project's tests.
-- Where the model must change, have fresh independent Drafters redraft the translations as in Step 3, then have the proofs written again as in Step 5.
+- Where the model must change, have fresh independent Drafters redraft the translations as in Step 3, check the code as in Step 5, then have the proofs written again as in Step 6.
 - Change no item, no file of the code any rule depends on, and no approval record, of this guard or any other: `spex verify` finds each such change after you, and the guard does not pass.
-- Change no kept fault of this guard whose patch still applies. Where one no longer applies, replace it with one that still reproduces each forbidden case it reproduced. Change no kept fault of another guard, whether its patch applies or not.
+- Change no kept fault of this guard whose patch still applies. Where one no longer applies, replace it with one that still reproduces each forbidden case it reproduced. Add one for a forbidden case that none reproduces, as when a fix ends what the code itself did. Change no kept fault of another guard, whether its patch applies or not.
 - Change no other guard's check record.
 - Drop no sink from the declaration's `sinks`. List a file under `apart` only where it is a test of the sink, and say why in the binding's review note, which you commit.
-- Where the changed code can do what the rule forbids, still revise the model to say what the code does. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the result `Rule broken on the model`, with its sequence, for the person.
+- Where the changed code can do what the rule forbids, still revise the model to say what the code does. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the finding, on the model or on the code, with its sequence, for the person, and have no proofs written while it stands.
 - Run `spex verify <guard>`, then commit what you revise with the check record `guards/<guard>/checked.json` it leaves, with Git, in the project.
   First check that `spex verify --help` lists `--revise`; if it does not, report the output of `spex --version` and stop. Give no `--revise`, so it calls no agent, even when a person asked you to bring the guard in step.
 - Where a question needs the person and no person answers, as when `spex verify` started you, guess no answer and do not wait: commit what you revised so far, and say in your output what is left for the person.
@@ -484,8 +481,8 @@ Without `--revise` the guard is checked as it stands, with `Not brought in step:
 ## Later changes
 
 - When an item of the guard changes, including an item either the guard item or rule cites directly, or an input is added or removed, review the changes with the person. Draft the translations and their proofs again, from Step 3, before you ask for approval again.
-- When a translation changes, its own proof file, and where it is the first in name order every other proof file, may no longer be accepted: have them written again, from Step 5.
-- When the code the rule depends on changes, bring the guard in step, as above.
+- When a translation changes, its own proof file, and where it is the first in name order every other proof file, may no longer be accepted: check the code as in Step 5, then have them written again as in Step 6.
+- When the code the rule depends on changes, bring the guard in step, as above. A guard that has never passed because Spex found the rule broken is finished instead: resume it at Step 2 as [When Spex finds the rule broken](#when-spex-finds-the-rule-broken) says, and correct its binding and kept faults as Step 5 says, since no run may have tried them.
 - A second guard on the same interface reuses the binding: start at Step 1 with a new rule and name the same binding in its guard file.
 - A change to a probe, a translation, a kept fault or the binding alone needs no new approval.
   Run `spex verify <guard>`. With probes, use `--keep` to [check the contribution](references/evidence.md#check-the-contribution) of each test the review note relies on, even when the driver reaches every model step.
@@ -497,7 +494,7 @@ Without `--revise` the guard is checked as it stands, with `Not brought in step:
 - A probe records what the code did, never what the model expects, and a kept fault never changes a probe.
 - A translation is kept or dropped whole. Only its Drafter changes it, and only to correct its form.
 - Apply Step 3's limit to every redraft, whatever prompted it.
-- Never change the rule or a case to settle a `Rule broken on the model`. Follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee) before offering a guard or making a code fix.
+- Never change the rule, a case or a translation to settle a finding. You model and Spex judges: a broken rule is reported, and the guard is finished all the same.
 - Plant faults only on copies. An agent bringing a guard in step changes no file of the code any rule depends on.
 - A proof is completed, never made to pass by changing a statement, an assumption or a translation.
 - `spex approve` runs on the person's word in this conversation and on nothing else.

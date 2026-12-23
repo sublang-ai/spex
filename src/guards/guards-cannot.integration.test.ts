@@ -138,6 +138,19 @@ describe("spex verify: a guard that cannot be checked", { concurrency: 3 }, () =
       "      2. leave who=ann",
     ]);
 
+    // Past a step that breaks the rule, the run that lists the model's steps meets it, and nothing is said of the rule.
+    const past = await cannot({
+      [A]: swap(
+        swap(TRANSLATION_A, "granted |-> s.holder = Missing,", 'granted |-> s.holder = Missing \\/ (e.who = "cy" /\\ s.holder = "bob"),'),
+        "queue |-> Cardinality(After(s, e).waiting)]",
+        'queue |-> Cardinality(After(s, e).waiting) + (IF s.holder = "cy" /\\ Cardinality(s.waiting) = 2 THEN 5 ELSE 0)]',
+      ),
+      [B]: null, [PROOF_B_FILE]: null,
+    });
+    assert.equal(past[0], `  Cannot be checked — ${A}: the model gives leave an effect the declaration does not hold: {holder: ann, queue: 6}`);
+    assert.equal(past[1], "    TLC met it on the model, at step 4 of this sequence");
+    assert.doesNotMatch(past.join("\n"), /Rule broken/);
+
     // The same in a translation that is not the judging one: the comparison names it.
     const other = await cannot({
       [B]: swap(TRANSLATION_B, "queue |-> Cardinality(n[2])]", "queue |-> Cardinality(n[2]) + 5]"),

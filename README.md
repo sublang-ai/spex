@@ -79,7 +79,7 @@ In the package above, you can choose `payments-2` as the rule to guard.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/formal-verification-dark.svg">
-  <img src="docs/assets/formal-verification-light.svg" alt="Guarding a rule in seven steps: you choose the rule; the agents make it exact and write its cases, and you approve them; agents write the model; mature tools model-check it, check the proofs and validate the real code; CI rechecks every change. An optional agent can update the guard. You approve only the rule and cases">
+  <img src="docs/assets/formal-verification-light.svg" alt="Guarding a rule in seven steps: you choose the rule; the agents make it exact and write its cases, and you approve them; agents write the model; mature tools model-check it, validate the real code and check the proofs; CI rechecks every change. An optional agent can update the guard. You approve only the rule and cases">
 </picture>
 
 1. **Choose the rule.**
@@ -94,14 +94,14 @@ In the package above, you can choose `payments-2` as the rule to guard.
 4. **Model-check.**
   The model checker TLC explores every state the model can reach in a finite setup (for `payments-2`, two orders).
   If a sequence breaks the rule, it shows the shortest one.
-5. **Prove.**
-  Agents write proofs.
-  The TLA+ proof system accepts them only if no sequence of the model's steps breaks the rule, in a setup of any size (for `payments-2`, any number of orders).
-6. **Validate the code.**
+5. **Validate the code.**
   Agents use your tests, or add tests of their own, to run your real code and record each step the rule depends on.
   TLC checks each recorded step against the model.
+6. **Prove.**
+  Once the code matches the model, agents write proofs.
+  The TLA+ proof system accepts them only if no sequence of the model's steps breaks the rule, in a setup of any size (for `payments-2`, any number of orders).
 7. **Continuous verification.**
-  From then on, `spex verify` validates the code on every change (step 6).
+  From then on, `spex verify` validates the code on every change (step 5).
   It repeats the model check and proofs (steps 4 and 6) only if the model has changed since they last passed.
   If your code changed and the guard no longer fits it, `spex verify --revise` has your agent update the guard, then runs steps 4 to 6 again.
 

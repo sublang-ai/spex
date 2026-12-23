@@ -4,17 +4,18 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse, stringify } from "yaml";
 
 import { fileVersion, VersionConflictError } from "../files.js";
+import { snapshot } from "../../testing/packed-cli.test.js";
 import { makeRelease, startStandinRegistry, type StandinRegistry } from "../../testing/index.js";
 import {
   appletLocations, ContentStore, exportEnvironment, gitSource, inspectEnvironment, install, INSTALL_RECORD,
-  launchModules, moduleLocations, parseRequests, prepareEnvironment, publishRelease, RegistryClient,
-  readSpecPlacements, resolve, StaleLockError, writeLock, type InstallEngine, type Lock,
+  launchModules, moduleLocations, parseLock, parseRequests, prepareEnvironment, publishRelease, RegistryClient,
+  readSpecPlacements, removeExports, resolve, StaleLockError, writeLock, type ExportReport, type InstallEngine, type Lock,
 } from "./index.js";
 
 const scratches: string[] = [];
@@ -132,6 +133,14 @@ function packageFolder(env: ReturnType<typeof environment>, packageName: string)
     : join(env.root, ".spex", "packages", ...packageName.split("/"));
 }
 
+/** Each public playbook is named, none with a location to run. */
+function assertNoModule(env: ReturnType<typeof environment>, lock: Lock): void {
+  const modules = moduleLocations(lock, env.root, env.root);
+  assert.deepEqual([...modules.keys()].sort(), ["fourth", "read-source", "run-first", "second", "third"]);
+  assert.deepEqual(modules.get("run-first"), { package: name, version: "1.2.3", builtin: false, id: "first", present: false });
+  assert.ok([...modules.values()].every(({ present }) => !present));
+}
+
 function assertLookups(env: ReturnType<typeof environment>, lock: Lock): void {
   const folder = packageFolder(env, name);
   const modules = moduleLocations(lock, env.root, env.root);
@@ -243,9 +252,27 @@ test("environments-88: a missing live source supplies neither placements nor hos
   assert.deepEqual(inspectEnvironment(env.root).missingPaths, [name]);
   assert.deepEqual(report.skills, []);
   assert.deepEqual(report.specLanguages, {});
-  assert.equal(moduleLocations(lock, env.root, env.root).size, 0);
+  assertNoModule(env, lock);
   const applets = appletLocations(lock, env.root, env.root);
   assert.deepEqual([...applets.keys()], [peer]);
+});
+
+test("environments-88: a playbook whose files are missing never launches the global environment's of the same name", async () => {
+  const global = environment("registry", false);
+  const own = { repository: global.root, locations: moduleLocations(await installEnvironment(global), global.root, global.root) };
+  for (const mode of ["registry", "path"] as const) {
+    const env = environment(mode);
+    const lock = await installEnvironment(env);
+    const project = () => ({ repository: env.root, locations: moduleLocations(lock, env.root, env.root) });
+    assert.equal(launchModules(["run-first"], project(), own).ok, true);
+    rmSync(mode === "path" ? packageFolder(env, name) : join(env.root, ".spex"), { recursive: true });
+    assert.deepEqual(launchModules(["run-first"], project(), own), {
+      ok: false, errors: [{ playbook: "run-first", repository: env.root, package: name, id: "first" }],
+    }, `[environments-84] ${mode}`);
+  }
+  // One the project's lock does not provide still comes from the global environment.
+  const other = { repository: scratch(), locations: new Map() };
+  assert.equal(launchModules(["run-first"], other, own).ok, true);
 });
 
 test("environments-87: host preparation checks the current inputs before preparing or linking any playbook", async () => {
@@ -328,7 +355,7 @@ test("environments-64/84: only the matching install record and its whole regular
   const original = readFileSync(record, "utf8");
   const folder = packageFolder(env, name);
   const hidden = () => {
-    assert.equal(moduleLocations(lock, env.root, env.root).size, 0);
+    assertNoModule(env, lock);
     assert.equal(appletLocations(lock, env.root, env.root).has(name), false);
     assert.deepEqual(readSpecPlacements(env.root, lock), []);
   };
@@ -426,4 +453,169 @@ test("environments-21: changed live identity or dependencies refuse installation
     assert.throws(() => moduleLocations(lock, env.root, env.root), reason);
     assert.throws(() => appletLocations(lock, env.root, env.root), reason);
   }
+});
+
+/** A project's `spex.yaml`: a package in one of its folders and one from
+ * the registry, or none. */
+const requestsText = (packages: Record<string, unknown>): string => stringify({ format: 2, packages });
+const selected = requestsText({ "acme/kit": { path: "local/kit" }, [peer]: { version: "^1.0.0" } });
+
+/** Resolve, install and place what a project's `spex.yaml` requests. */
+async function installProject(root: string, home: string): Promise<ExportReport> {
+  const text = readFileSync(join(root, "spex.yaml"), "utf8");
+  const git = gitSource(join(home, "cache"));
+  const result = await resolve({ requests: parseRequests(text), requestsText: text, registry: client, pathRoot: root, git });
+  if (!result.ok) assert.fail(JSON.stringify(result.conflicts));
+  const { lock } = result;
+  const lockFile = join(root, "spex.lock");
+  await writeLock(lockFile, lock, fileVersion(lockFile));
+  await install({ root, lock, lockVersion: fileVersion(lockFile), store: new ContentStore(home), cache: join(home, "cache"), registry: client, git, pathRoot: root });
+  return exportEnvironment({ root, lock, workingFolder: root, userHome: null, agents: [] });
+}
+
+/** A project after an install placed a skill, a playbook's skill and a
+ * spec there, with every folder and file that install made or changed. */
+async function placedProject(home: string): Promise<{ placed: string; folders: string[]; files: string[] }> {
+  const placed = scratch();
+  execFileSync("git", ["init", "--quiet", placed]);
+  mkdirSync(join(placed, "specs"));
+  await makeRelease(join(placed, "local", "kit"), {
+    format: 3, org: "acme", name: "kit", version: "1.0.0", description: "A kit", license: "Apache-2.0", main: ["spec", "skills/help", "playbooks/draft", "applets/page"],
+  }, {
+    "spec/kit.md": original.replaceAll("toolkit", "kit"), "skills/help/SKILL.md": nativeSkill,
+    "playbooks/draft/draft.md": "# Source only\n", "applets/page/index.html": "<!doctype html><title>kit</title>\n",
+  });
+  writeFileSync(join(placed, "spex.yaml"), selected);
+  const before = snapshot(placed);
+  await installProject(placed, home);
+  const after = snapshot(placed);
+  const touched = new Set<string>();
+  for (const path of Object.keys(after).filter((path) => after[path] !== before[path])) {
+    touched.add(path);
+    for (let end = path.lastIndexOf("/", path.length - 2); end > 0; end = path.lastIndexOf("/", end - 1)) touched.add(path.slice(0, end + 1));
+  }
+  const paths = [...touched].sort();
+  return { placed, folders: paths.filter((path) => path.endsWith("/")).map((path) => path.slice(0, -1)), files: paths.filter((path) => !path.endsWith("/")) };
+}
+
+/** Each way a later run meets what the first install placed, `held`
+ * being the part of the project a link leads to. */
+const later: Record<string, { change: (root: string, held: string) => void; run?: typeof installProject }> = {
+  "a changed release": { change: (root) => {
+    for (const file of ["skills/help/SKILL.md", "spec/kit.md"]) writeFileSync(join(root, "local", "kit", file), "\nChanged.\n", { flag: "a" });
+  } },
+  "nothing selected": { change: (root) => writeFileSync(join(root, "spex.yaml"), requestsText({})) },
+  "nothing selected, by an earlier version's manifests": { change: (root, held) => {
+    writeFileSync(join(root, "spex.yaml"), requestsText({}));
+    const files = statSync(held).isFile() ? [held] : Object.keys(snapshot(held)).filter((path) => path.endsWith(".spex-exports.json")).map((path) => join(held, path));
+    for (const file of files) writeFileSync(file, readFileSync(file, "utf8").replace('"format": 2', '"format": 1'));
+  } },
+  "nothing there yet": { change: (_root, held) => {
+    if (statSync(held).isFile()) writeFileSync(held, "");
+    else for (const name of readdirSync(held)) rmSync(join(held, name), { recursive: true });
+  } },
+  "no such place": { change: (_root, held) => rmSync(held, { recursive: true }) },
+  "the placed skills removed": { change: () => {}, run: async (root) => { removeExports(root); return { outside: [], specs: [] } as unknown as ExportReport; } },
+};
+
+/** Every byte below a folder, and when each file and folder there last
+ * changed, so one made and removed again shows too. */
+const untouched = (dir: string): unknown => {
+  const files = snapshot(dir);
+  return [files, ["", ...Object.keys(files)].map((path) => [path, lstatSync(join(dir, path)).mtimeMs])];
+};
+
+test("environments-100: a link leading out of the project, in place of any folder or file an install touches, leaves everything there as it was", async (t) => {
+  const home = scratch();
+  const { placed, folders, files } = await placedProject(home);
+  const agents = [".agents", ".agents/skills", ".claude", ".claude/skills"];
+  const specs = ["specs", "specs/packages"];
+  for (const folder of [...agents, ...specs, ".claude/skills/help", ".claude/skills/draft", ".spex", ".spex/packages", ".spex/packages/zeta", ".spex/skills"]) assert.ok(folders.includes(folder), `an install touches ${folder}`);
+  for (const file of [".gitattributes", ".claude/skills/.spex-exports.json", ".spex/placed.json", "spex.lock", "specs/packages/kit.md"]) assert.ok(files.includes(file), `an install touches ${file}`);
+  // Only a junction needs no privilege on Windows, and one leads to a folder.
+  for (const path of [...folders, ...process.platform === "win32" ? [] : files]) {
+    await t.test(path, async () => {
+      for (const [what, { change, run = installProject }] of Object.entries(later)) {
+        const at = scratch();
+        const root = join(at, "project");
+        const outside = join(at, "outside");
+        const held = join(outside, "theirs", "held");
+        cpSync(placed, root, { recursive: true });
+        mkdirSync(join(outside, "theirs"), { recursive: true });
+        renameSync(join(root, path), held);
+        change(root, held);
+        symlinkSync(held, join(root, path), "junction");
+        const before = untouched(outside);
+        let report: ExportReport | undefined;
+        try { report = await run(root, home); }
+        catch (error) { assert.ok(path === ".spex" || what === "no such place", `${what}: only a linked .spex or a broken link refuses the install: ${String(error)}`); }
+        assert.deepEqual(untouched(outside), before, `[environments-99] ${what}: everything outside the project as it was`);
+        if (!report || what !== "a changed release") continue;
+        const left = agents.includes(path) || path === ".gitattributes" ? [path] : [];
+        assert.deepEqual(report.outside, left, `[environments-92] ${what}: the link left alone reported`);
+        const skills = path.startsWith(".claude") ? ".agents/skills" : ".claude/skills";
+        assert.match(readFileSync(join(root, skills, "help", "SKILL.md"), "utf8"), /Changed\.\n$/, `${what}: the other agent folder gets the skill`);
+        const spec = report.specs.find((entry) => entry.name === "acme/kit");
+        if (specs.includes(path)) assert.deepEqual(spec?.blockedBy, { path, outside: true }, `[environments-92] ${what}: the link blocks the spec`);
+        assert.deepEqual(readSpecPlacements(root, parseLock(readFileSync(join(root, "spex.lock"), "utf8"))), report.specs, "[environments-64] read alike");
+        if (agents.includes(path)) {
+          const folder = path.endsWith("/skills") ? path : `${path}/skills`;
+          assert.deepEqual(inspectEnvironment(root).skills.get(join(root, folder)), [], "[environments-64] none read placed there");
+        }
+      }
+    });
+  }
+});
+
+test("environments-100: an agent folder that is a link to the project itself takes no skill", async () => {
+  const home = scratch();
+  const { placed } = await placedProject(home);
+  const root = join(scratch(), "project");
+  cpSync(placed, root, { recursive: true });
+  rmSync(join(root, ".claude", "skills"), { recursive: true });
+  symlinkSync(root, join(root, ".claude", "skills"), "junction");
+  const beside = lstatSync(join(root, "..")).mtimeMs;
+  const report = await installProject(root, home);
+  assert.deepEqual(report.outside, [".claude/skills"]);
+  assert.equal(existsSync(join(root, "help")), false, "[environments-99] no skill in the project's own folder");
+  assert.equal(lstatSync(join(root, "..")).mtimeMs, beside, "[environments-99] nothing staged beside the project");
+});
+
+test("environments-100: a link leading to a folder inside the project is followed", async (t) => {
+  const home = scratch();
+  const { placed } = await placedProject(home);
+  for (const [link, target] of [
+    [".claude/skills", ".agents/skills"], [".agents/skills", ".claude/skills"], [".agents", ".claude"], [".claude", "shared/claude"],
+    ["specs/packages", "docs/specs"], ["specs", "docs/specs"],
+  ] as const) {
+    await t.test(`${link} to ${target}`, async () => {
+      const root = join(scratch(), "project");
+      cpSync(placed, root, { recursive: true });
+      if (existsSync(join(root, target))) rmSync(join(root, link), { recursive: true });
+      else {
+        mkdirSync(join(root, target, ".."), { recursive: true });
+        renameSync(join(root, link), join(root, target));
+      }
+      symlinkSync(process.platform === "win32" ? join(root, target) : `${"../".repeat(link.split("/").length - 1)}${target}`, join(root, link), "junction");
+      later["a changed release"]!.change(root, "");
+      const report = await installProject(root, home);
+      assert.deepEqual(report.outside, []);
+      const copies = [".claude/skills/help/SKILL.md", ".agents/skills/help/SKILL.md", "specs/packages/kit.md"];
+      for (const file of copies) assert.match(readFileSync(join(root, file), "utf8"), /Changed\.\n$/, `[environments-99] ${file} written again`);
+      later["nothing selected"]!.change(root, "");
+      await installProject(root, home);
+      for (const file of copies) assert.equal(existsSync(join(root, file)), false, `[environments-99] ${file} removed`);
+      assert.ok(lstatSync(join(root, link)).isSymbolicLink(), "the link stands");
+    });
+  }
+});
+
+test("environments-100: a user-level agent folder is placed in wherever the user's home links it", async () => {
+  const env = environment("registry", false);
+  const elsewhere = scratch();
+  symlinkSync(elsewhere, join(env.home, ".claude"), "junction");
+  const lock = await installEnvironment(env);
+  const report = await exportEnvironment({ root: env.root, lock, workingFolder: null, pathRoot: env.root, userHome: env.home, agents: ["claude"] });
+  assert.deepEqual(report.outside, []);
+  assert.ok(existsSync(join(elsewhere, "skills", "native", "SKILL.md")), "[environments-99] the global skills placed through the user's own link");
 });

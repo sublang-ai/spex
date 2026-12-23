@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=efbae9b4ddd1243738b07ce50558ba11675f8a6063b80ac80be1a1da4813287b own=7c67182ae3cb5f53c05519c065841f88f3d8fd0bf4f8cf89f128533080bcb14b -->
+<!-- skill-atlas:source sha256=641498cf3ba2363baf58f1b16ecfbfa94854f84fbcdf67be6da422fa344838ce own=49e63299359e7bfc59a887174b5c5499d9e36bf7b131b0d582f812935a1116d8 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -50,7 +50,7 @@
 - 直接位于 `guards/` 下、除 `bindings` 之外的每个文件夹都是一个守卫。没有 `guard.yaml` 的文件夹会被报告为 `Cannot be checked — guards/<name>/guard.yaml: not found`，所以不要在那里放别的文件夹。
 - 守卫的文件夹只放 `guard.yaml`、`translations/`、`proofs/`、`faults/`、`approval.json` 和 `checked.json`，不放别的东西。`translations/` 只放 `<name>.tla` 文件，`proofs/` 只放 `<name>_proofs.tla` 文件，`faults/` 只放 `<name>.patch` 文件。除 `.DS_Store` 文件之外，任何其他条目都是错误。
 - 证明文件的 `<name>` 是该守卫某份转译的名字。不对应任何转译的证明文件是错误：`guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`。
-- 绑定的文件夹里有 `binding.yaml`。它可以没有 `binding.mjs`：直到本技能的步骤 6（见[绑定有模块之前](#绑定有模块之前)），以及在绑定只有探针时一直如此（见[探针](#探针)）。绑定文件夹里的文件都不经批准：`spex verify` 在每次运行时检查绑定。
+- 绑定的文件夹里有 `binding.yaml`。它可以没有 `binding.mjs`：直到本技能的步骤 5（见[绑定有模块之前](#绑定有模块之前)），以及在绑定只有探针时一直如此（见[探针](#探针)）。绑定文件夹里的文件都不经批准：`spex verify` 在每次运行时检查绑定。
 - 守卫、绑定或留存缺陷的名字由字母、数字、`.`、`_` 和 `-` 组成，以字母或数字开头。转译的名字限制更严（见[转译](#转译)）。
 - 两个 YAML 文件都写有 `format: 1`。本文件没有提到的键是错误。
 - 转译、它们的证明文件和留存缺陷按名字顺序读取。名字顺序中的第一份转译，就是其模型被检查、代码对照它接受验证的那一份，也是其他每份转译都要被证明与之一致的那一份。
@@ -233,7 +233,7 @@ TLC 会在模型到达的每个状态下，用每个事件的参数的已声明�
 随后代码在其中的每一步上接受验证。
 本例的三个包给 `selected` 8 个集合，给 `providing` 8 个集合，所以每个状态下要尝试 64 次安装，每次有 32 种已声明的效果；第四个包会把它变成 256 次安装和 80 种效果。
 每个集合取两三个值就能到达要紧的情形。
-其他的每个值由证明涵盖：如果某个证明因为它所证明的陈述在 TLC 没有搜索的值上为假而不被接受，就按本技能的步骤 5 所说声明更多的值，让 TLC 找出是在哪里。
+其他的每个值由证明涵盖：如果某个证明因为它所证明的陈述在 TLC 没有搜索的值上为假而不被接受，就按本技能的步骤 6 所说声明更多的值，让 TLC 找出是在哪里。
 增加或删除已声明的值不会改变 TLA+ 形式的声明，所以转译不必因此重新起草。
 对 `values` 或 `events` 的其他任何改动都会改变交给 Drafter 的声明：要重新起草转译。
 
@@ -520,7 +520,7 @@ Effects(e) ==
 `Start`、`Legal`、`Effect` 和 `After` 是模型；`When`、`While` 和 `Shall` 是规则。
 
 - **一步**是一个事件及其参数和一个效果。模型为一步给出一个效果，规则则评判一步可能有的任何效果。
-- 事件**合法**，是指这个事件在这个状态下根本可能发生，正如没有扣费就不可能退款。不合法的事件不在代码上尝试；它绝不算违反。所以 `Legal` 说的是事件何时可能发生，绝不是规则禁止什么（那属于 `Shall`），也不是代码拒绝去做什么（那属于 `Effect`）。规则可能在其上适用的事件，在规则的 Where 和 While 分句可能成立的任何地方都合法，不论代码在它之前作了什么决定或遗漏了什么，它的效果说明代码是否采取了行动：这样，做了规则禁止之事的代码就是一次违反，而不是与模型的差异。
+- 事件**合法**，是指这个事件在这个状态下根本可能发生，正如没有扣费就不可能退款。不合法的事件不是模型的一步；它绝不算违反。所以 `Legal` 说的是事件何时可能发生，绝不是规则禁止什么（那属于 `Shall`），也不是代码拒绝去做什么（那属于 `Effect`）。规则可能在其上适用的事件，在规则的 Where 和 While 分句可能成立的任何地方都合法，不论代码在它之前作了什么决定或遗漏了什么，它的效果说明代码是否采取了行动：这样，做了规则禁止之事的代码就是一次违反，而不是与模型的差异。
 - 规则在 `When(e) /\ While(s, e)` 的那一步**适用**。在规则适用而 `Shall(s, e, f)` 为 FALSE 的地方，这一步的效果 `f` 是**被禁止的**。
 - `Shall` 会被用来问每一种已声明的效果，而不只是模型的效果：问用例写明的效果，也问代码给出的效果。要把它写成能评判任何 `f \in Effects(e)`。
 - 状态是 `Start` 或 `After` 给出的值；它的形状由转译自己决定。两份转译的状态从不相互比较，比较的只是它们的回答。
@@ -748,6 +748,7 @@ THEOREM SpexAgrees == Agrees BY AgreementProved
 证明检查一开始，`<folder>/<guard>/statements/` 中就有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<n>.tla`。
 取得这些陈述无需证明文件或证明系统。
 如果检查记录会使这次运行跳过证明检查，就加上 `--full`。
+不带 `--full` 的运行，如果代码破坏了规则、与模型不同或有用例失败，就不检查任何证明，也不留下陈述。例外是这样的 `--revise` 运行：代理的命令为这个守卫运行过，或改动了它的代码或检查记录，而检查记录原本就含有这个模型。
 
 可以按任意顺序编写证明。Spex 按名字顺序检查，遇到第一个失败就停止。
 如果 TLC 的解析器已运行，`<folder>/<guard>/proofs-<n>/parse/` 中有 `SpexStatements_<n>.tla`、`Declaration.tla`、每份转译和这个证明文件。
@@ -1233,7 +1234,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 
 ## 绑定的审查说明
 
-在步骤 6 中编写或复用 `guards/bindings/<binding>/review.md`。对每个已声明的事件写明谁执行它、它源于何处，包括用于准备状态的外部操作。写出代码调用的每一方，以及模型从它那里取用什么。说明测试在何处、何时读取实际效果，为什么这项观测能揭示违规。只适用于某个守卫的理由，在这份共用说明中写在该守卫名下。
+在步骤 5 中编写或复用 `guards/bindings/<binding>/review.md`。对每个已声明的事件写明谁执行它、它源于何处，包括用于准备状态的外部操作。写出代码调用的每一方，以及模型从它那里取用什么。说明测试在何处、何时读取实际效果，为什么这项观测能揭示违规。只适用于某个守卫的理由，在这份共用说明中写在该守卫名下。
 把 `Effect` 和 `After` 的每个分支追溯到代码，把每个规则运算符追溯到相应条款。说明模型需要保留哪些区别，才能揭示一个可能出现的错误决定。
 
 把测试没有走到的路径和观测点看不到的路径分开列出。
@@ -1270,7 +1271,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 ## 检查记录
 
 `spex verify` 检查完守卫之后写入 `guards/<guard>/checked.json`：工具上次对它确立了什么，按它们读过的内容记录。
-除非因[违规或对保证有争议](../SKILL.zh-CN.md#违规或对保证有争议)停止起草，否则把它与守卫及其每次修订一起提交。
+把它与守卫及其每次修订一起提交。
 
 ```json
 {
@@ -1307,11 +1308,11 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 
 ## 绑定有模块之前
 
-绑定还没有模块和探针时，`spex verify` 也能加载守卫，所以可以在技能的步骤 6 之前起草、比较转译，让 TLC 检查它们，并编写和检查它们的证明。
-对于新绑定，在步骤 6 之前：
+绑定还没有模块和探针时，`spex verify` 也能加载守卫，所以可以在技能的步骤 5 之前起草、比较转译，并让 TLC 检查它们。
+对于新绑定，在步骤 5 之前：
 
 - 绑定的文件夹里只有 `binding.yaml`，其中有 `values`、`events`、`files`，在需要缩小范围时还有 `code`，没有 `commands`、`probes` 或 `tests`；
-- 守卫的文件夹里有 `guard.yaml`、`translations/`，以及从步骤 5 起的 `proofs/`，没有留存缺陷。
+- 守卫的文件夹里有 `guard.yaml` 和 `translations/`，没有留存缺陷。它的 `proofs/` 到步骤 6 才有。
 
 在保存第一份转译之前，守卫因为没有转译而 `Cannot be checked`，而 `spex verify --keep` 会留下 TLA+ 形式的声明，供各个 Drafter 使用（见 [TLA+ 形式的声明](#tla-形式的声明)）。
 
@@ -1319,5 +1320,5 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 它的 `On the code` 一行显示 `not validated`，在它之前的检查有缺口时还带有原因，它的结果是 `Inconclusive`：转译不一致时带有 `the translations differ`，转译一致且模型已检查之后带有 `a failing binding: no binding.mjs and no tests`。
 缺少某个证明文件时，`Proofs` 一行显示 `not accepted — guards/<guard>/proofs/<name>_proofs.tla: not found — every translation needs its proofs`。
 区块以 `Does not pass` 结束。
-步骤 6 加上模块、探针或两者、绑定审查说明、`commands`，有探针时还有 `probes` 和 `tests`，以及每个禁止用例的留存缺陷。
+步骤 5 加上模块、探针或两者、绑定审查说明、`commands`，有探针时还有 `probes` 和 `tests`，以及每个禁止用例的留存缺陷。
 [results.md](results.zh-CN.md) 解释这份报告。

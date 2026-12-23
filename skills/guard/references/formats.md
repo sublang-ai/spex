@@ -48,7 +48,7 @@ The root is the top folder of the Git repository, or the current folder where th
 - Every folder directly under `guards/` other than `bindings` is a guard. One with no `guard.yaml` is reported as `Cannot be checked — guards/<name>/guard.yaml: not found`, so keep no other folder there.
 - A guard's folder holds `guard.yaml`, `translations/`, `proofs/`, `faults/`, `approval.json` and `checked.json` and nothing else. `translations/` holds only `<name>.tla` files, `proofs/` only `<name>_proofs.tla` files and `faults/` only `<name>.patch` files. Any other entry is an error, a `.DS_Store` file aside.
 - A proof file's `<name>` is the name of one of the guard's translations. One for no translation is an error: `guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`.
-- A binding's folder holds `binding.yaml`. It may lack `binding.mjs`: until Step 6 of the skill ([Before the binding has a module](#before-the-binding-has-a-module)), and for good where the binding has probes alone ([The probes](#the-probes)). No file of the binding's folder is approved: `spex verify` checks the binding on every run.
+- A binding's folder holds `binding.yaml`. It may lack `binding.mjs`: until Step 5 of the skill ([Before the binding has a module](#before-the-binding-has-a-module)), and for good where the binding has probes alone ([The probes](#the-probes)). No file of the binding's folder is approved: `spex verify` checks the binding on every run.
 - A name of a guard, binding or kept fault is letters, digits, `.`, `_` and `-`, starting with a letter or digit. A translation's name is narrower ([A translation](#a-translation)).
 - The two YAML files hold `format: 1`. A key this file does not name is an error.
 - The translations, their proof files and the kept faults are read in name order. The first translation in name order is the one whose model is checked and against which the code is validated, and the one every other translation is proved to agree with.
@@ -231,7 +231,7 @@ TLC tries every event with every combination of its params' declared values, in 
 The code is then validated on every one of those steps.
 The example's three packages give 8 sets for `selected` and 8 for `providing`, so 64 installs to try in each state, each with 32 declared effects; a fourth package would make it 256 installs with 80.
 Two or three values of each set reach the cases that matter.
-The proofs cover every other value: where one is not accepted because the statement it proves is false at values TLC did not search, declare more values so that TLC finds where, as Step 5 of the skill says.
+The proofs cover every other value: where one is not accepted because the statement it proves is false at values TLC did not search, declare more values so that TLC finds where, as Step 6 of the skill says.
 Adding or removing declared values leaves the declaration in TLA+ as it was, so the translations need not be drafted again for it.
 Any other change to `values` or `events` changes the declaration the Drafters were given: draft the translations again.
 
@@ -518,7 +518,7 @@ The parameters' names are free; their number is not.
 `Start`, `Legal`, `Effect` and `After` are the model; `When`, `While` and `Shall` are the rule.
 
 - A **step** is one event with its params and an effect. The model gives one effect for a step, and the rule judges any effect a step could have.
-- An event is **legal** where the event can happen in this state at all, as a refund cannot before a charge. An event that is not legal is not tried on the code; it is never a violation. So `Legal` says when an event can happen, and never what the rule forbids, which is for `Shall`, nor what the code declines to do, which is for `Effect`. An event at which the rule can apply is legal wherever the rule's Where and While clauses can hold, whatever the code decided, or left out, before it, and its effect says whether the code acted: then code that does what the rule forbids is a violation, not a difference from the model.
+- An event is **legal** where the event can happen in this state at all, as a refund cannot before a charge. An event that is not legal is no step of the model; it is never a violation. So `Legal` says when an event can happen, and never what the rule forbids, which is for `Shall`, nor what the code declines to do, which is for `Effect`. An event at which the rule can apply is legal wherever the rule's Where and While clauses can hold, whatever the code decided, or left out, before it, and its effect says whether the code acted: then code that does what the rule forbids is a violation, not a difference from the model.
 - The rule **applies** at a step where `When(e) /\ While(s, e)`. A step's effect `f` is **forbidden** where the rule applies and `Shall(s, e, f)` is FALSE.
 - `Shall` is asked of every declared effect, not only of the model's: of an effect a case states, and of one the code gave. Write it to judge any `f \in Effects(e)`.
 - A state is `Start` or a value `After` gave; its shape is the translation's own. States of two translations are never compared, only their answers.
@@ -746,6 +746,7 @@ Run `spex verify --keep <folder> <guard>` once with a folder outside the project
 When the proof check begins, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and each translation's `SpexStatements_<n>.tla`.
 No proof files or proof system are needed to get these statements.
 Add `--full` if a check record would skip the proof check.
+A run without `--full` checks no proof, and leaves no statements, where the code broke the rule, differed from the model or failed a case. The exception is a `--revise` run in which an agent's command ran for the guard, or changed its code or its check record, and the check record already held this model.
 
 Write the proofs in any order. Spex checks them in name order and stops at the first failure.
 Where TLC's parser ran, `<folder>/<guard>/proofs-<n>/parse/` holds `SpexStatements_<n>.tla`, `Declaration.tla`, every translation and the proof file.
@@ -1231,7 +1232,7 @@ Where a rule holds throughout a call and a breach can disappear before return, c
 
 ## The binding's review note
 
-At Step 6, write or reuse `guards/bindings/<binding>/review.md`. Name the actor and source of each declared event, including outside actions that prepare state. Name each party the code calls and what the model takes from it. Identify where and when the test reads the actual effect and why that observation can expose a breach. Put any guard-specific reason under that guard's name in the shared note.
+At Step 5, write or reuse `guards/bindings/<binding>/review.md`. Name the actor and source of each declared event, including outside actions that prepare state. Name each party the code calls and what the model takes from it. Identify where and when the test reads the actual effect and why that observation can expose a breach. Put any guard-specific reason under that guard's name in the shared note.
 Trace each `Effect` and `After` branch to the code and each rule operator to its clause. Show which distinctions the model needs to expose a plausible wrong decision.
 
 List untested paths separately from paths the observation cannot see.
@@ -1268,7 +1269,7 @@ A case's steps are not approved, and no tool checks that they say what its plain
 ## The check record
 
 `spex verify` writes `guards/<guard>/checked.json` after it checks the guard: what the tools last established of it, by the content they read.
-Commit it with the guard and each revision unless [a breach or disputed guarantee](../SKILL.md#a-breach-or-disputed-guarantee) blocks drafting.
+Commit it with the guard and each revision.
 
 ```json
 {
@@ -1305,11 +1306,11 @@ Follow Step 1 to inspect and check the affected guards by name in the working fo
 
 ## Before the binding has a module
 
-`spex verify` loads a guard whose binding has no module and no probes yet, so the translations can be drafted, compared and checked by TLC, and their proofs written and checked, before Step 6 of the skill.
-For a new binding, until Step 6:
+`spex verify` loads a guard whose binding has no module and no probes yet, so the translations can be drafted, compared and checked by TLC before Step 5 of the skill.
+For a new binding, until Step 5:
 
 - the binding's folder holds `binding.yaml` alone, with `values`, `events`, `files` and, where it narrows them, `code`, and no `commands`, `probes` or `tests`;
-- the guard's folder holds `guard.yaml`, `translations/` and, from Step 5, `proofs/`, and no kept fault.
+- the guard's folder holds `guard.yaml` and `translations/`, and no kept fault. Its `proofs/` comes in Step 6.
 
 Before the first translation is saved, the guard `Cannot be checked` for having none, and `spex verify --keep` leaves the declaration in TLA+ for the Drafters ([The declaration in TLA+](#the-declaration-in-tla)).
 
@@ -1317,5 +1318,5 @@ With these the report's `Cases, without the code`, `Translations against each ot
 Its `On the code` line reads `not validated`, with the cause where the checks before it fell short, and its result is `Inconclusive`: with `the translations differ` while they do, and with `a failing binding: no binding.mjs and no tests` once they agree and the model is checked.
 While a proof file is missing, the `Proofs` line reads `not accepted — guards/<guard>/proofs/<name>_proofs.tla: not found — every translation needs its proofs`.
 The block ends `Does not pass`.
-Step 6 adds the module, probes or both, the binding review note, `commands`, `probes` and `tests` where there are probes, and a kept fault for every forbidden case.
+Step 5 adds the module, probes or both, the binding review note, `commands`, `probes` and `tests` where there are probes, and a kept fault for every forbidden case.
 [results.md](results.md) explains the report.

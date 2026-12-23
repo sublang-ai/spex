@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-12); revised (2026-12-19).
+Accepted (2026-12-12); revised (2026-12-22).
 Amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md).
 Amended by [DR-267](267-a-guard-is-checked-against-past-defects.md).
 
@@ -32,10 +32,13 @@ Use specifications where they establish intent and mine project evidence where t
 Keep one inventory and cutoff so the user needs neither to assess spec coverage nor to reconcile two shortlists.
 Read the specs, code and tests without running the project's tests or changing the project beyond that ledger.
 Exclude only the precise promises already guarded and their restatements, then pool every consequential requirement before pruning.
+Count a promise as guarded only on the routes, writers, stored inputs and values its guard's binding causes, and report the rest as ways to strengthen that guard.
+Ask who else could have written what the program stores and acts on, since a rule that binds only the program's own writer leaves its reader open to everyone else.
+Report each serious requirement left to ordinary tests with the test that settles it, or as needing one.
 Look for histories, routes and evidence that ordinary tests can miss and a small model can distinguish on the real code.
 Rank by loss first, then escape, fit and fault, spreading the choices across serious harms, and let past defects decide between rules of comparable loss ([DR-267](267-a-guard-is-checked-against-past-defects.md)).
 Have a fresh reader select from the full inventory without seeing the ranking, then challenge even agreed choices against omissions.
-Recommend up to n rules (default 10) with model sketches, faults, alternates and reasons for exclusions.
+Recommend up to n rules (default 10, or as many as the smallest complete set takes) with model sketches, faults, alternates and reasons for exclusions.
 
 ## Consequences
 

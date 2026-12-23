@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=4df6cbd3fd4a030800d12454db8171c52278ead8f340962ae9de138613c78e28 own=0210db265e5f4499bb1c2983775d87412b1148cc0074f15e4b2457861c196f37 -->
+<!-- skill-atlas:source sha256=2fc206669a585e9721e2f9a2b76d12d8a6d560ace0b139e4f78abdb53f179bde own=45cef62ac0c2f735db9013deae306b766c5ac7b7087a458160502ffa7bf863be -->
 > 本文件是 `prerequisites.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 前提条件
@@ -52,4 +52,4 @@ TLC 无需检查：`spex verify` 会下载它锁定的那一个 TLC；在连不�
 用户拒绝安装时：
 
 - Spex 或 Java：`spex verify` 无法检查守卫，起草无法继续。如实说明并停止。
-- 证明系统：继续进行。Spex 从检查记录中取用已被接受的证明时，如实报告这一点。需要实际检查证明时，按步骤 5 所述，报告证明尚未检查。
+- 证明系统：继续进行。Spex 从检查记录中取用已被接受的证明时，如实报告这一点。需要实际检查证明时，按步骤 6 所述，报告证明尚未检查。

@@ -50,4 +50,4 @@ Check again, with the same checks, and report the versions found.
 Where the person declines:
 
 - Spex or Java: drafting cannot go on, since `spex verify` cannot check the guard. Say so and stop.
-- The proof system: go on. Where Spex takes the accepted proofs from the check record, report that. Where a fresh proof check was needed, report the proofs as unchecked, as Step 5 says.
+- The proof system: go on. Where Spex takes the accepted proofs from the check record, report that. Where a fresh proof check was needed, report the proofs as unchecked, as Step 6 says.

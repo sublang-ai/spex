@@ -1,0 +1,23 @@
+Compares the version before making the temporary file, not at the instant
+before the rename: an edit that comes in between is replaced.
+
+diff --git a/src/lib/files.ts b/src/lib/files.ts
+index 44a7596f..057139fd 100644
+--- a/src/lib/files.ts
++++ b/src/lib/files.ts
+@@ -341,6 +341,7 @@ interface PublishOptions {
+  * the rename of a versioned write hold the file's lock (storage-69). */
+ function publish(file: string, bytes: Buffer | string, { privately, expected, assertHeld, mode }: PublishOptions): void {
+   const versioned = expected !== undefined;
++  if (versioned && fileVersion(file) !== expected) throw new VersionConflictError(file);
+   const target = privately ? 0o600 : mode ?? heldMode(file) ?? 0o644;
+   const temporary = `${file}.${randomUUID()}.tmp`;
+   let fd: number;
+@@ -356,7 +357,6 @@ function publish(file: string, bytes: Buffer | string, { privately, expected, as
+   try {
+     try { writeFileSync(fd, bytes); fchmodSync(fd, target); fsyncSync(fd); } finally { if (owned) owned.close(); else closeSync(fd); }
+     const replace = (held?: () => void): void => {
+-      if (versioned && fileVersion(file) !== expected) throw new VersionConflictError(file);
+       held?.();
+       renameSync(temporary, file);
+     };

@@ -13,12 +13,12 @@
 
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 
 import { discardTree, removeTree } from "../files.js";
 import { sha256Hex } from "./format.js";
-import { readTar } from "./tar.js";
+import { readTar, type TarEntry } from "./tar.js";
 
 export interface GitCredential {
   username: string;
@@ -89,6 +89,34 @@ export interface GitSourceOptions {
 
 const COMMIT_RE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 
+/** Whether a folder holds exactly the entries of a commit's archive. */
+function holds(dir: string, entries: readonly TarEntry[]): boolean {
+  const expected = new Map<string, TarEntry | null>();
+  for (const entry of entries) {
+    const { path } = entry;
+    expected.set(path, entry.type === "directory" ? null : entry);
+    for (let end = path.lastIndexOf("/"); end > 0; end = path.lastIndexOf("/", end - 1)) expected.set(path.slice(0, end), null);
+  }
+  const slashes = (path: string): string => path.split("\\").join("/");
+  try {
+    if (!lstatSync(dir).isDirectory()) return false;
+    const found = readdirSync(dir, { recursive: true, withFileTypes: true });
+    return found.length === expected.size && found.every((item) => {
+      const target = join(item.parentPath, item.name);
+      const entry = expected.get(slashes(relative(dir, target)));
+      if (!entry) return entry === null && item.isDirectory();
+      if (entry.type === "symlink") return item.isSymbolicLink() && slashes(readlinkSync(target)) === slashes(entry.linkname ?? "");
+      if (entry.type !== "file" || !item.isFile()) return false;
+      const stat = lstatSync(target);
+      return stat.size === entry.data.length
+        && (process.platform === "win32" || (stat.mode & 0o100) === (entry.mode & 0o100))
+        && readFileSync(target).equals(entry.data);
+    });
+  } catch {
+    return false;
+  }
+}
+
 /** A Git source caching under `<cacheDir>/git/` and `<cacheDir>/git-trees/`. */
 export function gitSource(cacheDir: string, options: GitSourceOptions = {}): GitSource {
   const runGit = options.runGit ?? defaultRunGit;
@@ -122,23 +150,27 @@ export function gitSource(cacheDir: string, options: GitSourceOptions = {}): Git
 
   async function exportTree(repo: string, mirror: string, commit: string): Promise<string> {
     const dir = join(trees, commit);
-    if (existsSync(dir)) return dir;
     // `git archive` applies this device's core.autocrlf and core.eol even
     // from a bare mirror; the digests are of the repository's own bytes, so
     // neither applies, and only the repository's own attributes do.
     const tar = await git(repo, ["-c", "core.autocrlf=false", "-c", "core.eol=lf", "-C", mirror, "archive", "--format=tar", commit]);
+    const entries = readTar(new Uint8Array(tar));
+    // Files altered or lost since an earlier export are exported again
+    // (environments-13).
+    if (holds(dir, entries)) return dir;
     const staging = join(trees, `.${commit}.${randomUUID()}`);
     mkdirSync(staging, { recursive: true });
     try {
-      for (const entry of readTar(new Uint8Array(tar))) {
+      for (const entry of entries) {
         const target = join(staging, ...entry.path.split("/"));
         if (entry.type === "directory") { mkdirSync(target, { recursive: true }); continue; }
         mkdirSync(dirname(target), { recursive: true });
         if (entry.type === "symlink") symlinkSync(entry.linkname ?? "", target);
         else if (entry.type === "file") writeFileSync(target, entry.data, { mode: entry.mode & 0o100 ? 0o755 : 0o644 });
       }
-      if (existsSync(dir)) rmSync(staging, { recursive: true, force: true });
-      else renameSync(staging, dir);
+      // A fetch that exported the commit meanwhile keeps its own.
+      if (holds(dir, entries)) rmSync(staging, { recursive: true, force: true });
+      else { removeTree(dir); renameSync(staging, dir); }
     } catch (error) {
       rmSync(staging, { recursive: true, force: true });
       throw error;

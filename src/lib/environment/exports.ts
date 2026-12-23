@@ -47,12 +47,13 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { parseDocument, stringify as stringifyYaml } from "yaml";
 
-import { readVersioned, sha256, VersionConflictError, writeVersionedBytes } from "../files.js";
+import { readVersioned, sha256, VersionConflictError, writeVersionedBytes, writeWorkingBytes } from "../files.js";
 import { AGENT_FOLDERS } from "./agent-folders.js";
 import { rewriteForTree } from "./citations.js";
+import { isSkillName } from "./format.js";
 import { SPEX_DIR, skillsDir as generatedSkillsDir } from "./layout.js";
 import { missingPathSources, withInstalledTree } from "./install-record.js";
 import { currentPackages, readInputs, requireCurrentPackages, type CurrentPackages, type CurrentRelease } from "./current.js";
@@ -62,9 +63,10 @@ import type { Requests } from "./requests.js";
 import { checkRequirements, localManifest } from "./requirements.js";
 import type { ContentStore } from "./store.js";
 import { placedMarker, readPlacedMarker } from "./marker.js";
-import { PLACED_RECORD, parsePlacedRecord, placedRecordPath, serializePlacedRecord, writePlacedRecord, type PlacedSpec } from "./placed-record.js";
+import { PLACED_RECORD, parsePlacedRecord, placedRecordPath, placedSpecPath, serializePlacedRecord, writePlacedRecord, type PlacedSpec } from "./placed-record.js";
 
 export { packageRoot } from "./current.js";
+export { placedSpecPath } from "./placed-record.js";
 export { playbookModuleCandidates } from "./release.js";
 
 /** The built-in spec package's name. */
@@ -84,7 +86,8 @@ const PLACED_MARK_TEXT = "Placed by Spex: each install writes this skill folder 
  * or the engine links a compile provisions. */
 export type ExcludeBlock = "exports" | "engine links";
 
-const excludeBegin = (block: string): string => `# >>> spex ${block} (managed by Spex; do not edit)`;
+const EXCLUDE_BEGIN = "# >>> spex ";
+const excludeBegin = (block: string): string => `${EXCLUDE_BEGIN}${block} (managed by Spex; do not edit)`;
 const excludeEnd = (block: string): string => `# <<< spex ${block}`;
 
 export interface ExportOptions {
@@ -126,7 +129,9 @@ export interface SpecPlacement {
   state: SpecState;
   /** For a blocked placement, the actual obstacle or the package
    * claiming the shared destination (environments-41). */
-  blockedBy?: { path: string; provider?: string };
+  blockedBy?: { path: string; provider?: string;
+    /** `path` is a link leading out of the project (environments-99). */
+    outside?: true };
   /** Present only for a placed copy matching the current text. */
   choice?: SpecChoice;
   /** Each package the placed copy's links wait for, with their count,
@@ -153,6 +158,11 @@ export interface ExportReport {
    * placed there has the name: the folder as the agent table names it,
    * once under each name where a link makes two folders one. */
   skipped: { name: string; folder: string }[];
+  /** Each link of the project that leads out of it where a skill would
+   * be placed or an earlier placement's record stands, or where the LF
+   * rules would be kept: left alone with what it leads to, by its path
+   * from the root (environments-99). A spec reports its own. */
+  outside: string[];
   /** Spec packages an exported artifact of which is not here: not
    * installed, or a path source missing where its path resolves. */
   missing: string[];
@@ -290,7 +300,10 @@ export function specSkill(options: { name: string; packageName: string; version:
 
 /** An agent folder's manifest: the skills the last mirror there wrote,
  * and whether that mirror marked each folder it wrote (format 2); one
- * written before folders were marked names its folders alone. */
+ * written before folders were marked names its folders alone. A clone
+ * can hold a manifest no mirror wrote, so a name counts only where it is
+ * an Agent Skills name, as each a mirror places is: a path would lead a
+ * removal out of the agent folder (environments-99). */
 interface ExportsRecord { names: string[]; marked: boolean; text?: string }
 
 function readExportsManifest(dir: string): ExportsRecord {
@@ -299,7 +312,7 @@ function readExportsManifest(dir: string): ExportsRecord {
   try {
     const text = readFileSync(file, "utf8");
     const value = JSON.parse(text) as { format?: unknown; skills?: unknown };
-    const names = Array.isArray(value.skills) ? value.skills.filter((item): item is string => typeof item === "string") : [];
+    const names = Array.isArray(value.skills) ? value.skills.filter(isSkillName) : [];
     const record: ExportsRecord = { names, marked: value.format !== 1 };
     if ((value.format === 1 || value.format === 2) && Array.isArray(value.skills)) record.text = text;
     return record;
@@ -370,30 +383,73 @@ function standing(path: string): boolean {
   }
 }
 
-/** Where a path is on disk: its nearest standing ancestor with every
- * link resolved, a link whose target is not there yet followed to that
- * target, and the rest as written. Two agent folders that are one
- * folder by a link resolve alike, before the folder exists too. */
-function realLocation(path: string, depth = 0): string {
-  const rest: string[] = [];
-  let current = path;
-  for (;;) {
+/** Where a path is on disk: every link on its way resolved as the system
+ * follows it, one name at a time, a link whose target is not there yet
+ * followed to that target, and names that stand nowhere kept as written.
+ * A `..` in a link's text so leaves the folder the names before it lead
+ * to, which another link may put anywhere. Two agent folders that are one
+ * folder by a link resolve alike, before the folder exists too.
+ * `byText` reads a broken link by its text alone: `..` leaves the folder
+ * as named, a link or not. */
+function realLocation(path: string, byText = false): string {
+  const names = (text: string): string[] => text.split(process.platform === "win32" ? /[\\/]/ : "/").reverse();
+  const full = resolve(path);
+  let current = parse(full).root;
+  const left = names(full.slice(current.length));
+  let followed = 0;
+  while (left.length > 0) {
+    const name = left.pop()!;
+    if (name === "" || name === ".") continue;
+    if (name === "..") {
+      current = dirname(current);
+      continue;
+    }
+    const next = join(current, name);
     try {
-      return join(realpathSync.native(current), ...rest.reverse());
+      current = realpathSync.native(next);
+      continue;
     } catch {
-      let link: string | null = null;
-      try {
-        if (lstatSync(current).isSymbolicLink()) link = readlinkSync(current);
-      } catch {
-        // Nothing stands here: an ancestor decides.
-      }
-      if (link !== null && depth < 16) return realLocation(join(resolve(dirname(current), link), ...rest.reverse()), depth + 1);
-      const parent = dirname(current);
-      if (parent === current) return path;
-      rest.push(basename(current));
-      current = parent;
+      // Nothing stands here, or a link to what does not.
+    }
+    let link: string | null = null;
+    try {
+      if (lstatSync(next).isSymbolicLink()) link = readlinkSync(next);
+    } catch {
+      // Nothing stands here: the name is kept.
+    }
+    // Past any count of links a system follows, a link is kept too.
+    if (link === null || followed === 64) {
+      current = next;
+      continue;
+    }
+    followed += 1;
+    const target = byText ? resolve(current, link) : link;
+    const { root } = parse(target);
+    if (root !== "") current = resolve(current, root);
+    left.push(...names(target.slice(root.length)));
+  }
+  return current;
+}
+
+/** The first link on the way to `path`, `/`-separated below `root`,
+ * that leads to any place but one below the root, by its own path; null
+ * where none does. A clone can carry such a link, and what stands beyond
+ * it is not the environment's to change (environments-99). A link to a
+ * place not made yet leads there all the same. On Windows a `..` in a
+ * broken link's text may leave a junction by its name or by its target,
+ * so a link that leads outside by either reading does. */
+export function linkedOutside(root: string, path: string): string | null {
+  const top = realLocation(resolve(root));
+  const parts = path.split("/");
+  const readings = process.platform === "win32" ? [false, true] : [false];
+  for (let end = 1; end <= parts.length; end += 1) {
+    const at = join(resolve(root), ...parts.slice(0, end));
+    for (const byText of readings) {
+      const below = relative(top, realLocation(at, byText));
+      if (below === "" || below === ".." || below.startsWith(`..${sep}`) || isAbsolute(below)) return parts.slice(0, end).join("/");
     }
   }
+  return null;
 }
 
 function mirror(skillsDir: string, names: string[], folder: string, named: string[], report: ExportReport, rename: (from: string, to: string) => void): string[] {
@@ -482,7 +538,9 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
       report.changed = true;
     }
   } else if (current !== text) {
-    writeFileSync(manifest, text);
+    // A replacement, never a write through a link a clone carries there
+    // (environments-99).
+    writeWorkingBytes(manifest, text);
     report.changed = true;
   }
   return written;
@@ -518,6 +576,18 @@ export function gitExcludeFile(workingFolder: string): string | null {
   return gitExclude(workingFolder)?.file ?? null;
 }
 
+/** The lines after an exclude block's opening marker that are the
+ * reader's, where its closing marker is gone (environments-103). Spex's
+ * end with the last line naming an agent folder's record or a staging
+ * folder, which only Spex writes. */
+function readerLines(lines: readonly string[], prefix: string, entries: readonly string[]): string[] {
+  const ours = (line: string): boolean => line.endsWith(`/${EXPORTS_MANIFEST}`) || line.endsWith(`/${STAGING_PREFIX}*/`);
+  const last = lines.map(ours).lastIndexOf(true);
+  const folders = new Set(Object.values(AGENT_FOLDERS).map(({ project }) => `${prefix === "" ? "" : `/${prefix}`}/${project}`));
+  const skill = (line: string): boolean => line.endsWith("/") && folders.has(line.slice(0, line.lastIndexOf("/", line.length - 2)));
+  return lines.filter((line, index) => !entries.includes(line) && !(index <= last && (ours(line) || skill(line))));
+}
+
 /** Replace a managed block of a working folder's `info/exclude`, under
  * the version read: the file changed meanwhile is refused as a conflict,
  * never overwritten (DR-111). The file is the folder's, so its mode is
@@ -536,11 +606,15 @@ export function writeExcludeBlock(workingFolder: string, entries: string[], bloc
   const text = read.bytes === null ? "" : read.bytes.toString("utf8");
   const lines = text.split("\n");
   const kept: string[] = [];
-  let inside = false;
-  for (const line of lines) {
-    if (line === begin) { inside = true; continue; }
-    if (line === end) { inside = false; continue; }
-    if (!inside) kept.push(line);
+  for (let at = 0; at < lines.length; at += 1) {
+    const line = lines[at]!;
+    if (line === end) continue;
+    if (line !== begin) { kept.push(line); continue; }
+    let close = at + 1;
+    while (close < lines.length && lines[close] !== end && !lines[close]!.startsWith(EXCLUDE_BEGIN)) close += 1;
+    if (lines[close] === end) { at = close; continue; }
+    kept.push(...readerLines(lines.slice(at + 1, close), prefix, placed));
+    at = close - 1;
   }
   while (kept.length > 0 && kept[kept.length - 1] === "") kept.pop();
   const managed = placed.length > 0 ? [begin, ...placed, end] : [];
@@ -558,12 +632,15 @@ export function writeExcludeBlock(workingFolder: string, entries: string[], bloc
 /**
  * Remove what exports wrote into a working folder (environments-8): each
  * agent folder's exported skills and their manifest, and the exports'
- * block of the folder's `info/exclude`; a skill the reader placed stays.
+ * block of the folder's `info/exclude`; a skill the reader placed stays,
+ * as does all an agent folder outside the working folder holds
+ * (environments-99).
  * Called when the folder stops being paired with the spex repository.
  */
 export function removeExports(workingFolder: string): string[] {
   const removed: string[] = [];
   for (const folder of new Set(Object.values(AGENT_FOLDERS).map((folders) => folders.project))) {
+    if (linkedOutside(workingFolder, folder) !== null) continue;
     const dir = join(workingFolder, ...folder.split("/"));
     const manifest = join(dir, EXPORTS_MANIFEST);
     if (!existsSync(manifest)) continue;
@@ -586,11 +663,6 @@ function userFolder(userHome: string, folder: string): string {
 
 /** A project's specs folder at its root. */
 const SPECS = "specs";
-
-/** The path from the root a spec `<pkg>` is placed at (environments-41). */
-export function placedSpecPath(id: string): string {
-  return `${SPECS}/packages/${id}.md`;
-}
 
 function isDirectory(path: string): boolean {
   try { return statSync(path).isDirectory(); } catch { return false; }
@@ -622,11 +694,12 @@ function absence(error: unknown, path: string): "ENOENT" | "ENOTDIR" {
 
 /** What stands at a root's path, as a digest: the SHA-256 of a file's
  * bytes; null where nothing stands; and NOT_A_FILE where something else
- * stands — a folder, a link, or a path under a file. */
+ * stands — a folder, a link, or a path under a file or under a link
+ * leading out of the root (environments-99). */
 function standingDigest(root: string, path: string): string | null {
   const file = join(root, ...path.split("/"));
   try {
-    if (!lstatSync(file).isFile()) return NOT_A_FILE;
+    if (!lstatSync(file).isFile() || linkedOutside(root, dirname(path)) !== null) return NOT_A_FILE;
     return sha256(readFileSync(file));
   } catch (error) {
     return absence(error, path) === "ENOENT" ? null : NOT_A_FILE;
@@ -651,7 +724,7 @@ function specsByBasename(root: string): Map<string, string[]> {
       else if (stat.isFile()) out.set(entry, [...(out.get(entry) ?? []), path]);
     }
   };
-  walk(SPECS);
+  if (linkedOutside(root, SPECS) === null) walk(SPECS);
   return out;
 }
 
@@ -700,9 +773,14 @@ const LF_RULES = ["spex.yaml text eol=lf", "spex.lock text eol=lf", "specs/packa
 
 /** Append to the root's `.gitattributes` each LF rule it lacks, the rest
  * of the file kept (environments-44) — an append, as DR-111 allows — and
- * leave it the reader's to commit. */
-function pinLineEndings(root: string): boolean {
+ * leave it the reader's to commit; a link leading out of the root takes
+ * none (environments-99). */
+function pinLineEndings(root: string, report: ExportReport): boolean {
   const file = join(root, ".gitattributes");
+  if (linkedOutside(root, ".gitattributes") !== null) {
+    report.outside.push(".gitattributes");
+    return false;
+  }
   let prior = "";
   try { prior = readFileSync(file, "utf8"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   const present = new Set(prior.split(/\r?\n/).map((line) => line.trim()));
@@ -724,6 +802,7 @@ function removeUnchanged(root: string, path: string, digest: string): boolean {
 /** The marker on the first line of the file at a root's path, where a
  * file stands there and opens with one (environments-41). */
 function standingMarker(root: string, path: string): { name: string; version: string } | null {
+  if (linkedOutside(root, dirname(path)) !== null) return null;
   const file = join(root, ...path.split("/"));
   try { return lstatSync(file).isFile() ? readPlacedMarker(readFileSync(file, "utf8")) : null; } catch (error) { absence(error, path); return null; }
 }
@@ -801,7 +880,8 @@ interface SpecPlan {
  *    reported edited where its package places no spec now; an entry
  *    whose copy no longer stands there — nothing, a folder or a link, or
  *    another package's copy — goes unreported;
- * 3. a claimed spec is blocked by a folder or a link at its path, by a
+ * 3. a claimed spec is blocked by a link leading out of the root on the
+ *    way to its path, by a folder or a link at its path, by a
  *    file there that the record does not name for it and whose marker
  *    line names another package or none, or
  *    by a file of its basename elsewhere under `specs/` whose marker line
@@ -946,7 +1026,14 @@ function planSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, rem
   const parent = `${SPECS}/packages`;
   const parentStat = candidates.size > 0 ? statSync(join(root, parent), { throwIfNoEntry: false }) : undefined;
   const parentBlocks = parentStat !== undefined && !parentStat.isDirectory();
+  // A broken link at the folder itself fails at mkdir too.
+  const linked = linkedOutside(root, parent);
+  const outside = linked === parent && parentStat === undefined ? null : linked;
   for (const [name, { path, digest, recorded, marker }] of candidates) {
+    if (outside !== null) {
+      blocked.set(name, { path: outside, outside: true });
+      continue;
+    }
     if (parentBlocks || digest === NOT_A_FILE || (digest !== null && recorded === null && marker?.name !== name)) {
       blocked.set(name, { path: parentBlocks ? parent : path });
       continue;
@@ -1075,7 +1162,7 @@ function inspectSpecs(root: string, current: CurrentPackages): SpecPlacement[] {
       placements.push({ name, path, state: "no-specs", waiting: [] });
     } else if (release) {
       sources.push({ name, id: release.manifest.name, version: release.manifest.version, ...chosenSpec(release, current.requests?.language) });
-    } else if (standingDigest(root, path) === null) {
+    } else if (linkedOutside(root, dirname(path)) !== null || standingDigest(root, path) === null) {
       // A fresh clone has the lock's public paths before it has the release.
       placements.push({ name, path, state: "pending", waiting: [] });
     }
@@ -1165,7 +1252,7 @@ export function inspectEnvironment(root: string, options: {
   if (home) {
     for (const entry of Object.values(AGENT_FOLDERS)) {
       const dir = workingFolder ? join(home, entry.project) : userFolder(home, entry.user);
-      if (!result.skills.has(dir)) result.skills.set(dir, placedSkills(dir));
+      if (!result.skills.has(dir)) result.skills.set(dir, workingFolder && linkedOutside(home, entry.project) !== null ? [] : placedSkills(dir));
     }
   }
   return result;
@@ -1175,7 +1262,7 @@ export function inspectEnvironment(root: string, options: {
 export async function exportEnvironment(options: ExportOptions): Promise<ExportReport> {
   const { root, lock, workingFolder } = options;
   const pathRoot = options.pathRoot === undefined ? workingFolder ?? root : options.pathRoot;
-  const report: ExportReport = { changed: false, skills: [], folders: [], removed: [], skipped: [], missing: [], specs: [], writtenSpecs: [], specLanguages: {} };
+  const report: ExportReport = { changed: false, skills: [], folders: [], removed: [], skipped: [], outside: [], missing: [], specs: [], writtenSpecs: [], specLanguages: {} };
   return withInstalledTree(root, () => requireCurrentPackages(root, lock, pathRoot), (current) => placeEnvironment(options, current, report), report);
 }
 
@@ -1254,7 +1341,7 @@ function placeEnvironment(options: ExportOptions, { requests, releases, recorded
   // A project's `.gitattributes`, then the specs after the skills, in the
   // project's `specs/`, never listed in its Git's exclude: they are the
   // reader's to commit.
-  if (mode !== "skills" && pinLineEndings(envRoot)) mirrored.changed = true;
+  if (mode !== "skills" && pinLineEndings(envRoot, mirrored)) mirrored.changed = true;
   if (mode === "files") mirrored.specs = placeSpecs(envRoot, specSources, unread, mirrored);
   return mirrored;
 }
@@ -1288,7 +1375,16 @@ function mirrorExports(options: ExportOptions, skillsDir: string, report: Export
   const excluded: string[] = [];
   if (workingFolder !== null) {
     for (const { folders, dir, agents, playbooks } of readers("project", workingFolder, () => true)) {
-      const written = mirror(skillsDir, exported(playbooks), dir, folders, report, rename);
+      const names = exported(playbooks);
+      // A clone's link can lead anywhere: beyond the working folder
+      // nothing is placed or removed. A user's own folders, below, may
+      // lie where the user links them (environments-99).
+      const outside = folders.flatMap((folder) => linkedOutside(workingFolder, folder) ?? []);
+      if (outside.length > 0) {
+        if (names.length > 0 || existsSync(join(dir, EXPORTS_MANIFEST))) report.outside.push(...outside);
+        continue;
+      }
+      const written = mirror(skillsDir, names, dir, folders, report, rename);
       if (written.length === 0) continue;
       report.folders.push({ agents, level: "project", dir });
       for (const folder of folders) excluded.push(`/${folder}/${EXPORTS_MANIFEST}`, ...written.map((name) => `/${folder}/${name}/`), `/${dirname(folder)}/${STAGING_PREFIX}*/`);
@@ -1312,26 +1408,32 @@ function mirrorExports(options: ExportOptions, skillsDir: string, report: Export
   return report;
 }
 
-/** A source-only playbook names its package and native id, never a
- * guessed runnable path (environments-84). */
+/** A source-only playbook, or one whose files are missing, names its
+ * package and native id, never a guessed runnable path (environments-84). */
 export type ModuleLocation = {
   package: string;
-  version: string;
   builtin: boolean;
   id: string;
-} & ({ present: true; module: string } | { present: false; module?: never });
+} & ({ present: true; version: string; module: string }
+  /** A Git commit has no known version until its release is here. */
+  | { present: false; version: string | null; module?: never });
 
 /** The first native registry module per public playbook, keyed by its
  * exported name. Discovering a module never evaluates release code. */
 export function moduleLocations(lock: Lock, root: string, pathRoot: string | null): Map<string, ModuleLocation> {
   const out = new Map<string, ModuleLocation>();
   const { releases, requests } = requireCurrentPackages(root, lock, pathRoot);
-  for (const [name, { dir, manifest, paths }] of releases) {
-    for (const { path, id, exportedName } of publicEntries(name, manifest.main, requests?.packages[name]?.alias)) {
+  // The lock names every playbook, so one whose files are missing is
+  // never taken from another environment (environments-8).
+  for (const [name, resolution] of Object.entries(lock.packages)) {
+    const release = releases.get(name);
+    for (const { path, id, exportedName } of publicEntries(name, resolution.main, requests?.packages[name]?.alias)) {
       if (!path.startsWith("playbooks/")) continue;
-      const file = playbookModuleCandidates(path, id).find((candidate) => paths.has(candidate.split(sep).join("/")));
-      const entry = { package: name, version: manifest.version, builtin: name === BUILTIN_PACKAGE_NAME, id };
-      out.set(exportedName, file ? { ...entry, present: true, module: join(dir, file) } : { ...entry, present: false });
+      const file = release && playbookModuleCandidates(path, id).find((candidate) => release.paths.has(candidate.split(sep).join("/")));
+      const entry = { package: name, builtin: name === BUILTIN_PACKAGE_NAME, id };
+      out.set(exportedName, file
+        ? { ...entry, version: release.manifest.version, present: true, module: join(release.dir, file) }
+        : { ...entry, version: release?.manifest.version ?? resolutionVersion(resolution) ?? null, present: false });
     }
   }
   return out;

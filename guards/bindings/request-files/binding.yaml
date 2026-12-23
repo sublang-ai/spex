@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# One `spex add` or `spex update`, the command line's own command, in a
+# project whose spex.yaml and spex.lock someone else may edit while the
+# command waits for the registry's index and then for an archive.
+format: 1
+values:
+  # The bytes someone else gives spex.yaml or spex.lock, valid for that
+  # file: `first` in one file and `first` in the other are two texts.
+  # From each text, and from the file's absence, a command that writes
+  # the file writes other bytes than any of these.
+  text:
+    declared: [first, second]
+  # One of the two files: spex.yaml or spex.lock.
+  file:
+    declared: [requests, lock]
+  # What a file holds, by its bytes or its absence.
+  # kept: what someone else last gave it or, where nobody has, what
+  # stood as the command began.
+  # written: bytes this command made and wrote there.
+  # other: anything else.
+  content:
+    declared: [kept, written, other]
+events:
+  # While the command waits, someone else writes a file or, where `to`
+  # is missing, removes it, whether or not it stood.
+  edit:
+    params:
+      # spex.lock, else spex.yaml.
+      lock: bool
+      to: text?
+  # The command begins and goes on until it waits for an index its
+  # solution needs. By then it has read both files for the last time
+  # before it writes either. An add waits for its package's index once
+  # before, to word its request, and that wait ends within this event. A
+  # sequence holds one command, and nothing follows its end.
+  begin:
+    params:
+      # `spex add` of a package that no text puts in either file, else
+      # `spex update`.
+      add: bool
+      # Neither file stands as the command begins; else both hold
+      # `first`. Only an add begins in a project without spex.yaml, as
+      # an update there ends at once.
+      fresh: bool
+      # The file someone else gives the text `second` while an add waits
+      # to word its request; missing where nobody does, as for every
+      # update.
+      early: file?
+  # The index arrives, and holds a solution no text of the lock holds.
+  # The command goes on until it waits for an archive that its solution
+  # needs, or ends.
+  resolve:
+    params:
+      # The file someone else gives the text `second` just before the
+      # command writes that file, once it has come to that write and
+      # before it has made anything for it; missing where nobody does, and
+      # never spex.yaml for an update, which does not write it. A command
+      # that ends before that write meets no such edit.
+      atWrite: file?
+    effect:
+      waits: bool
+      # What spex.yaml holds then.
+      requests: content
+      # What spex.lock holds then.
+      lock: content
+  # The archive arrives, whole. The command compares both files with
+  # what it last read or wrote there, and where neither differs it
+  # installs, then comes to its first write of a placed spec, makes the
+  # rest and ends. A command that comes so far has such a write.
+  finish:
+    params:
+      # Does the file system deny it that first write?
+      denied: bool
+      # The file someone else gives the text `second` at the moment of
+      # that write, just before it is made or denied, and so after the
+      # comparison; missing where nobody does. A command that ends
+      # before that write meets no such edit.
+      late: file?
+    effect:
+      requests: content
+      lock: content
+files:
+  - src
+  - tsconfig.json
+  - package.json
+# The code the rule depends on: the two commands, their readings of both
+# files, their writes and the undo, the versioned write and removal, and
+# the install, which ends a command whose files changed (review.md).
+code:
+  - src/commands/settle.ts
+  - src/commands/add.ts
+  - src/commands/update.ts
+  - src/commands/environment.ts
+  - src/lib/files.ts
+  - src/lib/environment/lock.ts
+  - src/lib/environment/install.ts
+commands:
+  # The library's TypeScript build, into dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+# The calls that write spex.yaml and spex.lock and the one that removes
+# either (review.md).
+sinks: ["writeVersionedBytes(requestsFile", "writeLock(lockFile", "removeVersioned(file, written"]
+# Tests of the lock's reading and of the versioned removal (review.md).
+apart:
+  - src/file-locks.integration.test.ts
+  - src/lib/environment/placement.integration.test.ts
+  - src/lib/environment/resolve.integration.test.ts

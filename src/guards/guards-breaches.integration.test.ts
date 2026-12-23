@@ -3,7 +3,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { CODE, GETS, SPEC_FILE, SRC, swap, under, useFixture } from "./guards-fixture.test.js";
+import { CODE, GETS, SPEC_FILE, SRC, TRANSLATION_A, TRANSLATION_B, swap, under, useFixture } from "./guards-fixture.test.js";
 import {
   PFAULT_FILE,
   PFILES,
@@ -134,6 +134,18 @@ test(version + " reuse", (t) => {
     assert.ok(under(lines, transfer).includes("       the code gave   granted=true holder=bob waiting={bob}"));
     assert.deepEqual(forbiddenCase(lines), pair);
     assert.equal(lines.at(-1), verdict("Violated on the code", ["kept fault reorder not caught"]));
+    assert.equal(ran.code, 1);
+  });
+
+  it("a rule broken on the model alone stays the result where no test goes where the model breaks it", async () => {
+    // Both models grant cy the lock bob holds, and no test has cy take it.
+    const ran = await probesVerified({
+      [`guards/${PGUARD}/translations/a.tla`]: swap(TRANSLATION_A, "granted |-> s.holder = Missing,", 'granted |-> s.holder = Missing \\/ (e.who = "cy" /\\ s.holder = "bob"),'),
+      [`guards/${PGUARD}/translations/b.tla`]: swap(TRANSLATION_B, "[granted |-> Holder(s) = Missing,", '[granted |-> Holder(s) = Missing \\/ (e.who = "cy" /\\ Holder(s) = "bob"),'),
+    });
+    assert.ok(onCode(ran.lines).some((line) => /^    \d+ records in 3 sequences: (\d+) matched, 0 not judged; /.test(line)), ran.stdout);
+    assert.ok(ran.lines.includes("  Result: Rule broken on the model"), ran.stdout);
+    assert.equal(ran.lines.at(-1), verdict("Rule broken on the model"));
     assert.equal(ran.code, 1);
   });
 });

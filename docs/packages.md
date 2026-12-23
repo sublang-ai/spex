@@ -266,6 +266,10 @@ removes that folder's `.spex-exports.json` and keeps your files. An empty
 install still writes `spex.lock`, the install record under `.spex/` and
 the LF rules in `.gitattributes` if missing.
 
+Spex lists the folders it places in `.git/info/exclude` between two
+marker lines. Keep your own entries outside them. Spex leaves those as
+they are.
+
 If you already have a folder with the skill's name, Spex leaves it
 alone and tells you it skipped that skill in that agent folder. Each
 folder Spex places holds a `.spex-placed` file, and the next install
@@ -273,6 +277,18 @@ writes that folder again over any edit. To keep a skill of your own
 under its name, remove the folder and put yours in its place. A copy of
 a placed folder that keeps its `.spex-placed` file is still taken as
 Spex's, so leave that file out of a folder you mean to keep.
+
+You can link one agent folder to another inside the project, such as
+`.claude/skills` to `../.agents/skills`, and Spex places skills through
+the link. If a link leads out of the project (the folder holding
+`spex.yaml`), Spex changes nothing there, since a project you cloned
+could carry one to any folder of yours. It names the link, places the
+rest and exits with status 0. That holds for the agent folders, `specs`,
+`specs/packages` and `.gitattributes`. Replace the link with a folder or
+file, or remove it, then run `spex install`. If an earlier version
+placed skills through such a link, they stay where they are, so remove
+them yourself. Links in your own home, such as `~/.claude`, are followed
+wherever they lead.
 
 A spec listed in `main` is placed in your `specs/` as
 `specs/packages/<pkg>.md`, its first line naming the package and
@@ -508,6 +524,8 @@ Spex suggests a close match when it finds only one. For example,
   If a project file blocks placement, including a regular file at
   `specs/packages`, the command succeeds with `spec not placed`.
   Move the named file outside `specs/`, then run `spex install`.
+  If it names a link leading out of the project, replace or remove the
+  link instead.
   A project with no `specs/` reads `spec needs specs/ — spex scaffold, then spex install`.
   If a copy was deleted or hasn't been placed yet, including in a fresh
   clone, `spec not placed yet` means `spex install` can place it.
@@ -648,6 +666,8 @@ applet route. Their installed files provide no execution isolation.
   Spex keeps `skills/greet` and appends `skills/greet2` to `main`.
 - Every rule is checked before anything is written. A refusal writes
   nothing.
+- If a file in the exported folder changes while Spex refreshes it,
+  export stops, names the file and keeps your change. Run it again.
 - Export works without signing in or contacting a registry. Its
   publishing-rights notice reminds you to check the namespace with the
   registry. Creating a local package grants no right to publish it.
@@ -783,6 +803,10 @@ spex logout --registry https://spex.sublang.ai
   service, check your connection and retry.
 - A sign-in you already have is reported and kept; `--force` replaces
   it. Signing in to a registry adds no Space.
+- If Spex cannot record a Space sign-in in your home, it says why, puts
+  back the sign-in you had and asks the Space to revoke the new one. If
+  it cannot do either, it also says what is left and how to replace the
+  new sign-in or sign out its device.
 - `spex whoami` prints only the selected registry account, with
   `@<login>` or `signed out`. Use `spex whoami --space <url>` to inspect
   a Space account separately. `(default)` marks the home's default Space.
@@ -798,7 +822,9 @@ spex logout --registry https://spex.sublang.ai
   registry keeps your Space sign-ins, and signing out of a Space keeps
   your registry sign-in. A Space you signed out of stays listed as
   `signed out`. Logout succeeds if the registry or a listed Space is
-  already signed out. If the Space is missing from this home, logout
+  already signed out. A sign-in that an interrupted login left on this
+  computer is signed out too, even if `spex whoami` doesn't show it. If
+  the Space is missing from this home and no such sign-in remains, logout
   exits with status 1. Check the Space address and `SPEX_HOME`.
   If the service doesn't confirm sign-out, Spex still removes the
   local sign-in and exits with status 1. Open the device link in the

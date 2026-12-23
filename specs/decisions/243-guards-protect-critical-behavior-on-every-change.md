@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-12-14).
+Accepted (2026-11-25); revised (2026-12-23).
 Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
 Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md).
 
@@ -26,7 +26,7 @@ A **guard** consists of a test item in Verification (the **guard item**) and the
 Name the guard by its guard item's ID and have that item cite exactly one behavior item in the same file as the **rule**.
 Split a broader requirement first so a failure identifies the rule and the person reviewing the cases knows which rule they cover.
 Give the reader at least one permitted case and one forbidden case in plain words, leaving typed steps to the guard file.
-A permitted case describes what the code does and the rule allows, and a forbidden one describes what the code must never do.
+A permitted case describes what the code is to do and the rule allows, and a forbidden one describes what the code must never do, whatever the code does today.
 Read English and Chinese case markers alike [[guards-37](../packages/guards.md#guards-37)].
 A permitted case must go as stated even where the rule does not apply.
 For approval and removal of a guard, follow [DR-258](258-a-guard-keeps-in-step-with-the-code.md).
@@ -46,17 +46,21 @@ Take prior evidence only as [DR-260](260-a-guard-keeps-a-record-of-what-was-chec
 Report what each guard proved and validated, naming its rule and, where available, the assumptions behind the result ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
 Include versions, revision, copy digest, time limit, records matched and unjudged, rule applications and model coverage where available [[guards-26](../packages/guards.md#guards-26)].
 Show the sequence for a model breach, code violation or difference.
+A run can take minutes, so say on standard error which guard and step it is at, and keep standard output for the report [[guards-93](../packages/guards.md#guards-93)].
 A guard that cannot be checked cannot pass.
 An unexpected error while checking one guard leaves it unchecked and the others still run.
 
 Report the first applicable result in this order [[guards-23](../packages/guards.md#guards-23)].
 
-1. **Rule broken on the model** when TLC finds a reachable forbidden effect on the model.
-2. **Violated on the code** when the code gave a forbidden effect in a test.
-3. **Code differs from the model** for an illegal event or an unexpected effect the rule allows, except where a case comparison takes precedence over that effect difference ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
+1. **Violated on the code** when the code gave a forbidden effect in a test.
+2. **Code differs from the model** for an illegal event or an unexpected effect the rule allows, except where a case comparison takes precedence over that effect difference ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
+3. **Rule broken on the model** when TLC finds a reachable forbidden effect on the model.
 4. **Case failed** for a mismatch in a field the case compares.
 5. **Inconclusive** when the checks cannot settle, including insufficient evidence, disagreement, an unaccepted proof, binding failure, a failed or refused agent command or a timeout.
 6. **Rule proved, code validated** when the model checks and proofs hold and the observed code meets the validation conditions of [DR-244](244-a-guard-is-checked-on-the-implementation.md).
+
+What the code did comes first, because a breach on the model alone can be a misreading of the code.
+Where TLC finds the rule broken on the model or a case not as marked, still validate the code if the check of cases ended, the translations agree or there is one, and the rule applies at some step of the model, so that Spex and not the agent says whether the code does it.
 
 ### Passing a guard
 

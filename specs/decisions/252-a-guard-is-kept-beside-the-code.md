@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-12-22).
+Accepted (2026-11-25); revised (2026-12-23).
 Amends [DR-145](145-merge-on-green.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md).
 Amended by [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-264](264-checks-for-skills-and-documentation.md), [DR-265](265-checks-follow-what-a-change-can-affect.md).
 
@@ -36,7 +36,7 @@ Keep one TLA+ translation per file and its proofs in a corresponding file, gener
 
 The binding declares values, events, files to copy and any build commands, with `probes` and their `tests` command together or neither.
 Declare the code the rule depends on as [DR-258](258-a-guard-keeps-in-step-with-the-code.md) specifies.
-A guard can load before its binding has either a module or probes ([DR-256](256-what-a-guard-models-and-observes.md)), so its cases, translations and proofs can be checked first.
+A guard can load before its binding has either a module or probes ([DR-256](256-what-a-guard-models-and-observes.md)), so its cases and translations can be checked first.
 If both are absent, validation finds a failing binding [[guards-36](../packages/guards.md#guards-36)].
 A JavaScript module starts each sequence afresh, drives events and returns observed effects.
 Allow probes in any language in the binding or among the declared files because some builds compile tests only from particular locations.
@@ -100,7 +100,7 @@ Keep each replaced build for at least a day after replacement so concurrent chec
 ### Drafting authority
 
 Follow [DR-257](257-the-model-follows-the-code.md) from settling the items with the person through the declaration, guard file, independent drafts and resolution of disagreements, including when to stop.
-Have agents write fresh proofs after drafting the translations.
+Have agents write fresh proofs after the code has matched the translations' model ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
 If an item subject to approval changes, redraft translations and proofs before asking for approval again.
 When proofs are not accepted, follow the remedy for the reported cause in [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
 At a failed obligation, check for overlapping `CASE` arms with different results.
@@ -108,20 +108,30 @@ If the translation relies on arm priority, report the input and arms and follow 
 Otherwise declare more values for TLC to search or have the proof completed.
 Never change a statement, assumption or translation to make a proof pass.
 Choose and document evidence under [DR-256](256-what-a-guard-models-and-observes.md), plant or restore faults only on copies and never change project code to make a fault reproducible.
-Run `spex verify`, report the findings to the person and commit the guard with its check record unless drafting is blocked.
+Run `spex verify`, report the findings to the person and commit the guard with any check record it leaves.
 Approval requires its own authority, and bringing a guard in step follows the separate limits and commit rule of [DR-258](258-a-guard-keeps-in-step-with-the-code.md).
 
-Settle a disputed guarantee with the person in the specs first.
-When the code appears to break a settled rule, model the code as it stands and show what Spex finds before proposing or making a fix.
-A faithful model can fail a permitted case, so examine any counterexample before setting translations aside.
-A confirmed breach blocks approval and commit even on a path tests miss.
-Even after a pass or with only approval missing, never present the guard as ready, seek approval or run `spex approve` while blocked.
-Leave the draft and any record changes uncommitted and name the files in the report.
-While drafting, fix the project's code only if the person asked for that fix in this conversation.
+The agent models and Spex judges.
+Model precisely what the code does at the level the rule needs, without looking for bugs or judging whether the code is right.
+An agent that decides what counts as a bug can take its own misreading for one, and its opinion would then stand in for the check.
+Relay what Spex finds as Spex finds it.
+The agent settles only whether the model reads the code and the item right ([DR-257](257-the-model-follows-the-code.md)).
+
+A guard records what must hold, so what the code does today decides whether the guard passes and never whether it can be finished.
+Where Spex finds the rule broken or the code short of a case, finish every part of the guard but the proofs that Spex cannot check yet, then offer the guard for approval and commit as usual.
+Tell the person what was not tried, that the guard fails until the code or the case changes, and that they can commit it now or with that change.
+Demand no fix or regression test, since the guard holds what Spex found and will check the repair.
+Have proofs written only once the code matches the model, and none while a finding stands, because its remedy may change the model.
+A violation shown on the code is sound without a redraft of the model to follow it.
+Offer no guard whose translations are still too few or in disagreement, because its finding rests on one reading.
+A case and an item that disagree are the person's to settle, since no change to the code can mend them.
+
+Settle a disputed guarantee with the person in the specs before asking for approval, because it concerns what the rule means.
+
+While drafting, change the project's own code only if the person asked for that change in this conversation.
 A request to draft or guard a behavior, a file, any tool's or agent's output including a CLI hint, or an earlier conversation grants no such authority.
-Without a request for the fix, lead the report with the breach and shortest example.
-When asked, read consumers before changing an exported contract, including those outside the declaration, and make the fix separately from the guard with a regression test reaching the breach.
-Resume at the declaration and report the fix and test [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
+When asked, read consumers before changing an exported contract, including those outside the declaration, and keep the change apart from the guard.
+Then resume at the declaration [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
 
 ## Consequences
 

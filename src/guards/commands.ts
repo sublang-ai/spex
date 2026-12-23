@@ -30,6 +30,7 @@ import { findTools, type Tools } from "./tlc.js";
 import { formFaults } from "./translation.js";
 import { GuardError } from "./types.js";
 import { UNEXPECTED, checkGuard, passes, type GuardReport } from "./verify.js";
+import { endProgress, progressOn, startProgress } from "./progress.js";
 
 /** The first option among a command's words, if any. */
 function optionIn(args: readonly string[]): string | undefined {
@@ -226,6 +227,7 @@ export async function verify(words: string[]): Promise<number> {
   const signals = { SIGINT: 130, SIGQUIT: 131, SIGTERM: 143, SIGHUP: 129 } as const;
   const stops = Object.entries(signals).map(([signal, status]) => {
     const stop = (): void => {
+      endProgress();
       stopProcesses();
       removeCopies();
       process.exit(status);
@@ -243,13 +245,15 @@ export async function verify(words: string[]): Promise<number> {
     // Each guard's check record as it stood before any agent's command
     // ran, the one whose parts a run keeps (guards-76).
     const agent = words === null ? null : { words, run: newAgentRun(), records: new Map(names.map((name) => [name, readRecord(root, name)])) };
+    startProgress(names.length);
     sayHeading();
     let passing = 0;
     // Where an agent may revise the project's files, the blocks are
     // printed at the end of the run: whether what it revised is
     // committed is found then (guards-65).
     const held: GuardReport[] = [];
-    for (const name of names) {
+    for (const [before, name] of names.entries()) {
+      progressOn(name, before + 1);
       // One guard's check is no other's: an error Spex did not expect
       // while it checked this one leaves this one not checked, and the
       // guards after it are checked all the same (guards-17).
@@ -296,6 +300,7 @@ export async function verify(words: string[]): Promise<number> {
     refuse("verify", causeOf(error));
     return 1;
   } finally {
+    endProgress();
     for (const off of stops) off();
     removeCopies();
   }
