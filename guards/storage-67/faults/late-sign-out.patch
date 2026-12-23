@@ -3,12 +3,12 @@ Sign-out reads the pair again after revocation and removes a concurrent sign-in'
 diff --git a/src/lib/git-host.ts b/src/lib/git-host.ts
 --- a/src/lib/git-host.ts
 +++ b/src/lib/git-host.ts
-@@ -814,7 +814,7 @@ export class GitHostClient {
+@@ -904,7 +904,7 @@
          // No answer: tried once, and the credential goes either way.
        }
      }
--    if (!this.credentials.replace(credential, null)) throw new CredentialChanged();
-+    if (!this.credentials.replace(await this.credentials.read(), null)) throw new CredentialChanged();
-     onRemoved?.();
+-    if (!await this.replaceAfter(credential, null, REVOKED, onRemoved)) throw new CredentialChanged();
++    if (!await this.replaceAfter(await this.credentials.read(), null, REVOKED, onRemoved)) throw new CredentialChanged();
      return !credential ? "absent" : revoked ? "revoked" : "unconfirmed";
    }
+ 

@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
@@ -132,11 +132,18 @@ const PROCESS = `
   setInterval(() => {}, 1000);
   const from = performance.now();
   const ended = (outcome) => say({ ...outcome, ms: performance.now() - from });
-  await tasks[task]().then((value) => ended({ value }), (error) => ended({ code: error.code, kind: error.kind }));
+  await tasks[task]().then((value) => ended({ value }), (error) => ended({ code: error.code, kind: error.kind, message: error.message }));
   process.exit();
 `;
 
-interface Outcome { value?: string; code?: string | null; kind?: string; ms: number }
+interface Outcome { value?: string; code?: string | null; kind?: string; message?: string; ms: number }
+
+/** Take the credential file's lock as this running process; give it back with the result. */
+function lockFile(home: string): () => void {
+  const lock = join(home, "local", "credentials.yaml.lock");
+  writeFileSync(lock, JSON.stringify({ pid: process.pid, host: hostname(), createdAt: new Date().toISOString() }));
+  return () => rmSync(lock);
+}
 
 /** Another process on `home`, its clock `ahead`: `said` waits for a line
  * it prints, `ended` for its outcome. */
@@ -287,6 +294,38 @@ for (const scope of SCOPES) {
     assert.equal((await first.ended).value, "access-1");
     await assertSignedIn(at, store);
   });
+
+  test(`git-host-43, git-host-31: a ${scope} call and sign-out send nothing while the credential file is locked`, async (t) => {
+    const at = await service(t, scope);
+    const { home, store, held } = signedIn(t, at, 0);
+    const unlock = lockFile(home);
+    for (const task of ["call", "sign-out"]) {
+      const outcome = await start(t, at, home, task).ended;
+      assert.equal(outcome.code, "credentials_busy");
+      assert.match(outcome.message!, /nothing was changed; retry$/);
+    }
+    assert.equal(at.count(TOKEN), 0);
+    assert.equal(at.count(REVOKE), 0);
+    assert.deepEqual(await store.read(), held);
+    unlock();
+    assert.equal((await start(t, at, home, "call").ended).value, "reader");
+    await assertSignedIn(at, store);
+  });
+
+  test(`git-host-43: a ${scope} pair renewed while the credential file is locked is stored once it is free`, async (t) => {
+    const at = await service(t, scope);
+    const { home, store } = signedIn(t, at, 0);
+    const refresh = at.hold(TOKEN);
+    const call = start(t, at, home, "call");
+    await refresh.arrived;
+    const unlock = lockFile(home);
+    refresh.open();
+    // Longer than one write waits for the lock.
+    setTimeout(unlock, 3000);
+    assert.equal((await call.ended).value, "reader");
+    assert.equal(at.count(TOKEN), 1);
+    await assertSignedIn(at, store);
+  });
 }
 
 // The waits a person would sit through, run side by side.
@@ -303,7 +342,23 @@ test("git-host-43, git-host-44: an unanswered refresh ends, and a lock another p
       assert.equal(at.count(TOKEN), 0);
       return { at, outcome, held, stored: await store.read() };
     };
+    /** The file locked once the service has the request of `path`, and kept. */
+    const kept = async (task: string, path: string) => {
+      const at = await service(t, scope);
+      const { home } = signedIn(t, at, task === "call" ? 0 : HOUR);
+      const request = at.hold(path);
+      const process = start(t, at, home, task);
+      await request.arrived;
+      lockFile(home);
+      request.open();
+      const outcome = await process.ended;
+      assert.equal(outcome.code, "credentials_busy");
+      assert.ok(outcome.ms >= 20_000 && outcome.ms < 45_000, `${task} ended after ${outcome.ms} ms`);
+      return outcome.message!;
+    };
     return [
+      kept("call", TOKEN).then((message) => assert.match(message, /renewed this sign-in, but it could not be saved; sign in again$/)),
+      kept("sign-out", REVOKE).then((message) => assert.match(message, /could not be removed from this computer; sign out again$/)),
       (async () => {
         const at = await service(t, scope);
         const { home, store, held } = signedIn(t, at, 0);

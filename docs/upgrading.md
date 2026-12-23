@@ -152,7 +152,8 @@ The refresh lock below, with `withRefreshLock`, is not in 8.0.0. Until the next 
   for longer than a second; nothing was changed, and the write may be
   tried again. A call that needs a refresh, or that the service refused,
   may throw it too, where another process keeps that sign-in's refresh
-  lock for 45 seconds.
+  lock for 45 seconds. Its message says so where the service had already
+  renewed or revoked the sign-in and only the file could not be changed.
 - Library consumers: a `CredentialStore` of your own keeps working. If
   several processes share it, give it `withRefreshLock` so that they
   take turns to refresh, as they do with `fileCredentialStore()`.
