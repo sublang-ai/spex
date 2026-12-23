@@ -3,60 +3,96 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration
 
-\* src/lib/git-host.ts, fileCredentialStore.entryOf: null or all three fields.
-Empty == [access |-> Missing, expiry |-> Missing, refresh |-> Missing]
-Slot(e) == [access |-> e.access, expiry |-> e.expiry, refresh |-> e.refresh]
+\* The model state is one round of one writer to one slot.
+\*   active: whether the writer has read the slot and not yet committed.
+\*   read:   the pair of its original read (expected in git-host.ts, replace).
+\*   slot:   the pair the file holds in this slot now.
+\* A pair is the three fields of storage-19; an empty slot has all three missing.
+Pair(a, x, r) == [access |-> a, expiry |-> x, refresh |-> r]
 
-\* src/lib/git-host.ts, fileCredentialStore.entryOf
-WellFormed(e) ==
-  \/ Slot(e) = Empty
-  \/ (e.access # Missing /\ e.expiry # Missing /\ e.refresh # Missing)
+NoPair == Pair(Missing, Missing, Missing)
 
-\* storage-67: no writer has read the slot yet.
-Start == [pending |-> FALSE, original |-> Empty, current |-> Empty]
+\* storage-19: a well-formed slot has all three fields or none.
+WellFormed(p) ==
+  \/ p.access = Missing /\ p.expiry = Missing /\ p.refresh = Missing
+  \/ p.access # Missing /\ p.expiry # Missing /\ p.refresh # Missing
+
+PairOf(e) == Pair(e.access, e.expiry, e.refresh)
+
+\* git-host.ts, samePair: two pairs are one when every field is equal, and an
+\* empty slot is the same only as an empty slot. With all fields or none
+\* missing, equality of the three fields says both.
+SamePair(p, q) ==
+  /\ p.access = q.access
+  /\ p.expiry = q.expiry
+  /\ p.refresh = q.refresh
+
+\* ---- The model ----
+
+Start == [active |-> FALSE, read |-> NoPair, slot |-> NoPair]
 
 Legal(s, e) ==
-  \* storage-67: one original read per round.
-  CASE e.event = "read" -> ~s.pending /\ WellFormed(e)
-    \* storage-67: another writer can change the slot repeatedly.
-    [] e.event = "outside" -> s.pending /\ WellFormed(e)
-    \* src/lib/git-host.ts, fileCredentialStore.replace: even a stale attempt runs.
-    [] e.event = "commit" -> s.pending
+  \* A round starts with the original read; no other round is open.
+  CASE e.event = "read" -> ~s.active /\ WellFormed(PairOf(e))
+    \* Another writer acts between the original read and the commit.
+    [] e.event = "outside" -> s.active /\ WellFormed(PairOf(e))
+    \* commit: the writer that read now stores or removes, whatever it read.
+    \* A sign-out that read an empty slot still calls replace(null, null)
+    \* (git-host.ts, signOutWithResult).
+    [] OTHER -> s.active
 
 After(s, e) ==
-  \* src/lib/git-host.ts, beginSignIn, runRefresh, signOut and signOutRefused
-  CASE e.event = "read" ->
-         [pending |-> TRUE, original |-> Slot(e), current |-> Slot(e)]
-    \* storage-67: an outside action leaves the original read intact.
-    [] e.event = "outside" ->
-         [pending |-> TRUE, original |-> s.original, current |-> Slot(e)]
-    \* storage-67: the next writer starts with an independent file.
-    [] e.event = "commit" -> Start
+  \* git-host.ts, read: entryOf(load()) gives the pair the file holds.
+  CASE e.event = "read" -> [active |-> TRUE, read |-> PairOf(e), slot |-> PairOf(e)]
+    \* The slot alone changes; the writer keeps what it read.
+    [] e.event = "outside" -> [active |-> TRUE, read |-> s.read, slot |-> PairOf(e)]
+    \* commit ends the round, and the next has an independent initial file.
+    [] OTHER -> Start
+
+\* git-host.ts, replace, first line: with the expected and the next pair the
+\* same, it only reads and takes no lock. A stored pair is newly issued, so
+\* this is only a removal by a writer that read an empty slot.
+OnlyReads(s, e) == e.remove /\ s.read.access = Missing
 
 Effect(s, e) ==
-  \* src/lib/git-host.ts, fileCredentialStore.read: no publication by the writer.
   CASE e.event = "read" -> <<>>
-    \* storage-67: the outside action has no reported effect.
     [] e.event = "outside" -> <<>>
-    \* src/lib/git-host.ts, samePair and replace: record equality includes null.
-    [] e.event = "commit" ->
-         LET matches == s.current = s.original
-         IN
-           \* src/lib/git-host.ts, save: a new pair is distinct from the original.
-           [wrote |-> matches /\ ~e.remove,
-            \* src/lib/git-host.ts, replace(null, null) only reads.
-            \* save deletes a present slot by replacement or by unlinking.
-            removed |-> matches /\ e.remove /\ s.original # Empty]
+    [] OTHER ->
+         [ \* git-host.ts, replace: inside change, the slot is loaded and compared
+           \* under the lock, and save publishes the pair only where it matches.
+           wrote |-> ~e.remove /\ SamePair(s.slot, s.read),
+           \* git-host.ts, save with no next pair: the entry is deleted, and the
+           \* file is published without it, or unlinked with the last pair.
+           removed |-> e.remove /\ s.read.access # Missing /\ SamePair(s.slot, s.read),
+           \* files.ts, withFileLock and lockEnded: a running process of this
+           \* machine keeps its lock however long it holds it, so a rival waits
+           \* a second and fails, whether the comparison matches or not.
+           \* Only where the writer takes no lock does a rival get in: just after
+           \* the read for the comparison. That writer changes nothing, so it
+           \* meets no rival at its first change.
+           rivalled |-> OnlyReads(s, e) /\ e.rival # Missing /\ e.rival = "compared" ]
 
-\* storage-66: the writer tries to store or remove a pair.
+\* ---- The rule, storage-66 ----
+
+\* storage-66: the slot differs from the original read of the writer in whether
+\* a pair is present or in its access secret, access expiry or refresh secret.
+Differs(s) ==
+  \/ (s.slot.access = Missing) # (s.read.access = Missing)
+  \/ s.slot.access # s.read.access
+  \/ s.slot.expiry # s.read.expiry
+  \/ s.slot.refresh # s.read.refresh
+
+\* storage-66: when the writer tries to store or remove a pair.
 When(e) == e.event = "commit"
 
-\* storage-66: a change in presence changes all three optional fields.
-While(s, e) ==
-  \/ s.current.access # s.original.access
-  \/ s.current.expiry # s.original.expiry
-  \/ s.current.refresh # s.original.refresh
+\* storage-66: while the slot differs, whether it changed before the writer
+\* compared it (it differs already) or after (a rival signs in during the
+\* attempt, storing a pair that differs from the original read).
+While(s, e) == Differs(s) \/ e.rival # Missing
 
-\* storage-66: no publication, even one undone before the call returns.
-Shall(s, e, f) == ~f.wrote /\ ~f.removed
+\* storage-66: leave the credential file untouched. The slot differs where it
+\* did before the attempt, or where the sign-in of the rival changed the file.
+\* storage-67: a rival that is kept out changes nothing, so the slot still
+\* matches the original read and the writer may change the file.
+Shall(s, e, f) == (Differs(s) \/ f.rivalled) => (~f.wrote /\ ~f.removed)
 ====

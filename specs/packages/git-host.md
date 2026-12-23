@@ -45,7 +45,7 @@ The shared sign-in client shall bind each authorization, device, token, refresh 
 
 #### git-host-43
 
-When a call or sign-out needs a pair stored in the home refreshed, the shared client shall send a refresh secret only while holding that credential's refresh lock [[storage-69](storage.md#storage-69)], and only the secret the credential holds when read under the lock ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)):
+When a call or sign-out needs a pair stored in the home refreshed, the shared client shall send a refresh secret only while holding that credential's refresh lock [[storage-71](storage.md#storage-71)], and only the secret the credential holds when read under the lock ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)):
 
 - where the pair is still the one the caller read, the client refreshes it and stores the new pair before releasing the lock [[storage-66](storage.md#storage-66)];
 - where another pair stands, a call uses it, first refreshing it if its access secret expires within a minute, while a sign-out sends no refresh and leaves that pair stored [[storage-66](storage.md#storage-66)];
@@ -55,7 +55,7 @@ When a call or sign-out needs a pair stored in the home refreshed, the shared cl
 
 #### git-host-44
 
-When a service refuses a call's access secret with an answer that signs the device out, the shared client shall remove the pair that call used only while holding the credential's refresh lock [[storage-69](storage.md#storage-69)], so a pair stored by a refresh already in progress stays [[storage-66](storage.md#storage-66)] ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)):
+When a service refuses a call's access secret with an answer that signs the device out, the shared client shall remove the pair that call used only while holding the credential's refresh lock [[storage-71](storage.md#storage-71)], so a pair stored by a refresh already in progress stays [[storage-66](storage.md#storage-66)] ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)):
 
 - a call whose pair was replaced meanwhile fails as changed, leaving the device signed in;
 - a call that cannot take the lock fails with the credential unchanged.

@@ -50,6 +50,34 @@ test('a current Space sign-out rewrites the file beside a registry grant', async
   assert.equal(await run(t, 'sign-out', first, [], { scope: 'space', neighbor: true }), null);
 });
 
+// A rival signs in from another process at each moment of the writer's
+// step, once on each client path: just after the writer read the slot to
+// compare it, and just before its first change of the file. Each waits
+// out the lock for about a second.
+for (const rival of ['compared', 'changing']) {
+  test(`a rival at a first sign-in, ${rival}`, async t => {
+    assert.equal((await run(t, 'sign-in', null, [], { rival })).access, 'issued-access');
+  });
+  test(`a rival at a refresh, ${rival}`, async t => {
+    assert.equal((await run(t, 'refresh', first, [], { rival })).refresh, 'issued-refresh');
+  });
+  test(`a rival at a sign-out that removes the last pair, ${rival}`, async t => {
+    assert.equal(await run(t, 'sign-out', first, [], { rival }), null);
+  });
+  test(`a rival at a registry refusal, ${rival}`, async t => {
+    assert.equal(await run(t, 'refusal', first, [], { rival }), null);
+  });
+  test(`a rival at the client's own refused call, ${rival}`, async t => {
+    assert.equal(await run(t, 'call refused', first, [], { rival }), null);
+  });
+  test(`a rival at a denied Space refresh beside a registry grant, ${rival}`, async t => {
+    assert.equal(await run(t, 'denied refresh', first, [], { scope: 'space', neighbor: true, rival }), null);
+  });
+  test(`a rival at a Space sign-out beside a registry grant, ${rival}`, async t => {
+    assert.equal(await run(t, 'sign-out', first, [], { scope: 'space', neighbor: true, rival }), null);
+  });
+}
+
 // Exercise every store comparison, including two empty slots. For
 // each original read and final slot, also move from every intermediate
 // slot to that final slot before trying the removal.
@@ -66,3 +94,28 @@ for (const [i, initial] of slots.entries()) {
       run(t, 'remove', initial, slots.flatMap(slot => [slot, final])));
   }
 }
+
+// The same rival at the store. A stale writer changes nothing, so no
+// rival comes at its change: try every such comparison. A current one
+// waits for the lock at either moment, as a stale one does once it read
+// the slot: try the pairs that differ from `first` in one field.
+for (const [i, initial] of slots.entries()) {
+  for (const [j, final] of slots.entries()) {
+    if (i === j) continue;
+    test(`a rival at a write from slot ${i} over ${j}`, t => run(t, 'store', initial, [final], { rival: 'changing' }));
+    test(`a rival at a removal from slot ${i} over ${j}`, t => run(t, 'remove', initial, [final], { rival: 'changing' }));
+  }
+}
+for (const [name, slot] of Object.entries({ access, expiry, refresh })) {
+  for (const rival of ['compared', 'changing']) {
+    test(`a rival at a current write, another ${name}, ${rival}`, t => run(t, 'store', slot, [slot], { rival }));
+    test(`a rival at a current removal, another ${name}, ${rival}`, t => run(t, 'remove', slot, [slot], { rival }));
+  }
+  test(`a rival at a stale write, another ${name}, compared`, t => run(t, 'store', first, [slot], { rival: 'compared' }));
+  test(`a rival at a stale removal, another ${name}, compared`, t => run(t, 'remove', first, [slot], { rival: 'compared' }));
+}
+// A removal that read an empty slot has nothing to change and takes no
+// lock: the rival gets in, and its pair stays.
+test('a rival at a removal of an empty slot, compared', async t => {
+  assert.ok(await run(t, 'remove', null, [null], { rival: 'compared' }));
+});

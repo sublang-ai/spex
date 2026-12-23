@@ -12,6 +12,11 @@ values:
   # Identities of refresh secrets, independent of access and expiry.
   refresh:
     declared: [original, rotated]
+  # When another process signs in while this writer stores or removes.
+  # compared: just after this writer read the slot for its comparison.
+  # changing: just before its first change of the file.
+  moment:
+    declared: [compared, changing]
 events:
   # One outstanding writer to one slot. A round starts with its original
   # credential read. No other round starts until this writer finishes.
@@ -30,13 +35,21 @@ events:
   # ending the round. The next round has an independent initial file.
   # remove: sign-out or refusal (next is null), otherwise sign-in or
   # refresh with a newly issued pair distinct from the original read.
-  # The store is available and the file lock and file operations succeed.
+  # The store is available and file operations succeed.
+  # rival: when another process of this machine signs in once, storing a
+  # pair that differs from the original read in all three fields, or
+  # missing where none does. Any lock on the file that this writer took
+  # before that moment, it has held for an hour by then. A writer that
+  # changes nothing meets no rival at `changing`, and one at `compared`.
+  # No other writer comes between the comparison and the change.
   commit:
-    params: { remove: bool }
+    params: { remove: bool, rival: moment? }
     # wrote: any publication of the file containing a pair in this slot.
     # removed: any publication without that slot, including unlinking
-    # the last pair. Both include changes undone before the call returns.
-    effect: { wrote: bool, removed: bool }
+    # the last pair. Both are of the original writer alone and include
+    # changes undone before the call returns.
+    # rivalled: whether the rival's sign-in changed the file.
+    effect: { wrote: bool, removed: bool, rivalled: bool }
 files:
   - src
   - tsconfig.json

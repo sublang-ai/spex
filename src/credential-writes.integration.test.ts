@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { once } from "node:events";
 import fs, { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { hostname, tmpdir } from "node:os";
+import { hostname, tmpdir, uptime } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
@@ -90,7 +90,7 @@ function lockOf(home: string, payload: Record<string, unknown>): string {
   return lock;
 }
 
-test("storage-19: a lock left by a process that ended is taken over", async (t) => {
+test("storage-68: a lock left by a process that ended is taken over", async (t) => {
   const { home, store } = scratch(t);
   // A process of this machine that has ended: its lock blocks no writer.
   const ended = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" });
@@ -101,15 +101,45 @@ test("storage-19: a lock left by a process that ended is taken over", async (t) 
   assert.equal(existsSync(lock), false);
 });
 
-test("storage-19: a lock held past any one step is taken over", async (t) => {
+test("storage-68: a lock made before this machine started is taken over", async (t) => {
   const { home, store } = scratch(t);
-  // A running holder that has kept the lock far longer than a step takes.
-  lockOf(home, { pid: process.ppid, host: hostname(), createdAt: new Date(Date.now() - 60_000).toISOString() });
+  // A running process has the ID by now.
+  const lock = lockOf(home, { pid: process.ppid, host: hostname(), createdAt: new Date(Date.now() - uptime() * 1000 - 60_000).toISOString() });
   assert.ok(store.replace(initial, null));
   assert.equal(await store.read(), null);
+  assert.equal(existsSync(lock), false);
 });
 
-test("storage-19: a lock a running process holds ends the write with a plain message", async (t) => {
+test("storage-68: a lock a running process has held past ten seconds is kept", async (t) => {
+  const { home, store } = scratch(t);
+  // A suspended holder still writes from its own read once resumed.
+  const lock = lockOf(home, { pid: process.ppid, host: hostname(), createdAt: new Date(Date.now() - 11_000).toISOString() });
+  const before = readFileSync(credentialsPath(home), "utf8");
+  assert.throws(() => store.replace(initial, null), CredentialsBusy);
+  assert.equal(readFileSync(credentialsPath(home), "utf8"), before);
+  assert.ok(existsSync(lock));
+});
+
+for (const [name, next] of [["refresh", { ...initial, access: "rotated" }], ["sign-out", null]] as const) {
+  test(`storage-68: a ${name} that no longer holds the lock changes nothing`, (t) => {
+    const { home, store } = scratch(t);
+    const file = credentialsPath(home);
+    const before = readFileSync(file, "utf8");
+    const read = fs.readFileSync;
+    // Another writer takes the lock once this one has read the file.
+    t.mock.method(fs, "readFileSync", ((...args: Parameters<typeof read>) => {
+      if (args[0] === file) writeFileSync(`${file}.lock`, "another writer's");
+      return read(...args);
+    }) as typeof read);
+    syncBuiltinESMExports();
+    try { assert.throws(() => store.replace(initial, next), CredentialsBusy); }
+    finally { t.mock.restoreAll(); syncBuiltinESMExports(); }
+    assert.equal(readFileSync(file, "utf8"), before);
+    assert.equal(readFileSync(`${file}.lock`, "utf8"), "another writer's");
+  });
+}
+
+test("storage-68: a lock a running process holds ends the write with a plain message", async (t) => {
   const { home, store } = scratch(t);
   const lock = lockOf(home, { pid: process.ppid, host: hostname(), createdAt: new Date().toISOString() });
   const before = readFileSync(credentialsPath(home), "utf8");
@@ -123,12 +153,12 @@ test("storage-19: a lock a running process holds ends the write with a plain mes
   assert.ok(existsSync(lock));
 });
 
-/** The refresh lock's file of the registry slot (storage-69). */
+/** The refresh lock's file of the registry slot (storage-71). */
 function refreshLockPath(home: string): string {
   return join(home, "local", `refresh-${createHash("sha256").update(`registry:${origin}`).digest("hex")}.lock`);
 }
 
-test("storage-69: one process at a time holds a slot's refresh lock, holding up nothing else", async (t) => {
+test("storage-71: one process at a time holds a slot's refresh lock, holding up nothing else", async (t) => {
   const { home, store } = scratch(t);
   let release!: () => void;
   let taken!: () => void;
@@ -168,7 +198,7 @@ test("storage-69: one process at a time holds a slot's refresh lock, holding up 
   assert.equal(existsSync(refreshLockPath(home)), false);
 });
 
-test("storage-69: a refresh lock left by an ended process or held past a minute is taken over", async (t) => {
+test("storage-71: a refresh lock left by an ended process or held past a minute is taken over", async (t) => {
   const { home, store } = scratch(t);
   const ended = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" });
   for (const left of [
@@ -181,7 +211,7 @@ test("storage-69: a refresh lock left by an ended process or held past a minute 
   }
 });
 
-test("storage-69: a refresh lock a running process holds ends the wait after 45 seconds", async (t) => {
+test("storage-71: a refresh lock a running process holds ends the wait after 45 seconds", async (t) => {
   const { home, store } = scratch(t);
   const lock = JSON.stringify({ pid: process.ppid, host: hostname(), createdAt: new Date().toISOString() });
   writeFileSync(refreshLockPath(home), lock, { mode: 0o600 });

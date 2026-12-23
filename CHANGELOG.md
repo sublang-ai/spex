@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Several Spex processes changing `spex.yaml`, `spex.lock`, `home.yaml`
+  or another shared file at once no longer lose each other's changes. If
+  one keeps a file for more than a second, the other says the file is
+  busy. A paused process no longer loses its hold on the sign-in file
+  and then undoes a newer sign-in.
+  Library consumers: a versioned write and `updateHomeFile()` may now
+  throw `FileBusyError` (code `file_busy`) from `@sublang/spex/files`.
+  Nothing was changed, and the write may be tried again.
 - Dependency resolution no longer stops after 20,000 trials. Spex
   finds a compatible set or shows which packages require conflicting
   versions. If a missing or private dependency forces an older choice,

@@ -9,8 +9,10 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, fchmodSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
+import { hostname, uptime } from "node:os";
 import { readOwnerAndDacl } from "@openclaw/fs-safe/permissions";
 import { createDirectorySync, createFileSync, assertNoSymlinkParentsSync } from "@openclaw/fs-safe/advanced";
+import { acquireFileLockSync, type FileLockSyncHandle } from "@openclaw/fs-safe/file-lock";
 import { dirname, isAbsolute, join, parse, posix, resolve, win32 } from "node:path";
 import { words } from "./words.js";
 
@@ -138,7 +140,8 @@ export function readJsonFile(file: string): unknown {
 
 // -- writes -------------------------------------------------------------------
 //
-// Every write is an atomic same-directory replacement through `publish`.
+// Every write is an atomic same-directory replacement through `publish`,
+// a versioned one under the file's lock (storage-69).
 // Its caller chooses two things, never inferred from a mode:
 //
 //   |                     | under a version (DR-111)   | under none            |
@@ -175,6 +178,77 @@ export class VersionConflictError extends Error {
   }
 }
 
+/** Another writer held a file's lock for longer than a writer waits, or
+ * took it from this one (storage-69): nothing was changed. */
+export class FileBusyError extends Error {
+  readonly code = "file_busy";
+  constructor(readonly file: string) {
+    super(`Another Spex process is changing ${file} — nothing was changed; retry`);
+    this.name = "FileBusyError";
+  }
+}
+
+/** How long a writer waits for a file's lock (storage-69). */
+const LOCK_WAIT_MS = 1000;
+/** How long a lock stands where this machine cannot tell whether its
+ * holder still runs (storage-69). */
+const UNKNOWN_HOLDER_MS = 10 * 60_000;
+
+/** Whether a file lock's holder has ended (storage-69): a process of this
+ * machine that no longer runs or that took the lock before the machine
+ * started, and any other holder after ten minutes. A running process of
+ * this machine keeps its lock however long it holds it, since once
+ * resumed it writes from what it read before. */
+function lockEnded({ lockPath, payload }: { lockPath: string; payload: unknown }): boolean {
+  const holder = isObject(payload) ? payload : {};
+  const created = typeof holder.createdAt === "string" ? Date.parse(holder.createdAt) : Number.NaN;
+  const made = Number.isFinite(created) ? created : lstatSync(lockPath, { throwIfNoEntry: false })?.mtimeMs;
+  if (made === undefined) return false;
+  const { host, pid } = holder;
+  if (host !== hostname() || !Number.isSafeInteger(pid) || (pid as number) <= 0) return Date.now() - made > UNKNOWN_HOLDER_MS;
+  if (made < Date.now() - uptime() * 1000) return true;
+  // This process's own ID on a lock made before it started was an earlier
+  // process's.
+  if (pid === process.pid) return made < Date.now() - process.uptime() * 1000;
+  try { process.kill(pid as number, 0); }
+  catch (error) { return (error as NodeJS.ErrnoException).code === "ESRCH"; }
+  return false;
+}
+
+/** Run one synchronous step under a file's lock, `<file>.lock` beside it
+ * (storage-69), waiting for up to a second. The file's folder must stand.
+ * The step calls `assertHeld` immediately before it replaces or removes
+ * the file: a lock lost meanwhile ends it with nothing changed. A step
+ * takes no lock on the same file again. */
+export function withFileLock<T>(file: string, step: (assertHeld: () => void) => T): T {
+  const deadline = performance.now() + LOCK_WAIT_MS;
+  let lock: FileLockSyncHandle | undefined;
+  while (!lock) {
+    try {
+      lock = acquireFileLockSync(file, {
+        payload: () => ({ pid: process.pid, host: hostname(), createdAt: new Date().toISOString() }),
+        timeoutMs: Math.max(0, deadline - performance.now()),
+        // The step is brief: ask often enough to get a turn among many.
+        retry: { minTimeout: 5, maxTimeout: 50, factor: 1.2, randomize: true },
+        staleRecovery: "remove-if-unchanged",
+        shouldReclaim: lockEnded,
+        shouldRemoveStaleLock: lockEnded,
+      });
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code !== "file_lock_timeout" && code !== "file_lock_stale") throw error;
+      // Another writer took over the same ended lock first: wait for it.
+      if (code === "file_lock_timeout" || performance.now() >= deadline) throw new FileBusyError(file);
+    }
+  }
+  const held = lock;
+  try {
+    return step(() => { if (!held.verifyStillHeld()) throw new FileBusyError(file); });
+  } finally {
+    held.release();
+  }
+}
+
 /** A file's bytes with their version; null bytes where it is absent. */
 export function readVersioned(file: string): { bytes: Buffer | null; version: FileVersion } {
   let bytes: Buffer;
@@ -189,9 +263,11 @@ export function readVersioned(file: string): { bytes: Buffer | null; version: Fi
 export const fileVersion = (file: string): FileVersion => readVersioned(file).version;
 
 /** Atomic same-directory replacement under a version: the file is
- * checked at the instant before the rename and the write refused as a
- * conflict where it no longer stands at `expected`. No folder is made:
- * a write whose folder is gone is refused the same way. The temporary
+ * checked at the instant before the rename, both under its lock
+ * (storage-69), and the write refused as a conflict where it no longer
+ * stands at `expected`, or as a FileBusyError where another writer keeps
+ * the lock. No folder is made: a write whose folder is gone is refused as
+ * a conflict. The temporary
  * file never outlives a refusal or a failure.
  *
  * This is an ordinary file of its folder (environments-49): it takes the
@@ -207,6 +283,30 @@ export function writeVersionedBytes(file: string, bytes: Buffer | string, expect
  * (storage-57). */
 export function writePrivateVersionedBytes(file: string, bytes: Buffer | string, expected: FileVersion): void {
   publish(file, bytes, { privately: true, expected });
+}
+
+/** Remove the file standing at `expected`, checked at the instant before
+ * under its lock (storage-69), and refused as a conflict where it changed
+ * or is gone. */
+export function removeVersioned(file: string, expected: string): void {
+  try {
+    withFileLock(file, (assertHeld) => {
+      if (fileVersion(file) !== expected) throw new VersionConflictError(file);
+      assertHeld();
+      unlinkSync(file);
+    });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new VersionConflictError(file);
+    throw error;
+  }
+}
+
+/** Atomic replacement of a Spex-owned file, created owner-only, within a
+ * step that holds the file's lock (`withFileLock`) and read the file
+ * there; under `expected` too where given, which finds a change by an
+ * editor taking no lock. */
+export function writePrivateLockedBytes(file: string, bytes: Buffer | string, assertHeld: () => void, expected?: FileVersion): void {
+  publish(file, bytes, { privately: true, assertHeld, ...(expected !== undefined ? { expected } : {}) });
 }
 
 /** Atomic same-directory replacement of an ordinary file of its folder,
@@ -229,14 +329,17 @@ interface PublishOptions {
   /** The version the writer read — `null` where it found no file — for
    * a versioned write; absent for a write under no version. */
   expected?: FileVersion;
+  /** The lock's check, where the caller holds the file's lock already. */
+  assertHeld?: () => void;
   /** An ordinary file's mode, else the mode it holds, else `0644`. */
   mode?: number;
 }
 
 /** The one replacement every write above makes: written beside the file,
  * synced, checked against `expected` where a version is given, renamed
- * into place and the folder synced where the platform can. */
-function publish(file: string, bytes: Buffer | string, { privately, expected, mode }: PublishOptions): void {
+ * into place and the folder synced where the platform can. The check and
+ * the rename of a versioned write hold the file's lock (storage-69). */
+function publish(file: string, bytes: Buffer | string, { privately, expected, assertHeld, mode }: PublishOptions): void {
   const versioned = expected !== undefined;
   const target = privately ? 0o600 : mode ?? heldMode(file) ?? 0o644;
   const temporary = `${file}.${randomUUID()}.tmp`;
@@ -252,10 +355,16 @@ function publish(file: string, bytes: Buffer | string, { privately, expected, mo
   }
   try {
     try { writeFileSync(fd, bytes); fchmodSync(fd, target); fsyncSync(fd); } finally { if (owned) owned.close(); else closeSync(fd); }
-    if (versioned && fileVersion(file) !== expected) throw new VersionConflictError(file);
-    renameSync(temporary, file);
+    const replace = (held?: () => void): void => {
+      if (versioned && fileVersion(file) !== expected) throw new VersionConflictError(file);
+      held?.();
+      renameSync(temporary, file);
+    };
+    if (versioned && !assertHeld) withFileLock(file, replace);
+    else replace(assertHeld);
   } catch (error) {
     rmSync(temporary, { force: true });
+    if (versioned && (error as NodeJS.ErrnoException).code === "ENOENT") throw new VersionConflictError(file);
     throw error;
   }
   // Directory handles are not supported by Windows; the file is still synced.
