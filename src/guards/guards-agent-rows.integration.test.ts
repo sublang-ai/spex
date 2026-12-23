@@ -27,6 +27,7 @@ import {
   MODULE,
   NOT_PROVED,
   OTHER_FAULT,
+  PROOFS_OK,
   PROVED,
   RESULT_OK,
   REPRODUCED,
@@ -34,6 +35,7 @@ import {
   SRC,
   RECORD,
   RECORD_WRITTEN,
+  commitAll,
   git,
   lineOf,
   read,
@@ -42,7 +44,7 @@ import {
   useFixture,
 } from "./guards-fixture.test.js";
 import { AGAIN, FAULTS_NOT_RUN_AGAIN, NOT_RUN_AGAIN, codeMap, fourLines, mapDigest, recheckProofs, recordOf, rerun, saysThenFour } from "./guards-record-fixture.test.js";
-import { FIT, NOT_FIT, changedSinceRecord, standIn, withAgent } from "./guards-agent-fixture.test.js";
+import { FIT, NOT_FIT, changedSinceRecord, notes, standIn, withAgent } from "./guards-agent-fixture.test.js";
 
 useFixture();
 
@@ -144,8 +146,24 @@ commit([${JSON.stringify(RECORD)}], "r");`),
     assert.deepEqual(ran.lines.slice(3, 7), ["  Revised by the agent:", `    ${RECORD}`, "  Approval: approved", PROVED ? RECORD_WRITTEN : recheckProofs("written")], ran.stdout);
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Violated on the code");
     assert.equal(recordOf(dir)?.code?.sha256, first?.code?.sha256, "the code part of the first run");
+    assert.deepEqual(recordOf(dir)?.model, PROVED ? first?.model : undefined, "and its model part, the proofs checked again (guards-17)");
     assert.deepEqual(ran.after, [`Not fit to publish: not committed: ${RECORD}`, NOT_FIT]);
     assert.equal(ran.code, 1);
+  });
+
+  it("over code that differs from a model the record holds, the model part is kept and a later run calls the agent again", { skip: !PROVED }, async () => {
+    const dir = await changedSinceRecord([SRC], {}, { edit: () => swap(CODE, "lock.waiting.shift()", "lock.waiting.pop()") });
+    const first = recordOf(dir);
+    for (const time of ["first", "second"]) {
+      const agent = standIn("");
+      const ran = await withAgent(dir, [], agent);
+      assert.equal(notes(agent).given.length, 1, `the agent is called once in the ${time} run`);
+      assert.equal(ran.lines[3], "  Brought in step: nothing revised.", ran.stdout);
+      assert.equal(lineOf(ran.lines, "  Proofs:"), PROOFS_OK, ran.stdout);
+      assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Code differs from the model");
+      assert.deepEqual(recordOf(dir)?.model, first?.model, "the model part still holds");
+      if (time === "first") commitAll(dir, "the record the run left");
+    }
   });
 
   it("a record the agent wrote with one digest changed is the agent's revision, and Spex's own is not committed", async () => {

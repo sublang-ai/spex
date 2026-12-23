@@ -74,7 +74,7 @@ Guard this: an order is never charged twice.
 ```
 
 The agent first settles two spec items with you: the *rule*, and the *guard item* with permitted and forbidden *cases* in plain words.
-It then works on its own: it models the code the rule depends on, has the model checked and the rule proved, and connects your code to the model through a module that calls it, probes in your tests, or both.
+It then works on its own: it models the code the rule depends on, has the model checked, and connects your code to the model through a module that calls it, probes in your tests, or both. Once your code matches the model, it has the rule proved.
 For every forbidden case it keeps a *kept fault*, a patch that plants the break in a copy of your code, to show the guard catches it.
 It may come back with a question the code or the rule's words do not settle.
 It models your code as it stands, and Spex finds whether that keeps the rule.

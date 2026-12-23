@@ -35,6 +35,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   model misread the code (`Code differs from the model`). Before, it
   stopped at the model. What the code did now decides the result ahead
   of `Rule broken on the model`. The `guard` skill 3.18.0 uses this.
+- `spex verify` runs your code before it checks a guard's proofs. If the
+  code breaks the rule, differs from the model or fails a case, it skips
+  the proofs, since the code or the model has to change first. It still
+  checks them with `--full`, and when `--revise` brings a guard in step
+  and leaves its model as the check record held it. The `guard` skill
+  3.19.0 follows the same order: it runs your code as soon as the model
+  is ready and has proofs written only once your code matches the model.
 - `guard-candidates` 2.2.1 no longer marks a rule `fix needed first`. It
   says that the rule's guard will fail until the code changes.
 - `guard-candidates` 2.2.0 finds the rest of a promise you already guard.

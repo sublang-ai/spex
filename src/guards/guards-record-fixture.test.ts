@@ -53,7 +53,7 @@ import {
  * code, where the check record holds them (guards-63). */
 export const NOT_RUN_AGAIN = "  Not run again: the model check and the proofs, as the check record holds them.";
 
-/** The eighth assumption, where steps 4 to 6 were not run (guards-23). */
+/** The eighth assumption, where steps 4, 5 and 9 were not run (guards-23). */
 export const RECORD_ASSUMED = "             the check record is true of this model: not checked";
 
 /** The line in place of the lines on the kept faults, where they are

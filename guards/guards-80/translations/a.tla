@@ -11,8 +11,8 @@ EXTENDS Declaration
 \*   reuse   - the comparison at the run's start found the record's model
 \*             as the files stand (checkGuard: modelAs, then stepsOnly);
 \*   loaded  - the edition loadGuard read in this run (checkGuard: loadGuard(root, name));
-\*   skipped - steps 4 to 6 are taken from the record (checkGuard: stepsOnly after loadGuard);
-\*   proven  - the editions some run loaded and found to pass steps 4 to 6.
+\*   skipped - steps 4, 5 and 9 are taken from the record (checkGuard: stepsOnly after loadGuard);
+\*   proven  - the editions some run loaded and found to pass steps 4, 5 and 9.
 \*             The code does not keep this. The rule's history needs it.
 Start ==
   [phase |-> "idle", rec |-> Missing, proven |-> {}, reuse |-> FALSE,
@@ -35,7 +35,7 @@ Reuse(s, e) == ~e.full /\ s.rec = e.files
 \* the recorded digest.
 Skip(s, e) == s.reuse /\ s.rec = e.files
 
-\* check, `established`: established only where steps 4 to 6 ran and found
+\* check, `established`: established only where steps 4, 5 and 9 ran and found
 \* the cases, agreement, model and proofs all as required (outcome 2).
 Established(s, e) == ~s.skipped /\ e.outcome = 2
 
@@ -84,14 +84,14 @@ When(e) == e.event = "finish"
 While(s, e) == TRUE
 
 \* guards-79 / guards-17: model files that a run loaded for step 1 and found
-\* to pass steps 4 to 6 (every case as marked, agreement, the model checked
+\* to pass steps 4, 5 and 9 (every case as marked, agreement, the model checked
 \* with the rule applying, and the proofs accepted). This run adds the
 \* edition it loaded only where it ran those steps itself and they passed.
 Passed(s, e) ==
   s.proven \cup (IF ~s.skipped /\ e.outcome = 2 THEN {s.loaded} ELSE {})
 
 \* guards-79: the model part holds the digest of model files only as a
-\* run loaded them and found them to pass steps 4 to 6; no model part at
+\* run loaded them and found them to pass steps 4, 5 and 9; no model part at
 \* all is always allowed.
 Shall(s, e, f) ==
   f.recorded = Missing \/ f.recorded \in Passed(s, e)

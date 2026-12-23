@@ -7,12 +7,12 @@ EXTENDS Declaration, FiniteSets
 \*   phase  - where the run stands: "idle" before begin, "begun" after
 \*            begin, "loaded" after load (verify.ts checkGuard, events in order)
 \*   rec    - the edition named by checked.json's model part, or Missing
-\*   proved - the editions some run loaded and found to pass steps 4 to 6
+\*   proved - the editions some run loaded and found to pass steps 4, 5 and 9
 \*            (needed by the rule, guards-79)
-\*   skip0  - the decision taken at begin, before loading, to take steps 4 to 6
+\*   skip0  - the decision taken at begin, before loading, to take steps 4, 5 and 9
 \*            from the record (verify.ts: stepsOnly before loadGuard)
 \*   loaded - the edition loadGuard read for step 1, or Missing
-\*   skip   - steps 4 to 6 are taken from the record for the loaded files
+\*   skip   - steps 4, 5 and 9 are taken from the record for the loaded files
 Start ==
   [phase |-> "idle", rec |-> Missing, proved |-> {},
    skip0 |-> FALSE, loaded |-> Missing, skip |-> FALSE]
@@ -26,7 +26,7 @@ Legal(s, e) ==
 \* verify.ts checkGuard: with no --full, no agent and a readable record,
 \* the model part matches when its sha256 is the digest of the files as
 \* they stand (modelDigest). The record has no code part, so codeAs holds and
-\* the run would take steps 4 to 6 from the record (stepsOnly = true).
+\* the run would take steps 4, 5 and 9 from the record (stepsOnly = true).
 BeginSkip(s, e) == ~e.full /\ s.rec # Missing /\ e.files = s.rec
 
 \* verify.ts checkGuard, after loadGuard: "Reuse also requires the model
@@ -41,7 +41,7 @@ Established(s, e) == ~s.skip /\ e.outcome = 2
 
 \* verify.ts keepRecord: the record's model part after the run.
 RecordAfter(s, e) ==
-  \* keepRecord: "if (taken !== null) part.model = taken": where steps 4 to 6
+  \* keepRecord: "if (taken !== null) part.model = taken": where steps 4, 5 and 9
   \* were taken from the record, its own model part is written unchanged.
   IF s.skip
   THEN s.rec
@@ -90,7 +90,7 @@ When(e) == e.event = "finish"
 \* guards-79 has no Where or While clause.
 While(s, e) == TRUE
 
-\* guards-79, bullet: the model files pass steps 4 to 6 where every case is
+\* guards-79, bullet: the model files pass steps 4, 5 and 9 where every case is
 \* as marked, the translations agree, the model is checked with the rule kept
 \* and applying, and the proofs are accepted. This run found that for the
 \* files it loaded for step 1 only where it ran those steps (it did not take
@@ -99,7 +99,7 @@ ProvedNow(s, e) ==
   IF Established(s, e) THEN {s.loaded} ELSE {}
 
 \* guards-79: the model part holds the digest of model files "only as a run
-\* loaded them for step 1 and found them to pass steps 4 to 6": it names no
+\* loaded them for step 1 and found them to pass steps 4, 5 and 9": it names no
 \* edition, or an edition that this run or an earlier run loaded and proved.
 \* This judges any declared effect, including any edition in `recorded`.
 Shall(s, e, f) ==

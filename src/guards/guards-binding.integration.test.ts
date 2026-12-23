@@ -23,6 +23,7 @@ import {
   NOT_PROVED,
   NOT_REPRODUCED,
   NOT_REPRODUCED_REASON,
+  PROOFS_OK,
   REPRODUCED,
   SPEC,
   SPEC_FILE,
@@ -82,6 +83,8 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
     const throws = await verified({ [MODULE]: swap(BINDING_MJS, "    leave(state.lock);", '    if (state.lock.waiting.length === 2) throw new Error("the queue is full");\n    leave(state.lock);') });
     assert.equal(lineOf(throws.lines, "  Result:"), "  Result: Inconclusive", throws.stdout);
     assert.deepEqual(under(throws.lines, "  Result:")[0], "    a failing binding: leave threw: the queue is full");
+    // guards-17 — a failed binding says nothing against the model.
+    assert.equal(lineOf(throws.lines, "  Proofs:"), PROOFS_OK);
     assert.equal(lineOf(throws.lines, "  On the code:"), "  On the code: 0 of 52 steps tested", "the case caused third met it");
     assert.deepEqual(
       under(throws.lines, "  On the code:"),

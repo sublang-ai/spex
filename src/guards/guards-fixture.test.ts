@@ -616,11 +616,11 @@ export function lineOf(lines: string[], opening: string): string {
  * guard's block. The run leaves the project's files as they were. */
 export async function verified(
   change: Change = {},
-  options: { approve?: boolean; env?: Record<string, string | null> } = {},
+  options: { approve?: boolean; args?: string[]; env?: Record<string, string | null> } = {},
 ): Promise<Ran & { dir: string; lines: string[] }> {
   const dir = await project(change, options);
   const files = filesOf(dir, { records: false });
-  const ran = await spex(dir, ["verify"], { env: options.env });
+  const ran = await spex(dir, ["verify", ...(options.args ?? [])], { env: options.env });
   assert.deepEqual(filesOf(dir, { records: false }), files, "the project holds the same files with the same bytes but the check record");
   return { ...ran, dir, lines: block(ran.stdout) };
 }

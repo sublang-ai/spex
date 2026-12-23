@@ -19,6 +19,8 @@ import {
   GETS,
   GUARD,
   NEXT,
+  PROOFS_OK,
+  PROVED,
   REPRODUCED,
   SPEC,
   SPEC_FILE,
@@ -30,6 +32,7 @@ import {
   useFixture,
   verified,
 } from "./guards-fixture.test.js";
+import { recordOf } from "./guards-record-fixture.test.js";
 
 useFixture();
 
@@ -63,6 +66,9 @@ describe("spex verify: the tests on a copy of the code", { concurrency: 3 }, () 
       ran.stdout,
     );
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Violated on the code");
+    // guards-17 — the code or the model is to change, so the proofs wait.
+    assert.equal(lineOf(ran.lines, "  Proofs:"), "  Proofs: not checked — the rule is violated on the code");
+    assert.equal(recordOf(ran.dir)?.model, undefined, "no model part for proofs not checked (guards-79)");
     // guards-23, guards-26 — every result states what it assumes, not only the passing one.
     assert.deepEqual(
       ran.lines.filter((line) => ASSUMES.includes(line)),
@@ -76,6 +82,18 @@ describe("spex verify: the tests on a copy of the code", { concurrency: 3 }, () 
     ]);
     assert.equal(ran.lines.at(-1), "  Does not pass — the result is Violated on the code; kept fault grants-twice not caught");
     assert.equal(ran.code, 1);
+  });
+
+  it("with --full, the proofs are checked whatever the code did", async () => {
+    const granted = { [SRC]: swap(CODE, `${QUEUES}  return false;`, `${QUEUES}  return true;`) };
+    const differs = { [SRC]: swap(CODE, "lock.waiting.shift()", "lock.waiting.pop()") };
+    for (const [change, result] of [[granted, "Violated on the code"], [differs, "Code differs from the model"]] as const) {
+      const ran = await verified(change, { args: ["--full"] });
+      assert.equal(lineOf(ran.lines, "  Proofs:"), PROOFS_OK, ran.stdout);
+      assert.equal(lineOf(ran.lines, "  Result:"), `  Result: ${result}`, "accepted proofs leave the result as it was");
+      if (PROVED) assert.ok(recordOf(ran.dir)?.model !== undefined, "the model part is recorded (guards-76)");
+      assert.equal(ran.code, 1);
+    }
   });
 
   it("the module catches only the fault that also transfers the held lock to cy", async () => {
@@ -138,6 +156,8 @@ ${swap(code, QUEUES, `${QUEUES}  if (version === "cy" && who === "cy") lock.hold
       ran.stdout,
     );
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Code differs from the model");
+    assert.equal(lineOf(ran.lines, "  Proofs:"), "  Proofs: not checked — the code differs from the model");
+    assert.equal(recordOf(ran.dir)?.model, undefined, "no model part for proofs not checked (guards-79)");
     assert.deepEqual(under(ran.lines, "  Kept fault"), FAULT_CAUGHT.slice(1), "the kept fault is tried all the same");
     assert.deepEqual([lineOf(ran.lines, "  Forbidden case"), ...under(ran.lines, "  Forbidden case")], REPRODUCED);
     assert.equal(ran.lines.at(-1), "  Does not pass — the result is Code differs from the model");
@@ -163,6 +183,8 @@ ${swap(code, QUEUES, `${QUEUES}  if (version === "cy" && who === "cy") lock.hold
       ran.stdout,
     );
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Case failed");
+    assert.equal(lineOf(ran.lines, "  Proofs:"), "  Proofs: not checked — a case failed on the code");
+    assert.equal(recordOf(ran.dir)?.model, undefined, "no model part for proofs not checked (guards-79)");
     assert.deepEqual(under(ran.lines, "  Kept fault"), FAULT_CAUGHT.slice(1), "the kept fault is tried all the same");
     assert.equal(ran.lines.at(-1), "  Does not pass — the result is Case failed");
     assert.equal(ran.code, 1);

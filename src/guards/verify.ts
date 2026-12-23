@@ -10,8 +10,7 @@
  * loads the guard and compares its inputs with the approval record.
  * Without the code, TLC reads each translation alone, evaluates the
  * cases under each, compares the translations and model-checks the
- * first one in name order, at the declared values. Where it found
- * nothing wrong, the proofs are checked, for any values (`proofs.ts`).
+ * first one in name order, at the declared values.
  * On a copy of the code, the binding's module causes each case,
  * permitted and forbidden, in the item's order, and every step of the
  * model once, and the project's tests run with the probes on, writing
@@ -21,7 +20,9 @@
  * a copy with each kept fault, unless the kept faults' inputs are still
  * those the check record says every kept fault was caught on. Each copy is checked for forbidden
  * cases. Only a violation absent from the project's own run catches
- * a fault. This file settles the result and whether the guard passes.
+ * a fault. Last, where nothing found so far says that the model or the
+ * code must change, the proofs are checked, for any values
+ * (`proofs.ts`). This file settles the result and whether the guard passes.
  * It calls no language model and draws nothing at random. It prints nothing:
  * `report.ts` does. It writes nothing in the project but the guard's
  * check record (guards-76).
@@ -312,10 +313,10 @@ export type Checked = {
   /** What the block says of the check record: why it could not be
    * read (guards-62), and what the run did to it (guards-76). */
   record: { unreadable: string | null; wrote: RecordWrite; recheckProofs: boolean };
-  /** Steps 4 to 6 were not run, as the check record holds them
+  /** Steps 4, 5 and 9 were not run, as the check record holds them
    * (guards-63). */
   notRunAgain: boolean;
-  /** Step 9 was not run: the kept faults were taken from the check
+  /** Step 8 was not run: the kept faults were taken from the check
    * record (guards-63). */
   faultsNotRunAgain: boolean;
   cases: { count: number; permitted: number; forbidden: number; translations: string[]; failures: CaseFailure[] };
@@ -351,7 +352,7 @@ export type Checked = {
   /** The code part alone, from the unpatched copy (guards-76). */
   copiedCode: string | null;
   /** The digest of the kept faults' inputs as loaded for step 1 and
-   * copied for step 7 (guards-76); null where it cannot be taken. */
+   * copied for step 6 (guards-76); null where it cannot be taken. */
   faultsLoaded: string | null;
   limits: Limits;
   faults: FaultCheck[];
@@ -363,8 +364,8 @@ export type Checked = {
   /** How the agent's command brought it in step, where one did
    * (guards-65); null where none ran. */
   brought: Brought | null;
-  /** Steps 4 to 6 found, in this run, all that a check record's `model`
-   * part says (guards-79). */
+  /** Steps 4, 5 and 9 found, in this run, all that a check record's
+   * `model` part says (guards-79). */
   established: boolean;
 };
 
@@ -1305,10 +1306,11 @@ export type Run = {
 
 /** What the change since a guard's check record calls for on it
  * (guards-63): what the block says of bringing it in step, whether
- * steps 4 to 6 are taken from the record, and the record's `faults`
- * digest where the kept faults may be taken from it too, as they are
- * where the digest taken of what was loaded and copied still matches. */
-type Plan = { agent: AgentLine | null; notRunAgain: boolean; faults: string | null };
+ * the proofs are checked whatever the code did, whether steps 4, 5
+ * and 9 are taken from the record, and the record's `faults` digest
+ * where the kept faults may be taken from it too, as they are where
+ * the digest taken of what was loaded and copied still matches. */
+type Plan = { agent: AgentLine | null; prove: boolean; notRunAgain: boolean; faults: string | null };
 
 /** Whether an agent's command in this run changed, added or removed
  * one of the guard's model files, a file of its code or its check
@@ -1463,7 +1465,11 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   }
 
   // The steps the change since the check record calls for (guards-63).
-  const plan: Plan = { agent, notRunAgain: stepsOnly, faults: stepsOnly ? faultsAs : null };
+  // The proofs are checked whatever the code did with `--full`, and
+  // where the record held this very model before any agent's command:
+  // it would else lose a `model` part that still holds (guards-17).
+  const prove = full || prior.record?.model?.sha256 === loaded.model;
+  const plan: Plan = { agent, prove, notRunAgain: stepsOnly, faults: stepsOnly ? faultsAs : null };
 
   // TLC, and where it runs.
   let tools: Tools;
@@ -1522,7 +1528,7 @@ type Loaded = { model: string; code: string | null };
 
 /**
  * Write the guard's check record that is true of it as it stands
- * (guards-76): the `model` part where steps 4 to 6 established it in
+ * (guards-76): the `model` part where steps 4, 5 and 9 established it in
  * this run (guards-79), or the record's own where they were taken
  * from it; the `code` part where the guard passes, else the one the
  * record held before any agent's command in this run (`prior`). A
@@ -1580,7 +1586,7 @@ function keepRecord(
   if (codeAnew) part.code = { sha256: code };
   else if (held?.code !== undefined) part.code = held.code;
   // The kept faults: the record's own part where they were taken from
-  // it; a part taken anew only where step 9 ran in this run and the
+  // it; a part taken anew only where step 8 ran in this run and the
   // code part is written anew, its digests the same when loaded and
   // copied as when the checks end; and otherwise none (guards-76).
   if (takenFaults !== null) part.faults = takenFaults;
@@ -1658,13 +1664,13 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   // against (guards-63).
   const stepsOnly = plan.notRunAgain;
 
-  // 0. Each translation alone, every fault of every one.
+  // 4. Each translation alone, every fault of every one.
   const forms = stepsOnly ? [] : await together(translations.map((translation) => checkForm(shop, translation)));
   if (forms.some((faults) => faults.length > 0)) {
     return { name, cannot: forms.flat().map((cause) => ({ cause, note: null, steps: [] })) };
   }
 
-  // 1 to 3. Without the code: the model, the translations against
+  // 5. Without the code: the model, the translations against
   // each other, the cases. The runs start together.
   const [model, compared, cases] = stepsOnly
     ? [await checkModel(shop, judging, true), null, { kind: "done", failures: [] } as CasesCheck]
@@ -1740,26 +1746,17 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   // Why the code is not validated, where it is not.
   const notValidated = onward ? unlisted : short;
 
-  // The proofs, for any values, where TLC found nothing wrong at the
-  // declared values: where it did, a statement is false or its check
-  // did not settle, and the result rests on that already. Proofs that
-  // are not accepted leave the code validated all the same.
-  const proofs: Checked["proofs"] = stepsOnly
-    ? { kind: "not run again" }
-    : short === null
-      ? await checkProofs(shop)
-      : { kind: "not checked", cause: short };
-
-  // Where the proofs are accepted the translations agree for any
-  // values; where they are not, every other translation judges the
-  // records too (guards-61).
-  const others = proofs.kind === "accepted" || proofs.kind === "not run again" ? [] : translations.slice(1);
+  // Accepted proofs show that the translations agree for any values.
+  // Those the check record holds were accepted; this run's are checked
+  // only after the code, so every other translation judges the records
+  // too (guards-61).
+  const others = stepsOnly ? [] : translations.slice(1);
 
   // The revision as the copy of the project's code read it; null
   // where no copy was made, and it is then read at the end.
   let revised: string | null = null;
 
-  // 4 and 5. Every case and every step of the model, and the
+  // 6 and 7. Every case and every step of the model, and the
   // project's tests, on a copy; TLC judges their records.
   let digest: string | null = null;
   let copiedCode: string | null = null;
@@ -1804,14 +1801,14 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     }
 
     // The kept faults' inputs as loaded for step 1 and copied for step
-    // 7 (guards-76): where they are still those the check record's
+    // 6 (guards-76): where they are still those the check record's
     // `faults` digest was taken of, no kept fault is tried (guards-63).
     if (copiedCode !== null) {
       faultsLoaded = faultsDigest(mapDigest(guard.modelFiles), copiedCode, faultsFiles(guard.binding, guard.faultFiles));
     }
     faultsTaken = plan.faults !== null && faultsLoaded === plan.faults;
 
-    // 6. The same on a copy with each kept fault. Without a copy of
+    // 8. The same on a copy with each kept fault. Without a copy of
     // the project's code there is no digest to hold a fault's copy to,
     // so no fault is tried (guards-24).
     const without = faultsTaken ? null : digest === null && copied.run.kind === "binding" ? copied.run.cause : null;
@@ -1847,6 +1844,27 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     }
   }
 
+  // 9. The proofs, for any values, last of all. Where TLC found
+  // something wrong at the declared values, a statement is false or its
+  // check did not settle. Where the code broke the rule, differed from
+  // the model or failed a case, the code or the model is to change, so
+  // the proofs wait, unless the plan has them checked all the same
+  // (guards-17).
+  const refuted =
+    code?.violation != null
+      ? "the rule is violated on the code"
+      : code?.difference != null
+        ? "the code differs from the model"
+        : code !== null && code.failed.length > 0
+          ? "a case failed on the code"
+          : null;
+  const unproved = short ?? (plan.prove ? null : refuted);
+  const proofs: Checked["proofs"] = stepsOnly
+    ? { kind: "not run again" }
+    : unproved === null
+      ? await checkProofs(shop)
+      : { kind: "not checked", cause: unproved };
+
   // Proofs not accepted leave the checks short, after what the code
   // left short.
   if (proofs.kind === "not accepted") causes.push({ kind: "proofs", reason: proofs.reason });
@@ -1878,7 +1896,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   const reasons: string[] = [];
   if (!approval.approved) reasons.push("not approved");
   if (casesFailed) reasons.push("the check of cases without the code failed");
-  // Where steps 4 to 6 were not run, the translations' agreement is
+  // Where steps 4, 5 and 9 were not run, the translations' agreement is
   // taken from the check record (guards-25); their number is counted on
   // the guard as it stands.
   if (translations.length < 2) reasons.push("only one translation");
@@ -1944,7 +1962,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     causes,
     assumes: [
       ...assumptions(proof, guard.binding.kind, Object.keys(guard.binding.vocabulary.orders).length > 0),
-      // What steps 4 to 6 would have found rests on the check record
+      // What steps 4, 5 and 9 would have found rests on the check record
       // (guards-23).
       ...(stepsOnly ? ["the check record is true of this model: not checked"] : []),
       // What the kept faults would have found rests on it too.

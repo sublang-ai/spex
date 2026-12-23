@@ -18,4 +18,4 @@ index 43d71ca..d0e6172 100644
 +  if (codeAnew && report.reasons.length === 0) part.code = { sha256: code };
    else if (held?.code !== undefined) part.code = held.code;
    // The kept faults: the record's own part where they were taken from
-   // it; a part taken anew only where step 9 ran in this run and the
+   // it; a part taken anew only where step 8 ran in this run and the

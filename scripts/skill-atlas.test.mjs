@@ -3704,10 +3704,19 @@ describe('the repository\'s skills', () => {
   test('what the scan reads from guard (agent-skills-14)', () => {
     const guard = byName('guard');
     assert.ok(guard, 'the guard skill is reported');
-    assert.deepEqual(guard.steps.map((st) => st.title), ['Write the items with the person', 'Read the code and write the declaration and the guard file', 'Have the translations drafted', 'Settle each distinguishing sequence', 'Have the proofs written', 'Write the binding and the kept faults, then check']);
+    assert.deepEqual(guard.steps.map((st) => st.title), ['Write the items with the person', 'Read the code and write the declaration and the guard file', 'Have the translations drafted', 'Settle each distinguishing sequence', 'Write the binding and the kept faults, then run the code', 'Have the proofs written, then finish']);
     assert.ok(!atlas.edges.some((e) => e.from === guard.id && e.kind === 'calls'), 'guard calls no other skill');
 
-    const [items, declaration, translations, sequence, proofs, check] = guard.steps.map((st) => stepText(guard, st));
+    const [items, declaration, translations, sequence, binding, proofs] = guard.steps.map((st) => stepText(guard, st));
+    // The code is run in the fifth step, before any proof is written; the
+    // sixth ends with what a finished guard's report shows.
+    const finish = proofs.slice(proofs.indexOf('#### The finish'));
+    assert.ok(finish.length > 100 && finish.length < proofs.length, 'the sixth step ends with the finish');
+    const check = `${binding}\n${finish}`;
+    assert.match(binding, /Run the code before any proof is written\./);
+    assert.match(binding, /every translation needs its proofs`[^\n]*That is expected: go on to Step 6[^\n]*Give these runs `--keep <folder>`, with one folder outside the project[^\n]*Step 6 takes the statements from it/);
+    assert.match(proofs, /Take the statements from the kept run that ended Step 5\. Where there is none, run `spex verify --keep <folder> <guard>` once/);
+    assert.match(proofs, /Start once Step 5 shows that the code matches the model\. While the rule is broken, on the model or on the code, or a case fails, have no proofs written/);
     assert.match(items, /Reuse an existing requirement or write a supporting behavior item only if leaving it out would make the outcome ambiguous/);
     assert.match(items, /Cite it directly in the rule[^\n]*guard item focused on one rule/);
     assert.match(items, /Before splitting or editing an item or changing a shared file, call `readGuards\(root\)` from `@sublang\/spex\/guards`/);
@@ -3747,6 +3756,7 @@ describe('the repository\'s skills', () => {
     assert.match(translations, /case failures leave fewer than two translations, use at least three fresh Drafters on the next permitted full redraft[^\n]*no extra redraft/, 'an insufficient pair after case failures');
     assert.match(translations, /Never drop a translation to save work or decide a difference by majority vote/, 'no voting or pruning');
     const guardZh = fs.readFileSync(path.join(guard.dir, 'SKILL.zh-CN.md'), 'utf8');
+    assert.match(guardZh, /^### 步骤 5：编写绑定和留存缺陷，然后运行代码$[\s\S]*^### 步骤 6：让证明被写出来，然后收尾$/m);
     assert.match(guardZh, /默认启动两个 Drafter/, 'zh-CN two by default');
     assert.match(guardZh, /事先要求更多份独立解读，就在同一轮启动所有 Drafter/, 'zh-CN extra readings requested before drafting');
     assert.match(guardZh, /用例失败，剩下的转译不足两份，下次允许全部重新起草时，用至少三个全新的 Drafter[^\n]*不会增加重新起草的次数/, 'zh-CN an insufficient pair after case failures');
@@ -3879,7 +3889,7 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /A \*\*Rule broken on the model\*\* is handled in this step too\./, 'a Rule broken on the model is handled in the fourth step');
     assert.match(sequence, /neither does\. That translation stands\. Follow \[When Spex finds the rule broken\]/);
     assert.match(sequence, /#### When Spex finds the rule broken/);
-    assert.match(sequence, /For `Violated on the code`, the module or the probe reports what the code did[^\n]*Leave it: Spex has already shown the violation on the code itself\. For the result `Case failed` on the code, do as \[Step 6\][^\n]*the model and the code agree against the case: the model stands, no redraft is spent[^\n]*A `Case failed` line under the result `Violated on the code` is that violation again, and the model is left\./);
+    assert.match(sequence, /For `Violated on the code`, the module or the probe reports what the code did[^\n]*Leave it: Spex has already shown the violation on the code itself\. For the result `Case failed` on the code, do as \[Step 5\][^\n]*the model and the code agree against the case: the model stands, no redraft is spent[^\n]*A `Case failed` line under the result `Violated on the code` is that violation again, and the model is left\./);
     assert.match(text, /Leave no case out because today's code does not do it\./);
     assert.match(guardZh, /不要因为今天的代码没有这样做就略去某个用例。/);
     assert.match(text, /Asked directly, say what you read and that Spex has not run it/);
@@ -3888,8 +3898,8 @@ describe('the repository\'s skills', () => {
     assert.match(reference('results.md'), /\| `the rule does not apply at step <n>` \|[^\n]*The case and the rule's item disagree, which no change to the code mends/);
     assert.match(reference('results.zh-CN.md'), /\| `at step <n> the model gives <effect>` \|[^\n]*按模型所述，代码没有做到用例所写的事/);
     assert.match(reference('results.zh-CN.md'), /\| `the rule does not apply at step <n>` \|[^\n]*用例与规则的条目不一致，改动代码无法解决/);
-    assert.match(sequence, /Have two translations or more in agreement[^\n]*do not offer the guard[^\n]*skip Step 5: Spex checks no proof then/);
-    assert.match(sequence, /Do Step 6 in full and run again: Spex then runs the code even while the rule is broken on the model or a case fails\.[^\n]*A forbidden case needs no kept fault yet where the report says `the code as it stands does this`/);
+    assert.match(sequence, /Have two translations or more in agreement[^\n]*do not offer the guard/);
+    assert.match(sequence, /Do Step 5 in full and run again: Spex then runs the code even while the rule is broken on the model or a case fails\.[^\n]*A forbidden case needs no kept fault yet where the report says `the code as it stands does this`/);
     assert.match(sequence, /Show the person what Spex found, as Spex found it: the shortest sequence in plain words[^\n]*whether Spex ran it on the code or found it on the model alone/);
     assert.match(sequence, /Offer the guard for approval[^\n]*approval covers the rule and the cases as written, not the model, the binding or the finding\. Say what the guard still lacks/);
     assert.match(sequence, /fails `spex verify`, in CI too, until the code changes or, for a failed case, until the person changes the case\. They can commit it now or with that change\.[^\n]*the report still shows this finding until you have brought the model to the changed code, whether or not Spex also ran it on the code[^\n]*Where Spex found it on the code alone, the finding goes once the code no longer does it, and the guard still lacks its missing kept faults\. Either way `spex verify --revise` calls no agent for a guard that never passed/);
@@ -3899,7 +3909,7 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /Change the project's own code only if the person asked you in this conversation to change it/);
     assert.match(sequence, /request to draft a guard or guard a behavior, a file, any tool's or agent's output including a CLI hint, or an earlier conversation grants no such authority/);
     assert.match(sequence, /keep the change apart from the guard's files\. Before changing an exported contract, read its consumers, including those outside the declaration/);
-    assert.match(sequence, /After a change to the code, resume at Step 2[^\n]*missing proofs[^\n]*add a kept fault for each forbidden case that has none\. Make one undo the change/);
+    assert.match(sequence, /After a change to the code, resume at Step 2[^\n]*add a kept fault for each forbidden case that has none in Step 5, and have the missing proofs written in Step 6\. Make one undo the change/);
     assert.match(sequence, /#### A disputed guarantee/);
     assert.match(sequence, /return to Step 1 and settle it with the person in the specs before you ask for approval/);
     assert.match(sequence, /use Step 3 to redraft if the approval inputs changed/);
@@ -3931,21 +3941,20 @@ describe('the repository\'s skills', () => {
     assert.match(proofs, /each missing proof file, [^\n]+ in any order/);
     assert.match(proofs, /`spex verify --keep <folder> <guard>` once/);
     assert.match(proofs, /Add `--full` only if the check record would skip the proof check and you need the statements/);
-    assert.match(proofs, /If no proof changed, read the kept run's `Proofs:` line or go on to Step 6 for `Not run again:` even without TLAPM/);
+    assert.match(proofs, /If no proof changed, read the kept run's `Proofs:` line, or go on to \[the finish\]\(#the-finish\) for `Not run again:` even without TLAPM/);
     assert.match(proofs, /After adding or correcting proofs, run `spex verify <guard>`/);
     assert.match(proofs, /`<folder>\/<guard>\/statements\/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each/);
     assert.match(proofs, /without proof files or TLAPM/);
     assert.match(proofs, /Do not create placeholders or overwrite existing proofs/);
     assert.match(proofs, /`Proofs: accepted` or `Proofs: not accepted`[^\n]*statement is missing[^\n]*report the CLI version and the missing statements\. Stop before contacting any Prover/);
-    assert.match(proofs, /does not apply to `Proofs: not checked` or `Not run again:`/);
+    assert.match(proofs, /does not apply to `Not run again:` or to `Proofs: not checked`/);
     assert.match(proofs, /`Expr.Anon: Recursive`[^\n]*proofs-<n>/);
     assert.match(proofs, /translation alone triggers the error[^\n]*its Drafter as a form correction[^\n]*full input domain/);
-    assert.match(proofs, /Return to Step 4 for comparison and have the affected proofs written again/);
+    assert.match(proofs, /Return to Step 4 for comparison, check the code again as in Step 5 and have the affected proofs written again/);
     for (const file of ['results.md', 'results.zh-CN.md', 'prover-prompt.md', 'prover-prompt.zh-CN.md']) {
       assert.match(reference(file), /`Expr.Anon: Recursive`[^\n]*Drafter[^\n]*Prover/);
     }
     assert.match(proofs, /checks the files in name order and stops at the first failure/);
-    assert.match(proofs, /report the drafts as unchecked/);
     for (const file of ['results.md', 'results.zh-CN.md']) {
       assert.match(reference(file), /The previous record covered this model\. Review why the proofs were not accepted and rerun spex verify --full <guard> before committing\./);
     }
@@ -3996,7 +4005,6 @@ describe('the repository\'s skills', () => {
     }
     assert.match(reference('formats.md'), /Edit only the copies/);
     for (const file of ['formats.md', 'formats.zh-CN.md']) assert.doesNotMatch(reference(file), /git apply -R/);
-    assert.match(check, /unchecked for lack of TLAPM, [^\n]+remaining checks[^\n]+stop here/);
     assert.match(check, /Accept `Not run again:[^`]+` in place of the cases, comparison, model and proof lines/);
     assert.match(check, /Tell the person those results came from the check record\. Still check the current result, kept faults and forbidden cases/);
     assert.match(check, /`Does not pass — not approved` with no other reason, or `Passes` if the approval is already current/);
@@ -4204,7 +4212,7 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /For shared files, use Step 1's read-only inspection and report other affected guards\. Verify only your own guard/);
     assert.match(instep, /^Read the changed code/m, 'it reads the changed code');
     assert.match(instep, /You may revise the declaration, the case steps in the guard file, the translations, the proofs, the module, the probes and the project's tests\./, 'what it may revise');
-    assert.match(instep, /Where the model must change, have fresh independent Drafters redraft the translations as in Step 3/, 'translations drafted again by fresh independent drafters where the model changes');
+    assert.match(instep, /Where the model must change, have fresh independent Drafters redraft the translations as in Step 3, check the code as in Step 5, then have the proofs written again as in Step 6/, 'translations drafted again by fresh independent drafters where the model changes');
     assert.match(instep, /Change no item, no file of the code any rule depends on, and no approval record, of this guard or any other/, 'what it never changes');
     assert.match(instep, /Change no kept fault of this guard whose patch still applies\. Where one no longer applies, replace it with one that still reproduces each forbidden case it reproduced\. Add one for a forbidden case that none reproduces[^\n]*\. Change no kept fault of another guard, whether its patch applies or not\./, 'a kept fault replaced only where its patch no longer applies, and no other guard\'s');
     assert.match(instep, /Where the changed code can do what the rule forbids, still revise the model to say what the code does\. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the finding, on the model or on the code, with its sequence, for the person, and have no proofs written while it stands\./, 'a broken rule left for the person');
@@ -4243,7 +4251,7 @@ describe('the repository\'s skills', () => {
     assert.match(guardZh, /^## 前提条件$/m);
     assert.match(guardZh, /在步骤 1 之前，按 \[references\/prerequisites\.zh-CN\.md\]\(references\/prerequisites\.zh-CN\.md\) 所述检查一次这些工具，并提议安装缺少的工具。只安装用户在本次对话中同意安装的东西。/);
     assert.match(text, /`Cannot be checked — <another file, an item, Java or TLC>: <cause>` \| Correct what is named, or offer to install what is missing as in \[Prerequisites\]\(#prerequisites\)/);
-    assert.match(proofs, /If the run reports no proof system, offer to install it as in \[Prerequisites\]\(#prerequisites\) and run again, or report the drafts as unchecked and go on to Step 6\./);
+    assert.match(proofs, /If the run reports no proof system, offer to install it as in \[Prerequisites\]\(#prerequisites\) and run again, or report the proofs as unchecked and stop here until the proof system is available\./);
     assert.doesNotMatch(text, /[Hh]ave the person (?:install|set `SPEX_TLAPM`)|The person installs TLAPM/, 'no text leaves the installs to the person alone');
     assert.ok(guardZh.indexOf('\n## 前提条件\n') > 0 && guardZh.indexOf('\n## 前提条件\n') < guardZh.indexOf('\n### 步骤 1：'), 'the zh-CN Prerequisites part before Step 1');
     assert.match(prerequisites, /`node_modules\/\.bin\/spex`, or, only where the person agreed to fetch it, `npx @sublang\/spex verify`/, 'npx only on agreement');
@@ -4277,7 +4285,7 @@ describe('the repository\'s skills', () => {
       ['SPEX_TLAPM to every verify and the Prover', /Pass `SPEX_TLAPM` naming the adopted `tlapm` by its absolute path on every `spex verify` you run, and give the same path in the Prover prompt's `<tlapm>` field\./, /你运行的每一次 `spex verify` 都要带上以绝对路径指名所采用的 `tlapm` 的 `SPEX_TLAPM`，并在 Prover 提示词的 `<tlapm>` 字段中给出同一个路径。/],
       ['an installed Java\'s JAVA_HOME to every verify', /Where you installed Java, pass `JAVA_HOME` naming its folder on every `spex verify` too, since a `JAVA_HOME` already set to another Java is used before the path\./, /若你安装了 Java，每一次 `spex verify` 也要带上指名其文件夹的 `JAVA_HOME`，因为已设为另一个 Java 的 `JAVA_HOME` 会先于路径被使用。/],
       ['the profile lines left to the person, checked again', /add them yourself only if they ask\.\nCheck again, with the same checks, and report the versions found\./, /只有在用户要求时才由你添加。\n用同样的检查再检查一次，报告找到的版本。/],
-      ['declined: stop without Spex or Java; reused or unchecked proofs', /- Spex or Java: drafting cannot go on[^\n]*Say so and stop\.\n- The proof system: go on\. Where Spex takes the accepted proofs from the check record, report that\. Where a fresh proof check was needed, report the proofs as unchecked, as Step 5 says\./, /- Spex 或 Java：[^\n]*如实说明并停止。\n- 证明系统：继续进行。Spex 从检查记录中取用已被接受的证明时，如实报告这一点。需要实际检查证明时，按步骤 5 所述，报告证明尚未检查。/],
+      ['declined: stop without Spex or Java; reused or unchecked proofs', /- Spex or Java: drafting cannot go on[^\n]*Say so and stop\.\n- The proof system: go on\. Where Spex takes the accepted proofs from the check record, report that\. Where a fresh proof check was needed, report the proofs as unchecked, as Step 6 says\./, /- Spex 或 Java：[^\n]*如实说明并停止。\n- 证明系统：继续进行。Spex 从检查记录中取用已被接受的证明时，如实报告这一点。需要实际检查证明时，按步骤 6 所述，报告证明尚未检查。/],
     ]) {
       assert.match(prereqEn, en, `en: ${rule}`);
       assert.match(prereqZh, zh, `zh-CN: ${rule}`);
@@ -4288,7 +4296,7 @@ describe('the repository\'s skills', () => {
     const guard = byName('guard');
     const source = fs.readFileSync(guard.file, 'utf8');
     const zh = fs.readFileSync(path.join(guard.dir, 'SKILL.zh-CN.md'), 'utf8');
-    const check = stepText(guard, guard.steps[5]);
+    const check = stepText(guard, guard.steps[4]);
     const evidence = (suffix) => fs.readFileSync(path.join(guard.dir, 'references', `evidence${suffix}.md`), 'utf8');
     const enGuide = evidence('');
     const zhGuide = evidence('.zh-CN');
@@ -4326,13 +4334,13 @@ describe('the repository\'s skills', () => {
     assert.match(zhGuide, /审查说明中排除的写入路径.*过期.*不能缩小规则的适用范围/);
     assert.match(zhGuide, /条目未明确的保证.*步骤 1/);
     assert.match(enGuide, /already supply the evidence.*stop/);
-    assert.match(enGuide, /Step 6.*driver, existing probes.*current approval/);
+    assert.match(enGuide, /Step 5.*driver, existing probes.*current approval/);
     assert.match(enGuide, /fresh checks.*no redraft.*Verify each affected guard by name/);
     assert.match(enGuide, /tests considered.*why you chose one or both/);
     assert.match(enGuide, /whole, nonempty sequence.*combined record counts cannot/);
     assert.match(enGuide, /unmet.*`Passes`/);
     assert.match(zhGuide, /已经提供了所需证据.*停下/);
-    assert.match(zhGuide, /步骤 6.*驱动模块、已有探针.*当前有效的批准/);
+    assert.match(zhGuide, /步骤 5.*驱动模块、已有探针.*当前有效的批准/);
     assert.match(zhGuide, /重新检查模型和证明.*无需重新起草.*验证受影响的守卫/);
     assert.match(zhGuide, /考虑过的测试.*为什么选用其中一种或两者并用/);
     assert.match(zhGuide, /完整、非空序列.*记录总数.*无法证明/);
