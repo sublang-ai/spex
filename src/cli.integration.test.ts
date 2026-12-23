@@ -1421,6 +1421,23 @@ describe("CLI integration", () => {
     assert.equal(execSync(`git show HEAD:${META}`, { cwd: dir, encoding: "utf8" }), edited);
   });
 
+  it("update: replaces a customization committed with CRLF once Git converts line endings", t => {
+    const dir = makeTmp();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    initGit(dir);
+    run(["scaffold", "--agents=claude"], { cwd: dir });
+    execSync("git config core.autocrlf false", { cwd: dir });
+    write(dir, META, toCrlf(edited));
+    gitCommit(dir, "mine");
+    execSync("git config core.autocrlf true", { cwd: dir });
+    const result = run(["scaffold", "--update", "--agents=claude"], { cwd: dir });
+    assert.equal(result.exitCode, 0, result.stderr);
+    assert.equal(parseIndicators(result.stdout).get(META), "overwritten — user-modified");
+    assert.match(result.stderr, /remains in git history/);
+    assert.deepEqual(readFileSync(join(dir, META)), readFileSync(bundledPath(META)));
+    assert.equal(execSync(`git show HEAD:${META}`, { cwd: dir, encoding: "utf8" }), toCrlf(edited));
+  });
+
   it("update: creates a framework file through a link whose target is missing", t => {
     const dir = makeTmp();
     t.after(() => rmSync(dir, { recursive: true, force: true }));
