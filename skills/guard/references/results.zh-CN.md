@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=bb45693c060a1e152fa90c8e2fc381017b648a36d620cfefff77a0f4767da5ad own=cc527d1506c003425b4ebaf49fd51a91a6e465d785edc50b912bf740b826eba4 -->
+<!-- skill-atlas:source sha256=26dd9e41f39ecdc86e03eaca73a03a9499437f01e35302efd52f841a47ef7d85 own=b3e1375cd98d6a3c52b29f0593ae9c4e6c1722bccdd4bfd96737598fe2df74d7 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -59,7 +59,7 @@
 TLC 运行一次，列出模型的各步，供代码对照测试。
 留存缺陷也取自记录时，它跳过下面的第 9 项。代码本身始终要验证。
 
-在代码的一份副本上（这一步对照模型验证代码），并且只在前四项都成立时：
+在代码的一份副本上（这一步对照模型验证代码），在前四项都成立时进行。8.0.0 之后的 CLI 在第 4 项发现规则在模型上被破坏，或第 2 项有用例失败时，只要用例检查做完、各份转译一致或只有一份，并且规则在模型的某一步适用，也会验证代码，但此时不检查任何证明：
 
 6. **经由模块**，在绑定有模块时，Spex 引发每个用例的各步。它比较每个写明的效果字段，判断用例是否失败。禁止用例的最后一步除外，这一步由 TLC 判定观察到的效果。然后从全新的起点出发，经由最短序列到达相应状态，把模型的每一步各引发一次。
 7. **经由探针**，在绑定有探针时：在副本中运行项目的测试，`SPEX_RECORDS` 指名一个空文件夹，测试写下的行被读成序列，每个序列判为完整或不完整。只有探针时，Spex 在测试序列的开头寻找每个允许的用例，并比较它写明的效果字段。两者并用时，由模块覆盖允许用例。即使有模块，Spex 也在测试序列的开头寻找禁止用例。对项目自身的代码，这只用于指明违规。没有相应的开头或字段不符都不会增添失败项。
@@ -73,7 +73,7 @@ TLC 运行一次，列出模型的各步，供代码对照测试。
 一份转译**允许**一个允许的用例，是指每一步都合法，它的模型给出这一步写明的每个效果字段，并且没有哪一步被禁止。
 它**禁止**一个禁止的用例，是指最后一步之前的各步都是如此，而在最后一步规则适用，有某种已声明的效果与写明的字段一致，并且每一种这样的效果都被禁止。
 事件**合法**，是指这个事件在这个状态下根本可能发生，正如没有扣费就不可能退款。
-不合法的事件不在代码上尝试；它绝不算违反。
+不合法的事件不是模型的一步；它绝不算违反。如果用例写明了这样的事件，8.0.0 之后的 CLI 仍可能在代码上引发它，它的记录是与模型的差异。
 
 这是那个虚构守卫一次通过的运行的报告：
 
@@ -246,7 +246,7 @@ lock-10 — checks the rule lock-3:
 | `On the model: not checked — TLC was stopped after <n> seconds` | 超时 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive) |
 | `Proofs: accepted — the proof system <v> proved, for any values, that each model keeps the rule and <b> agrees with <a>` | 每个证明文件都被接受了：每个模型都遵守规则，并且第一份之后的每份转译都与第一份一致，对任意值都如此。只有一份转译时，这一行以 `that the model keeps the rule` 结尾；转译更多时，以 `and <b>, <c> and <d> agree with <a>` 结尾 | 无 |
 | `Proofs: not accepted — <reason>` | Spex 无法检查证明或未接受某个证明文件的原因 | 见[证明为什么不被接受](#证明为什么不被接受) |
-| `Proofs: not checked — <why>` | 不用代码的检查没有全部成立，所以没有检查任何证明。`<why>` 与 `On the code` 一行中的相同 | 看这个原因所指的那一行 |
+| `Proofs: not checked — <why>` | 不用代码的检查没有全部成立，所以没有检查任何证明。`<why>` 是其中第一项未成立的检查。8.0.0 之后的 CLI 在原因是 `the rule is broken on the model` 或 `the check of cases without the code failed` 时仍可能验证代码 | 看这个原因所指的那一行 |
 | `On the code: <n> steps tested, each after a shortest sequence from a fresh start: each gave the model's effect` | 模型的每一步都在副本上引发了一次，观察到的效果每次都等于模型的效果。模型只有一步时，这一行是 `1 step tested, after a shortest sequence from a fresh start: it gave the model's effect` | 无 |
 | `On the code: <n> steps tested, …: <a> gave the model's effect, <b> an effect the rule forbids, <c> another effect, <d> not reached` | 有些不是这样。如果某一步所在序列中更早的一条记录已经不匹配，这一步就没有被到达。如果 TLC 在判定记录时被停止或内存不足，没能到达那些步，这一行以 `, <e> not judged` 结尾。各项计数加起来等于被测试的步数 | 看结果 |
 | `On the code: the project's tests ran with the probes on: <s> sequences of records, each whole` | 绑定只有探针：测试在副本中运行，写下了 `<s>` 个序列，每个都完整。只有一个时为 `1 sequence of records, whole`，有些不完整时为 `<s> sequences of records, <w> whole`，一个也没写时为 `no sequence of records` | 不是每个都完整时，见[结果为什么是 Inconclusive](#结果为什么是-inconclusive) |
@@ -372,7 +372,7 @@ lock-9
 
 | 失败 | 含义 | 转译对两者都解读正确时 |
 | --- | --- | --- |
-| `step <n> is not legal` | 这份转译认为那个事件在那里不可能发生 | 按模型所述，代码做不到用例所写的事。按[Spex 发现规则被破坏时](../SKILL.zh-CN.md#spex-发现规则被破坏时)处理。如果是禁止用例的最后一步，那个事件在那里根本不可能发生，这个用例什么也说明不了：改为交给用户裁定 |
+| `step <n> is not legal` | 这份转译认为那个事件在那里不可能发生 | 按模型所述，代码做不到用例所写的事。按[Spex 发现规则被破坏时](../SKILL.zh-CN.md#spex-发现规则被破坏时)处理。如果是禁止用例的最后一步，那个事件在那里根本不可能发生，这个用例什么也说明不了：改为交给用户裁定。8.0.0 之后的 CLI 仍可能在代码上引发这一步：在这一步出现 `Code differs from the model`，说明代码确实接受了这个事件，`Legal` 太窄；绑定在这一步失败，说明它无法引发这个事件，把用例交给用户裁定 |
 | `at step <n> the model gives <effect>` | 转译的模型给出了与某一步所写不同的效果 | 按模型所述，代码没有做到用例所写的事。同上 |
 | `step <n> is forbidden: the model gives <effect>` | 在必须被允许的一步上，这份转译的规则禁止了它自己模型的效果 | 按模型所述，代码做了规则禁止的事。同上。如果规则禁止的正是这一步自己写明的效果，则用例与条目不一致：交给用户裁定 |
 | `the rule does not apply at step <n>` | 在禁止用例的最后一步，这份转译的规则不适用 | 用例与规则的条目不一致，改动代码无法解决。交给用户裁定：改动用例，或改写条目 |
@@ -618,9 +618,9 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 | 结果 | 它确立了什么 |
 | --- | --- |
-| `Rule broken on the model` | TLC 找到一个序列，在它之后，说明代码做什么的模型给出了一个规则禁止的效果 |
 | `Violated on the code` | 代码做了规则禁止的事 |
 | `Code differs from the model` | 代码给出了一个模型不给出、规则也不禁止的效果，或者做了一个模型认为在那里不合法的事件 |
+| `Rule broken on the model` | TLC 找到了一个序列，在它之后，说明代码所做之事的模型给出了一个规则禁止的效果，而代码没有显示它是否也这样做 |
 | `Case failed` | 某个用例在代码上没有按它的各步所写进行 |
 | `Inconclusive` | 检查无法得出结论，例如时间用完、某个用例在不涉及代码时不成立、转译不同、规则在任何一步都不适用、证明未被接受、某个序列没有重复或不完整、某个允许用例没有被看到、测试失败、绑定失败，或者某个代理改动了它不能改动的东西或它的命令失败 |
 | `Rule proved, code validated` | TLC 检查了模型到达的每个状态，对声明的值是完整的，而模型从不给出规则禁止的效果。证明系统对任何值证明了：每个模型都遵守规则，并且其他每份转译都与第一份一致。在代码上，经由模块把模型的每一步都引发了一次，或者测试写下的每个序列都完整；每条记录都是模型的；每个允许用例的各步，以及模块引发的每个禁止用例在最后一步之前的各步，都按写明的内容进行 |
@@ -640,20 +640,29 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
        the model gives granted=true holder=bob waiting={cy}
        forbidden by the rule
   Proofs: not checked — the rule is broken on the model
-  On the code: not validated — the rule is broken on the model
-  Result: Rule broken on the model
-```
-
-以及区块的最后三行：
-
-```text
-  Kept fault grants-twice: not tried — the rule is broken on the model
-  Forbidden case "a second taker gets the lock": reproduced by no kept fault
-  Does not pass — the result is Rule broken on the model; kept fault grants-twice not tried; forbidden case "a second taker gets the lock" reproduced by no kept fault
+  On the code: 52 steps tested, each after a shortest sequence from a fresh start: 42 gave the model's effect, 2 an effect the rule forbids, 0 another effect, 8 not reached
+    the 2 permitted cases went as their steps state
+    156 records in 55 sequences: 138 matched, 10 gave an effect the rule forbids, 0 not the model's, 8 not judged; the rule applied at 72; they reached 42 of the model's 52 steps
+    Violated on the code — found at step 2 of this sequence
+      1. take who=bob -> granted=true holder=bob waiting={}
+      2. take who=cy
+         the model gives granted=true holder=bob waiting={cy}
+         the code gave   granted=true holder=bob waiting={cy}
+         forbidden by the rule
+  Result: Violated on the code
 ```
 
 在名字顺序中第一份转译的模型里，TLC 到达了这样一步：模型的效果是规则禁止的。
-不检查任何证明，代码也不接受验证：这次运行既没有试验绑定，也没有试验留存缺陷。
+不检查任何证明，但 Spex 照样运行代码，结果由代码的行为决定：
+
+| 结果 | 代码 | 做法 |
+| --- | --- | --- |
+| `Violated on the code` | 也破坏了规则，如上例 | [Violated on the code](#violated-on-the-code) |
+| `Code differs from the model` | 做了与模型所给不同的事 | [Code differs from the model](#code-differs-from-the-model)：模型误读了代码 |
+| `Rule broken on the model` | 没有接受验证，或者没有记录显示它在那里做什么 | 继续往下读 |
+
+如果绑定尚待编写、转译之间不一致或没有比较、用例检查被停止，或者 TLC 在列出模型的各步时被停止，代码就不接受验证。
+8.0.0 及更早的 CLI 在这里从不验证代码：它打印 `On the code: not validated — the rule is broken on the model`，也不试验任何留存缺陷。
 把每一步与代码对照，把规则运算符与规则的条目对照，核查模型对依据的解读是否正确：
 
 | 模型 | 做法 |
@@ -786,7 +795,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 某个用例在代码上没有按它的各步所写进行：某个写明的效果字段不是代码给出的那样。
 这里模型的每一步都给出了模型的效果，各自从它的那一个最短序列出发，而这个用例经由另一个序列到达了模型的同一个状态：代码不会忘记用户到来的顺序，而模型会忘记。
-那一步的记录不是模型的效果，也被这样计数，但它是一个失败的用例，而不是与模型的不同：某条记录在它的用例写明的字段上不同时，结果是 `Case failed`；如果它的效果同时也是规则禁止的，结果就是 `Violated on the code`。
+那一步的记录不是模型的效果，也被这样计数，但它是一个失败的用例，而不是与模型的不同：某条记录在它的用例写明的字段上不同时，结果是 `Case failed`；如果模型还认为它的事件不合法，结果是 `Code differs from the model`；如果它的效果同时也是规则禁止的，结果就是 `Violated on the code`。
 
 只有探针时，会在以该用例的各步开头的每个测试序列中寻找这个用例，而这一行会指出那个序列，例如上面的 `Case failed — case "a second taker waits", step 2, field granted: stated false, observed true, in the sequence "TestGrantGap" (4711.jsonl, seq "3")`。
 
@@ -796,6 +805,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 否则向用户展示差异。除非用户改动用例，否则用例不变；在两者之一改动之前，守卫不会通过。
 没有他们的同意，绝不要为了与代码一致而改动用例的文字或它写明的效果。
 
+如果 `Cases, without the code` 一行也列出了这个用例（8.0.0 之后的 CLI 可能如此），就把那里写的模型在同一步给出的值与观察到的值相比。如果两者相同，并且记录一行没有把任何记录计为 `not the model's`，说明模型正确解读了代码，不占用重新起草的次数，失败的用例就是这次的发现。如果两者不同，或那一行没有给出该步的值，或那条记录不是模型的效果，说明模型在那里误读了代码。
 如果模型也误读了代码，按步骤 4 找出[证据](../SKILL.zh-CN.md#误读)，并遵守步骤 3 重新起草的次数限制。
 在队列示例中，引用保留到达顺序的代码行，与模型保存的状态对照。
 如果声明已经提供了 Drafter 看出到达顺序所需的全部信息，就保留声明不变。
@@ -826,7 +836,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `a sequence of records is not whole: <name>: <why>[, and <n> more]` | 测试写下的某个序列缺了一行或多了一行，所以缺口之后的记录没有被判定。`<why>` 是第一个成立的：`it has no start`、`its start is written twice`、`place 0 is written twice`、`its start cannot be read`、`place <k> is missing`、`place <k> is written twice`、`place <k> cannot be read`、`place <k> is a second start`、`a line stands after its end`、`it has no end` | 修补探针：每个序列的位置从开始行的 0 数起，每条记录加一，结束行比最后一条记录多一。没有结束行的序列，往往是测试在收尾之前就停了，或者进程在写入时结束了 |
 | `a permitted case was not seen on the code: "<label>"` | 只有探针时，测试中没有哪个序列以该用例的各步开头 | 指名或编写那个让代码全新开始、并以该用例开头的测试 |
 | `the rule applied at no record` | TLC 判定了每条记录，规则在任何一条上都不适用 | 测试到不了规则所说的情形：编写一个到得了的测试 |
-| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | 证明未被接受，所以各份转译只在声明的值下比较过，而记录中有不在其中的值。于是每份转译都评判了这些记录，并对序列 `<name>` 说法不同，每份转译的 `<answer>` 是 `every record matched`、`record <k> forbidden by the rule`、`record <k> not the model's` 或 `record <k> not legal` 之一。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。这一行之下打印该序列，直到各份转译分歧的那条记录，附上代码在那里给出的效果和每份转译的回答 | 可以声明范围外的那个值，让 TLC 在该值下进行比较。按[区分序列](#区分序列)中的做法处理 |
+| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | 证明未被接受或没有检查，所以各份转译只在声明的值下比较过，而记录中有不在其中的值。于是每份转译都评判了这些记录，并对序列 `<name>` 说法不同，每份转译的 `<answer>` 是 `every record matched`、`record <k> forbidden by the rule`、`record <k> not the model's` 或 `record <k> not legal` 之一。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。这一行之下打印该序列，直到各份转译分歧的那条记录，附上代码在那里给出的效果和每份转译的回答 | 可以声明范围外的那个值，让 TLC 在该值下进行比较。按[区分序列](#区分序列)中的做法处理 |
 | `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>` | 在每份转译都判定记录的情况下（如上一行），转译 `<name>` 的某次运行花的时间超过了限度。对于那次运行没有判定的序列，第一份转译在其中找到的东西不被采用 | 与第一份转译的运行一样：声明更少的值，或调高 `limits.seconds` |
 | `TLC ran out of memory while it judged the records under translation <name>` | 同上，只是转译 `<name>` 的某次运行需要的内存超过了 Java 给它的 | 与第一份转译的运行一样：让测试写下更短的序列，或者与用户一起给 Java 更多内存 |
 
@@ -1027,7 +1037,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 | `Kept fault <name>:` 之后打印的内容 | 含义 | 接下来做什么 |
 | --- | --- | --- |
-| `not tried — the check of cases without the code failed`、`the translations differ`、`the translations were not compared`、`the rule is broken on the model`、`the model was not checked`、`the rule applies at no step of the model` | 不涉及代码的检查没有全部成立，所以没有制作副本 | 见原因所指的那一行 |
+| `not tried — the check of cases without the code failed`、`the translations differ`、`the translations were not compared`、`the model was not checked`、`the rule applies at no step of the model`、`TLC was stopped after <n> seconds while it listed the model's steps`，以及 8.0.0 及更早的 CLI 打印的 `the rule is broken on the model` | 不涉及代码的检查没有全部成立，所以没有制作副本 | 见原因所指的那一行 |
 | `not tried — the binding failed: <cause>` | 在副本建好之前绑定就失败了：它没有模块也没有探针（如步骤 6 之前），它的声明没有指名 `files`，或者副本（缺陷的副本，或项目代码的副本，没有后者就不尝试任何留存缺陷）无法制作 | 步骤 6 之前，无需操作。否则修正原因所指的东西 |
 | `not caught — every violation on this copy was also found on the code as it stands` | TLC 发现了违规，但每一次都在没有植入缺陷时出现过。下方不列序列 | 保留该缺陷。代码现状已经以同样的方式破坏了规则，所以这次运行无法表明守卫能抓住它。代码改动后会再次试验它 |
 | `not caught — the code gave no effect the rule forbids in <n> steps tested`，有些步不同时还带有 `; <k> did not give the model's effect`；有探针时为 `… in <n> records judged`，成立时还带有 `; <m> not matched`、`; the tests ended with status <s>` 和 `; the tests left processes running when they ended` | 带着这个留存缺陷，被判定的记录都没有给出规则禁止的效果 | 如果测试没有触发缺陷，就让测试走到能触发缺陷的路径。使用模块时，可以声明缺少的值，与用户一起为最短路径没有覆盖的事件序列添加一个允许用例，或改选模块能触发且检验同一观测点的缺陷。原缺陷用来暴露暂时违规时，替代它的缺陷仍须在返回前恢复预期状态。如果测试已经触发违规，就在违规发生时记录其效果。如果测试触发了缺陷却没有引发违规，且两个副本得出了规则允许的同一结果，就按上文所述比较原因。如果缺陷导致了不同的结果，但规则仍允许这个结果，就另选一个会破坏规则的缺陷 |
@@ -1253,6 +1263,7 @@ Guards were brought in step, not fit to publish: do not publish the agent's comm
 | `cases` | 每份转译之下的用例 |
 | `compare` | 并排的各份转译 |
 | `model` | 第一份转译的模型，TLC 列出其各步的表在 `SpexModel.dump` 中 |
+| `steps` | 规则在模型上被破坏而代码将被验证时：对该模型的第二次运行，不检查任何关于规则的内容，完整的各步的表在 `SpexModel.dump` 中，而 `model` 中的表只到违反之处。8.0.0 及更早的 CLI 不会留下它 |
 | `records`、`records~<k>`、`records-<fault>`、`records-<fault>~<k>` | 项目代码和每个留存缺陷副本的记录，由 TLC 依据 `SpexRecords.tla` 判定，每 100,000 条记录或 20,000 条不同的记录一次运行 |
 | `lines`、`lines-<fault>` | 测试写下的每个 `<name>.jsonl` 文件，逐字节不变 |
 | `statements/` | 证明检查一开始就有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<n>.tla`，即使没有证明文件或 TLAPM 也一样 |

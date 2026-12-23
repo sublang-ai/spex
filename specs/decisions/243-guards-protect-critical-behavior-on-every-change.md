@@ -51,12 +51,15 @@ An unexpected error while checking one guard leaves it unchecked and the others 
 
 Report the first applicable result in this order [[guards-23](../packages/guards.md#guards-23)].
 
-1. **Rule broken on the model** when TLC finds a reachable forbidden effect on the model.
-2. **Violated on the code** when the code gave a forbidden effect in a test.
-3. **Code differs from the model** for an illegal event or an unexpected effect the rule allows, except where a case comparison takes precedence over that effect difference ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
+1. **Violated on the code** when the code gave a forbidden effect in a test.
+2. **Code differs from the model** for an illegal event or an unexpected effect the rule allows, except where a case comparison takes precedence over that effect difference ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
+3. **Rule broken on the model** when TLC finds a reachable forbidden effect on the model.
 4. **Case failed** for a mismatch in a field the case compares.
 5. **Inconclusive** when the checks cannot settle, including insufficient evidence, disagreement, an unaccepted proof, binding failure, a failed or refused agent command or a timeout.
 6. **Rule proved, code validated** when the model checks and proofs hold and the observed code meets the validation conditions of [DR-244](244-a-guard-is-checked-on-the-implementation.md).
+
+What the code did comes first, because a breach on the model alone can be a misreading of the code.
+Where TLC finds the rule broken on the model or a case not as marked, still validate the code if the check of cases ended, the translations agree or there is one, and the rule applies at some step of the model, so that Spex and not the agent says whether the code does it.
 
 ### Passing a guard
 

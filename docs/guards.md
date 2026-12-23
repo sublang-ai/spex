@@ -489,9 +489,9 @@ A guard gets one result, the first row that holds:
 
 | Result | What it means |
 | --- | --- |
-| `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids. The sequence is printed. |
 | `Violated on the code` | The code did what the rule forbids. Spex prints the sequence up to the first violation and names each forbidden case your code carried out. |
 | `Code differs from the model` | The code gave an effect the model does not give and the rule does not forbid, or an event the model does not find legal there. The rule was not seen broken, and the check cannot go on from there. |
+| `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids, and nothing the code did shows whether it does the same. The sequence is printed. |
 | `Case failed` | A case did not go on the code as its steps state. |
 | `Inconclusive` | The check could not settle: time ran out, a case did not hold without your code, the translations differ, the rule applied at no step, a sequence did not repeat or was not whole, a permitted case was not seen, your tests failed, the binding failed, the translations judge a sequence differently, the proofs were not accepted, or an agent changed what it may not. |
 | `Rule proved, code validated` | None of these. TLC checked every state of the model at the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each translation's model keeps the rule and that the others agree with the first. On the code, every step of the model was caused once through the module, or every sequence your tests recorded was whole, every record matched the model, and every permitted case and all but the last step of each forbidden case the module caused went as stated. |
@@ -514,7 +514,16 @@ If every violation was already present, no sequence follows the fault's line.
 If the fault also causes a different violation, Spex shows the first such sequence under the fault.
 The case your code carried out already rules out a pass, so it adds no separate reason about missing reproduction.
 
-`Rule broken on the model` has its fault in one of three places:
+When TLC finds the rule broken on the model, Spex goes on to run your code, so the result tells you more than the model could:
+
+- `Violated on the code`: your code really does it, if the rule is read right. Spex prints the sequence it ran. Where a permitted case also fails with `step <n> is forbidden`, have your agent compare the translations' reading of the rule with the item first.
+- `Code differs from the model`: your code does something else, so the model misreads it. Your agent corrects the model.
+- `Rule broken on the model`: the code was not run, or no test went where the model breaks the rule.
+
+Spex still runs the code when a case fails without it, so `Case failed` tells you that your code does not do what the case says.
+It does not run the code where the translations differ, a check without the code was stopped, or the rule applies at no step.
+
+A rule broken on the model alone has its fault in one of three places:
 
 - the code does what the rule forbids. The guard has done its work, and can pass once the code is changed and your agent has finished the guard.
 - the model misreads the code. The drafting agent names the lines the model contradicts, explains what the code does there and corrects any omissions in the shared declaration.
@@ -900,7 +909,7 @@ A run is fit to publish only where no agent changed what it may not or failed, e
 The check record Spex writes after the agent counts too: where it differs from the one the agent committed, it is a change that is not committed.
 
 Where the changed code can do what the rule forbids, the agent still revises the model to say what the code does.
-It changes neither the code, the rule nor a case, and TLC then finds `Rule broken on the model` for a person to decide.
+It changes neither the code, the rule nor a case, and leaves what Spex then finds, `Rule broken on the model` or `Violated on the code`, for a person to decide.
 
 ## Set up CI
 
@@ -1081,7 +1090,7 @@ It plants faults only on copies and never changes your project's own code to mak
 The review note lists paths the tests miss.
 If Spex finds the rule broken, the agent finishes the guard all the same, shows you the shortest sequence, says whether Spex ran it on your code or found it on the model alone, and asks for your approval.
 Your approval covers the rule and the cases, not the finding.
-That guard fails `spex verify`, in CI too, until the code changes. Commit it now or with the fix. Once the code is fixed, ask your agent to finish the guard. A finding on the model alone stays in the report until the agent has updated the model. One that Spex ran on your code goes, but leaves kept faults to write. `spex verify --revise` calls no agent for a guard that never passed.
+That guard fails `spex verify`, in CI too, until the code changes. Commit it now or with the fix. Once the code is fixed, ask your agent to finish the guard. A finding the model shows too stays in the report until the agent has updated the model, even after Spex ran it on your code: the result is then `Code differs from the model`. One found on your code alone goes, but leaves kept faults to write. `spex verify --revise` calls no agent for a guard that never passed.
 Its proofs wait for the changed code, because Spex checks none while the rule is broken on the model.
 If the guarantee is in dispute, settle it in the specs before you approve.
 Asking for a guard gives no permission to change your code. If you ask for a fix too, the agent makes it apart from the guard, then finishes the guard on the changed code with a kept fault that restores the old behavior.

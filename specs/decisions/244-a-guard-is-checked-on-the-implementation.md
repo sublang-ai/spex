@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-12-14).
+Accepted (2026-11-25); revised (2026-12-23).
 Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md).
 
 ## Context
@@ -55,7 +55,8 @@ With multiple translations, run them side by side, each in its own state after t
 For each event at every combination of states reached together, compare legality.
 For a legal event also compare the model's effect, whether the rule applies (`When` and `While`) and, for every declared effect, whether it is forbidden (the rule applies and `Shall` is false).
 Check that the first translation in name order gives a declared effect the rule allows at every reachable state and legal event.
-On a fresh check proceed to proof and validation only if all these checks complete successfully and the rule applies at some step of the model.
+On a fresh check proceed to proof only if all these checks complete successfully and the rule applies at some step of the model.
+Proceed to validation then, and also where the model breaks the rule or a case is not as marked, as [DR-243](243-guards-protect-critical-behavior-on-every-change.md) decides.
 Breadth-first search with one worker gives a shortest sequence to a model breach or disagreement.
 For a disagreement, show the one question at the end of this **distinguishing sequence** and each translation's answer.
 Read either kind of sequence as [DR-257](257-the-model-follows-the-code.md) directs.
@@ -119,7 +120,7 @@ Spex checks the fields a case compares but never itself compares an observed eff
 Count all records after the first unmatched one as unjudged because the model can no longer say where the code is.
 Spex follows the matched records through TLC's table to count steps reached, counting matches beyond the search separately.
 
-When proofs are unaccepted and a copy's records contain a value outside the search, have all other translations judge every sequence the first judged on that copy.
+When proofs are unaccepted or unchecked and a copy's records contain a value outside the search, have all other translations judge every sequence the first judged on that copy.
 All sequences on that copy share the extended sets, beyond the comparison at declared values.
 A violation, difference or caught fault stands only where all judges agree on the matched length and verdict, lest name order decide it.
 For the first disputed sequence reported, show where the translations part, the observed effect and each available answer [[guards-61](../packages/guards.md#guards-61)].

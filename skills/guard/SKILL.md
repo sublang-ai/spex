@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --revise, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.17.0"
+  version: "3.18.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -37,9 +37,9 @@ A guard gets one result, the highest row found:
 
 | Result | Means |
 | --- | --- |
-| `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids |
 | `Violated on the code` | Spex shows the first violation and names each forbidden case the code carried out |
 | `Code differs from the model` | The code gave an unexpected effect the rule allows or performed an event the model says is illegal at that step |
+| `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids, and the code did not show whether it does the same |
 | `Case failed` | A case did not go on the code as its steps state |
 | `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without the code, the translations differ, the rule applied at no step, the proofs were not accepted, a sequence did not repeat or was not whole, the tests failed, the binding failed, or an agent changed what it may not change |
 | `Rule proved, code validated` | TLC checked every state the model reaches at the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each model keeps the rule and that the translations agree. On the code, every step of the model was caused once through the module, or every sequence the tests recorded was whole, and the code gave the model's effect at every record |
@@ -255,7 +255,7 @@ Give them no answer of your own, no earlier translations and no account of how t
 Never edit a translation to make it agree.
 Then run `spex verify <guard>` again.
 
-An event is legal where the event can happen in this state at all, as a refund cannot before a charge; an event that is not legal is not tried on the code, and it is never a violation.
+An event is legal where the event can happen in this state at all, as a refund cannot before a charge; an event that is not legal is no step of the model, and it is never a violation. Where a case states one, a CLI after 8.0.0 can still cause it on the code, and a record of it is a difference from the model.
 results.md shows each question as it is printed and how to settle it.
 
 Proceed to proofs only when TLC finds the translations in agreement.
@@ -286,14 +286,14 @@ After a redraft, compare again in Step 4.
 #### When Spex finds the rule broken
 
 This is what a guard is for: `Rule broken on the model`, `Violated on the code` or a failed case.
-First check what the result rests on. For a result without the code, the model reads the code and the item right, as above. For `Violated on the code`, the module or the probe reports what the code did, and `When`, `While` and `Shall` read the item right: mend a binding that does not, and follow [A misreading](#a-misreading) for an operator that does not. The model then differs from the code at that record. Leave it: Spex has already shown the violation on the code itself. For the result `Case failed` on the code, do as [Step 6](#step-6-write-the-binding-and-the-kept-faults-then-check) says: the model allowed what the code did not do, so it misreads the code there and is redrafted within Step 3's limit. A `Case failed` line under the result `Violated on the code` is that violation again, and the model is left.
+First check what the result rests on. For a result without the code, the model reads the code and the item right, as above. For `Violated on the code`, the module or the probe reports what the code did, and `When`, `While` and `Shall` read the item right: mend a binding that does not, and follow [A misreading](#a-misreading) for an operator that does not. The model then differs from the code at that record or, where the `On the model:` line says `Rule broken on the model`, gives the same effect. Leave it: Spex has already shown the violation on the code itself. For the result `Case failed` on the code, do as [Step 6](#step-6-write-the-binding-and-the-kept-faults-then-check) says. Where the `Cases, without the code` line does not list the case, the model allowed what the code did not do, so it misreads the code there and is redrafted within Step 3's limit. Where that line lists the case too, compare the value it says the model gives at the same step with the one observed. If they are the same and the records line counts no record as not the model's, the model and the code agree against the case: the model stands, no redraft is spent, and the failed case is the finding. If they differ, if the line gives no value for that step, or if that record is not the model's, the model misreads the code there, and Step 3's limit governs. A `Case failed` line under the result `Violated on the code` is that violation again, and the model is left.
 Then finish the guard:
 
 1. Have two translations or more in agreement: settle any difference, and with one left return to Step 3. Where Step 3's limit stops drafting, report as it says and do not offer the guard. While the rule is broken on the model or a case fails without the code, skip Step 5: Spex checks no proof then.
-2. Do Step 6 in full. Where the report says `On the code: not validated`, write the binding and the kept faults all the same and leave their checks to a run that reaches the code. A forbidden case needs no kept fault yet where the report says `the code as it stands does this` or, with the code not run, where the model already gives what the case forbids.
+2. Do Step 6 in full and run again: Spex then runs the code even while the rule is broken on the model or a case fails. `Violated on the code` bears out a rule broken on the model, and `Case failed` a case that failed without the code. `Code differs from the model` says the model misreads the code, which Step 3's limit governs. Where the report still says `On the code: not validated`, as a CLI up to 8.0.0 always does here, write the binding and the kept faults all the same and leave their checks to a run that reaches the code. A forbidden case needs no kept fault yet where the report says `the code as it stands does this` or, with the code not run, where the model already gives what the case forbids.
 3. Show the person what Spex found, as Spex found it: the shortest sequence in plain words, what the rule or the case says of its last step, and whether Spex ran it on the code or found it on the model alone.
 4. Offer the guard for approval as at the end of Step 6. Say that approval covers the rule and the cases as written, not the model, the binding or the finding. Say what the guard still lacks: the proofs where you skipped Step 5, any trial of the binding and the kept faults where the code was not run, and each kept fault still to be written.
-5. Say what happens next. The guard fails `spex verify`, in CI too, until the code changes or, for a failed case, until the person changes the case. They can commit it now or with that change. After it they ask for this guard again. Where Spex found it on the model alone, the report still shows this finding until you have brought the model to the changed code. Where Spex ran it on the code, the finding goes once the code no longer does it, and the guard still lacks its missing kept faults. Either way `spex verify --revise` calls no agent for a guard that never passed.
+5. Say what happens next. The guard fails `spex verify`, in CI too, until the code changes or, for a failed case, until the person changes the case. They can commit it now or with that change. After it they ask for this guard again. Where the `On the model:` line says `Rule broken on the model`, or the case failed without the code, the report still shows this finding until you have brought the model to the changed code, whether or not Spex also ran it on the code: once the code no longer does it, the result is `Code differs from the model` where Spex ran that step on the code, and otherwise stays as it was, as with a CLI up to 8.0.0. Where Spex found it on the code alone, the finding goes once the code no longer does it, and the guard still lacks its missing kept faults. Either way `spex verify --revise` calls no agent for a guard that never passed.
 
 Ask for no fix and no regression test: the guard holds what Spex found and will check the repair.
 Change the project's own code only if the person asked you in this conversation to change it.
@@ -467,7 +467,7 @@ Read the changed code, then revise what the change requires, and only that:
 - Change no kept fault of this guard whose patch still applies. Where one no longer applies, replace it with one that still reproduces each forbidden case it reproduced. Add one for a forbidden case that none reproduces, as when a fix ends what the code itself did. Change no kept fault of another guard, whether its patch applies or not.
 - Change no other guard's check record.
 - Drop no sink from the declaration's `sinks`. List a file under `apart` only where it is a test of the sink, and say why in the binding's review note, which you commit.
-- Where the changed code can do what the rule forbids, still revise the model to say what the code does. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the result `Rule broken on the model`, with its sequence, for the person, and have no proofs written while it stands.
+- Where the changed code can do what the rule forbids, still revise the model to say what the code does. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the finding, on the model or on the code, with its sequence, for the person, and have no proofs written while it stands.
 - Run `spex verify <guard>`, then commit what you revise with the check record `guards/<guard>/checked.json` it leaves, with Git, in the project.
   First check that `spex verify --help` lists `--revise`; if it does not, report the output of `spex --version` and stop. Give no `--revise`, so it calls no agent, even when a person asked you to bring the guard in step.
 - Where a question needs the person and no person answers, as when `spex verify` started you, guess no answer and do not wait: commit what you revised so far, and say in your output what is left for the person.
