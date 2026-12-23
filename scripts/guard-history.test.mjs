@@ -2071,9 +2071,11 @@ test('--read prints from a finished replay\'s folder what the run printed, and a
   }
 
   // Another sequence than the run was asked for, as a run asked for it
-  // prints it; the folder may be named relative to the working folder.
-  const first = replay(['--guard', 'demo-1', '--at', DEFECT]);
-  const asked = readAgain(path.relative(outside, first.keep), ['--sequence', '2', '--sequence=no such case']);
+  // prints it; the folder may be named relative to the working folder,
+  // which a process may see spelled another way, as where macOS links /var.
+  const cwd = spawnSync(process.execPath, ['-p', 'process.cwd()'], { cwd: outside, encoding: 'utf8' }).stdout.trim();
+  const first = replay(['--guard', 'demo-1', '--at', DEFECT], { keep: path.join(cwd, `keep-${(keeps += 1)}`) });
+  const asked = readAgain(path.relative(cwd, first.keep), ['--sequence', '2', '--sequence=no such case']);
   assert.equal(asked.status, 0, asked.stderr);
   assert.ok(asked.stdout.startsWith(first.stdout.slice(0, first.stdout.indexOf('\nModel check and proofs'))));
   assert.match(asked.stdout, /^Sequence 2 of the code: the module, the forbidden case "a value is lost" \(whole; 2 recorded, 2 handed to TLC; records 2, judged by translation a\)\n  1\. put value=a -> kept=\{a\}\n     matched\n  2\. put value=b -> kept=\{b\}\n     forbidden; the model gives kept=\{a, b\}\n  forbidden at record 2 of 2$/m);
