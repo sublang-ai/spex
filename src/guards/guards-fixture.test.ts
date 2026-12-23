@@ -509,6 +509,8 @@ const PROGRESS = /^\S+ \(\d+ of \d+\): .*\n/gm;
 export function spex(cwd: string, args: string[], options: { node?: string[]; env?: Record<string, string | null> } = {}): Promise<Ran> {
   const temp = mkdtempSync(join(scratch, "tmp-"));
   const env: NodeJS.ProcessEnv = { ...process.env, SPEX_TLC_JAR: tools.jar, TMPDIR: temp, TMP: temp, TEMP: temp };
+  // The whole report, whatever the suite is run with (guards-95).
+  delete env.SPEX_REPORT;
   for (const [name, value] of Object.entries(options.env ?? {})) {
     if (value === null) delete env[name];
     else env[name] = value;

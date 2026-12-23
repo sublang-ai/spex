@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要包含项目历史的 Git（部分克隆需要 2.45 或更新版本）、Node 22.15 或更新版本、tar，以及支持 verify --keep 和 --revise 的 spex 命令和 Java 11 或更高版本，且一次比较中的每次重放都使用同一个已确定的版本。与守卫模型相符的已提交检查记录提供模型检查和证明；重新检查证明需要通过 SPEX_TLAPM 指定 TLAPM，自行检查证明的绑定测试也是如此。问题和拉取请求的历史需要代码托管平台的命令行工具，例如 gh。
 metadata:
   author: sublang-ai
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=31600ad014be97eaf22ebfa61a6c1b0aed3b8b1fceb71cf489b4b9871ecda5e7 own=9d4ab487e1b17ae7f173f824fc1146b3e0c43ba5c6e00507cfa660ef9f8bc328 -->
+<!-- skill-atlas:source sha256=be00b4949eb64efbb78231cae38fd7f14d887aa6cedb34099fa1b40e05263aa6 own=181535a186a5312ed1db010578a0c4fbde2d272b47e1c938b53f5192ff71351f -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # 守卫历史

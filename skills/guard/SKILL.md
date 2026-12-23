@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --revise, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.19.0"
+  version: "3.20.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -48,6 +48,7 @@ A guard gets one result, the highest row found:
 
 Before Step 1, check the tools once and offer to install what is missing, as [references/prerequisites.md](references/prerequisites.md) says. Install only what the person agrees to in this conversation.
 Run the commands from the project's root as `spex verify` and `spex approve` with the build the prerequisites settled: `spex` on the path, the project's `node_modules/.bin/spex`, or, only where the person agreed to fetch it, `npx @sublang/spex verify` and `npx @sublang/spex approve`, pinned as `npx @sublang/spex@<version>` to the version its first run reports.
+Set `SPEX_REPORT=all` for every `spex verify`: in a terminal it otherwise prints a short report, without the sequences and assumptions you need.
 Check `spex verify --help` for `--full`, `--revise` and `--keep` before drafting. With `npx`, check `npx @sublang/spex verify --help`. A CLI without `--revise` calls the agent `SPEX_AGENT` names unasked.
 If an option is missing, report the missing options and the output of `spex --version` or `npx @sublang/spex --version`. Stop without switching builds.
 If the project cannot trust a check record, run `spex verify --full <guard>`.

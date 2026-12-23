@@ -24,7 +24,7 @@ When `spex` is asked for its usage, a command's help or its version, the CLI sha
 | Asked | Printed |
 | --- | --- |
 | `spex` alone, or `spex --help` | the usage below, each command under its heading with its one-line intent |
-| `spex <command> --help`, for every command of the usage | that command's lines of the usage and every option it takes. For `add`, describe adding a project folder under `--path` and explain that after a skill edit, `spex install` refreshes the copies agents use [[cli-4](#cli-4)]. |
+| `spex <command> --help`, for every command of the usage | that command's lines of the usage and every option it takes. For `add`, describe adding a project folder under `--path` and explain that after a skill edit, `spex install` refreshes the copies agents use [[cli-4](#cli-4)]. For `verify`, say how `SPEX_REPORT` chooses the report [[guards-95](guards.md#guards-95)]. |
 | `spex --version` or `spex -V` | the version of the installed `@sublang/spex` |
 
 ```text
@@ -407,7 +407,7 @@ The published `@sublang/spex` package shall export the package-manager library â
 
 When the packed CLI, installed into a scratch prefix from `npm pack`, runs with a scratch home against the library's stand-in registry in a scratch Git working folder holding a scaffolded `specs/`, with no core running, the integration suite shall assert:
 
-- `spex --help` prints the usage as [[cli-21](#cli-21)] writes it, every command's `--help`, including `export` and `migrate`, prints that command's lines and options, with `--full` in the help for `approve`, and `spex --version` and `spex -V` print the installed version, each exiting `0` and writing nothing [[cli-21](#cli-21)].
+- `spex --help` prints the usage as [[cli-21](#cli-21)] writes it, every command's `--help`, including `export` and `migrate`, prints that command's lines and options, with `--full` in the help for `approve` and `SPEX_REPORT=all` in that for `verify`, and `spex --version` and `spex -V` print the installed version, each exiting `0` and writing nothing [[cli-21](#cli-21)].
 - Check one suggestion on standard error for `instal`, `serach`, `ADD`, `version` and `-v`, and help for ambiguous or unrelated inputs. Each exits `1` with empty standard output, no registry call and no writes [[cli-30](#cli-30)].
 - Check the project root and a leading `@` on add [[cli-2](#cli-2)], a dependency on remove and rm with one or several direct requests, a transitive parent and a stale lock [[cli-3](#cli-3)], and a named update [[cli-5](#cli-5)]. Check each refusal exits 1 with only standard error, no writes or registry calls [[cli-13](#cli-13)]. Follow the corrections and check the resulting requests and lock.
 - `spex add --help` explains how to refresh skill copies after a folder edit [[cli-21](#cli-21)]. Edit a skill added with `--path`. Check that `spex list` shows its placements [[cli-6](#cli-6)] and that `spex install` refreshes the copies under `.spex/`, `.agents/` and `.claude/` without changing the lock [[cli-4](#cli-4)].

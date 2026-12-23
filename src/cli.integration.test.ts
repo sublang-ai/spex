@@ -552,6 +552,7 @@ describe("CLI integration", () => {
         [...options, "-h, --help"].sort(),
         `[cli-21] ${name}'s help lists every option it takes`,
       );
+      if (name === "verify") assert.match(help, /^ {2}SPEX_REPORT=all +\S/m, "[cli-21] verify's help says how to have the whole report");
       for (const row of rows) assert.match(row, /^ {2}\S.*\S {2,}\S/, `[cli-21] ${name}'s option row ${JSON.stringify(row)} says what it does`);
     }
   });

@@ -451,9 +451,15 @@ function causeLines(found: Cause): string[] {
   }
 }
 
+/** The result, and under it what left the checks short. */
 function resultLines(report: Checked): string[] {
-  const lines = [`  Result: ${report.result}`];
-  for (const found of report.causes) lines.push(...causeLines(found));
+  return [`  Result: ${report.result}`, ...report.causes.flatMap(causeLines)];
+}
+
+/** What the result rests on: the assumptions, the versions, the
+ * revision and the limits. */
+function restsOnLines(report: Checked): string[] {
+  const lines: string[] = [];
   // One assumption to a line, the later ones under the first.
   report.assumes.forEach((assumed, at) => lines.push(`    ${at === 0 ? "assumes:" : "        "} ${assumed}`));
   const { versions, limits } = report;
@@ -487,41 +493,37 @@ function faultLines(report: Checked): string[] {
   // Kept faults taken from the check record: one line in place of
   // theirs (guards-63).
   if (report.faultsNotRunAgain) return ["  Not run again: the kept faults, as the check record holds them."];
-  const lines: string[] = [];
-  for (const fault of report.faults) {
-    if (fault.caught === null) {
-      lines.push(`  Kept fault ${fault.name}: not ${fault.tried ? "caught" : "tried"} — ${fault.reason}`);
-      if (fault.dispute != null) lines.push(...disputeLines(fault.dispute, "    "));
-      continue;
-    }
-    lines.push(`  Kept fault ${fault.name}: caught ${metWords(fault.caught)}`);
-    lines.push(...findingLines(fault.caught, "    ", true));
+  return report.faults.flatMap(oneFaultLines);
+}
+
+function oneFaultLines(fault: Checked["faults"][number]): string[] {
+  if (fault.caught === null) {
+    return [
+      `  Kept fault ${fault.name}: not ${fault.tried ? "caught" : "tried"} — ${fault.reason}`,
+      ...(fault.dispute != null ? disputeLines(fault.dispute, "    ") : []),
+    ];
   }
-  return lines;
+  return [`  Kept fault ${fault.name}: caught ${metWords(fault.caught)}`, ...findingLines(fault.caught, "    ", true)];
 }
 
 /** Each forbidden case in the item's order, with the first sequence
  * that showed it on the code or on each fault's copy (guards-71). */
 function forbiddenLines(report: Checked): string[] {
-  const lines: string[] = [];
-  for (const entry of report.forbidden) {
-    const opening = `  Forbidden ${caseWords(null, entry.label)}:`;
-    if (entry.onCode !== null) {
-      lines.push(`${opening} the code as it stands does this`, `    ${entry.onCode}`);
-      continue;
-    }
-    // With the kept faults taken from the check record, only a case
-    // the code as it stands does has a line (guards-63, guards-71).
-    if (report.faultsNotRunAgain) continue;
-    if (entry.by.length === 0) {
-      lines.push(`${opening} reproduced by no kept fault`);
-      continue;
-    }
-    const names = entry.by.map((one) => one.fault).join(", ");
-    lines.push(`${opening} reproduced by kept ${entry.by.length === 1 ? "fault" : "faults"} ${names}`);
-    for (const one of entry.by) lines.push(`    ${one.fault}: ${one.sequence}`);
-  }
-  return lines;
+  return report.forbidden.flatMap((entry) => oneForbiddenLines(entry, report.faultsNotRunAgain));
+}
+
+function oneForbiddenLines(entry: Checked["forbidden"][number], faultsNotRunAgain: boolean): string[] {
+  const opening = `  Forbidden ${caseWords(null, entry.label)}:`;
+  if (entry.onCode !== null) return [`${opening} the code as it stands does this`, `    ${entry.onCode}`];
+  // With the kept faults taken from the check record, only a case the
+  // code as it stands does has a line (guards-63, guards-71).
+  if (faultsNotRunAgain) return [];
+  if (entry.by.length === 0) return [`${opening} reproduced by no kept fault`];
+  const names = entry.by.map((one) => one.fault).join(", ");
+  return [
+    `${opening} reproduced by kept ${entry.by.length === 1 ? "fault" : "faults"} ${names}`,
+    ...entry.by.map((one) => `    ${one.fault}: ${one.sequence}`),
+  ];
 }
 
 /** Why a guard cannot be checked: each cause, and under it where TLC
@@ -534,6 +536,48 @@ function cannotLines(cannot: readonly Cannot[]): string[] {
     lines.push(...sequenceLines(one.steps, "      "));
   }
   return lines;
+}
+
+/** One guard's block in the short report (guards-95): the lines of its
+ * whole block that say what was found and what a person may have to do,
+ * each as it stands there. A block no check settled is whole. */
+function shortLines(report: GuardReport): string[] {
+  if ("cannot" in report || "inconclusive" in report) return blockLines(report);
+  const proved = report.result === "Rule proved, code validated";
+  const passes = report.reasons.length === 0;
+  const tried = report.faults.some((fault) => fault.tried);
+  const caught = report.faults.every((fault) => fault.caught !== null);
+  // A forbidden case that no kept fault reproduced, though some were
+  // tried: how each was caught, and what it reproduced, tells why.
+  const missing = tried && report.forbidden.some((entry) => entry.onCode === null && entry.by.length === 0);
+  const inStep = report.agent?.kind === "command" ? !passes : !proved || (tried && !caught) || missing;
+  return [
+    `${report.name} — checks the rule ${report.behavior}:`,
+    ...(proved ? [] : wrap(report.statement, "  ")),
+    ...(inStep ? agentLines(report.agent) : []),
+    ...(report.approval.approved ? [] : approvalLines(report.name, report.approval)),
+    ...recordLines(report.name, report.record),
+    ...(proved && !report.notRunAgain ? [] : withoutCodeLines(report)),
+    ...(proved ? [] : codeLines(report)),
+    ...resultLines(report),
+    ...restsOnLines(report).filter((line) => line.includes("(not the pinned copy)")),
+    ...(report.faultsNotRunAgain ? faultLines(report) : []),
+    ...report.faults.flatMap((fault) => {
+      const lines = oneFaultLines(fault);
+      if (fault.caught !== null) return missing ? lines : [];
+      return tried ? lines : [];
+    }),
+    ...report.forbidden.flatMap((entry) => {
+      const lines = oneForbiddenLines(entry, report.faultsNotRunAgain);
+      if (entry.onCode !== null) return lines;
+      return missing ? lines.slice(0, 1) : [];
+    }),
+    lastLine(report),
+  ];
+}
+
+function lastLine(report: Checked): string {
+  return report.reasons.length === 0 ? "  Passes" : `  Does not pass — ${report.reasons.join("; ")}`;
 }
 
 /** One guard's block. */
@@ -564,9 +608,10 @@ function blockLines(report: GuardReport): string[] {
     ...withoutCodeLines(report),
     ...codeLines(report),
     ...resultLines(report),
+    ...restsOnLines(report),
     ...faultLines(report),
     ...forbiddenLines(report),
-    report.reasons.length === 0 ? "  Passes" : `  Does not pass — ${report.reasons.join("; ")}`,
+    lastLine(report),
   ];
 }
 
@@ -581,17 +626,46 @@ export function sayNoGuards(): void {
 
 /** The report's heading. */
 export function sayHeading(): void {
+  leftOut = false;
+  failing = [];
   out(["Protect critical behavior on every change"]);
 }
 
-/** One guard's block, after a blank line. */
-export function sayGuard(report: GuardReport): void {
-  out(["", ...blockLines(report)]);
+/** Whether the report is the short one (guards-95): as `SPEX_REPORT`
+ * says, or else where standard output is a terminal, so that a person
+ * reads it as it comes. What reads a pipe or a file has it whole. */
+function isShort(): boolean {
+  const asked = process.env.SPEX_REPORT;
+  return asked === "short" || (asked !== "all" && process.stdout.isTTY === true);
 }
 
-/** How many guards pass, after a blank line. */
+/** Whether a block of this run left a line of its whole out, and the
+ * guards whose block does not end `Passes`, in the order printed. */
+let leftOut = false;
+let failing: string[] = [];
+
+/** One guard's block, after a blank line. */
+export function sayGuard(report: GuardReport): void {
+  const whole = blockLines(report);
+  const lines = isShort() ? shortLines(report) : whole;
+  if (lines.length < whole.length) leftOut = true;
+  if (lines[lines.length - 1] !== "  Passes") failing.push(report.name);
+  out(["", ...lines]);
+}
+
+/** Where a person reads what each result means. */
+const RESULTS_GUIDE = "https://github.com/sublang-ai/spex/blob/main/docs/guards.md#results";
+
+/** How many guards pass, after a blank line, and before it which do
+ * not, where the run checked several: their blocks may be far above. */
 export function sayCount(passing: number, checked: number): void {
-  out(["", `${passing} of ${checked} guards pass.`]);
+  out([
+    "",
+    ...(leftOut ? ["Short report: set SPEX_REPORT=all to print every line and what each result assumes."] : []),
+    ...(isShort() && failing.length > 0 ? [`What each result means: ${RESULTS_GUIDE}`] : []),
+    ...(checked > 1 && failing.length > 0 ? [`Do not pass: ${failing.join(", ")}`] : []),
+    `${passing} of ${checked} guards pass.`,
+  ]);
 }
 
 /** The last of a run in which an agent's command revised a file

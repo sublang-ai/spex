@@ -173,10 +173,10 @@ one changes what the replay read.
 
 spex verify runs in the tree with no GIT_ variable but
 GIT_CEILING_DIRECTORIES, which keeps it from any repository above,
-without SPEX_AGENT, so no agent is called, or SPEX_RECORDS, with TMPDIR,
-TMP, TEMP and SPEX_HOME naming folders under the kept folder, and with
-npm's cache and logs there too, so that an npx verifier writes nothing
-outside it. The past code loads only from the tree: the verifier and the
+without SPEX_AGENT, so no agent is called, SPEX_RECORDS or SPEX_REPORT,
+so the whole report is printed, with TMPDIR, TMP, TEMP and SPEX_HOME
+naming folders under the kept folder, and with npm's cache and logs
+there too, so that an npx verifier writes nothing outside it. The past code loads only from the tree: the verifier and the
 rerun run without NODE_PATH, NODE_OPTIONS, NODE_COMPILE_CACHE,
 NODE_REPL_EXTERNAL_MODULE, NODE_V8_COVERAGE, INIT_CWD and every npm_
 variable, with npm reading an empty user config under the kept folder in
@@ -2797,7 +2797,8 @@ function main() {
 
   // The verifier's environment, and the rerun's: no Git variable leads
   // it to the project's repository, none above the folder is found, no
-  // agent is named, no records folder is inherited, and nothing through
+  // agent is named, no records folder and no wish for the short report
+  // is inherited, and nothing through
   // which Node or npm loads code or settings from elsewhere is passed
   // on: Node's module path, options, compile cache and REPL module, its
   // coverage folder, every npm variable (settings, among them
@@ -2809,7 +2810,7 @@ function main() {
   // nothing outside it.
   const leftOut = (name) =>
     /^GIT_/i.test(name) ||
-    /^(SPEX_AGENT|SPEX_RECORDS|INIT_CWD|PWD|OLDPWD)$/i.test(name) ||
+    /^(SPEX_AGENT|SPEX_RECORDS|SPEX_REPORT|INIT_CWD|PWD|OLDPWD)$/i.test(name) ||
     /^NODE_(PATH|OPTIONS|COMPILE_CACHE|REPL_EXTERNAL_MODULE|V8_COVERAGE)$/i.test(name) ||
     /^npm_/i.test(name);
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !leftOut(name)));

@@ -175,7 +175,7 @@ Every report in `references/results.md` is real output of `spex verify` and `spe
 The first guard's own three translations were drafted in TLA+ by independent Drafters, from its items, its declaration and the declaration in TLA+ alone.
 The result in the table above was reached with them and the proofs kept beside them: TLC's check of the model is complete for the three declared packages, the proof system proved the rule on each model and the agreement of the translations for any packages, and the code was validated on every step of the model.
 Approval in this repository is the owner's act, with `spex approve`, and its record is committed as `guards/environments-56/approval.json`.
-With it, `spex verify --full` here prints the same result under `Approval: approved`, ends the guard's block `Passes` and exits `0`, or, without a proof system, ends it `Does not pass — the result is Inconclusive` and exits `1`.
+With it, `spex verify --full` here prints the same result, ends the guard's block `Passes` and exits `0`, or, without a proof system, ends it `Does not pass — the result is Inconclusive` and exits `1`.
 
 ## Limits
 
