@@ -448,7 +448,7 @@ Only the person settles item meaning and changes the cases.
 For a question the person settles:
 
 1. Say it to the person in plain words, as a case would: what happened, in order, and what the last step asks. Use no notation, and do not say which translation answered what.
-2. Ask them, and wait for their answer. Never choose it yourself.
+2. Ask them, recommending no answer as in Step 1 of the skill, and wait for theirs. Never choose it yourself.
 3. Add the case or reword the item, as the table says.
 
 After either settlement, return to Step 3 to check whether you can redraft.
