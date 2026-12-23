@@ -1118,7 +1118,8 @@ into this release. npm users upgrade straight from 0.3.0.
 - Integration tests exercising the CLI binary end-to-end
 - RELEASE spec package with package hygiene and pre-release checks
 
-[Unreleased]: https://github.com/sublang-ai/spex/compare/cli-v8.0.0...HEAD
+[Unreleased]: https://github.com/sublang-ai/spex/compare/cli-v9.0.0...HEAD
+[9.0.0]: https://github.com/sublang-ai/spex/compare/cli-v8.0.0...cli-v9.0.0
 [8.0.0]: https://github.com/sublang-ai/spex/compare/cli-v7.0.0...cli-v8.0.0
 [7.0.0]: https://github.com/sublang-ai/spex/compare/cli-v6.0.0...cli-v7.0.0
 [6.0.0]: https://github.com/sublang-ai/spex/compare/cli-v5.0.0...cli-v6.0.0
