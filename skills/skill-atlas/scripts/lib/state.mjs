@@ -4,6 +4,7 @@
 // Bundled files, the viewer config, and pipelines.json in the state folder.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -150,8 +151,9 @@ export function readLabels(sources) {
 
 /**
  * The stored pipelines.json, read for a conditional update.
- * @returns {{ file:string, exists:boolean, valid:boolean, doc:object|null, etag:string|null, error:string|null }}
- *   etag is `"<sha256 hex of the file's bytes>"`, or `"none"` when no file exists;
+ * @returns {{ file:string, exists:boolean, valid:boolean, doc:object|null, etag:string|null, version:string|null, error:string|null }}
+ *   version is `"<sha256 hex of the file's bytes>"`, `"none"` when no file exists,
+ *   or null when it cannot be read; etag is the version of a valid file;
  *   an invalid file has no etag and no doc.
  */
 export function readPipelinesState(stateDir) {
@@ -160,21 +162,22 @@ export function readPipelinesState(stateDir) {
   try {
     bytes = fs.readFileSync(file);
   } catch (err) {
-    if (err.code === 'ENOENT') return { file, exists: false, valid: true, doc: readLegacyPipelines(stateDir) ?? structuredClone(EMPTY_PIPELINES), etag: NO_FILE_ETAG, error: null };
-    return { file, exists: true, valid: false, doc: null, etag: null, error: `cannot read ${file}: ${err.message}` };
+    if (err.code === 'ENOENT') return { file, exists: false, valid: true, doc: readLegacyPipelines(stateDir) ?? structuredClone(EMPTY_PIPELINES), etag: NO_FILE_ETAG, version: NO_FILE_ETAG, error: null };
+    return { file, exists: true, valid: false, doc: null, etag: null, version: null, error: `cannot read ${file}: ${err.message}` };
   }
+  const version = etagOf(bytes);
   let doc;
   try {
     doc = JSON.parse(bytes.toString('utf8'));
   } catch (err) {
-    return { file, exists: true, valid: false, doc: null, etag: null, error: `${file} is not valid JSON (${err.message})` };
+    return { file, exists: true, valid: false, doc: null, etag: null, version, error: `${file} is not valid JSON (${err.message})` };
   }
   const checked = validatePipelines(doc);
-  if (!checked.ok) return { file, exists: true, valid: false, doc: null, etag: null, error: `${file} is not a pipelines document: ${checked.error}` };
+  if (!checked.ok) return { file, exists: true, valid: false, doc: null, etag: null, version, error: `${file} is not a pipelines document: ${checked.error}` };
   // One no save could write again is reported, never shown as a document the page cannot save.
   const size = pipelinesBytes(checked.doc).length;
-  if (size > PIPELINES_MAX_BYTES) return { file, exists: true, valid: false, doc: null, etag: null, error: `${file} is ${size} bytes as a save stores it, over the ${PIPELINES_MAX_BYTES / 1024 / 1024} MiB limit a save takes` };
-  return { file, exists: true, valid: true, doc, etag: etagOf(bytes), error: null };
+  if (size > PIPELINES_MAX_BYTES) return { file, exists: true, valid: false, doc: null, etag: null, version, error: `${file} is ${size} bytes as a save stores it, over the ${PIPELINES_MAX_BYTES / 1024 / 1024} MiB limit a save takes` };
+  return { file, exists: true, valid: true, doc, etag: version, version, error: null };
 }
 
 // The file an atlas before 2.0.0 kept its pipelines in, under their former name.
@@ -245,17 +248,28 @@ export function validatePipelines(doc) {
   return { ok: true, doc: { ...doc, version: 1, active: doc.active, pipelines } };
 }
 
+// The stored file's version as it stands now, as readPipelinesState gives it.
+function storedVersion(file) {
+  try {
+    return etagOf(fs.readFileSync(file));
+  } catch (err) {
+    return err.code === 'ENOENT' ? NO_FILE_ETAG : null;
+  }
+}
+
 /**
- * Write pipelines.json atomically (temp file, then rename).
+ * Write pipelines.json atomically (temp file, then rename), `check` throwing
+ * where the save may no longer replace it: called immediately before the rename.
  * @returns {{ doc: object, etag: string }}
  */
-export function writePipelines(stateDir, doc) {
+function writePipelines(stateDir, doc, check) {
   fs.mkdirSync(stateDir, { recursive: true, mode: STATE_DIR_MODE });
   const file = path.join(stateDir, PIPELINES_FILE);
   const tmp = path.join(stateDir, `.${PIPELINES_FILE}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
   const bytes = pipelinesBytes(doc);
   try {
     fs.writeFileSync(tmp, bytes, { mode: 0o600 });
+    check();
     fs.renameSync(tmp, file);
   } catch (err) {
     try { fs.rmSync(tmp, { force: true }); } catch { /* the temp file may not exist */ }
@@ -277,7 +291,7 @@ export function pipelinesBytes(doc) {
 export const PIPELINES_LOCK_FILE = `${PIPELINES_FILE}.lock`;
 const LOCK_WAIT_MS = 1000; // a save holds the lock for milliseconds
 const LOCK_RETRY_MS = 20;
-export const LOCK_STALE_MS = 10_000; // a lock this old was left by a server that stopped mid-save
+const UNKNOWN_HOLDER_MS = 10 * 60_000; // how long a lock stands where this machine cannot tell whether its holder runs
 
 /** Thrown when another process holds the pipelines lock past the wait. */
 export class LockBusyError extends Error {
@@ -290,75 +304,118 @@ export class LockBusyError extends Error {
 /**
  * Run `fn` holding pipelines.json.lock in the state folder, so that the
  * version check and the write are one step among every process sharing it.
- * Waits up to LOCK_WAIT_MS while another holds it, breaks a lock older than
- * LOCK_STALE_MS, and throws LockBusyError when it cannot be taken.
+ * Waits up to LOCK_WAIT_MS while another holds it, takes over the lock of a
+ * holder that has ended, and throws LockBusyError when it cannot be taken.
+ * `fn` is given a check that throws LockBusyError once the lock is lost, to
+ * call immediately before each change it makes.
  */
 export function withPipelinesLock(stateDir, fn) {
   fs.mkdirSync(stateDir, { recursive: true, mode: STATE_DIR_MODE });
   const file = path.join(stateDir, PIPELINES_LOCK_FILE);
-  const token = `${process.pid}.${crypto.randomBytes(8).toString('hex')}`;
-  const body = JSON.stringify({ pid: process.pid, time: new Date().toISOString(), token });
   const sleeper = new Int32Array(new SharedArrayBuffer(4));
   const deadline = Date.now() + LOCK_WAIT_MS;
-  for (;;) {
-    try {
-      fs.writeFileSync(file, body, { flag: 'wx', mode: 0o600 });
-      break;
-    } catch (err) {
-      if (err.code !== 'EEXIST') throw err;
-    }
-    if (breakStaleLock(file)) continue;
+  let token;
+  while (!(token = takeLock(file))) {
+    if (breakEndedLock(file)) continue;
     if (Date.now() >= deadline) throw new LockBusyError(file);
     Atomics.wait(sleeper, 0, 0, LOCK_RETRY_MS); // sleep without spinning
   }
   try {
-    return fn();
+    return fn(() => { if (!holdsLock(file, token)) throw new LockBusyError(file); });
   } finally {
-    // Removed only while it is still this holder's: a lock broken as stale may be another's now.
-    try { if (JSON.parse(fs.readFileSync(file, 'utf8')).token === token) fs.rmSync(file, { force: true }); } catch { /* gone or another's */ }
+    dropLock(file, token);
   }
 }
 
-// Remove a lock older than LOCK_STALE_MS; true where it is gone. A live lock
-// is never moved or removed: breakers take turns through a second file made
-// with 'wx', and the one whose turn it is checks the lock again and removes it
-// only while it is still stale. Only a holder removes its own lock, and only a
-// breaker a stale one, so a lock seen stale in a turn is the one removed, and a
-// lock another takes after that removal is seen fresh by every later turn.
-function breakStaleLock(file) {
-  if (!isStale(file)) return !fs.existsSync(file);
-  const breaker = `${file}.break`;
+// Make a lock file recording this process; its token, or null where one stands.
+function takeLock(file) {
+  const token = `${process.pid}.${crypto.randomBytes(8).toString('hex')}`;
+  let fd;
   try {
-    fs.writeFileSync(breaker, String(process.pid), { flag: 'wx', mode: 0o600 });
+    fd = fs.openSync(file, 'wx', 0o600);
   } catch (err) {
-    if (err.code !== 'EEXIST') throw err;
-    // Another breaks it now; a breaker's turn lasts microseconds, so one this
-    // old was left by a process that stopped inside its turn.
-    if (isStale(breaker)) fs.rmSync(breaker, { force: true });
+    if (err.code === 'EEXIST') return null;
+    throw err;
+  }
+  try {
+    fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, host: os.hostname(), time: new Date().toISOString(), token }));
+  } catch (err) {
+    fs.rmSync(file, { force: true }); // one naming no process would stand for minutes
+    throw err;
+  } finally {
+    fs.closeSync(fd);
+  }
+  return token;
+}
+
+// What a lock file records; {} where it is gone or records nothing readable.
+function lockRecord(file) {
+  try {
+    const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return isObj(record) ? record : {};
+  } catch {
+    return {};
+  }
+}
+
+const holdsLock = (file, token) => lockRecord(file).token === token;
+
+// Removed only while it is still this holder's: a lock taken over is another's.
+function dropLock(file, token) {
+  try { if (holdsLock(file, token)) fs.rmSync(file, { force: true }); } catch { /* gone or another's */ }
+}
+
+// Whether a lock's holder has ended: a process of this machine that no longer
+// runs or that made the lock before the machine started, and any other holder
+// after UNKNOWN_HOLDER_MS. A running process of this machine keeps its lock
+// however long it holds it: once resumed, it goes on from what it read before.
+function lockEnded(file) {
+  const { pid, host, time } = lockRecord(file);
+  let made = Date.parse(time);
+  if (Number.isNaN(made)) {
+    try { made = fs.statSync(file).mtimeMs; } catch { return false; }
+  }
+  if (host !== os.hostname() || !Number.isSafeInteger(pid) || pid <= 0) return Date.now() - made > UNKNOWN_HOLDER_MS;
+  if (made < Date.now() - os.uptime() * 1000) return true;
+  // This process's own id on a lock from before it started was an earlier process's.
+  if (pid === process.pid) return made < Date.now() - process.uptime() * 1000;
+  try { process.kill(pid, 0); } catch (err) { return err.code === 'ESRCH'; }
+  return false;
+}
+
+// Remove a lock whose holder has ended; true where it is gone. A live lock is
+// never moved or removed: breakers take turns through a second lock beside it,
+// and the one whose turn it is checks the lock again and removes it only while
+// its holder has ended. Only a holder removes its own lock, and only a breaker
+// an ended one's, so a lock seen ended in a turn is the one removed, and a lock
+// another takes after that removal is seen live by every later turn.
+function breakEndedLock(file) {
+  if (!lockEnded(file)) return !fs.existsSync(file);
+  const breaker = `${file}.break`;
+  const token = takeLock(breaker);
+  if (!token) {
+    // Another breaks it now, or was ended inside its turn.
+    if (lockEnded(breaker)) fs.rmSync(breaker, { force: true });
     return false;
   }
   try {
-    if (!isStale(file)) return !fs.existsSync(file);
+    if (!lockEnded(file)) return !fs.existsSync(file);
+    if (!holdsLock(breaker, token)) return false;
     fs.rmSync(file, { force: true });
     return true;
   } finally {
-    fs.rmSync(breaker, { force: true });
+    dropLock(breaker, token);
   }
 }
 
-// Whether `file` exists and was last written over LOCK_STALE_MS ago.
-function isStale(file) {
-  try {
-    return Date.now() - fs.statSync(file).mtimeMs > LOCK_STALE_MS;
-  } catch {
-    return false;
-  }
-}
+// Thrown by a save's check where the stored file is no longer the version read.
+class PipelinesChangedError extends Error {}
 
 /**
  * Save a pipelines document as the server's PUT and `atlas.mjs pipelines
  * --put` do, one step among every process sharing the state folder: under
- * pipelines.json.lock, check the stored version, then validate and write.
+ * pipelines.json.lock, check the stored version, then validate and write,
+ * the version and the lock checked again immediately before each rename.
  * @param {string} stateDir
  * @param {string} body the document's JSON text
  * @param {{ ifMatch?:string, replaceInvalid?:boolean }} conditions
@@ -369,21 +426,22 @@ function isStale(file) {
  *   it: too-large, invalid-pipelines, not-invalid, precondition-required,
  *   changed, invalid-body or write-failed. Only `status` tells the two apart:
  *   a document may hold a field named `error` of its own.
- * @throws {LockBusyError} when another process holds the lock past the wait
+ * @throws {LockBusyError} when another process holds the lock past the wait, or took it from this save
  */
 export function savePipelines(stateDir, body, { ifMatch, replaceInvalid = false } = {}) {
   // The body as sent, and the document as it would be stored, under the one limit.
   const tooLarge = (size, as) => ({ status: 413, value: { error: 'too-large', message: `the pipelines document is ${size} bytes${as}, over the ${PIPELINES_MAX_BYTES / 1024 / 1024} MiB limit a save takes` } });
   const size = Buffer.byteLength(body, 'utf8');
   if (size > PIPELINES_MAX_BYTES) return tooLarge(size, '');
-  return withPipelinesLock(stateDir, () => {
+  const changed = (etag) => ({ status: 412, value: { error: 'changed', message: 'pipelines.json changed since it was read; reload it and apply the change again' }, etag });
+  return withPipelinesLock(stateDir, (assertHeld) => {
     const cur = readPipelinesState(stateDir);
     if (replaceInvalid) {
       if (cur.valid) return { status: 409, value: { error: 'not-invalid', message: 'the stored pipelines.json is valid; send If-Match with its ETag instead' }, etag: cur.etag };
     } else {
       if (!cur.valid) return { status: 409, value: { error: 'invalid-pipelines', message: `${cur.error}; send X-Skill-Atlas-Replace-Invalid: 1 to set it aside and replace it`, path: cur.file } };
       if (ifMatch === undefined) return { status: 428, value: { error: 'precondition-required', message: 'send If-Match with the ETag of GET /api/pipelines' } };
-      if (ifMatch !== cur.etag) return { status: 412, value: { error: 'changed', message: 'pipelines.json changed since it was read; reload it and apply the change again' }, etag: cur.etag };
+      if (ifMatch !== cur.etag) return changed(cur.etag);
     }
     let doc;
     try {
@@ -395,22 +453,34 @@ export function savePipelines(stateDir, body, { ifMatch, replaceInvalid = false 
     if (!checked.ok) return { status: 400, value: { error: 'invalid-body', message: `invalid pipelines document: ${checked.error}` } };
     const stored = pipelinesBytes(checked.doc).length;
     if (stored > PIPELINES_MAX_BYTES) return tooLarge(stored, ' as stored');
+    // A process stopped since the check above may have lost its lock, and an editor takes none.
+    let version = cur.version;
+    const check = () => {
+      if (storedVersion(cur.file) !== version) throw new PipelinesChangedError();
+      assertHeld();
+    };
     try {
-      if (replaceInvalid && cur.exists) setAsideInvalid(stateDir);
-      const written = writePipelines(stateDir, checked.doc);
+      if (replaceInvalid && cur.exists) {
+        setAsideInvalid(stateDir, check);
+        version = NO_FILE_ETAG;
+      }
+      const written = writePipelines(stateDir, checked.doc, check);
       return { status: 200, value: written.doc, etag: written.etag };
     } catch (err) {
+      if (err instanceof LockBusyError) throw err;
+      if (err instanceof PipelinesChangedError) return changed(readPipelinesState(stateDir).etag);
       return { status: 500, value: { error: 'write-failed', message: `cannot write pipelines.json in ${stateDir}: ${err.message}` } };
     }
   });
 }
 
-/** Move an invalid pipelines.json aside as pipelines.invalid-<n>.json (first free n). */
-export function setAsideInvalid(stateDir) {
+/** Move an invalid pipelines.json aside as pipelines.invalid-<n>.json (first free n), `check` called immediately before. */
+function setAsideInvalid(stateDir, check) {
   const file = path.join(stateDir, PIPELINES_FILE);
   for (let n = 1; ; n++) {
     const aside = path.join(stateDir, `pipelines.invalid-${n}.json`);
     if (fs.existsSync(aside)) continue;
+    check();
     fs.renameSync(file, aside);
     return aside;
   }
