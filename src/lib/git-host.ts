@@ -239,6 +239,13 @@ export interface CredentialStore {
    */
   removeMalformed?(): boolean;
   /**
+   * Take and release the lock a write takes (storage-69), so that a
+   * one-time secret is spent only where its outcome can be stored
+   * (git-host-43): `CredentialsBusy` where it cannot be taken. A store
+   * without a lock needs none.
+   */
+  assertWritable?(): void;
+  /**
    * Run `step` while holding this pair's refresh lock (storage-71), one
    * caller at a time across the home's processes; `CredentialsBusy`, and
    * `step` not run, where the lock cannot be taken. The lock is this
@@ -254,6 +261,9 @@ const REFRESH_REQUEST_TIMEOUT_MS = 30_000;
 /** How long a caller waits for a pair's refresh lock (storage-71): longer
  * than one refresh request may take. */
 const REFRESH_LOCK_WAIT_MS = 45_000;
+/** How long a change the service has already made waits to be stored
+ * (git-host-43): with one request, less than a refresh lock stands. */
+const STORE_WAIT_MS = 20_000;
 /** A refresh lock held this long belongs to a caller that stopped: a
  * running one has ended its request and stored the answer well before,
  * so it is never overtaken. */
@@ -261,14 +271,18 @@ const REFRESH_LOCK_STALE_MS = 60_000;
 
 /** Another process held the credential file's lock, or a pair's refresh
  * lock, for longer than a caller waits (storage-19, storage-71): nothing
- * was changed. Local; not the host's. */
+ * was changed, unless `outcome` says otherwise. Local; not the host's. */
 export class CredentialsBusy extends Error {
   readonly code = "credentials_busy";
-  constructor(file: string) {
-    super(`Another Spex process is changing ${file} — nothing was changed; retry`);
+  constructor(readonly file: string, outcome = "nothing was changed; retry") {
+    super(`Another Spex process is changing ${file} — ${outcome}`);
     this.name = "CredentialsBusy";
   }
 }
+
+/** What stands where a change the service made could not be stored. */
+const RENEWED = "the service renewed this sign-in, but it could not be saved; sign in again";
+const REVOKED = "the sign-in could not be removed from this computer; sign out again";
 
 /** Whether a refresh lock's holder has ended (storage-71): a process
  * of this machine that no longer runs, or a lock older than any one step
@@ -435,6 +449,7 @@ export function fileCredentialStore(homeDir: string, hostUrl: string, scope: Aut
       }
       return true;
     }),
+    assertWritable: () => { change(() => true); },
     withRefreshLock: async (step) => {
       makePrivateDirectory(dir);
       // The lock file is this path with `.lock` added.
@@ -855,6 +870,8 @@ export class GitHostClient {
     }
     let revoked = false;
     if (credential) {
+      // Nothing is sent where the pair could not be removed (git-host-31).
+      this.credentials.assertWritable?.();
       const stored = credential;
       let access = stored.access;
       try {
@@ -869,7 +886,7 @@ export class GitHostClient {
               const { next } = await this.exchange(stored);
               if (!next) return;
               access = next.access;
-              if (this.credentials.replace(stored, next)) credential = next;
+              if (await this.replaceAfter(stored, next, RENEWED)) credential = next;
             });
           } catch {
             // The secret held by now is the one to revoke with.
@@ -887,8 +904,7 @@ export class GitHostClient {
         // No answer: tried once, and the credential goes either way.
       }
     }
-    if (!this.credentials.replace(credential, null)) throw new CredentialChanged();
-    onRemoved?.();
+    if (!await this.replaceAfter(credential, null, REVOKED, onRemoved)) throw new CredentialChanged();
     return !credential ? "absent" : revoked ? "revoked" : "unconfirmed";
   }
 
@@ -1123,6 +1139,27 @@ export class GitHostClient {
     return this.credentials.withRefreshLock ? this.credentials.withRefreshLock(step) : step();
   }
 
+  /** `replace` for a change the service has already made (git-host-43):
+   * tried again while another process holds the file, for 20 seconds, then
+   * `CredentialsBusy` with `outcome`. `then` runs in the same turn as the
+   * write. */
+  private async replaceAfter(expected: StoredCredential | null, next: StoredCredential | null, outcome: string, then?: () => void): Promise<boolean> {
+    const until = performance.now() + STORE_WAIT_MS;
+    for (;;) {
+      let replaced: boolean;
+      try {
+        replaced = this.credentials.replace(expected, next);
+      } catch (error) {
+        if (!(error instanceof CredentialsBusy)) throw error;
+        if (performance.now() >= until) throw new CredentialsBusy(error.file, outcome);
+        await sleep(100);
+        continue;
+      }
+      if (replaced) then?.();
+      return replaced;
+    }
+  }
+
   /** One refresh at a time: a caller arriving while one runs joins it,
    * and one arriving after it, here or in another process, finds the
    * rotated pair already stored (git-host-43).
@@ -1146,9 +1183,10 @@ export class GitHostClient {
         if (!latest) throw new HostError("reauth", { code: "signed_out" });
         if (latest.access !== stale.access && latest.accessExpiresAt - this.now() >= REFRESH_MARGIN_MS) return latest;
         if (waits && this.holdUntil > this.now()) return null;
+        this.credentials.assertWritable?.();
         const { answer, next } = await this.exchange(latest);
         if (next) {
-          if (!this.credentials.replace(latest, next)) throw new CredentialChanged();
+          if (!await this.replaceAfter(latest, next, RENEWED)) throw new CredentialChanged();
           return next;
         }
         const error = answerError(answer);

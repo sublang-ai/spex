@@ -58,6 +58,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A sign-in is no longer lost when another process holds
+  `credentials.yaml` for longer than a second. Spex checks that it can
+  save the renewed sign-in before it asks for one, and `spex logout`
+  checks the same before it revokes. If the file becomes locked after
+  that, Spex keeps trying for 20 seconds, then says what could not be
+  saved instead of "nothing was changed". `CredentialStore` in
+  `@sublang/spex/git-host` gains an optional `assertWritable`.
 - Several Spex processes changing `spex.yaml`, `spex.lock`, `home.yaml`
   or another shared file at once no longer lose each other's changes. If
   one keeps a file for more than a second, the other says the file is
