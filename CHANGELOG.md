@@ -138,10 +138,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a Git source.
 - Placing skills keeps your lines in `.git/info/exclude` when the closing
   marker of Spex's entries is missing.
-- Dependency resolution no longer stops after 20,000 trials. Spex
-  finds a compatible set or shows which packages require conflicting
-  versions. If a missing or private dependency forces an older choice,
-  Spex names the release it skipped.
 - If a Space login cannot be recorded or undone, it still says why it
   could not be recorded. It also says what is left on this computer or
   at the Space and what to do about it.
@@ -150,20 +146,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `spex logout --space` revokes and removes a sign-in that a stopped
   login left on this computer, even if the Space is listed as signed out
   or isn't listed.
-- Install checks the dependencies and versions in a lock before
-  replacing packages. Add refuses sources inside `.spex/` and restores
-  requests and the lock if a file blocks placement.
-- Update shows Git commit moves and skills placed or removed. Update
-  and list explain when a saved range keeps a newer release out.
-  For an edited spec, Spex explains how to save your changes and take
-  the waiting version.
 - `spex publish` prints the version it uploads, even if you change
   `version` in `meta.yaml` while the registry answers.
-- Export asks you to choose between differing source copies and keeps
-  placement markers out of the release. Export and publication check
-  translated structure, item IDs, same-file citation targets and skill
-  metadata before shipping. Ordinary release reads and offline migration
-  remain compatible with existing format 3 packages.
 - `spex install`, `add`, `update` and `remove` no longer change anything
   outside the project through a link a clone carries at `.claude`,
   `.agents`, their `skills` folders, `specs`, `specs/packages` or
@@ -175,14 +159,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Library consumers: `ExportReport.outside` lists those links,
   `SpecPlacement.blockedBy.outside` marks one that blocks a spec, and
   `removeExports()` leaves what they lead to.
-- During a [format 3 upgrade](docs/upgrading.md#spec-package-format-3),
-  search and sign-in commands work before you convert the project.
-  Migration warns when rewriting the manifest will drop comments.
-- Login and whoami distinguish invalid HTTP replies from connection
-  failures while transient server failures still offer a retry. If the
-  service doesn't confirm revocation, logout removes the local sign-in
-  and gives you a link to sign out the device. Space logout succeeds
-  locally when no credential pair remains to revoke.
 - Skill Atlas 2.0.1 no longer loses a pipelines save when another atlas
   server or `pipelines --put` was suspended partway through its own. A
   running process keeps its lock on the state folder, and a save that
@@ -473,6 +449,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   install tells its own folders from yours, and each agent folder's
   `.spex-exports.json` is written with `format: 2`. See
   [upgrading](docs/upgrading.md#from-7x).
+- Dependency resolution no longer stops after 20,000 trials. Spex
+  finds a compatible set or shows which packages require conflicting
+  versions. If a missing or private dependency forces an older choice,
+  Spex names the release it skipped.
+- Install checks the dependencies and versions in a lock before
+  replacing packages. Add refuses sources inside `.spex/` and restores
+  requests and the lock if a file blocks placement.
+- Update shows Git commit moves and skills placed or removed. Update
+  and list explain when a saved range keeps a newer release out.
+  For an edited spec, Spex explains how to save your changes and take
+  the waiting version.
+- Export asks you to choose between differing source copies and keeps
+  placement markers out of the release. Export and publication check
+  translated structure, item IDs, same-file citation targets and skill
+  metadata before shipping. Ordinary release reads and offline migration
+  remain compatible with existing format 3 packages.
+- During a [format 3 upgrade](docs/upgrading.md#spec-package-format-3),
+  search and sign-in commands work before you convert the project.
+  Migration warns when rewriting the manifest will drop comments.
+- Login and whoami distinguish invalid HTTP replies from connection
+  failures while transient server failures still offer a retry. If the
+  service doesn't confirm revocation, logout removes the local sign-in
+  and gives you a link to sign out the device. Space logout succeeds
+  locally when no credential pair remains to revoke.
 
 ## [7.0.0] - 2026-12-06
 
