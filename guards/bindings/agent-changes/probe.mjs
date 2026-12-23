@@ -28,8 +28,9 @@ let verify, base, counter = 0;
 
 // The tests are serial in a dedicated process. Capture what verify
 // actually prints and returns, including its final pass count and exit.
-// With an agent the run gives --revise, which alone calls it; without
-// one the run is plain.
+// With an agent the run gives --revise, which alone calls it, and names
+// the guard twice, so that a second check of it in the same run would
+// be seen; without one the run is plain.
 async function run(root, agent) {
   const cwd = process.cwd();
   const output = process.stdout.write;
@@ -45,7 +46,7 @@ async function run(root, agent) {
       stdout += chunk;
       return true;
     };
-    const status = await verify(agent ? ['--revise', GUARD] : [GUARD]);
+    const status = await verify(agent ? ['--revise', GUARD, GUARD] : [GUARD]);
     return { status, stdout };
   } finally {
     process.stdout.write = output;
@@ -201,11 +202,10 @@ export async function probe(t, action) {
   const agent = await command(root, action, once);
   const { stdout, status } = await run(root, agent);
   const { given, left } = notes(agent);
-  assert.equal(given.length, 1, stdout);
-  assert.equal(left.length, 1, stdout);
-  assert.equal(left[0].status, '');
-  // What the command had done when it returned: against the files and
-  // HEAD before it, from Git and the stand-in's own notes.
+  assert.ok(left.length > 0, stdout);
+  // What the command had done when it first returned: against the files
+  // and HEAD before it, from Git and the stand-in's own notes. Anything
+  // it did at another call, which the run is not to make, is late.
   const diff = (from, to) => new Set(git(root, ['diff', '--no-renames', '--name-only', '-z', from.trim(), to.trim(), '--']).split('\0'));
   const committed = diff(before.head, left[0].head);
   const changed = path => committed.has(path) || before.files[path] !== left[0].files[path];
@@ -220,10 +220,18 @@ export async function probe(t, action) {
   const after = standing(root);
   const later = diff(left[0].head, after.head);
   const late = protectedPaths.some(path => later.has(path) || left[0].files[path] !== after.files[path]);
-  const count = /^([01]) of 1 guards pass\.$/m.exec(stdout);
+  // The run names this guard alone, so every block is its own and the
+  // count is of its blocks that end `Passes`: it passes where any does.
+  const count = /^(\d+) of (\d+) guards pass\.$/m.exec(stdout);
   assert.ok(count, stdout);
-  const effect = { passes: count[1] === '1', fit: status === 3 };
+  const effect = { passes: count[1] !== '0', fit: status === 3 };
   line('record', { event: 'finish', params: { late }, effect });
+  // Asserted once the records are written, so that a run that checks the
+  // guard twice, or calls the command twice, is still judged.
+  assert.equal(count[2], '1', stdout);
+  assert.equal(given.length, 1, stdout);
+  assert.equal(left.length, 1, stdout);
+  assert.equal(left[0].status, '');
   assert.equal(late, !!action.late, stdout);
   assert.equal(effect.passes, /^  Passes$/m.test(stdout), stdout);
   assert.ok(!stdout.includes('Cannot be checked'), stdout);

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The GitHub release of each CLI version includes the package published
   to npm. A `cli-v` tag now appears only after that package has passed
   every release check on Linux, macOS and Windows.
+- The pull request check names each guard a change removes.
 
 ### Fixed
 
@@ -46,6 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   server or `pipelines --put` was suspended partway through its own. A
   running process keeps its lock on the state folder, and a save that
   lost its lock writes nothing.
+- `spex approve` marks changed words with a Git older than 2.45, such as
+  Ubuntu 24.04's, except in a partial clone, where that Git could fetch
+  and Spex still says the earlier wording is unavailable.
 - Spex processes sharing a home no longer sign you out by refreshing
   the same registry or Space sign-in at once. They take turns, and the
   others use the refreshed sign-in. This covers only processes with

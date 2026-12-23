@@ -44,12 +44,17 @@ const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const base = git("merge-base", "origin/main", "HEAD");
 const temp = mkdtempSync(join(tmpdir(), "spex-affected-guards-"));
 let affected;
+let removed;
 try {
   const before = join(temp, "base");
   mkdirSync(before);
   git("archive", "--format=tar", `--output=${join(temp, "base.tar")}`, base);
   execFileSync("tar", ["-xf", "../base.tar"], { cwd: before });
-  affected = listGuards(".").filter(guard => {
+  const guards = listGuards(".");
+  // Removing a guard takes a person's approval (DR-258), which nothing here
+  // can see: each is named for the reviewer.
+  removed = listGuards(before).filter(guard => !guards.includes(guard));
+  affected = guards.filter(guard => {
     const now = inputs(".", guard);
     return now === null || now !== inputs(before, guard);
   });
@@ -57,6 +62,7 @@ try {
   rmSync(temp, { recursive: true, force: true });
 }
 
+for (const guard of removed) console.log(`::warning::guards/${guard}: this change removes the guard, which takes a person's approval`);
 if (affected.length === 0) console.log(`No guard's files or code differ from ${base}: none to verify.`);
 else {
   console.log(`Guards whose files or code differ from ${base}: ${affected.join(", ")}`);

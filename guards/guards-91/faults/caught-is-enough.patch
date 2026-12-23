@@ -1,0 +1,30 @@
+Write the faults part where every kept fault was caught, whatever
+else keeps the guard from passing: a forbidden case that no kept
+fault reproduces is one such reason, and is overlooked. The code's
+digest is then taken whatever the reasons, and the code part asks
+for a passing guard by itself.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+index 43d71ca..eee5bdb 100644
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1575,16 +1575,16 @@ function keepRecord(
+     if (sha256 !== null && sha256 === loaded.model) part.model = { proofs: proof.version, sha256, spex: report.versions.spex, tlc };
+     else if (held?.model !== undefined) part.model = held.model;
+   }
+-  const code = report.reasons.length === 0 ? codeDigest(root, guard.binding) : null;
++  const code = codeDigest(root, guard.binding);
+   const codeAnew = code !== null && code === loaded.code && code === report.copiedCode;
+-  if (codeAnew) part.code = { sha256: code };
++  if (codeAnew && report.reasons.length === 0) part.code = { sha256: code };
+   else if (held?.code !== undefined) part.code = held.code;
+   // The kept faults: the record's own part where they were taken from
+   // it; a part taken anew only where step 9 ran in this run and the
+   // code part is written anew, its digests the same when loaded and
+   // copied as when the checks end; and otherwise none (guards-76).
+   if (takenFaults !== null) part.faults = takenFaults;
+-  else if (codeAnew && report.faultsLoaded !== null) {
++  else if (codeAnew && report.faultsLoaded !== null && report.faults.every((fault) => fault.caught !== null)) {
+     const core = fresh();
+     const model = closingModel();
+     if (core !== null && model !== null && faultsDigestOf(root, core, model, code) === report.faultsLoaded) part.faults = { sha256: report.faultsLoaded };

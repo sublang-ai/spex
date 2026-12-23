@@ -333,6 +333,8 @@ function itemsOfEntry(root: string, entry: string | undefined, file: string): Ma
  * changed, added or removed, sorted; the cause where the guard is not
  * checked further; and what the end of the run needs. */
 export type Brought = {
+  /** The guard the command was called for. */
+  guard: string;
   /** The rule as read before the command: its ID and its sentence. */
   rule: { id: string; statement: string };
   revised: string[];
@@ -616,6 +618,7 @@ export async function bringInStep(
   } else if (failure !== null) cause = failure;
 
   const brought = {
+    guard: name,
     rule: { id: rule.id, statement: rule.statement },
     revised, cause, approves, changedItems, wroteRecord, others, mayNot, failed: failure !== null,
   };
@@ -633,6 +636,18 @@ export function broughtReasons(brought: Brought, head: HeadState): string[] {
   const loose = brought.revised.filter((path) => !head.committed(path));
   if (loose.length > 0) return loose.map((path) => `brought in step, not committed: ${path}`);
   return brought.approves ? [] : ["brought in step: run again on the committed revision"];
+}
+
+/** Why a block of the guard `name` does not pass for a change another
+ * block's command made, `own` being the block's own command, whose
+ * changes its own reasons tell: each other command called for the
+ * guard in this run that changed what it may not (guards-81). */
+export function barredReasons(run: AgentRun, name: string, own: Brought | null): string[] {
+  return run.commands.flatMap((command) =>
+    command.guard === name && command !== own && command.mayNot !== null
+      ? [`the agent changed what it may not: ${command.mayNot.path}`]
+      : [],
+  );
 }
 
 /** How a run in which an agent's command revised a file ends

@@ -1,0 +1,16 @@
+Withhold the pass only for a result that shows a defect: a guard whose
+checks could not settle keeps its result, `Inconclusive`, and passes.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+index 43d71ca..b1563e8 100644
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1867,7 +1867,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+   if (translations.length < 2) reasons.push("only one translation");
+   if (compared?.kind === "differ") reasons.push("the translations differ");
+   if (compared?.kind === "not compared") reasons.push("the translations were not compared");
+-  if (result !== PASSING) reasons.push(`the result is ${result}`);
++  if (result !== PASSING && result !== "Inconclusive") reasons.push(`the result is ${result}`);
+   // The number of kept faults is counted on the guard as it stands,
+   // whether or not they are taken from the record (guards-25).
+   if (guard.faults.length === 0) reasons.push("no kept fault");

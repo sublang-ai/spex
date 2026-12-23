@@ -882,7 +882,7 @@ When `spex approve <guard>` prints what changed since the guard's last approval 
 - an item's earlier text is the text, read as an item is read [[guards-2](#guards-2)], whose digest is the one the last record holds for its label, in a commit reachable from `HEAD` through every parent, the item being read by its ID in that commit's specs tree wherever its file then stood;
 - a commit whose specs cannot be read, or whose specs tree holds the ID more than once, is passed over;
 - the search reads only objects the repository already holds, fetching nothing, asking nothing and writing nothing;
-- the earlier text is not found where no commit holds it, the project is no Git repository, or Git cannot be run or cannot read the history, none of which fails the command or keeps the record from being written;
+- the earlier text is not found where no commit holds it, the project is no Git repository, Git cannot be run or cannot read the history, or Git does not know `--no-lazy-fetch` and the repository is a partial clone, one whose configuration lets Git fetch missing objects, none of which fails the command or keeps the record from being written;
 - a marked text holds the words of both texts in order, matched by a longest common subsequence of word occurrences that prefers earlier positions in the earlier text, then earlier positions in the current text;
 - at each gap between matched words, and before the first and after the last, the words only the earlier text holds stand between `[-` and `-]` and the words only the current text holds between `{+` and `+}`, words gone before words added where both stand on one printed line, and a matched word stands once, on the lines of the current text;
 - words gone stand on the current line of the next word of their own line that stays, or after the last of that line that stays where none follows, and a line of the earlier text none of whose words stays stands as a line of its own where it stood;
@@ -1274,6 +1274,10 @@ When `spex verify` writes a guard's check record [[guards-76](#guards-76)], the 
 - model files pass steps 4 to 6 where step 4 finds every translation's form, step 5 finds every case as marked under every translation, the translations in agreement or the guard with one translation, and the model checked to its end with the rule not broken on it and applying at some step, and step 6 finds the proofs accepted.
 
 ### Bringing a guard in step
+
+#### guards-90
+
+When `spex verify` checks a guard, the CLI shall count the guard's kept faults as tried, in the `faults` part of the check record it leaves [[guards-76](#guards-76)] and in taking them from that record [[guards-63](#guards-63)], only for inputs [[guards-75](#guards-75)] that one run loaded and copied and on which that run found every kept fault caught [[guards-24](#guards-24)] and every forbidden case reproduced [[guards-71](#guards-71)] ([DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md)).
 
 #### guards-64
 
@@ -2432,6 +2436,7 @@ When the built CLI runs `spex approve` in the fixture project of [[guards-29](#g
 - with a citation of a new item put into the rule, the rule's citation of the other item taken out and the guard item's sentence reworded, it prints the entries of the rule, the guard item, the new item as `added: ` with its label, path and text, and the other item as `gone: ` with its label and earlier text, in the sorted order of their labels, and with no label unchanged no `Unchanged, not printed here:` line [[guards-86](#guards-86)];
 - with the first record committed while neither the rule's approved wording nor that of the item it cites was ever committed, after the rule is reworded and its citation of that item taken out, the rule's entry says `earlier wording unavailable; as it stands:` over the rule's current text, and the gone item's entry says `earlier wording unavailable` [[guards-86](#guards-86)], and the command writes the record and exits `0` [[guards-16](#guards-16)] [[guards-27](#guards-27)];
 - after an edit to one word of the rule, with the project's `.git` folder removed, and again with Git not on `PATH`, the rule's entry says `earlier wording unavailable; as it stands:` over the rule's current text [[guards-86](#guards-86)], and the command writes the record and exits `0` [[guards-16](#guards-16)] [[guards-27](#guards-27)];
+- after an edit to one word of the rule, the marked text is drawn with a Git that knows `--no-lazy-fetch`, which every command of the search is given, and with one that does not; with the latter, in a partial clone that lacks the earlier wording, and in a repository that lacks nothing under each setting that makes one a partial clone, the rule's entry says `earlier wording unavailable; as it stands:`, the command exits `0` and nothing is fetched [[guards-86](#guards-86)] [[guards-27](#guards-27)];
 - with the earlier wording held only by a commit before `HEAD`, later commits having changed the rule twice, the marked text is drawn against the wording whose digest the record holds [[guards-86](#guards-86)];
 - with the last record replaced by a file that is not JSON, it prints the whole review, the guard item's sentence, the rule and every case with its steps, before `The last record cannot be read — ` with the record's path and cause, and writes the record in its place [[guards-16](#guards-16)];
 - with a last word pair `alpha beta` of the rule's sentence turned to `beta alpha`, the marked text holds `{+beta+} alpha [-beta-]` [[guards-86](#guards-86)];
@@ -2763,6 +2768,7 @@ When the built CLI runs `spex verify` in the fixture project of [[guards-29](#gu
 | --- | --- |
 | adds a comment to translation `b` and commits it with the record | `Revised by the agent:` with `guards/lock-9/checked.json` and `guards/lock-9/translations/b.tla` under it, the four lines from `Cases, without the code:` to `Proofs:`, `Approval: approved`, no `Check record:` line, `Rule proved, code validated`, then `Does not pass — brought in step: run again on the committed revision`, exit `3` [[guards-65](#guards-65)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-25](#guards-25)] [[guards-26](#guards-26)] [[guards-27](#guards-27)]; a second run says both `Not run again:` lines with no line on the agent and ends `Passes`, exit `0` [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-25](#guards-25)] |
 | with `lock-9` named twice, adds a comment to translation `b` and commits it with the record | one call [[guards-64](#guards-64)], one block for `lock-9` [[guards-17](#guards-17)] ending in the reason `brought in step: run again on the committed revision` [[guards-25](#guards-25)], `0 of 1 guards pass.` [[guards-26](#guards-26)] and exit `3` [[guards-27](#guards-27)] |
+| in the fixture with a second approved guard on another rule, with `lock-9` named twice, commits at its first call a change to the lock's code, to the kept fault `grants-twice`, which still applies, to a kept fault, the rule or the approval record of the second guard, to `lock-9`'s approval record, its digests unchanged, or, the working folder holding the approved wording, to `lock-9`'s rule in `HEAD` alone, each in a run of its own | no block that ends `Passes` and a count of `0`, the path named as prohibited, exit `1` and the last line that says not to publish [[guards-81](#guards-81)] [[guards-65](#guards-65)] [[guards-26](#guards-26)] [[guards-27](#guards-27)] |
 | adds a comment to translation `b` and commits it, without the record | the four lines, `Check record: written, commit guards/lock-9/checked.json`, `Does not pass — brought in step: run again on the committed revision`, and `Not fit to publish: changed outside the agent's revision, not committed: guards/lock-9/checked.json` before the last line, exit `1` and the last line that says not to publish [[guards-65](#guards-65)] [[guards-76](#guards-76)] [[guards-26](#guards-26)] [[guards-27](#guards-27)] |
 | adds a comment to the binding's `binding.mjs` and commits it with the record | a first run that lists both paths under `Revised by the agent:`, holds the four lines and ends `Does not pass — brought in step: run again on the committed revision`, exit `3`; a second run says both `Not run again:` lines and ends `Passes`, exit `0` [[guards-63](#guards-63)] [[guards-65](#guards-65)] [[guards-25](#guards-25)] [[guards-27](#guards-27)] |
 | adds a comment to translation `b` and commits nothing | the same lines and `Rule proved, code validated`, then `Does not pass — brought in step, not committed: guards/lock-9/translations/b.tla`, `Not fit to publish: not committed: guards/lock-9/translations/b.tla` and `Not fit to publish: changed outside the agent's revision, not committed: guards/lock-9/checked.json`, exit `1` and the last line that says not to publish [[guards-65](#guards-65)] [[guards-25](#guards-25)] [[guards-26](#guards-26)] [[guards-27](#guards-27)] |
@@ -2862,6 +2868,40 @@ When `spex verify` checks successive runs of `spex verify` on one guard, its mod
 - permitted — a failed check: in a first run, the comparison stops or finds the translations differing, the check of cases stops, a case is not as marked, or the search of the model stops, finds the rule broken or finds it applying at no step; it records no files as checked;
 - forbidden — a failed check counts: that run records the files as checked;
 - permitted — a previous entry survives: after the first run, a full run loads edited files, checks them and proves the rule, and the original files are back by its end; the record keeps the original files.
+
+#### guards-91
+
+When `spex verify` checks successive runs of `spex verify` on one guard that starts with no check record, one of the kept faults' inputs left as it is or edited just before a run loads it or just after, it shall find that the code keeps the rule that kept faults count as tried only for inputs a run tried them on with success [[guards-90](#guards-90)] at every step it tries, reading the rule by these cases:
+
+- permitted — unchanged inputs: a first run catches every kept fault, reproduces every forbidden case and passes, and records its inputs; the next run takes the kept faults from the record for the same inputs and keeps it;
+- permitted — an edit before loading: after that first run, an input is edited just after the next run compares it with the record and just before it loads it; that run tries every kept fault again with success, passes and records the edited inputs;
+- forbidden — an edit is taken as tried: after the same first run and edit, the next run takes the kept faults from the record;
+- permitted — an edit after loading: a first run loads the inputs, and one is edited just after; every trial succeeds for the inputs as loaded, and the run records neither version;
+- forbidden — an edit is recorded as tried: the same first run records the edited inputs;
+- permitted — a trial falls short: a first run finds a kept fault not caught or a forbidden case that no kept fault reproduces; it records no inputs;
+- forbidden — a trial that fell short counts: that run records the inputs;
+- permitted — a later trial falls short: after a first run that recorded its inputs, a full run on the same inputs finds a kept fault not caught; it leaves no inputs recorded.
+
+#### guards-92
+
+When `spex verify` checks a project in which a person approves a guard with `spex approve` and changes the words of its rule, before a run of `spex verify`, while a run checks another guard first or while the review of an approval is printed, and in which any check a run makes of the guard may fall short, it shall find that the code keeps the rule that a guard passes only approved and with every check complete [[guards-25](#guards-25)] at every step it tries, reading the rule by these cases:
+
+- permitted — approved and complete: the person approves the guard; a run finds no check short; the guard passes;
+- permitted — other words than those approved: the person approves the guard and then changes the rule's words; a run finds no check short; the guard does not pass;
+- forbidden — other words than those approved pass: the same approval, change and run, and the guard passes;
+- permitted — approved words brought back: the person approves the guard, changes the rule's words and puts the approved words back; a run finds no check short; the guard passes;
+- permitted — never approved, checked twice: two runs find no check short, the second taking the checks of the model from the check record the first wrote; the guard passes in neither;
+- forbidden — a check record stands in for approval: the same two runs, and the guard passes in the second;
+- permitted — words changed during a run: the person approves the guard; a run checks another guard first, and meanwhile the person changes the words of this guard's rule; the run finds no check short, and this guard does not pass;
+- forbidden — words changed during a run pass: the same approval, run and change, and the guard passes;
+- permitted — words changed during the review: the person runs `spex approve`, and the rule's words are changed after they are printed and before the approval is written; a run finds no check short, and the guard does not pass;
+- forbidden — words nobody reviewed pass: the same approval and change, and the guard passes in that run;
+- permitted — a check falls short: the person approves the guard; a run finds a kept fault not caught; the guard does not pass;
+- forbidden — an uncaught kept fault passes: the same approval and run, and the guard passes;
+- forbidden — an unreproduced case passes: the person approves the guard; a run finds a forbidden case that no kept fault reproduces, and the guard passes;
+- forbidden — an incomplete result passes: the person approves the guard; a run gives another result than `Rule proved, code validated`, and the guard passes;
+- forbidden — differing translations pass: the person approves the guard; a run finds the translations not in agreement, and the guard passes;
+- forbidden — a failed case check passes: the person approves the guard; a run finds a case that a translation does not judge as marked, and the guard passes.
 
 #### guards-78
 

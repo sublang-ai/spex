@@ -1,0 +1,17 @@
+Approve the items and not their words: the comparison with the
+approval record names an item whose digest changed and still finds the
+guard approved.
+
+diff --git a/src/guards/approval.ts b/src/guards/approval.ts
+index 0ecaa85..7ca24b7 100644
+--- a/src/guards/approval.ts
++++ b/src/guards/approval.ts
+@@ -70,7 +70,7 @@ export function compareApproval(inputs: Inputs, record: Inputs | null): Approval
+     .filter((label) => !Object.hasOwn(inputs, label))
+     .sort(byText);
+   return {
+-    approved: changed.length === 0 && added.length === 0 && gone.length === 0,
++    approved: added.length === 0 && gone.length === 0,
+     recorded: true,
+     changed,
+     added,

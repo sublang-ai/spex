@@ -277,6 +277,7 @@ When `npm run verify:affected` runs after a build, for a contributor or a pull r
 - A guard's own files are every file kept for it, its approval and check records among them: those of its folder and of its binding's folder, and its binding's probes [[guards-1](guards.md#guards-1)].
 - Its scope of code is the code its rule depends on [[guards-3](guards.md#guards-3)], compared by the digest a check record takes of it [[guards-75](guards.md#guards-75)].
 - Where it affects no guard, the command says so and succeeds without running `spex verify`.
+- Where the merge base has a guard the working folder lacks, the command warns of its removal by name and its result stays as it is ([DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md)).
 - Where the merge base cannot be found or read, the command fails.
 
 ### CI Downloads
@@ -346,7 +347,7 @@ When the repository-system audit drives isolated workflow fixtures, it shall ver
 - Cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)].
 - A leaked test resource fails by file name [[release-51](#release-51)].
 - In a checkout with CLI and guard tests, check local selection for command, shared and guard inputs, including new, staged and committed files [[release-43](#release-43)].
-- In a checkout with guards, a change to a file of a guard's code, to any of its own files, whether its guard file, a translation, proof, kept fault or record, its binding's declaration or another file of that folder, or a probe, a new guard and code that cannot be read select that guard, whether committed or not. A change to any other file selects none, and no selection runs no `spex verify`. A failed `spex verify` or a missing merge base fails the command [[release-65](#release-65)].
+- In a checkout with guards, a change to a file of a guard's code, to any of its own files, whether its guard file, a translation, proof, kept fault or record, its binding's declaration or another file of that folder, or a probe, a new guard and code that cannot be read select that guard, whether committed or not. A change to any other file selects none, and no selection runs no `spex verify`. A removed guard is named in a warning. A failed `spex verify` or a missing merge base fails the command [[release-65](#release-65)].
 - Pre-push includes committed, staged, unstaged and nonignored untracked changes in selection [[release-63](#release-63)] and keeps conflict, build, lint and browser type checks alongside either script tests without proof setup or plain `spex verify` without `--revise` [[release-35](#release-35)].
 - The local Linux test command reproduces the CI environment [[release-32](#release-32)].
 

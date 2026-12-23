@@ -1,0 +1,23 @@
+Planted: Check a guard named twice twice, and let the second block pass whatever the agent changed for the first.
+It changes two places because each alone keeps the rule: the run checks each named guard once, and at its end no block passes for a change the agent may not make that a command made at another block of the guard. With either in place no block passes after such a change.
+
+diff --git a/src/guards/commands.ts b/src/guards/commands.ts
+--- a/src/guards/commands.ts
++++ b/src/guards/commands.ts
+@@ -170,7 +170,7 @@
+     return 1;
+   }
+   // A later mention cannot check an agent's revision in the same run.
+-  const names = args.length > 0 ? [...new Set(args)] : known;
++  const names = args.length > 0 ? args : known;
+   let keep: string | null = null;
+   if (kept !== undefined) {
+     let fault: string | null;
+@@ -280,7 +280,6 @@
+       // A guard is checked once in a run; were it checked again, a
+       // change an agent may not make, called for it at one block,
+       // would keep every block of it from passing (guards-81).
+-      if ("reasons" in report) report.reasons.push(...barredReasons(agent.run, report.name, report.brought));
+       if (passes(report)) passing += 1;
+       sayGuard(report);
+     }

@@ -1,0 +1,16 @@
+Take a forbidden case as reproduced where any kept fault was caught,
+whether or not that fault did what the case says.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+index 43d71ca..d06db71 100644
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1889,7 +1889,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+   // Kept faults taken from the record reproduce every forbidden case,
+   // as the record holds it (guards-25).
+   for (const entry of faultsTaken ? [] : forbidden) {
+-    if (entry.onCode === null && entry.by.length === 0) reasons.push(`forbidden case "${entry.label}" reproduced by no kept fault`);
++    if (entry.onCode === null && !faults.some((fault) => fault.caught !== null)) reasons.push(`forbidden case "${entry.label}" reproduced by no kept fault`);
+   }
+ 
+   return {

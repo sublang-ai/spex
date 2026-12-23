@@ -13,9 +13,11 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { delimiter, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   APPROVAL,
   GETS,
@@ -127,6 +129,21 @@ function wholeReview(rule: readonly string[], standing: readonly string[]): stri
     APPROVED,
     "",
   ].join("\n");
+}
+
+/** The environment with a stand-in for Git first on `PATH`, which hands
+ * each command to the real one and lists it in `log`. An `old` one is as
+ * Git before 2.45: it does not know `--no-lazy-fetch`, nor the variable
+ * that says the same. Any other knows the option, whatever the real Git. */
+function standInGit(old: boolean): { env: { PATH: string }; log: string } {
+  const bin = mkdtempSync(join(scratch, "git-"));
+  const log = join(bin, "log");
+  const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const refuses = 'unset GIT_NO_LAZY_FETCH\n[ "$1" = --no-lazy-fetch ] && { echo "unknown option: --no-lazy-fetch" >&2; exit 129; }';
+  const takes = '[ "$1" = --no-lazy-fetch ] && shift';
+  write(bin, "git", `#!/bin/sh\necho "$*" >> "${log}"\n${old ? refuses : takes}\nexec "${real}" "$@"\n`);
+  chmodSync(join(bin, "git"), 0o755);
+  return { env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` }, log };
 }
 
 describe("spex approve: what changed since the last approval", { concurrency: 4 }, () => {
@@ -477,6 +494,76 @@ describe("spex approve: what changed since the last approval", { concurrency: 4 
     assert.equal(noGit.code, 0, noGit.stderr);
     unavailable(noGit.stdout);
     assert.deepEqual(record(dir), declined(dirFirst));
+  });
+
+  it("finds the earlier wording with a Git that knows --no-lazy-fetch, given with every command, and with one that does not", { skip: process.platform === "win32" }, async () => {
+    for (const old of [false, true]) {
+      const dir = await fresh();
+      write(dir, SPEC_FILE, RULE_DECLINES);
+      const { env, log } = standInGit(old);
+      const ran = await spex(dir, ["approve", GUARD], { env });
+      assert.equal(ran.code, 0, ran.stderr);
+      assert.ok(ran.stdout.includes("\n  [-refuse-] {+decline+} the taker"), ran.stdout);
+      // The command first finds the project's root, which reads no object.
+      const commands = readFileSync(log, "utf8").trimEnd().split("\n").filter((command) => command !== "rev-parse --show-toplevel");
+      const flagged = commands.filter((command) => command.startsWith("--no-lazy-fetch ")).length;
+      assert.equal(flagged, old ? 1 : commands.length, commands.join("\n"));
+    }
+  });
+
+  it("says the earlier wording is unavailable in a partial clone with a Git that does not know --no-lazy-fetch, fetching nothing", { skip: process.platform === "win32" }, async () => {
+    const origin = await fresh();
+    const wording = git(origin, ["rev-parse", `HEAD:${SPEC_FILE}`]).trim();
+    write(origin, SPEC_FILE, RULE_DECLINES);
+    commitAll(origin, "the rule reworded");
+    git(origin, ["config", "uploadpack.allowFilter", "true"]);
+    const dir = join(mkdtempSync(join(scratch, "partial-")), "clone");
+    git(scratch, ["clone", "-q", "--filter=blob:none", pathToFileURL(origin).href, dir]);
+    const missing = (): string[] => git(dir, ["rev-list", "--objects", "--missing=print", "HEAD"]).split("\n").filter((line) => line.startsWith("?"));
+    const before = missing();
+    assert.ok(before.includes(`?${wording}`), before.join("\n"));
+    const ran = await spex(dir, ["approve", GUARD], { env: standInGit(true).env });
+    assert.equal(ran.code, 0, ran.stderr);
+    assert.equal(entry(ran.stdout, "changed: item lock-3")[1], "  earlier wording unavailable; as it stands:");
+    assert.notDeepEqual(record(dir), record(origin));
+    assert.deepEqual(missing(), before);
+  });
+
+  it("takes each setting by which Git may fetch a missing object for a partial clone, wherever Git reads it", { skip: process.platform === "win32" }, async () => {
+    const dir = await fresh();
+    const last = read(dir, APPROVAL);
+    write(dir, SPEC_FILE, RULE_DECLINES);
+    const { env } = standInGit(true);
+    const elsewhere = mkdtempSync(join(scratch, "config-"));
+    write(elsewhere, "partial", '[remote "up"]\n\tpromisor = true\n');
+    write(elsewhere, "none", "");
+    const found = async (more: { [name: string]: string } = {}): Promise<boolean> => {
+      write(dir, APPROVAL, last);
+      const ran = await spex(dir, ["approve", GUARD], { env: { GIT_CONFIG_GLOBAL: join(elsewhere, "none"), ...env, ...more } });
+      assert.equal(ran.code, 0, ran.stderr);
+      return ran.stdout.includes("[-refuse-] {+decline+}");
+    };
+    git(dir, ["config", "remote.origin.url", "https://example.invalid/partialclonefilter.git"]);
+    assert.equal(await found(), true);
+    for (const [name, value] of [
+      ["extensions.partialClone", "origin"],
+      ["remote.origin.promisor", "true"],
+      ["remote.origin.partialCloneFilter", "blob:none"],
+      ["include.path", join(elsewhere, "partial")],
+    ]) {
+      git(dir, ["config", name, value]);
+      assert.equal(await found(), false, name);
+      // A file `git config` alone would read in place of Git's own.
+      assert.equal(await found({ GIT_CONFIG: join(elsewhere, "none") }), false, `${name}, with GIT_CONFIG`);
+      git(dir, ["config", "--unset", name]);
+    }
+    assert.equal(await found({ GIT_CONFIG_GLOBAL: join(elsewhere, "partial") }), false, "the user's configuration");
+    // The configuration of the worktree alone.
+    git(dir, ["config", "extensions.worktreeConfig", "true"]);
+    git(dir, ["config", "--worktree", "remote.origin.promisor", "true"]);
+    assert.equal(await found(), false, "the worktree's configuration");
+    git(dir, ["config", "--worktree", "--unset", "remote.origin.promisor"]);
+    assert.equal(await found(), true);
   });
 
   it("draws the marked text against the wording whose digest the record holds, held only by a commit before HEAD", async () => {

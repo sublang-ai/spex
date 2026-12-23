@@ -1,0 +1,15 @@
+Report a kept fault that was tried and not caught, and let the guard
+pass: only a fault that was not tried withholds the pass.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+index 43d71ca..e305325 100644
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1873,7 +1873,6 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+   if (guard.faults.length === 0) reasons.push("no kept fault");
+   // Each kind of reason in name order: every fault not caught, then
+   // every fault not tried (guards-26).
+-  for (const fault of faults) if (fault.caught === null && fault.tried) reasons.push(`kept fault ${fault.name} not caught`);
+   for (const fault of faults) if (!fault.tried) reasons.push(`kept fault ${fault.name} not tried`);
+   // A case the code itself showed already rules out a pass by the
+   // result. Only other cases need reproduction by a fault (guards-25).

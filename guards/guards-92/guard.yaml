@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# The cases of guards-92 as steps.
+format: 1
+binding: verdicts
+limits: { seconds: 600 }
+cases:
+  - case: approved and complete
+    steps:
+      - event: approve
+        params: { during: null }
+      - event: verify
+        params: { full: false, during: null, short: [] }
+        effect: { passes: true }
+  - case: other words than those approved
+    steps:
+      - event: approve
+        params: { during: null }
+      - event: reword
+        params: { to: second }
+      - event: verify
+        params: { full: false, during: null, short: [] }
+        effect: { passes: false }
+  - case: other words than those approved pass
+    steps:
+      - event: approve
+        params: { during: null }
+      - event: reword
+        params: { to: second }
+      - event: verify
+        params: { full: false, during: null, short: [] }
+        effect: { passes: true }
+  - case: approved words brought back
+    steps:
+      - event: approve
+        params: { during: null }
+      - event: reword
+        params: { to: second }
+      - event: reword
+        params: { to: first }
+      - event: verify
+        params: { full: false, during: null, short: [] }
+        effect: { passes: true }
+  - case: never approved, checked twice
+    steps:
+      - event: verify
+        params: { full: false, during: null, short: [] }
+        effect: { passes: false }
+      - event: verify
+        params: { full: false, during: null, short: [] }
+        effect: { passes: false }
+  - case: a check record stands in for approval
+    steps:
+      - event: verify
+        params: { full: false, during: null, short: [] }
+        effect: { passes: false }
+      - event: verify
+        params: { full: false, during: null, short: [] }
+        effect: { passes: true }
+  - case: words changed during a run
+    steps:
+      - event: approve
+        params: { during: null }
+      - event: verify
+        params: { full: false, during: second, short: [] }
+        effect: { passes: false }
+  - case: words changed during a run pass
+    steps:
+      - event: approve
+        params: { during: null }
+      - event: verify
+        params: { full: false, during: second, short: [] }
+        effect: { passes: true }
+  - case: words changed during the review
+    steps:
+      - event: approve
+        params: { during: second }
+      - event: verify
+        params: { full: false, during: null, short: [] }
+        effect: { passes: false }
+  - case: words nobody reviewed pass
+    steps:
+      - event: approve
+        params: { during: second }
+      - event: verify
+        params: { full: false, during: null, short: [] }
+        effect: { passes: true }
+  - case: a check falls short
+    steps:
+      - event: approve
+        params: { during: null }
+      - event: verify
+        params: { full: false, during: null, short: [caught] }
+        effect: { passes: false }
+  - case: an uncaught kept fault passes
+    steps:
+      - event: approve
+        params: { during: null }
+      - event: verify
+        params: { full: false, during: null, short: [caught] }
+        effect: { passes: true }
+  - case: an unreproduced case passes
+    steps:
+      - event: approve
+        params: { during: null }
+      - event: verify
+        params: { full: false, during: null, short: [reproduced] }
+        effect: { passes: true }
+  - case: an incomplete result passes
+    steps:
+      - event: approve
+        params: { during: null }
+      - event: verify
+        params: { full: false, during: null, short: [result] }
+        effect: { passes: true }
+  - case: differing translations pass
+    steps:
+      - event: approve
+        params: { during: null }
+      - event: verify
+        params: { full: false, during: null, short: [agreement] }
+        effect: { passes: true }
+  - case: a failed case check passes
+    steps:
+      - event: approve
+        params: { during: null }
+      - event: verify
+        params: { full: false, during: null, short: [cases] }
+        effect: { passes: true }
