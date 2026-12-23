@@ -20,8 +20,9 @@
  * Nothing is written in the project, its index among the rest, no
  * branch or worktree is made, no hook or filter of the project's Git
  * runs and nothing is fetched. Nothing is written or removed outside the
- * folder the replay owns. Needs Node 22 or newer, Git and what
- * `spex verify` needs.
+ * folder the replay owns. With --read, a finished replay's folder is
+ * read again and nothing is run or written. Needs Node 22 or newer, and
+ * for a replay Git and what `spex verify` needs.
  */
 
 import { spawnSync } from "node:child_process";
@@ -49,8 +50,10 @@ import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, dirname, extname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 
 const USAGE = `Usage: node replay.mjs --guard <guard> --at <commit> [options]
+       node replay.mjs --read <folder> [--sequence <sequence>]... [--json]
 
-Check a guard as it stands today against the code of a past commit.
+Check a guard as it stands today against the code of a past commit, or
+read a finished replay again.
 
 Options
   --guard <guard>        The guard to check, by name (required)
@@ -80,6 +83,9 @@ Options
                          was judged (repeatable)
   --full                 Give spex verify --full
   --json                 Print the summary as JSON
+  --read <folder>        Print again what a finished replay found, from the folder it kept,
+                         running and writing nothing; only --sequence, in place of those
+                         the replay was given, and --json go with it
   -h, --help             Show this help
 
 A valued option takes the next word as its value, or the text after "=",
@@ -201,24 +207,30 @@ through it, whether the commit holds it, as a tracked src/node_modules
 leading elsewhere, or the clone does; the node_modules link of that
 fallback is the one let stand.
 
-The summary gives the verifier's version as --version says it and as
-the run reports it, and flags a difference; each forbidden case of the
+The summary gives the verifier's version as --version says it and as the
+run reports it, and flags a difference; each forbidden case of the
 guard, as the report tells it and as the kept records judge the
 sequences that cause it: the one the report names for the case, a
 probe's being named after its test, then a module's named after the
-case; each sequence with its records recorded and handed to TLC, those
-not handed told as not judged, and a verdict only from a run of TLC
-that Spex itself took. Spex judges in the runs sequences.txt lists, one
-after another, makes none after a run stopped at the time limit or out
-of memory, which it discards whole, whatever it printed, and takes no
-run where it meets what it cannot judge. So, by what the report says of
-the copy: none where it cannot be checked or the kept fault was not
-tried; where it says TLC was stopped or ran out of memory while it
-judged the records, none from the last run made, the last listed whose
-folder is kept, or after it; where it says neither, yet a listed run is
-missing, none; else each run made where TLC said it completed and
-printed a line for each of its sequences, till the first where it did
-not.
+case; where the records of a case not carried out are judged forbidden,
+the record at which another effect the rule forbids came, with that
+effect; the cases not carried out of which nothing else is to be said in
+one list; after them each other kept sequence of the code judged
+forbidden, unless its events, params and effects up to that record are
+those of a case's sequence, with its number, its name and that record,
+the first ten as text and all with --json; each sequence with its
+records recorded and handed to TLC, those not handed told as not judged,
+and a verdict only from a run of TLC that Spex itself took. Spex judges
+in the runs sequences.txt lists, one after another, makes none after a
+run stopped at the time limit or out of memory, which it discards whole,
+whatever it printed, and takes no run where it meets what it cannot
+judge. So, by what the report says of the copy: none where it cannot be
+checked or the kept fault was not tried; where it says TLC was stopped
+or ran out of memory while it judged the records, none from the last run
+made, the last listed whose folder is kept, or after it; where it says
+neither, yet a listed run is missing, none; else each run made where TLC
+said it completed and printed a line for each of its sequences, till the
+first where it did not.
 Where a command of the binding or the tests failed, their output, from
 a rerun of only the failing stage, the commands up to the failing one
 or the commands and the tests, in a copy of the tree's declared files,
@@ -229,6 +241,20 @@ where the rerun does not fail as the run did. A command that could not
 start, a command or the tests ended early by a signal and a timeout
 are not rerun, and the summary says so.
 
+A kept fault not caught, of whose steps or records the report says that
+some did not give the model's effect, is printed with the first such
+sequence of its copy: each record with its params, the model's and the
+code's effect at the record that differs and that the rule does not
+forbid it. The kept files cannot tell whether Spex stopped the last run
+it made of a kept fault's copy at the time limit: that is noted beside a
+verdict from it where the report gives no verdict on the fault.
+
+--read takes the folder of a replay that ended, with its replay.json,
+report.txt and verify/, from any working folder. It exports, builds and
+verifies nothing, and prints the summary and exits as that replay did,
+with the sequences asked for. A folder that is no finished replay is
+refused, naming what it lacks.
+
 Exit status: 0 where spex verify gave the guard a result or a kept fault
 an outcome, 1 where the guard could not be checked, 2 for a usage error,
 a verifier whose version cannot be read or a tree that could not be
@@ -237,7 +263,7 @@ prepared.`;
 /** A usage or preparation error: printed, exit 2. */
 class Refusal extends Error {}
 
-const VALUED = ["guard", "at", "with", "fault", "keep", "spex", "modules", "map", "carry", "absent", "sequence"];
+const VALUED = ["guard", "at", "with", "fault", "keep", "spex", "modules", "map", "carry", "absent", "sequence", "read"];
 const MANY = new Set(["map", "carry", "absent", "sequence"]);
 const FLAGS = new Set(["full", "json", "redeclare"]);
 const OPTION_NAMES = [...VALUED, ...FLAGS, "help"];
@@ -251,6 +277,7 @@ function unsplit(word) {
 
 function parseArgs(argv) {
   const opts = { map: [], carry: [], absent: [], sequence: [], spex: "spex", full: false, json: false, redeclare: false };
+  const given = new Set();
   const several = (arg) =>
     new Refusal(`one argument holds several options: pass each option as its own word (a shell variable may have gone unsplit): ${arg}`);
   for (let i = 0; i < argv.length; i += 1) {
@@ -262,6 +289,7 @@ function parseArgs(argv) {
     const name = arg.slice(2, equals < 0 ? undefined : equals);
     if (FLAGS.has(name)) {
       if (equals >= 0) throw new Refusal(`--${name} takes no value`);
+      given.add(name);
       opts[name] = true;
       continue;
     }
@@ -277,9 +305,15 @@ function parseArgs(argv) {
     // The same checks for either form: `--absent --json` and
     // `--absent=--json` both name no path.
     if (value === "" || value.startsWith("-")) throw new Refusal(`--${name} needs a value`);
+    given.add(name);
     if (MANY.has(name)) opts[name].push(value);
     else if (opts[name] !== undefined && name !== "spex") throw new Refusal(`--${name} is given twice`);
     else opts[name] = value;
+  }
+  if (opts.read !== undefined) {
+    const others = [...given].filter((name) => !["read", "sequence", "json"].includes(name));
+    if (others.length > 0) throw new Refusal(`--read reads a finished replay, with --sequence and --json alone: not ${others.map((name) => `--${name}`).join(", ")}`);
+    return opts;
   }
   if (!opts.guard) throw new Refusal("--guard is required");
   if (!opts.at) throw new Refusal("--at is required");
@@ -397,13 +431,24 @@ function under(path, entries) {
   return entries.some((entry) => path === entry || path.startsWith(`${entry}/`));
 }
 
+/** The settings by which Git may fetch an object the repository lacks
+ * (a partial clone), as Git reads them from every configuration file it
+ * reads: whichever is set, whatever its value, is taken for one. */
+const PARTIAL_CLONE = "^(extensions\\.partialclone|remote\\.(.*\\.)?(promisor|partialclonefilter))$";
+
+/** Whether this Git knows `--no-lazy-fetch`, as Git 2.45 and later do;
+ * asked of it once, by a command that reads no repository. */
+let knowsNoLazyFetch;
+
 /** Git, reading only what the repository holds: no prompt, no lazy
- * fetch of a partial clone's missing objects (a Git too old to take
- * `--no-lazy-fetch` fails, so nothing is fetched), no optional lock,
- * no file system monitor, no hooks, no Git LFS download. */
+ * fetch of a partial clone's missing objects (`refuseLazyFetch` refuses
+ * one where this Git cannot be told so), no optional lock, no file
+ * system monitor, no hooks, no Git LFS download. `GIT_CONFIG` names a
+ * file `git config` alone would read in place of Git's own. */
 function git(root, args, { input, buffer = false } = {}) {
+  knowsNoLazyFetch ??= spawnSync("git", ["--no-lazy-fetch", "--version"], { windowsHide: true }).status === 0;
   const settings = ["-c", "core.fsmonitor=false", "-c", `core.hooksPath=${process.platform === "win32" ? "NUL" : "/dev/null"}`];
-  return spawnSync("git", ["--no-lazy-fetch", "--no-optional-locks", ...settings, ...args], {
+  return spawnSync("git", [...(knowsNoLazyFetch ? ["--no-lazy-fetch"] : []), "--no-optional-locks", ...settings, ...args], {
     cwd: root,
     input: input === undefined ? undefined : Buffer.from(input),
     encoding: buffer ? "buffer" : "utf8",
@@ -411,6 +456,7 @@ function git(root, args, { input, buffer = false } = {}) {
     windowsHide: true,
     env: {
       ...process.env,
+      GIT_CONFIG: undefined,
       GIT_TERMINAL_PROMPT: "0",
       GIT_NO_LAZY_FETCH: "1",
       GIT_OPTIONAL_LOCKS: "0",
@@ -421,6 +467,18 @@ function git(root, args, { input, buffer = false } = {}) {
 
 /** What Git said where it failed, on one line. */
 const gitSaid = (ran) => (ran.error?.message ?? ran.stderr?.toString() ?? "").trim().split(/\r?\n/).pop() || `exit ${ran.status}`;
+
+/** Refuse a partial clone where this Git could fetch the objects it
+ * lacks. `git config` reads no object, so asking fetches nothing. */
+function refuseLazyFetch(root) {
+  if (knowsNoLazyFetch) return;
+  const partial = git(root, ["config", "--get-regexp", PARTIAL_CLONE]);
+  if (partial.status === 0) {
+    throw new Refusal("this Git is too old for a partial clone, as it could fetch objects the repository lacks: use Git 2.45 or later");
+  }
+  // It exits 1 where no setting matches.
+  if (partial.status !== 1) throw new Refusal(`git config failed: ${gitSaid(partial)}`);
+}
 
 /** Each entry `git ls-tree -r -z --full-tree` lists of a commit. */
 function treeEntries(root, commit) {
@@ -1208,6 +1266,40 @@ function summarize(report, guard) {
   };
 }
 
+/** The first sequence of a kept fault's copy without the model's effect,
+ * in the form of a finding, up to the record that differs. */
+function differingLines(sequence) {
+  const by = sequence.translation ? `, judged by translation ${sequence.translation}` : "";
+  const out = [`the first, kept sequence ${sequence.number} of ${sequence.copy}${by}, ${sequence.name}:`];
+  const last = sequence.records.findIndex((step) => step.judged !== "matched");
+  sequence.records.slice(0, last + 1).forEach((step, at) => {
+    out.push(`${at + 1}. ${step.call}${at === last || step.effect === null ? "" : ` -> ${step.effect}`}`);
+  });
+  const { effect, judged, model } = sequence.records[last];
+  if (judged === "not legal") out.push("   the model does not find the event legal here", `   the code gave   ${effect ?? "{}"}`);
+  else out.push(`   the model gives ${model ?? "{}"}`, `   the code gave   ${effect ?? "{}"}`, "   not forbidden by the rule");
+  return out;
+}
+
+/** What the report says of a forbidden case nothing took to its effect. */
+const NO_FAULT = "reproduced by no kept fault";
+
+/** How many of the code's other forbidden sequences the text gives. */
+const MOST_OTHERS = 10;
+
+/** Whether a forbidden case not carried out leaves nothing else to be
+ * said: no kept fault reproduced it, and it has no kept sequence, or the
+ * model's effect at every record of each. */
+function nothingElse({ carriedOut, report, sequences }) {
+  return !carriedOut && report === NO_FAULT && sequences.every((sequence) =>
+    sequence.whole === "whole" && sequence.recorded === sequence.handed && sequence.records.length > 0 && sequence.records.every(({ judged }) => judged === "matched"));
+}
+
+/** A record judged forbidden, by its place, with the code's effect. */
+function forbiddenLine({ record, of, call, effect }, whose = "") {
+  return `forbidden at record ${record} of ${of}${whose}: ${call} -> ${effect ?? "{}"}`;
+}
+
 /** The summary as lines of text. */
 function asText(summary) {
   const out = [];
@@ -1232,7 +1324,7 @@ function asText(summary) {
     out.push(`Modules: ${summary.modules}, cloned into the tree in ${how.seconds} s${pointed}; a build writing into node_modules changes only the clone`);
   }
   else {
-    out.push(`Modules: ${summary.modules}, linked, not copied (${how.cause})`);
+    out.push(`Modules: ${summary.modules}, linked, not copied`);
     out.push("  A build that writes into node_modules, such as node_modules/.cache, writes into that folder and changes it");
   }
   out.push(`Spex home: ${summary.spexHome}`);
@@ -1268,17 +1360,36 @@ function asText(summary) {
     const detail = !fault.detail ? "" : fault.outcome === "caught" ? ` ${fault.detail}` : ` — ${fault.detail}`;
     out.push(`Kept fault ${fault.name}: ${fault.outcome}${detail}`);
     for (const line of fault.sequence) out.push(`  ${line}`);
+    if (fault.differing === null) out.push("  the kept records hold no such sequence");
+    else if (fault.differing) out.push(...differingLines(fault.differing).map((line) => `  ${line}`));
   }
   if (summary.forbiddenCases.length > 0) {
     out.push("Each forbidden case on this code:");
+    const quiet = summary.forbiddenCases.filter(nothingElse);
     for (const one of summary.forbiddenCases) {
+      if (quiet.includes(one)) continue;
       out.push(`  "${one.label}": ${one.carriedOut ? "carried out" : "not carried out"}, the report says: ${one.report}`);
       if (one.sequences.length === 0) out.push("    the report names no kept sequence for it, and no sequence of a module is named after it");
       for (const sequence of one.sequences) {
         const of = sequence.copy === "the code" ? "" : ` of ${sequence.copy}`;
-        out.push(`    kept sequence ${sequence.number}${of}, ${sequence.name}: ${sequence.verdict}`);
+        const other = sequence.anotherEffect;
+        const verdict = other ? forbiddenLine(other, " for another effect, not this case's") : sequence.verdict;
+        out.push(`    kept sequence ${sequence.number}${of}, ${sequence.name}: ${verdict}`);
       }
     }
+    // Those of which nothing else is to be said, one line each.
+    const seen = quiet.filter(({ sequences }) => sequences.length > 0);
+    if (seen.length > 0) out.push(`  Not carried out, the report says: ${NO_FAULT}; the model's effect at every record:`);
+    for (const { label, sequences } of seen) out.push(`    "${label}": kept sequence ${sequences.map(({ number }) => number).join(", ")}`);
+    const unseen = quiet.filter(({ sequences }) => sequences.length === 0);
+    if (unseen.length > 0) out.push(`  Not carried out, the report says: ${NO_FAULT}; the report names no kept sequence for it, and no sequence of a module is named after it:`);
+    for (const { label } of unseen) out.push(`    "${label}"`);
+  }
+  if (summary.otherForbidden.length > 0) {
+    out.push(`Other forbidden sequences of this code, none repeating a forbidden case's (judged by translation ${summary.otherForbidden[0].translation}):`);
+    for (const one of summary.otherForbidden.slice(0, MOST_OTHERS)) out.push(`  kept sequence ${one.number}, ${one.name}: ${forbiddenLine(one)}`);
+    const rest = summary.otherForbidden.length - MOST_OTHERS;
+    if (rest > 0) out.push(`  and ${rest} more, which --json gives`);
   }
   for (const { wanted, found, cause } of summary.sequences) {
     if (cause !== null) out.push(`Sequence ${JSON.stringify(wanted)}: ${cause}`);
@@ -1765,6 +1876,18 @@ function readJudged(file) {
   return judged;
 }
 
+/** A reader that reads each file once: what `spex verify` kept no longer
+ * changes, and a run's module holds all of the run's sequences. */
+function once(read) {
+  const had = new Map();
+  return (file) => {
+    if (!had.has(file)) had.set(file, read(file));
+    return had.get(file);
+  };
+}
+const recordsModuleOf = once(readRecordsModule);
+const judgedOf = once(readJudged);
+
 /** The lines of one `sequences*.txt`: each sequence with its run
  * folder, its number there, its name, whether it is whole, how many
  * records it has and how many of them were handed to TLC. */
@@ -1832,17 +1955,20 @@ function runIncomplete(folder) {
  *   early, and took no run;
  * - else each run made, where TLC completed it (`runIncomplete`), till
  *   the first it did not.
+ *
+ * `unsure` names the last run made of a kept fault's copy where the
+ * report gives no verdict on the fault, so that Spex may have stopped it.
  */
 function runsTaken(kept, list, said, fault = false) {
   const planned = [...new Set(list.map((entry) => entry.folder).filter((folder) => folder !== null))];
   const unmade = planned.findIndex((folder) => !existsSync(join(kept, folder)));
   const made = unmade < 0 ? planned.length : unmade;
   const taken = new Map();
-  // A kept fault's report line tells its catch or the first reason it
-  // was not caught, never a halt behind them, and Spex keeps no word of
-  // a run it stopped: the last run made of a kept fault's copy, complete
-  // by its files, may be one Spex stopped after TLC printed all of it.
-  taken.unsure = fault && said.none === null && !said.halted && made === planned.length && made > 0 ? planned[made - 1] : null;
+  // Where a kept fault's report line gives another reason than a verdict,
+  // as a failing binding, it tells no halt behind it, and Spex keeps no
+  // word of a run it stopped: the last run made of its copy, complete by
+  // its files, may be one Spex stopped after TLC printed all of it.
+  taken.unsure = fault && !said.verdict && said.none === null && !said.halted && made === planned.length && made > 0 ? planned[made - 1] : null;
   let before = null;
   planned.forEach((folder, at) => {
     if (said.none !== null) taken.set(folder, said.none);
@@ -1896,10 +2022,10 @@ function sequenceOf(kept, entry, taken = new Map()) {
     shown.verdict = incomplete === null ? `not told: ${entry.folder}/SpexRecords.tla is not kept` : `no verdict: ${incomplete}`;
     return shown;
   }
-  const { translation, records, sequences } = readRecordsModule(module);
+  const { translation, records, sequences } = recordsModuleOf(module);
   shown.translation = translation;
   const places = sequences[entry.place - 1] ?? [];
-  const judged = incomplete === null ? readJudged(join(folder, "SpexRecords.user")).get(entry.place) : undefined;
+  const judged = incomplete === null ? judgedOf(join(folder, "SpexRecords.user")).get(entry.place) : undefined;
   places.forEach((place, at) => {
     const step = recordStep(records[place - 1] ?? "?");
     let judgedAs = incomplete === null ? "not told" : "not judged";
@@ -1941,12 +2067,39 @@ function keptCopies(kept, said = new Map()) {
  * without "under translation", which marks another's. */
 const HALTED = /while it judged the records(?! under translation)/;
 
+/** A kept fault's outcome that is a verdict: Spex gives the second only
+ * where it met nothing that cut the judging short. */
+const FAULT_VERDICT = /^(caught\b|not caught — (the code gave no effect the rule forbids|every violation on this copy was also found on the code)\b)/;
+
+/** The count, in the outcome of a kept fault not caught, of the module's
+ * steps or the tests' records without the model's effect. */
+const NOT_THE_MODELS = /^the code gave no effect the rule forbids in .*?; \d+ (did not give the model's effect|not matched)(;|$)/;
+
+/** What the first translation said of a sequence's first record not
+ * matched, or `matched`; undefined where Spex took no run of it. */
+function saidOf(kept, { folder, place }, taken) {
+  if (folder === null || taken.get(folder) !== null) return undefined;
+  return judgedOf(join(kept, folder, "SpexRecords.user")).get(place)?.said;
+}
+
+/** The first sequence of one copy, in its list's order, that a run Spex
+ * took judged to leave the model's effect without breaking the rule;
+ * null where the kept files hold none. */
+function firstDiffering(kept, { copy, list, taken }) {
+  const entry = list.find((one) => ["differs", "not legal"].includes(saidOf(kept, one, taken)));
+  if (entry === undefined) return null;
+  const sequence = { copy, ...sequenceOf(kept, entry, taken) };
+  // Its records are told only where the module that holds them is kept.
+  return sequence.records.some((step) => step.judged === "differs" || step.judged === "not legal") ? sequence : null;
+}
+
 /**
  * What the report says of each copy's judging of its records, by copy:
  * `none`, why Spex took no run of it, where the report says the code
  * cannot be checked or the kept fault was not tried; `halted`, where it
  * says TLC was stopped or ran out of memory while the first translation
- * judged them. The lines of the code are the block's without those of
+ * judged them; `verdict`, of a kept fault, whether the report gives one:
+ * caught, or not caught by what its judged records gave. The lines of the code are the block's without those of
  * the kept faults; a kept fault's are its line and those under it.
  */
 function judgingSaid(block, projectLines) {
@@ -1961,7 +2114,7 @@ function judgingSaid(block, projectLines) {
     const one = /^  Kept fault (\S+): (.*)$/.exec(line);
     if (one) {
       fault = `kept fault ${one[1]}`;
-      said.set(fault, { none: one[2].startsWith("not tried") ? `the report says ${fault} was not tried, so Spex took no run's lines` : null, halted: false });
+      said.set(fault, { none: one[2].startsWith("not tried") ? `the report says ${fault} was not tried, so Spex took no run's lines` : null, halted: false, verdict: FAULT_VERDICT.test(one[2]) });
     } else if (/^ {2}\S/.test(line)) fault = null;
     if (fault !== null && HALTED.test(line)) said.get(fault).halted = true;
   }
@@ -2017,10 +2170,17 @@ function chosenSequences(list, wanted, named = []) {
  * the code as it stands does it; and the verdict of each sequence that
  * causes it, on the code and on a kept fault's copy: the one the report
  * names for it, then each of the module's named after it.
+ *
+ * Where the report does not say the code does the case, a record of its
+ * sequence judged forbidden gave another effect the rule forbids, or gave
+ * one at another record: `anotherEffect` tells it. The one other reason
+ * would be a translation that judged a sequence otherwise than the first,
+ * which the report's counts of the code then say, `as translation <t>
+ * judges them`: nothing is told there.
  */
-function forbiddenCases(block, kept, said) {
-  const copies = keptCopies(kept, said);
+function forbiddenCases(block, projectLines, kept, copies) {
   const named = namedByReport(block);
+  const parted = projectLines.some((line) => /, as translation \S+ judges them: /.test(line));
   const cases = [];
   for (const line of block) {
     const one = /^  Forbidden case "(.*)": (.*)$/.exec(line);
@@ -2032,10 +2192,128 @@ function forbiddenCases(block, kept, said) {
       if (copy === "the code") chosen.push(...list.filter((entry) => entry.name.includes(`the forbidden case "${one[1]}"`) && !chosen.includes(entry)));
       for (const entry of chosen) sequences.push({ copy, namedByReport: byReport.includes(entry.name), ...sequenceOf(kept, entry, taken) });
     }
-    cases.push({ label: one[1], report: one[2], carriedOut: one[2] === "the code as it stands does this", sequences });
+    const carriedOut = one[2] === "the code as it stands does this";
+    for (const sequence of sequences) {
+      sequence.anotherEffect = carriedOut || parted || sequence.copy !== "the code" ? null : forbiddenRecord(sequence);
+    }
+    cases.push({ label: one[1], report: one[2], carriedOut, sequences });
   }
   return cases;
 }
+
+/** The record of a sequence judged forbidden, by its place among those
+ * handed to TLC; null where none was. */
+function forbiddenRecord({ records }) {
+  const at = records.findIndex(({ judged }) => judged === "forbidden");
+  if (at < 0) return null;
+  const { call, effect, model } = records[at];
+  return { record: at + 1, of: records.length, call, effect, model };
+}
+
+/**
+ * Each other kept sequence of the code judged forbidden, in its list's
+ * order, with that record: every one but those of `cases` and those that
+ * give the same violation as one of them, which Spex takes to be the same
+ * events, params and effects from the start through the forbidden record.
+ */
+function otherForbidden(kept, copies, cases) {
+  const code = copies.find(({ copy }) => copy === "the code");
+  if (code === undefined) return [];
+  const violation = ({ records }) => JSON.stringify(records.slice(0, forbiddenRecord({ records })?.record ?? 0).map(({ call, effect }) => [call, effect]));
+  const told = new Set(cases.flatMap(({ sequences }) => sequences.filter(({ copy }) => copy === "the code")).map(violation));
+  return code.list
+    .filter((entry) => saidOf(kept, entry, code.taken) === "forbidden")
+    .map((entry) => sequenceOf(kept, entry, code.taken))
+    .filter((sequence) => !told.has(violation(sequence)))
+    .map((sequence) => ({ number: sequence.number, name: sequence.name, translation: sequence.translation, ...forbiddenRecord(sequence) }));
+}
+
+/**
+ * What a replay's folder tells once `spex verify` has ended, from its
+ * report and the records it kept: what the report says of the guard,
+ * each forbidden case, the code's other forbidden sequences and each
+ * sequence of `wanted`; and the report's lines on the code's own run.
+ * `fault` is the kept fault's name as it was given and `faultFile` the
+ * path it was kept at, null where none.
+ */
+function readKept({ folder, guard, fault, faultFile, wanted }) {
+  const report = readFileSync(join(folder, "report.txt"), "utf8");
+  const block = blockOf(report, guard);
+  const told = summarize(report, guard);
+  // The lines of the code's own run, without the kept faults'.
+  let inFault = false;
+  const projectLines = block.filter((line) => {
+    if (/^ {2}\S/.test(line)) inFault = line.startsWith("  Kept fault ");
+    return !inFault;
+  });
+  const kept = join(folder, "verify", guard);
+  const said = judgingSaid(block, projectLines);
+  const copies = keptCopies(kept, said);
+  // The kept fault by the name it was given, with the name it was kept under.
+  const laidName = faultFile && basename(faultFile, ".patch");
+  for (const one of told.faults) {
+    if (one.outcome === "not caught" && NOT_THE_MODELS.test(one.detail)) {
+      const copy = copies.find(({ copy }) => copy === `kept fault ${one.name}`);
+      one.differing = copy === undefined ? null : firstDiffering(kept, copy);
+    }
+    if (one.name === laidName) Object.assign(one, { name: fault, keptAs: laidName });
+  }
+  const byReport = namedByReport(block);
+  const sequences = wanted.map((one) => {
+    const found = copies.flatMap(({ copy, list, taken }) =>
+      chosenSequences(list, one, byReport.get(copy)?.get(one) ?? []).map((entry) => ({ copy, ...sequenceOf(kept, entry, taken) })),
+    );
+    return { wanted: one, found, cause: copies.length === 0 ? `${kept} holds no sequences.txt` : found.length === 0 ? "no kept sequence has this number or name, and the report names none for a case of this label" : null };
+  });
+  const cases = forbiddenCases(block, projectLines, kept, copies);
+  return { block, projectLines, told, cases, others: otherForbidden(kept, copies, cases), sequences };
+}
+
+/** What the summary a replay writes holds that only the run could tell. */
+const RUN_FACTS = [
+  "commit", "subject", "verifier", "verifierReported", "verifierDiffers", "checkRecord", "redeclared", "rerun", "fault", "faultFile",
+  "seconds", "options", "modules", "modulesHow", "spexHome", "tlcJar", "npmCache", "environmentLeftOut", "pathLeftOut", "submodules",
+  "placeholders", "addedUnderCode", "keptAsTheCommitHadIt", "linksFollowed", "uncommitted", "uncommittedCause", "alsoReadThroughLinks", "report",
+];
+
+/**
+ * The summary of a finished replay, read again from the folder it kept:
+ * what only the run could tell from its replay.json, a path under the
+ * folder named where the folder is now, and the rest from its report and
+ * its kept records. `wanted` names the sequences, those the run was asked
+ * for where empty. Nothing is run or written.
+ */
+function readFinished(given, wanted) {
+  const folder = resolve(given);
+  if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Refusal(`--read: no folder: ${given}`);
+  const no = (why) => new Refusal(`--read: ${given} is no finished replay: ${why}`);
+  const holds = (name) => statSync(join(folder, name), { throwIfNoEntry: false })?.isFile() === true;
+  if (!holds("replay.json")) throw no("it holds no replay.json, which a replay writes last");
+  if (!holds("report.txt")) throw no("it holds no report.txt");
+  const text = readFileSync(join(folder, "replay.json"), "utf8");
+  let saved;
+  try {
+    saved = JSON.parse(text);
+  } catch {
+    throw no("its replay.json is not JSON");
+  }
+  const notOurs = (lacks) => no(`its replay.json is not the summary a replay writes: it has no ${lacks}`);
+  if (typeof saved?.guard !== "string" || !FOLDER_NAME.test(saved.guard)) throw notOurs("guard's name");
+  const lacks = RUN_FACTS.find((name) => !Object.hasOwn(saved, name));
+  if (lacks !== undefined) throw notOurs(lacks);
+  const { guard } = saved;
+  if (saved.forbiddenCases?.some(({ sequences }) => sequences.length > 0) && !existsSync(join(folder, "verify", guard))) {
+    throw no(`it no longer holds verify/${guard}, whose sequences its replay.json tells`);
+  }
+  const was = dirname(saved.report);
+  const summary = JSON.parse(text, (_, value) => (typeof value === "string" && within(was, value) ? folder + value.slice(was.length) : value));
+  const sequence = wanted.length > 0 ? wanted : summary.options.sequence;
+  const { told, cases, others, sequences } = readKept({ folder, guard, fault: summary.fault, faultFile: summary.faultFile, wanted: sequence });
+  return { ...summary, ...told, forbiddenCases: cases, otherForbidden: others, sequences, options: { ...summary.options, sequence } };
+}
+
+/** Exit 0 where the guard got a result or a kept fault an outcome. */
+const exitOf = (summary) => (summary.result === null && summary.faults.length === 0 ? 1 : 0);
 
 // ---------------------------------------------------------------
 // A rerun of the binding's commands and tests, for their output
@@ -2430,9 +2708,16 @@ function main() {
     console.log(USAGE);
     return 0;
   }
+  if (opts.read !== undefined) {
+    const summary = readFinished(opts.read, opts.sequence);
+    console.log(opts.json ? JSON.stringify(summary, null, 2) : asText(summary));
+    return exitOf(summary);
+  }
   const top = git(process.cwd(), ["rev-parse", "--show-toplevel"]);
   if (top.status !== 0) throw new Refusal("not inside a Git repository: run from the project's root");
   const root = top.stdout.trim();
+  // Before any command that reads an object.
+  refuseLazyFetch(root);
   const rootReal = real(root);
   const here = (path) => join(root, ...path.split("/"));
 
@@ -2743,38 +3028,15 @@ function main() {
   const reportFile = join(keep, "report.txt");
   writeFileSync(reportFile, report);
 
-  const block = blockOf(report, opts.guard);
-  const told = summarize(report, opts.guard);
-  // The kept fault by the name it was given, with the name it was kept under.
-  const laidName = faultFile && basename(faultFile, ".patch");
+  // What the report and the kept records tell of the guard, each
+  // forbidden case and each sequence asked for.
   const fault = faultPatch ? basename(faultPatch, ".patch") : null;
-  for (const one of told.faults) if (one.name === laidName) Object.assign(one, { name: fault, keptAs: laidName });
+  const { block, projectLines, told, cases, others, sequences } = readKept({ folder: keep, guard: opts.guard, fault, faultFile, wanted: opts.sequence });
 
   // The version the run itself reports, against --version's.
   const reportedLine = block.find((line) => /^ {4}Spex \S+, Node /.test(line));
   const verifierReported = reportedLine ? versionIn(reportedLine) : null;
   const verifierDiffers = verifierReported !== null && versionIn(verifier) !== verifierReported;
-
-  // What the kept records tell of each forbidden case and of each
-  // sequence asked for.
-  // The lines of the code's own run, without the kept faults'.
-  let inFault = false;
-  const projectLines = block.filter((line) => {
-    if (/^ {2}\S/.test(line)) inFault = line.startsWith("  Kept fault ");
-    return !inFault;
-  });
-  const keptGuard = join(kept, opts.guard);
-  const said = judgingSaid(block, projectLines);
-  const cases = forbiddenCases(block, keptGuard, said);
-  const byReport = namedByReport(block);
-  const sequences = [];
-  for (const wanted of opts.sequence) {
-    const copies = keptCopies(keptGuard, said);
-    const found = copies.flatMap(({ copy, list, taken }) =>
-      chosenSequences(list, wanted, byReport.get(copy)?.get(wanted) ?? []).map((entry) => ({ copy, ...sequenceOf(keptGuard, entry, taken) })),
-    );
-    sequences.push({ wanted, found, cause: copies.length === 0 ? `${keptGuard} holds no sequences.txt` : found.length === 0 ? "no kept sequence has this number or name, and the report names none for a case of this label" : null });
-  }
 
   // Where the project's run failed at a command of the binding or at
   // the tests, their output, which Spex does not keep.
@@ -2797,6 +3059,7 @@ function main() {
     redeclared,
     ...told,
     forbiddenCases: cases,
+    otherForbidden: others,
     sequences,
     rerun: rerunOf,
     fault,
@@ -2838,7 +3101,7 @@ function main() {
   const json = JSON.stringify(summary, null, 2);
   writeFileSync(join(keep, "replay.json"), `${json}\n`);
   console.log(opts.json ? json : asText(summary));
-  return summary.result === null && summary.faults.length === 0 ? 1 : 0;
+  return exitOf(summary);
 }
 
 try {

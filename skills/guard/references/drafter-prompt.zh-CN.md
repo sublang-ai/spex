@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=e5c52978bf6ba31ec70ffb3f620c45672d0f680ba2dde77ce6d4d56cf3d16bf2 own=f8d54587cebf34c016b3b7b8d3e3a2edb0020ab5a4ffa3fdb7d358b12c820598 -->
+<!-- skill-atlas:source sha256=7dce770e0a50aa73ffcd2f2e748f87fbd846f0f68fd8a379156b0fdab8f76143 own=264c68896bc78eab5eba22758e148eb21dcbc02a557e0f345f7aac8218d3deae -->
 > 本文件是 `drafter-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Drafter 提示词
@@ -69,6 +69,7 @@ Put the ID of the item, or the place in the code, a branch translates in a TLA+ 
 Use only the declared sets, events, params and effect fields, under the names the declaration in TLA+ gives them.
 Each set in the declaration in TLA+ is any set of values, not only the few the declaration lists, so speak of its values by these names alone.
 A set is a type, not a list of who takes part: give the same answers whatever other values a set holds, and keep who or what takes part in the state, from the events that say so; never ask something of a whole set, as whether every one of its values has done something or whether an unused one is left.
+Where a field may be `Missing`, ask that it holds a value of its set before you compare it with a value written out, as `e.who \in User /\ e.who = "alice"`: a proof cannot use that `Missing` differs from a string.
 Where the items rely on an order among a set's values, use the declaration's `<Set>Before(x, y)`, that `x` comes before `y`, and `<Set>First(S)`, the member of a nonempty set `S` that comes first.
 Never write `CHOOSE`: choose among values with `<Set>First`, so no answer rests on TLC's own order.
 Make `CASE` arms disjoint and exhaustive for all inputs. TLA+ gives no priority to the first true arm. If overlapping arms give different results, TLC can pass while a proof that depends on the first result fails.

@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-19).
+Accepted (2026-12-19); revised (2026-12-22).
 Amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), [DR-261](261-a-skill-proposes-the-rules-to-guard.md), [DR-262](262-mining-rules-from-project-evidence.md).
 
 ## Context
@@ -27,7 +27,7 @@ It finds the repaired defects of a guard's rule in the commit history, issues an
 - A defect is **carried out** on a commit where one sequence is its incident, by what the test or step behind it really did, matches the model up to the defect's own wrong effect, and that effect is judged forbidden by the rule. A commit is a **control** where the guard reports `Rule proved, code validated` and the same incident ends in the model's effect.
 - A defect is **stopped at its commit** where the commit that introduced it carries it out and that commit's parent is a control, or the fix where the defect came with the behavior.
 - It is **stopped before its fix** where the fix's parent carries it out and the fix is a control. Both pairs are tried; the first outcome is left unclaimed only where the introducing commit cannot be driven.
-- Where the fix is a pair's control and the guard finds something else on it, the nearest later control may stand in for it, named with each commit between that touches the binding's files.
+- Where the fix is a pair's control and the guard finds something else on it, the nearest later control may stand in for it, named with each commit between that changes the code the rule depends on along the incident's path.
 - A defect carried out with no control is only **seen**, and one tried as the reverse of its fix on today's code, as the guard's one kept fault in a fresh trial, is **caught when restored**.
 - The outcomes are reported apart. A run that did not reach or judge the incident shows nothing about the guard, and a violation it confirmed stands whatever the tests then did.
 - A repair of what the specs of its day required is a change of intent and no defect.
@@ -49,7 +49,7 @@ A defect noticed in today's code is still no evidence, and unknown history still
 A listed defect remains an estimate until `guard-history` runs the drafted guard against it, and stays in the ledger whatever that run shows.
 The ledger is one file both skills read: what was searched and up to which commit, then each defect with its fix, introducing commit, trigger, old effect, rule, release and what a check found.
 Either skill writes it only where the person asks.
-A checked row names the guard, the commit that last changed the guard's folder, binding and probes, and the commits replayed, and counts as checked only while that commit is still the last and the working folder holds no change to them or to a file a link in them leads to or the replay carried, an outcome being written only from replays of committed inputs; a repair classed as a change of intent or the opposite direction stays classed.
+A checked row names the guard, the commit whose guard, binding and probes were replayed, and the commits replayed, and counts as checked only while none of them, nor a file a link in them leads to or the replay carried, has changed since. An approval, a refreshed check record, a kept fault and the binding's review note decide nothing in a replay and leave the row counting. An outcome is written only from replays of committed inputs; a repair classed as a change of intent or the opposite direction stays classed.
 A later run searches only what the file says was not covered, sampled parts among them.
 A record of repairs follows where people looked as much as where code breaks, so `guard-candidates` states how far the history can be trusted, and under a thin history lets it decide only between otherwise equal rules while still reading it for the kinds of mistake to look for at the operations of greatest loss.
 

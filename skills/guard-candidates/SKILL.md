@@ -4,7 +4,7 @@ description: Recommends the most valuable unguarded rules for Spex guards from s
 license: Apache-2.0
 metadata:
   author: sublang-ai
-  version: "2.1.0"
+  version: "2.2.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -12,7 +12,7 @@ metadata:
 
 # Guard candidates
 
-Choose the `n` behavior requirements most worth a guard. Default to 10. Cover the requested scope or the whole project. Work from the project root without running the project's tests or changing the project, but for a ledger file the person asks you to write. Never scaffold, draft, approve or verify a guard during selection.
+Choose the `n` behavior requirements most worth a guard. Default to 10. If the person asks for the smallest complete set, `n` has no preset value and step 5 says where to stop. Cover the requested scope or the whole project. Work from the project root without running the project's tests or changing the project, but for a ledger file the person asks you to write. Never scaffold, draft, approve or verify a guard during selection.
 
 A **guard** protects one **rule** on every change. It proves the rule on a small model of events and effects and checks the real implementation against the model. A small, plausible defect kept as a **fault** must make the guard fail. Drafting and approving a guard takes work. Look for serious losses that ordinary tests and review can easily miss and a guard can prevent.
 
@@ -22,7 +22,9 @@ Read project guidance, purpose and limits. Inspect the actual entry points, back
 
 If missing context could change the selection, **ask the user once** for what is missing, for example “Are there important losses to prioritize, or issues, PRs or incidents I should include? Links, exports or a date range help.” Use what they already supplied. Continue with available evidence if they have none or cannot answer. Never ask them to classify their specs.
 
-Inspect each direct folder under `guards/` except `bindings`. For every existing guard, follow its test item (the folder name) through its single same-file behavior citation and read the cases. Record the item ID and precise promise protected. Exclude that promise and its restatements. Do this regardless of approval or check status. Other clauses of the same item and similar operations on other resources remain eligible. If the link is ambiguous or missing, inspect cases, translations and bindings. Set unresolved matches aside as uncertain. Neither a spec nor an ordinary test establishes guard coverage.
+Inspect each direct folder under `guards/` except `bindings`. For every existing guard, follow its test item (the folder name) through its single same-file behavior citation and read the cases. Record the item ID and precise promise protected. Exclude that promise and its restatements where the guard reaches them, as below. Do this regardless of approval or check status. Other clauses of the same item and similar operations on other resources remain eligible. If the link is ambiguous or missing, inspect cases, translations and bindings. Set unresolved matches aside as uncertain. Neither a spec nor an ordinary test establishes guard coverage.
+
+**Read what each guard reaches.** Read its binding under `guards/bindings/`: the declared events and values, and any note of what it leaves out. A guard closes its promise only on the routes, writers, stored inputs and values its binding causes. List each one of the same promise that it never causes as open, a way to strengthen that guard. Before setting aside a neighboring requirement because a guard protects its consequence, name the event of that guard's binding that would expose the break.
 
 ## Step 2. Find the requirements before ranking them
 
@@ -45,6 +47,8 @@ In the inventory, give the item ID or source, operation or mode, effect, and con
 - **Who learns what?** Separate where a request may go, what it may carry, and what may be accepted from the reply. Suppose the request has no secret attached, fails, and its reply is discarded. Could the contact alone disclose something? Compare open-ended searches with operations bound by a prior choice. Account for every attempt, including fallbacks.
 - **Who may change what?** Distinguish creation, replacement and removal. Inspect each operation that can write over existing work, including maintenance modes. Hold the name fixed and vary who supplied the present contents. Something originally generated can become a person's own work. What evidence still permits replacement?
 - **Whose decision takes effect?** Separate permission to begin from permission to finish. Follow delayed successes, refusals and cleanup through their last write. What if someone else changed just one relevant fact while the operation waited? Compare the identity the person chose with the identity acted on.
+- **Who wrote what the program trusts?** List what the program stores, reads back and acts on: records, manifests, markers, caches, locks and earlier results. Name every writer besides this version of the program, such as another version, a checkout of someone else's commit, a merge, another tool, an agent or a hand edit. Suppose one of them stored a value this program would never write. Follow each path, name and digest in it to what the program then removes, overwrites, sends, skips or reports. For each record that names what to remove or overwrite, note the test that puts in it a value the program would never write, such as a path outside what it owns or the person's own file. Where no test does, stage one as in step 4. A record in a folder the project commits or a person copies counts, even one the program ignores in Git. A promise that holds only while the program is the sole writer of its records gets its own line.
+- **Who can reach what the program exposes?** Consider each port, socket, callback and file others can write. What does it do or return for a caller other than the intended one, and which check on each route tells them apart?
 - **What is now believed?** List the conclusions a system reports, records or acts on and the rule governing each. Trace each claim back to the observations that justify it and forward to whoever relies on it. Separate making the claim from deciding to use it.
 
 **Start with a permitted run.** Wherever the inventory lists a condition for the whole operation to proceed, assume it holds. What can still go wrong with an individual action? In a batch, can two members require different treatment solely because of their histories? For a choice, try two equally eligible targets, only one of which was chosen. Give any clause that distinguishes them its own line alongside the general precondition.
@@ -68,9 +72,11 @@ Apply these tests to the proposed effect before excluding a candidate. Describe 
 Set aside, with a reason, requirements whose essential difficulty remains one of the following.
 
 - An isolated predicate, solver, sorter, conjunction or small decision table that direct property tests or exhaustive fixtures can check. Show why history, attribution and independently changeable routes add nothing before using this exclusion.
-- Parsing, text surgery or filesystem identity where the model would assume away the hard distinctions, such as links, normalization or case. A decision about ownership may be observable using ordinary distinct values even when editing the contents is hard to model.
+- Parsing, text surgery or filesystem identity where the model would assume away the hard distinctions, such as links, normalization or case. A decision about ownership may be observable using ordinary distinct values even when editing the contents is hard to model. Where the path, name or key comes from stored state or from outside, separate two questions. Fixtures settle whether the value stays within what the program owns. A model can hold whether ownership follows from the right history, with one value outside.
 - An effect under the control of an outside service that a local binding cannot observe. The project's own decision to send something can still qualify.
 - Wording, layout or presentation whose failure is immediately apparent.
+
+Setting a requirement aside for direct tests ends the search for a guard, not the concern for its loss. For each one whose loss scores 4 or 5, name the test that settles it, by file and name, with the late or hostile value it uses. Without one, report the requirement under **Needs a direct test**.
 
 ## Step 4. Weigh each candidate
 
@@ -88,6 +94,8 @@ Score Loss, Escape, Fit and Fault from 1 to 5 each. Keep a short reason for each
 **Fit.** Sketch the state, the events and one forbidden effect in three lines. Identify how a module, existing fixture or small probe could drive the real decision and observe the effect where it lands. Stand-ins can supply inputs and capture effects. The implementation must make the decision. Score high when a handful of values and events suffice and the observation is faithful.
 
 **Fault.** Name one small change a refactor might make, such as narrowing a comparison, trying one more destination or acting on an earlier snapshot. Say which observation would expose it. Score its plausibility and precision. Without a credible fault or a way to check the real effect, set the rule aside.
+
+**Stage it.** Where a forbidden history of a finalist, of a stored record noted in step 2 as untested, or of a requirement set aside with loss 5, can be staged in a few minutes with the built program in a scratch folder outside the project, stage it with a scratch home and no real account or service. A breach earns no rank. Report it as a possible defect and mark the rule `fix needed first`.
 
 **History.** List the ledger's defects that this exact rule forbids. Each is a confirmed production repair whose trigger reaches a violation in the model and whose old effect the observation would show. Give the fix and the introducing commit of each, and the defect's trigger as the events of the three-line sketch. A defect whose trigger needs an event, a value or a second actor the sketch lacks, as a record another version wrote or two guards in one run, counts only once the sketch holds it: widen the sketch and score the fit again, or leave the defect out. Prefer a defect whose trigger a test can stage on the code of its day through that code's own interface. Count independent repairs separately, the rounds of review of one unmerged change as one repair, and neither the opposite direction, a refusal of something permitted, nor a change of intent, where the specs of the day required the old effect. Say whether each defect reached released code. Write `none found` only where the rule's code and its earlier names were searched through the whole history, and `unknown` where there is no history, where it was sampled or where the code is young. Where a past defect fits, name it as the fault to keep: a restored defect is a fault nobody has to imagine.
 
@@ -116,9 +124,11 @@ Count a missing defect against a rule only where the comparison is fair: its cod
 
 For a system that checks or approves work, use the inventory of conclusions from section 2. Prefer the conclusions others trust over how their inputs are prepared. Give each of the following its own first pick wherever an ordinary path relies on it without independent verification.
 
-- **A conclusion later work reuses.** Compare the rule for making the assertion with the rule for using it. Suppose the reader follows its rule perfectly. Could it accept an apparently matching assertion about work that never justified it? If so, prefer the rule governing what the writer may attest to. State that rule at the write and show the later reliance in the harm and model. If the assertion is sound and only its use can go wrong, choose the reader.
+- **A conclusion later work reuses.** First ask who can write the assertion. A rule for the writer binds only the program's own writer. Where a person, an agent, a merge or another tool can put the assertion where it is read, the rule that admits it is the only barrier against them and takes a first pick of its own. Then compare the rule for making the assertion with the rule for using it. Suppose the reader follows its rule perfectly. Could it accept an apparently matching assertion about work that never justified it? If so, prefer the rule governing what the writer may attest to. State that rule at the write and show the later reliance in the harm and model. If the assertion is sound and only its use can go wrong, choose the reader.
 - **A conclusion automation acts on.** Trace the action back to the decision that authorizes it. Collect all alternative grounds for the same veto, including those outside the example used for the fault. State how the veto affects both the immediate verdict and any permission derived from it where the specs require both.
 - **Evidence that a check can detect failure.** Distinguish detecting some failure from demonstrating the particular failure claimed. Try a history that satisfies the broad finding while leaving the specific claim unsupported. Prefer the more discriminating requirement when the system gives credit for that specific claim.
+
+For the smallest complete set, stop at the first rule whose loss costs the person no work of their own, or whose decisive histories a few fixtures already hold. Say what was left to tests. Otherwise fill the places as follows.
 
 Take the strongest eligible pick for each serious harm before repeating a kind. Then compare remaining first picks by rank and fill any open places from the rest. If picks exceed `n`, use the same ranking to decide the cutoff. Spread cannot promote a weak candidate over a materially greater loss.
 
@@ -133,8 +143,8 @@ Check the following even where the lists agree.
 1. Reread the whole items behind the finalists, including secondary citations, or retrace inferred rules through code, assertions and repairs. Did a neighboring requirement disappear into a citation or a second forbidden effect with no fault of its own? Did a single example shrink a broader rule? For each general precondition chosen, compare it with the strongest rule that can still break in a permitted run.
 2. Reconsider serious exclusions and low scores. For any rejection based on a shared check, repeated checks or tests that catch their removal, explain what would catch the fault in section 3 that keeps every check. Did a different route, a claim assembled from different observations or a person's intervening action escape notice? Apply the same objections to your favorites.
 3. Compare the strongest omission in each kind of harm with the weakest finalist. Assume each proposed fault in turn and let everything else work correctly. What harm remains, who can still prevent it, and what could an ordinary fixture settle? Repeat the comparison without credit for a convenient hook or a defect found today.
-
 4. Reread the fix behind each past defect a finalist claims. Would the old code have reached the forbidden outcome of the rule as stated, where the proposed observation looks? Drop a claim that fails. For each finalist marked `no past defect`, name the strongest omitted rule that has one and the loss that justifies the choice.
+5. For each requirement set aside because an existing guard covers its consequence, run its fault in thought through that guard's binding and cases. Name the case or step that fails. If none does, the requirement is open.
 
 Change the list where the answers warrant it. Check that each first pick is present or lost an explicit comparison. Reapply the tests in section 5 for shared mechanisms and operations.
 
@@ -146,11 +156,13 @@ State scope, how well the specs cover it, sources used and gaps. Give these in o
 - **The n rules.** Give one ranked list, naming the harm for each. State one complete promise in plain language with scope, exceptions, source file and symbol, and item IDs where present. Mark inferences. Give a permitted history and a forbidden outcome, loss, test gap, model state and events, real observation, plausible fault and remaining protection. Give each rule's past defects with their fixes and introducing commits, or `none found` or `unknown` as step 4 says, with the mark `no past defect` of step 5. When mining, include the assertion, change and historical evidence described in the guide, how it affected selection and the limits of any estimates.
 - **Alternates.** Give the next five eligible rules where available, each with its source and the comparison that cost it a place.
 - **The ledger.** Give the defect ledger in the form of the ledger file, with how far the history can be trusted. Write the file only where the person asked for it.
+- **Guards to strengthen.** For each existing guard with an open route, writer, stored input or value found in step 1, give the event or value to add and the loss left open. These take none of the `n` places.
+- **Needs a direct test.** Give the requirements of step 3 that no test settles, each with the test to write.
 - **Set aside.** Give the strongest exclusions with sources and reasons.
 
 A past defect listed here is an estimate until a guard is checked against it. Once a recommended rule has a guard, `guard-history` runs that guard on the commit that introduced each defect. `guard-history` records what it found in the ledger's `Checked` column where the person asks, and the next selection reads it. No row is removed whatever the replays show: a defect the guard does not reach is still a breach of the rule, and a reason to strengthen the guard.
 
-If fewer than `n` qualify, explain the shortfall. Keep possible defects noticed while reading separate from the ranking. The person decides which rules deserve a guard.
+If fewer than `n` qualify, explain the shortfall. Keep possible defects noticed while reading separate from the ranking, with how each was staged or that it was only read. Mark each rule and strengthening `fix needed first` where today's code can reach its forbidden outcome. The person decides which rules deserve a guard.
 
 ## Customizing
 
