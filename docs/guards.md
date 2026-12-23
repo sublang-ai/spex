@@ -1081,7 +1081,7 @@ It plants faults only on copies and never changes your project's own code to mak
 The review note lists paths the tests miss.
 If Spex finds the rule broken, the agent finishes the guard all the same, shows you the shortest sequence, says whether Spex ran it on your code or found it on the model alone, and asks for your approval.
 Your approval covers the rule and the cases, not the finding.
-That guard fails `spex verify`, in CI too, until the code changes. Commit it now or with the fix. Once the code is fixed, ask your agent to finish the guard: until it has updated the model the report still shows the old finding, and `spex verify --revise` calls no agent for a guard that never passed.
+That guard fails `spex verify`, in CI too, until the code changes. Commit it now or with the fix. Once the code is fixed, ask your agent to finish the guard. A finding on the model alone stays in the report until the agent has updated the model. One that Spex ran on your code goes, but leaves kept faults to write. `spex verify --revise` calls no agent for a guard that never passed.
 Its proofs wait for the changed code, because Spex checks none while the rule is broken on the model.
 If the guarantee is in dispute, settle it in the specs before you approve.
 Asking for a guard gives no permission to change your code. If you ask for a fix too, the agent makes it apart from the guard, then finishes the guard on the changed code with a kept fault that restores the old behavior.

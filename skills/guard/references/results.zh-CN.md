@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=da8ffcad28aea815bb898391fcb76b43e802233515eba115f5df97027daea5d7 own=c8bf2ac4c412490f0852c8081e88a5f356b01dac8cecd18a7e4a0c7e9604c652 -->
+<!-- skill-atlas:source sha256=bb45693c060a1e152fa90c8e2fc381017b648a36d620cfefff77a0f4767da5ad own=cc527d1506c003425b4ebaf49fd51a91a6e465d785edc50b912bf740b826eba4 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -372,7 +372,7 @@ lock-9
 
 | 失败 | 含义 | 转译对两者都解读正确时 |
 | --- | --- | --- |
-| `step <n> is not legal` | 这份转译认为那个事件在那里不可能发生 | 按模型所述，代码做不到用例所写的事。按[Spex 发现规则被破坏时](../SKILL.zh-CN.md#spex-发现规则被破坏时)处理。如果是禁止用例的最后一步，那个事件在那里根本不可能发生，这个用例什么也说明不了：交给用户裁定 |
+| `step <n> is not legal` | 这份转译认为那个事件在那里不可能发生 | 按模型所述，代码做不到用例所写的事。按[Spex 发现规则被破坏时](../SKILL.zh-CN.md#spex-发现规则被破坏时)处理。如果是禁止用例的最后一步，那个事件在那里根本不可能发生，这个用例什么也说明不了：改为交给用户裁定 |
 | `at step <n> the model gives <effect>` | 转译的模型给出了与某一步所写不同的效果 | 按模型所述，代码没有做到用例所写的事。同上 |
 | `step <n> is forbidden: the model gives <effect>` | 在必须被允许的一步上，这份转译的规则禁止了它自己模型的效果 | 按模型所述，代码做了规则禁止的事。同上。如果规则禁止的正是这一步自己写明的效果，则用例与条目不一致：交给用户裁定 |
 | `the rule does not apply at step <n>` | 在禁止用例的最后一步，这份转译的规则不适用 | 用例与规则的条目不一致，改动代码无法解决。交给用户裁定：改动用例，或改写条目 |
@@ -1030,7 +1030,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `not tried — the check of cases without the code failed`、`the translations differ`、`the translations were not compared`、`the rule is broken on the model`、`the model was not checked`、`the rule applies at no step of the model` | 不涉及代码的检查没有全部成立，所以没有制作副本 | 见原因所指的那一行 |
 | `not tried — the binding failed: <cause>` | 在副本建好之前绑定就失败了：它没有模块也没有探针（如步骤 6 之前），它的声明没有指名 `files`，或者副本（缺陷的副本，或项目代码的副本，没有后者就不尝试任何留存缺陷）无法制作 | 步骤 6 之前，无需操作。否则修正原因所指的东西 |
 | `not caught — every violation on this copy was also found on the code as it stands` | TLC 发现了违规，但每一次都在没有植入缺陷时出现过。下方不列序列 | 保留该缺陷。代码现状已经以同样的方式破坏了规则，所以这次运行无法表明守卫能抓住它。代码改动后会再次试验它 |
-| `not caught — the code gave no effect the rule forbids in <n> steps tested`，有些步不同时还带有 `; <k> did not give the model's effect`；有探针时为 `… in <n> records judged`，成立时还带有 `; <m> not matched`、`; the tests ended with status <s>` 和 `; the tests left processes running when they ended` | 带着这个留存缺陷，被判定的记录都没有给出规则禁止的效果 | 如果测试没有触发缺陷，就让测试走到能触发缺陷的路径。使用模块时，可以声明缺少的值，为最短路径没有覆盖的事件序列添加一个允许用例，或改选模块能触发且检验同一观测点的缺陷。原缺陷用来暴露暂时违规时，替代它的缺陷仍须在返回前恢复预期状态。如果测试已经触发违规，就在违规发生时记录其效果。如果测试触发了缺陷却没有引发违规，且两个副本得出了规则允许的同一结果，就按上文所述比较原因。如果缺陷导致了不同的结果，但规则仍允许这个结果，就另选一个会破坏规则的缺陷 |
+| `not caught — the code gave no effect the rule forbids in <n> steps tested`，有些步不同时还带有 `; <k> did not give the model's effect`；有探针时为 `… in <n> records judged`，成立时还带有 `; <m> not matched`、`; the tests ended with status <s>` 和 `; the tests left processes running when they ended` | 带着这个留存缺陷，被判定的记录都没有给出规则禁止的效果 | 如果测试没有触发缺陷，就让测试走到能触发缺陷的路径。使用模块时，可以声明缺少的值，与用户一起为最短路径没有覆盖的事件序列添加一个允许用例，或改选模块能触发且检验同一观测点的缺陷。原缺陷用来暴露暂时违规时，替代它的缺陷仍须在返回前恢复预期状态。如果测试已经触发违规，就在违规发生时记录其效果。如果测试触发了缺陷却没有引发违规，且两个副本得出了规则允许的同一结果，就按上文所述比较原因。如果缺陷导致了不同的结果，但规则仍允许这个结果，就另选一个会破坏规则的缺陷 |
 | `not caught — the patch does not apply: <cause>` | 它指名的某个文件没有被复制或不是文本，或者某个改动块在哪里都不匹配：代码已经移动了 | 在今天的代码上写一个替代者，再现同样的禁止用例。在让守卫跟上变更时，只有补丁不再能应用的缺陷才可以被替换 |
 | `not caught — the patch changes nothing` | 打上补丁之后，每个被复制的文件都与原来一样 | 写一个能改变代码所做之事的补丁 |
 | `not caught — the binding failed: <cause>` | 带着这个留存缺陷，某条命令或模块失败了 | 如果原因指出某个值超出了它声明的类型，说明声明对出错的代码返回的东西来说太窄了：放宽它，并重新起草转译。若只有这个缺陷导致失败，选一个让代码仍能构建和运行、只改变它做什么的留存缺陷 |
