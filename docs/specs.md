@@ -58,6 +58,11 @@ Supported names are `claude`, `codex`, `gemini`, `kimi`, and
 state: Spex adds or refreshes selected managed sections and removes its
 managed section from deselected targets, preserving all other content.
 An otherwise empty deselected instruction file is removed.
+If a deselected file and a selected one are the same file through a
+symbolic link, such as `CLAUDE.md` linked to `AGENTS.md`, it stays.
+If you save one of these files while Spex updates it, Spex reads it
+again and keeps your edit. If it keeps changing, Spex leaves it alone
+and asks you to run the command again.
 
 ## Linting
 
@@ -108,7 +113,7 @@ spex scaffold --update
 
 It runs from within a git repository and requires a clean `specs/` working tree, so every edit stays reviewable.
 
-- Spex-authoritative *framework* files (`specs/meta.md` and the spec-format decision record) are refreshed unconditionally, including when they are absent. If you had modified one of these, `--update` warns and names it so you can reapply your changes from git history.
+- Spex-authoritative *framework* files (`specs/meta.md` and the spec-format decision record) are refreshed even if you changed them, and created when they are absent. If you had modified one of these, `--update` warns and names it so you can reapply your changes from git history. If Git does not have your changes, because you saved them during the run or `specs/` is ignored, `--update` leaves the file alone and asks you to commit it and run again.
 - Starter *seed* files (`map.md`, the sample intent record, the starter packages) are refreshed when you have not customized them, and written from the bundled template when they are absent. `licensing.md`, whose `licensing-9` the scaffold pins to your project, counts as customized and is kept. Customized starter files are kept as-is. Remove a starter file *after* `--update` if you do not want it.
 - Agent instruction files are reconciled with the confirmed or explicit
   selection; a non-interactive run infers existing managed targets and

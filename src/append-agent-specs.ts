@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-import {
-  existsSync,
-  readFileSync,
-  readSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, readSync } from "node:fs";
 import { join } from "node:path";
 import { isatty } from "node:tty";
 import type { Heading } from "mdast";
 import { getScaffoldDir } from "./bundled-scaffold.js";
-import { writeInPlace } from "./copy-templates.js";
+import { writeInPlace, writeTarget } from "./copy-templates.js";
+import {
+  readVersioned,
+  removeVersioned,
+  VersionConflictError,
+} from "./lib/files.js";
 import { headingText, parseMarkdown, startOffset } from "./markdown.js";
 
 const SECTION_TITLE = "Specs (Source of Truth)";
@@ -76,17 +75,18 @@ export const terminalInteraction: AgentInteraction = {
 
 /**
  * Extract the specs section from content: from the managed heading to
- * the next h2 heading or end of file. The content is parsed as
+ * the next h1 or h2 heading or end of file. The content is parsed as
  * Markdown, so only a real heading matches — a lookalike line inside a
  * fenced code block neither starts the section nor terminates it.
  * Returns [start, end] character offsets, or null if not found.
  */
 function findSection(content: string): [number, number] | null {
   const headings = parseMarkdown(content).children.filter(
-    (node): node is Heading => node.type === "heading" && node.depth === 2,
+    (node): node is Heading => node.type === "heading" && node.depth <= 2,
   );
   const managed = headings.find(
-    (heading) => headingText(content, heading) === SECTION_TITLE,
+    (heading) =>
+      heading.depth === 2 && headingText(content, heading) === SECTION_TITLE,
   );
   if (managed === undefined) return null;
 
@@ -211,26 +211,43 @@ export function resolveAgentTargets(
 }
 
 /**
- * Process a single agent file: replace section in place, append,
- * or create.
- *
- * Returns: "created" | "updated" | "skipped" | null (file absent)
+ * Reconcile an agent file from one read, each write made under the
+ * version read. A file changed between the two is read and reconciled
+ * again, once (scaffold-10, DR-111).
+ */
+function reconcileFile<T>(fileName: string, reconcile: () => T): T {
+  for (let retry = true; ; retry = false) {
+    try {
+      return reconcile();
+    } catch (error) {
+      const conflict =
+        error instanceof VersionConflictError ||
+        (error as NodeJS.ErrnoException).code === "EEXIST";
+      if (!conflict) throw error;
+      if (!retry) {
+        throw new Error(
+          `${fileName} keeps changing, so it was left as it is; run the command again once it is saved`,
+        );
+      }
+    }
+  }
+}
+
+/**
+ * Process a single selected agent file: replace section in place,
+ * append, or create.
  */
 function processFile(
   filePath: string,
   specsContent: string,
-  fileExists: boolean,
-  shouldCreate: boolean,
-): "created" | "updated" | "skipped" | null {
-  if (!fileExists) {
-    if (shouldCreate) {
-      writeFileSync(filePath, specsContent);
-      return "created";
-    }
-    return null;
+): "created" | "updated" | "skipped" {
+  const { bytes, version } = readVersioned(filePath);
+  if (bytes === null) {
+    writeInPlace(filePath, specsContent, version);
+    return "created";
   }
 
-  const existing = readFileSync(filePath, "utf-8");
+  const existing = bytes.toString("utf-8");
   const section = findSection(existing);
 
   if (section !== null) {
@@ -241,19 +258,20 @@ function processFile(
       return "skipped";
     }
     const updated = existing.slice(0, start) + specsContent + existing.slice(end);
-    writeInPlace(filePath, updated);
+    writeInPlace(filePath, updated, version);
     return "updated";
   }
 
   // Heading absent — append
   const separator = existing.endsWith("\n") ? "\n" : "\n\n";
-  writeInPlace(filePath, existing + separator + specsContent);
+  writeInPlace(filePath, existing + separator + specsContent, version);
   return "updated";
 }
 
 function removeManagedSection(filePath: string): "removed" | null {
-  if (!existsSync(filePath)) return null;
-  const existing = readFileSync(filePath, "utf-8");
+  const { bytes, version } = readVersioned(filePath);
+  if (bytes === null || version === null) return null;
+  const existing = bytes.toString("utf-8");
   const section = findSection(existing);
   if (section === null) return null;
 
@@ -261,7 +279,8 @@ function removeManagedSection(filePath: string): "removed" | null {
   const before = existing.slice(0, start).trimEnd();
   const after = existing.slice(end).trimStart();
   if (before === "" && after === "") {
-    unlinkSync(filePath);
+    // A link goes itself, its target untouched.
+    removeVersioned(filePath, version);
     return "removed";
   }
 
@@ -285,14 +304,29 @@ function removeManagedSection(filePath: string): "removed" | null {
       : before !== ""
         ? `${before}${lineEnding}`
         : after;
-  writeInPlace(filePath, updated);
+  writeInPlace(filePath, updated, version);
   return "removed";
+}
+
+/** Whether symbolic links make this path and a selected target one file.
+ * A hard link does not: each path is rewritten on its own (scaffold-10). */
+function sharesFile(
+  filePath: string,
+  basePath: string,
+  selectedTargets: readonly AgentTargetFile[],
+): boolean {
+  const target = writeTarget(filePath);
+  return (
+    target !== null &&
+    selectedTargets.some((file) => writeTarget(join(basePath, file)) === target)
+  );
 }
 
 /**
  * Reconcile the selected native agent files with the managed section
  * from scaffold/agent-specs.txt. Unselected files lose only that
- * section; unrelated content is never removed.
+ * section; unrelated content is never removed. An unselected file that
+ * a symbolic link makes the same file as a selected one is left alone.
  */
 export function reconcileAgentSpecs(
   basePath: string,
@@ -310,10 +344,11 @@ export function reconcileAgentSpecs(
 
   for (const fileName of AGENT_FILES) {
     const filePath = join(basePath, fileName);
-    const fileExists = existsSync(filePath);
     const result = selected.has(fileName)
-      ? processFile(filePath, specsContent, fileExists, true)
-      : removeManagedSection(filePath);
+      ? reconcileFile(fileName, () => processFile(filePath, specsContent))
+      : sharesFile(filePath, basePath, selectedTargets)
+        ? null
+        : reconcileFile(fileName, () => removeManagedSection(filePath));
 
     switch (result) {
       case "created":
@@ -329,7 +364,7 @@ export function reconcileAgentSpecs(
         console.log(`  ${fileName} (removed)`);
         break;
       case null:
-        // Unselected and unmanaged — no output.
+        // Unselected, and unmanaged or shared with a selected target.
         break;
     }
   }

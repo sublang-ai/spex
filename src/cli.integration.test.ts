@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-import { describe, it } from "node:test";
+import { describe, it, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { execSync, spawnSync } from "node:child_process";
 import {
@@ -1268,6 +1268,243 @@ describe("CLI integration", () => {
     assert.equal(agents.match(/## Specs \(Source of Truth\)/g)?.length, 1);
   });
 
+  // scaffold-44 and scaffold-35: framework files whose bytes Git does
+  // not hold, and ones whose bytes can be recovered.
+  const META = "specs/meta.md";
+  const DECISION = "specs/decisions/000-spec-structure-format.md";
+  const edited = `${readFileSync(bundledPath(META), "utf8")}\nMy unsaved rule.\n`;
+
+  /** Run the real update with `script` loaded first. */
+  function updateWith(dir: string, script: string, args: string[] = ["--agents=claude"]) {
+    const preload = join(dir, "save.cjs");
+    writeFileSync(preload, script);
+    return spawnSync(process.execPath, ["--require", preload, CLI, "scaffold", "--update", ...args], {
+      cwd: dir, encoding: "utf8", input: "\n",
+    });
+  }
+
+  /** A script that saves `content` at `path` once, as `fs[method]` first
+   * returns for a file whose path, with `/`, matches `file`. */
+  function saveOn(method: string, file: RegExp, path: string, content: string | Buffer): string {
+    return `
+      const fs = require("node:fs");
+      const original = fs.${method};
+      fs.${method} = (file, ...args) => {
+        const result = original(file, ...args);
+        if (${file}.test(String(file).replaceAll("\\\\", "/"))) {
+          fs.${method} = original;
+          require("node:module").syncBuiltinESMExports();
+          fs.writeFileSync("${path}", Buffer.from("${Buffer.from(content).toString("base64")}", "base64"));
+        }
+        return result;
+      };
+      require("node:module").syncBuiltinESMExports();
+    `;
+  }
+
+  function assertRefused(result: { status: number | null; stdout: string; stderr: string }, path: string): void {
+    assert.notEqual(result.status, 0, result.stdout);
+    assert.ok(result.stderr.includes(`${path} holds changes Git does not have`), result.stderr);
+    assert.match(result.stderr, /commit it[^\n]*run [^\n]*--update[^\n]* again/);
+    assert.doesNotMatch(result.stderr, /remains in git history/);
+    assert.doesNotMatch(result.stdout, /update completed/);
+  }
+
+  it("update: keeps a framework file edited while the agent selection waits", t => {
+    const dir = makeTmp();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    initGit(dir);
+    run(["scaffold", "--agents=claude"], { cwd: dir });
+    gitCommit(dir, "initial specs");
+    // Descriptors 0 and 2 pass for a terminal, so the run asks and reads
+    // the reply from its input after the person has saved.
+    const result = updateWith(dir, `
+      require("node:tty").isatty = () => true;
+      const fs = require("node:fs");
+      const original = fs.readSync;
+      fs.readSync = (fd, ...args) => {
+        if (fd === 0) fs.writeFileSync(${JSON.stringify(join(dir, META))}, ${JSON.stringify(edited)});
+        return original(fd, ...args);
+      };
+      require("node:module").syncBuiltinESMExports();
+    `, []);
+    assert.match(result.stderr, /Keep this selection\?/);
+    assert.equal(readFileSync(join(dir, META), "utf8"), edited);
+    assertRefused(result, META);
+  });
+
+  it("update: keeps an ignored framework file until Git holds it, and writes nothing before", t => {
+    const dir = makeTmp();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    initGit(dir);
+    run(["scaffold", "--agents=claude"], { cwd: dir });
+    write(dir, ".gitignore", "specs/\n");
+    // The first framework file and a seed stand at older bundled versions,
+    // which alone would be refreshed.
+    const older = readFileSync(PRE_LOCALIZATION_META);
+    const olderMap = readFileSync(legacyFixture("specs/map.md"));
+    const mine = "# My structure decision\n";
+    write(dir, META, older);
+    write(dir, "specs/map.md", olderMap);
+    write(dir, DECISION, mine);
+    execSync("git add -A && git commit -m ignored", { cwd: dir, stdio: "ignore" });
+
+    const refused = run(["scaffold", "--update", "--agents=gemini"], { cwd: dir });
+    assert.equal(readFileSync(join(dir, DECISION), "utf8"), mine);
+    assertRefused({ ...refused, status: refused.exitCode }, DECISION);
+    assert.deepEqual(readFileSync(join(dir, META)), older);
+    assert.deepEqual(readFileSync(join(dir, "specs/map.md")), olderMap);
+    assert.equal(existsSync(join(dir, "GEMINI.md")), false);
+
+    // The step the error names is enough.
+    execSync(`git add --force ${DECISION} && git commit -m mine`, { cwd: dir, stdio: "ignore" });
+    const updated = run(["scaffold", "--update", "--agents=gemini"], { cwd: dir });
+    assert.equal(updated.exitCode, 0, updated.stderr);
+    assert.equal(parseIndicators(updated.stdout).get(DECISION), "overwritten — user-modified");
+    assert.equal(parseIndicators(updated.stdout).get(META), "updated");
+    assert.match(updated.stderr, /remains in git history/);
+    assert.deepEqual(readFileSync(join(dir, DECISION)), readFileSync(bundledPath(DECISION)));
+    assert.equal(execSync(`git show HEAD:${DECISION}`, { cwd: dir, encoding: "utf8" }), mine);
+  });
+
+  for (const [name, content] of [
+    ["the person's own text", "# My structure decision\n"],
+    ["another bundled version", readFileSync(join(ROOT, "src/__fixtures__/zh-scaffold-5.0.0", DECISION))],
+  ] as const) {
+    it(`update: judges again a framework file saved with ${name} before its replacement`, t => {
+      const dir = makeTmp();
+      t.after(() => rmSync(dir, { recursive: true, force: true }));
+      initGit(dir);
+      run(["scaffold", "--lang=zh", "--agents=claude"], { cwd: dir });
+      // English in a Chinese tree is recognized and due for replacement.
+      write(dir, DECISION, readFileSync(bundledPath(DECISION)));
+      gitCommit(dir, "English decision");
+      // The replacement is staged beside the file; save as it opens.
+      const result = updateWith(dir, saveOn("openSync", /\/000-spec-structure-format\.md\.[^/]+\.tmp$/, DECISION, content));
+      if (name === "another bundled version") {
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(parseIndicators(result.stdout).get(DECISION), "updated");
+        assert.deepEqual(readFileSync(join(dir, DECISION)), readFileSync(overlayPath("zh", DECISION)));
+      } else {
+        assert.equal(readFileSync(join(dir, DECISION), "utf8"), content);
+        assertRefused(result, DECISION);
+      }
+      assert.deepEqual(readdirSync(join(dir, "specs/decisions")), [basename(DECISION)]);
+    });
+  }
+
+  it("update: keeps a framework file that arrives while a missing one is created", t => {
+    const dir = makeTmp();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    initGit(dir);
+    run(["scaffold", "--agents=claude"], { cwd: dir });
+    rmSync(join(dir, "specs/decisions"), { recursive: true });
+    gitCommit(dir, "no structure decision");
+    const result = updateWith(dir, saveOn("mkdirSync", /\/specs\/decisions$/, DECISION, "# Mine\n"));
+    assert.equal(readFileSync(join(dir, DECISION), "utf8"), "# Mine\n");
+    assertRefused(result, DECISION);
+  });
+
+  it("update: replaces a committed customization that Git checks out with other line endings", t => {
+    const dir = makeTmp();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    initGit(dir);
+    run(["scaffold", "--agents=claude"], { cwd: dir });
+    write(dir, ".gitattributes", "*.md text eol=crlf\n");
+    write(dir, META, toCrlf(edited));
+    execSync("git add -A && git commit -m mine", { cwd: dir, stdio: "ignore" });
+    const result = run(["scaffold", "--update", "--agents=claude"], { cwd: dir });
+    assert.equal(result.exitCode, 0, result.stderr);
+    assert.equal(parseIndicators(result.stdout).get(META), "overwritten — user-modified");
+    assert.match(result.stderr, /remains in git history/);
+    assert.deepEqual(readFileSync(join(dir, META)), readFileSync(bundledPath(META)));
+    assert.equal(execSync(`git show HEAD:${META}`, { cwd: dir, encoding: "utf8" }), edited);
+  });
+
+  it("update: creates a framework file through a link whose target is missing", t => {
+    const dir = makeTmp();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    initGit(dir);
+    run(["scaffold", "--agents=claude"], { cwd: dir });
+    rmSync(join(dir, DECISION));
+    mkdirSync(join(dir, "shared"));
+    symlinkSync("../../shared/decision.md", join(dir, DECISION));
+    gitCommit(dir, "linked decision");
+    const result = run(["scaffold", "--update", "--agents=claude"], { cwd: dir });
+    assert.equal(result.exitCode, 0, result.stderr);
+    assert.ok(lstatSync(join(dir, DECISION)).isSymbolicLink());
+    assert.deepEqual(readFileSync(join(dir, "shared/decision.md")), readFileSync(bundledPath(DECISION)));
+  });
+
+  // scaffold-54: an agent file saved between its read and its write.
+  const SECTION = "## Specs (Source of Truth)\n\nOld instructions.\n";
+  const STAGED = /\/CLAUDE\.md\.[^/]+\.tmp$/;
+
+  /** A committed scaffold whose CLAUDE.md holds `content`, or none. */
+  function withClaudeFile(t: TestContext, content: string | null): string {
+    const dir = makeTmp();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    initGit(dir);
+    run(["scaffold", "--agents=claude"], { cwd: dir });
+    if (content === null) rmSync(join(dir, "CLAUDE.md"));
+    else write(dir, "CLAUDE.md", content);
+    gitCommit(dir, "agent file");
+    return dir;
+  }
+
+  const MINE = "# Mine\n\nSaved during the run.\n";
+  for (const [name, content, agents, script] of [
+    ["appended to", "# Mine\n", "claude", saveOn("openSync", STAGED, "CLAUDE.md", MINE)],
+    ["refreshed", `# Mine\n\n${SECTION}`, "claude", saveOn("openSync", STAGED, "CLAUDE.md", `${MINE}\n${SECTION}`)],
+    ["cleared of its section", `# Mine\n\n${SECTION}`, "gemini", saveOn("openSync", STAGED, "CLAUDE.md", `${MINE}\n${SECTION}`)],
+    ["deleted", SECTION, "gemini", saveOn("readFileSync", /\/CLAUDE\.md$/, "CLAUDE.md", `${MINE}\n${SECTION}`)],
+    ["created", null, "claude", `
+      const fs = require("node:fs");
+      const original = fs.writeFileSync;
+      fs.writeFileSync = (file, ...args) => {
+        if (/CLAUDE\\.md$/.test(String(file))) {
+          fs.writeFileSync = original;
+          require("node:module").syncBuiltinESMExports();
+          original("CLAUDE.md", ${JSON.stringify(MINE)});
+        }
+        return original(file, ...args);
+      };
+      require("node:module").syncBuiltinESMExports();
+    `],
+  ] as const) {
+    it(`update: keeps an edit saved while an agent file is ${name}`, t => {
+      const dir = withClaudeFile(t, content);
+      const result = updateWith(dir, script, [`--agents=${agents}`]);
+      assert.equal(result.status, 0, result.stderr);
+      const kept = readFileSync(join(dir, "CLAUDE.md"), "utf8");
+      if (agents === "gemini") {
+        assert.equal(kept, MINE);
+      } else {
+        assert.ok(kept.startsWith(MINE), kept);
+        assert.equal(kept.slice(MINE.length), `\n${readFileSync(join(ROOT, "scaffold/agent-specs.txt"), "utf8")}`);
+      }
+      assert.equal(parseIndicators(result.stdout).get("CLAUDE.md"), agents === "gemini" ? "removed" : "updated");
+      assert.deepEqual(readdirSync(dir).filter((file) => file.startsWith("CLAUDE.md")), ["CLAUDE.md"]);
+    });
+  }
+
+  it("update: leaves an agent file that keeps changing", t => {
+    const dir = withClaudeFile(t, "# Mine\n");
+    const result = updateWith(dir, `
+      const fs = require("node:fs");
+      const original = fs.openSync;
+      let saves = 0;
+      fs.openSync = (file, ...args) => {
+        if (${STAGED}.test(String(file).replaceAll("\\\\", "/"))) fs.writeFileSync("CLAUDE.md", \`# Save \${++saves}\\n\`);
+        return original(file, ...args);
+      };
+      require("node:module").syncBuiltinESMExports();
+    `, ["--agents=claude"]);
+    assert.notEqual(result.status, 0, result.stdout);
+    assert.match(result.stderr, /CLAUDE\.md keeps changing, so it was left as it is; run the command again once it is saved/);
+    assert.equal(readFileSync(join(dir, "CLAUDE.md"), "utf8"), "# Save 2\n");
+  });
+
   // SCAF-40 across histories: an older text with a person's change is no
   // bundled version, an older seed beside a changed one is refreshed in
   // the same run, and a second run leaves both as they are.
@@ -1560,6 +1797,59 @@ describe("CLI integration", () => {
       rmSync(dir, { recursive: true });
     }
   });
+
+  // scaffold-54: a top-level heading ends the managed section, while one
+  // inside a code fence does not.
+  for (const [style, heading] of [["H1", "# Team rules"], ["setext H1", "Team rules\n=========="], ["setext H2", "Team rules\n----------"]]) {
+    it(`update: keeps the text under the ${style} heading after the managed section`, t => {
+      const dir = makeTmp();
+      t.after(() => rmSync(dir, { recursive: true, force: true }));
+      initGit(dir);
+      assert.equal(run(["scaffold", "--agents=claude"], { cwd: dir }).exitCode, 0);
+      gitCommit(dir, "initial specs");
+      const file = join(dir, "CLAUDE.md");
+      const rest = `${heading}\n\nKeep this.\n\n## Details\n\nAnd this.\n`;
+      writeFileSync(file, `# Project\n\n## Specs (Source of Truth)\n\nStale.\n\n\`\`\`sh\n# stale too\n\`\`\`\n\n${rest}`);
+
+      const refreshed = run(["scaffold", "--update", "--agents=claude"], { cwd: dir });
+      assert.equal(refreshed.exitCode, 0, refreshed.stderr);
+      const section = readFileSync(join(ROOT, "scaffold/agent-specs.txt"), "utf8");
+      assert.equal(readFileSync(file, "utf8"), `# Project\n\n${section}\n${rest}`);
+
+      const removed = run(["scaffold", "--update", "--agents=gemini"], { cwd: dir });
+      assert.equal(removed.exitCode, 0, removed.stderr);
+      assert.equal(readFileSync(file, "utf8"), `# Project\n\n${rest}`);
+    });
+  }
+
+  // scaffold-54: a link shares one managed section between two targets.
+  for (const [link, target] of [["CLAUDE.md", "AGENTS.md"], ["AGENTS.md", "CLAUDE.md"]]) {
+    for (const content of ["# Team notes\n", null]) {
+      it(`update: selecting only Claude keeps its section where ${link} links to ${content === null ? "an absent " : ""}${target}`, t => {
+        const dir = makeTmp();
+        t.after(() => rmSync(dir, { recursive: true, force: true }));
+        initGit(dir);
+        assert.equal(run(["scaffold"], { cwd: dir }).exitCode, 0);
+        gitCommit(dir, "initial specs");
+        rmSync(join(dir, link));
+        rmSync(join(dir, target));
+        if (content !== null) writeFileSync(join(dir, target), content);
+        symlinkSync(target, join(dir, link));
+
+        for (const again of [false, true]) {
+          const result = run(["scaffold", "--update", "--agents=claude"], { cwd: dir });
+          assert.equal(result.exitCode, 0, result.stderr);
+          assert.ok(lstatSync(join(dir, link)).isSymbolicLink(), `${link} stays a link`);
+          const text = readFileSync(join(dir, "CLAUDE.md"), "utf8");
+          assert.ok(text.startsWith(content ?? "## Specs"), text);
+          assert.equal(text.match(/## Specs \(Source of Truth\)/g)?.length, 1);
+          assert.equal(readFileSync(join(dir, target), "utf8"), text);
+          assert.equal(existsSync(join(dir, "GEMINI.md")), false, "an unlinked deselected target loses its section");
+          if (again) assert.equal(parseIndicators(result.stdout).get("CLAUDE.md"), "skipped");
+        }
+      });
+    }
+  }
 
   it("update: a target with no agent files receives the default set", () => {
     const dir = makeTmp();

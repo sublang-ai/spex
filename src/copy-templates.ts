@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   constants,
@@ -10,18 +11,20 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   rmdirSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, posix, relative } from "node:path";
+import { basename, dirname, join, posix, relative, resolve } from "node:path";
 import { getScaffoldDir } from "./bundled-scaffold.js";
 import {
+  fileVersion,
   readVersioned,
   VersionConflictError,
   writeVersionedBytes,
-  writeWorkingBytes,
+  type FileVersion,
 } from "./lib/files.js";
 
 export const SUPPORTED_LANGUAGES = ["en", "zh"] as const;
@@ -45,7 +48,7 @@ export type PristineState = "pristine" | "modified" | "missing";
 /** Where a write to `file` lands: the file a symbolic link names, so
  * the link stays a link, else `file` itself, whose rename never writes
  * through another hard-linked path (SCAF-10, SCAF-14). */
-function writeTarget(file: string): string | null {
+export function writeTarget(file: string): string | null {
   try {
     return realpathSync(file);
   } catch (error) {
@@ -54,12 +57,18 @@ function writeTarget(file: string): string | null {
   }
 }
 
-/** Replace a spec or agent file at its own path, through a symbolic
- * link, or create it where none stands (SCAF-10, SCAF-14). */
-export function writeInPlace(file: string, bytes: Buffer | string): void {
-  const target = writeTarget(file);
-  if (target === null) writeFileSync(file, bytes);
-  else writeWorkingBytes(target, bytes);
+/** Replace an agent file at its own path, through a symbolic link, only
+ * while it stands at the version read, or create it where that is null
+ * and none stands still (SCAF-10, DR-111). Without one, the version is
+ * the file's as it stands now. */
+export function writeInPlace(
+  file: string,
+  bytes: Buffer | string,
+  expected: FileVersion = fileVersion(file),
+): void {
+  const target = settledTarget(file);
+  if (expected === null) writeFileSync(target, bytes, { flag: "wx" });
+  else writeVersionedBytes(target, bytes, expected);
 }
 
 type SeedIndicator =
@@ -294,6 +303,19 @@ function matchesHistory(
   return getRecognizedFileHistory(relPath, language, alsoRecognize).includes(hash);
 }
 
+/** A framework file as one read found it: where a write to it lands,
+ * the version of the bytes read, and what they are. */
+type FrameworkRead = {
+  file: string;
+  version: FileVersion;
+  state: PristineState | "current";
+};
+
+type FrameworkIndicator =
+  | "updated"
+  | "unchanged"
+  | "overwritten — user-modified";
+
 // SCAF-14. Returns the framework paths that were overwritten while
 // carrying unrecognized (user-modified) content, so the caller can warn
 // before the run completes (SCAF-18).
@@ -302,25 +324,116 @@ export function overwriteFrameworkSpecFiles(
   language: ScaffoldLanguage = "en",
   alsoRecognize: readonly ScaffoldLanguage[] = [],
 ): string[] {
+  // A file that cannot be replaced stops the run before any is (scaffold-43).
+  for (const relPath of FRAMEWORK_FILES) {
+    readFramework(basePath, relPath, language, alsoRecognize);
+  }
   const replacedUserModified: string[] = [];
   for (const relPath of FRAMEWORK_FILES) {
-    const state = isPristine(basePath, relPath, language, alsoRecognize);
-    const target = join(basePath, relPath);
-    const source = getBundledSpecFilePath(relPath, language);
-    if (state !== "missing" && hashFile(target) === hashFile(source)) {
-      console.log(`  ${relPath} (unchanged)`);
-      continue;
+    // A file changed meanwhile is read and judged again, once.
+    const result =
+      refreshFramework(basePath, relPath, language, alsoRecognize) ??
+      refreshFramework(basePath, relPath, language, alsoRecognize);
+    if (result === null) {
+      throw new Error(
+        `${relPath} keeps changing, so it was left as it is; run \`spex scaffold --update\` again once it is saved`,
+      );
     }
-    mkdirSync(dirname(target), { recursive: true });
-    writeInPlace(target, readFileSync(source));
-    if (state === "modified") {
-      replacedUserModified.push(relPath);
-      console.log(`  ${relPath} (overwritten — user-modified)`);
-    } else {
-      console.log(`  ${relPath} (updated)`);
-    }
+    if (result === "overwritten — user-modified") replacedUserModified.push(relPath);
+    console.log(`  ${relPath} (${result})`);
   }
   return replacedUserModified;
+}
+
+/** Replace a framework file under the version that was judged, or null
+ * where it changed after that read. */
+function refreshFramework(
+  basePath: string,
+  relPath: string,
+  language: ScaffoldLanguage,
+  alsoRecognize: readonly ScaffoldLanguage[],
+): FrameworkIndicator | null {
+  const { file, version, state } = readFramework(basePath, relPath, language, alsoRecognize);
+  if (state === "current") return "unchanged";
+  const template = readFileSync(getBundledSpecFilePath(relPath, language));
+  try {
+    if (version === null) {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, template, { flag: "wx" });
+    } else {
+      writeVersionedBytes(file, template, version);
+    }
+  } catch (error) {
+    const conflict = version === null
+      ? (error as NodeJS.ErrnoException).code === "EEXIST"
+      : error instanceof VersionConflictError;
+    if (conflict) return null;
+    throw error;
+  }
+  return state === "modified" ? "overwritten — user-modified" : "updated";
+}
+
+/** Read a framework file once and judge those bytes, throwing where
+ * replacing them would lose them (scaffold-43). */
+function readFramework(
+  basePath: string,
+  relPath: string,
+  language: ScaffoldLanguage,
+  alsoRecognize: readonly ScaffoldLanguage[],
+): FrameworkRead {
+  // The file a link names is settled before the read, so the bytes
+  // judged are those of the file written.
+  const file = settledTarget(join(basePath, relPath));
+  const { bytes, version } = readVersioned(file);
+  if (bytes === null) return { file, version, state: "missing" };
+  const hash = canonicalContentHash(bytes);
+  if (hash === hashFile(getBundledSpecFilePath(relPath, language))) {
+    return { file, version, state: "current" };
+  }
+  if (matchesHistory(hash, relPath, language, alsoRecognize)) {
+    return { file, version, state: "pristine" };
+  }
+  if (!isHeldByHead(file, bytes)) {
+    const name = file === join(realpathSync(basePath), relPath)
+      ? relPath
+      : `${relPath} (${file})`;
+    throw new Error(
+      `${name} holds changes Git does not have, so it was left as it is; ` +
+        "commit it (with `git add --force` where Git ignores it) and run " +
+        "`spex scaffold --update` again",
+    );
+  }
+  return { file, version, state: "modified" };
+}
+
+/** Where a write to a framework or agent file lands: `writeTarget`, or
+ * the absent file a dangling link names, or the absent path itself. */
+function settledTarget(path: string): string {
+  const target = writeTarget(path);
+  if (target !== null) return target;
+  return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()
+    ? settledTarget(resolve(realpathSync(dirname(path)), readlinkSync(path)))
+    : path;
+}
+
+/** Whether the commit at HEAD holds exactly these bytes for `file`, as
+ * Git would store them. Its status cannot tell: it is empty for an
+ * ignored file. */
+function isHeldByHead(file: string, bytes: Buffer): boolean {
+  const git = (args: string[], input?: Buffer): string =>
+    execFileSync("git", args, {
+      cwd: dirname(file),
+      encoding: "utf-8",
+      input,
+      stdio: ["pipe", "pipe", "ignore"],
+    }).trim();
+  let held: string;
+  try {
+    held = git(["rev-parse", "--verify", "--quiet", `HEAD:./${basename(file)}`]);
+  } catch {
+    return false; // HEAD has no such file, or there is no commit.
+  }
+  return held === git(["hash-object", "--stdin", `--path=${basename(file)}`], bytes);
 }
 
 export function refreshPristineSeeds(

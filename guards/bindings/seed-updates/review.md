@@ -24,7 +24,7 @@ The kept faults:
 | `overwrite-edits` | copies the template over a customized seed | an edit lost, the wrong history, an unrelated language counts |
 | `temporary-overwrite` | overwrites a customized seed and writes its bytes back before return | an edit briefly lost |
 | `any-history` | accepts any seed's history in any language | the wrong history, an unrelated language counts |
-| `map-as-framework` | classes the map as a framework file | an edit lost, the wrong history, a late edit lost, an unrelated language counts |
+| `map-as-framework` | classes the map as a framework file | an edit lost, the wrong history, an unrelated language counts |
 | `trailing-lines` | reads blank lines at a file's end as no change when hashing | an edit lost, through an older map with a blank line added |
 | `stale-replace` | replaces a pristine seed without checking the read version | a late edit lost |
 | `stale-create` | creates a missing seed without requiring it still absent | a new file lost |
