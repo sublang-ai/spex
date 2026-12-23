@@ -783,6 +783,10 @@ spex logout --registry https://spex.sublang.ai
   service, check your connection and retry.
 - A sign-in you already have is reported and kept; `--force` replaces
   it. Signing in to a registry adds no Space.
+- If Spex cannot record a Space sign-in in your home, it says why, puts
+  back the sign-in you had and asks the Space to revoke the new one. If
+  it cannot do either, it also says what is left and how to replace the
+  new sign-in or sign out its device.
 - `spex whoami` prints only the selected registry account, with
   `@<login>` or `signed out`. Use `spex whoami --space <url>` to inspect
   a Space account separately. `(default)` marks the home's default Space.
@@ -798,7 +802,9 @@ spex logout --registry https://spex.sublang.ai
   registry keeps your Space sign-ins, and signing out of a Space keeps
   your registry sign-in. A Space you signed out of stays listed as
   `signed out`. Logout succeeds if the registry or a listed Space is
-  already signed out. If the Space is missing from this home, logout
+  already signed out. A sign-in that an interrupted login left on this
+  computer is signed out too, even if `spex whoami` doesn't show it. If
+  the Space is missing from this home and no such sign-in remains, logout
   exits with status 1. Check the Space address and `SPEX_HOME`.
   If the service doesn't confirm sign-out, Spex still removes the
   local sign-in and exits with status 1. Open the device link in the

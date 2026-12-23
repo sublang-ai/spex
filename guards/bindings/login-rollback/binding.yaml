@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# `spex login --space <origin> --force`, the command line's own command
+# as built in the copy, on a scratch home, at one Space that answers the
+# device flow at once, while other processes of this device store or
+# remove the pair in that Space's credential slot or hold the slot
+# file's lock, and the account's record in home.yaml then fails.
+format: 1
+values:
+  # A pair in the Space's slot of local/credentials.yaml: its access
+  # secret, access expiry and refresh secret together, one value for
+  # each pair. The Space issues a pair to a login; another process of
+  # this device can store a pair there too. `renewed` holds `issued`'s
+  # access secret and expiry with a refresh secret of its own, and
+  # `extended` `issued`'s two secrets with a later expiry: what another
+  # process's refresh of the issued pair may store, one field changed.
+  pair:
+    declared: [extended, issued, other, prior, renewed]
+events:
+  # Another process of this device stores `pair` in the Space's slot,
+  # whatever the slot held, or, where `pair` is missing, removes the
+  # slot's pair: a sign-in, refresh or sign-out of its own, between the
+  # login's steps.
+  outside:
+    params: { pair: pair? }
+  # A forced Space login runs by the device flow; the Space confirms
+  # the code at once and issues a pair, and the flow ends. One login
+  # runs at a time: another starts only once the last ended.
+  signin:
+    # `issued`: the pair the Space issues to this login; its secrets
+    # are new, so it is never the pair the slot holds as the flow starts.
+    params: { issued: pair }
+    # `slot`: the pair the slot holds once the flow ended, missing
+    # where it holds none.
+    effect: { slot: pair? }
+  # The login, waiting for the Space's display name once its flow
+  # ended, then cannot record the account: home.yaml has turned
+  # unreadable. The login goes on until it asks the Space to revoke a
+  # pair, the Space holding its answer back, or until it ends.
+  fail:
+    # `busy`: another process of this device, running throughout, holds
+    # the lock of local/credentials.yaml from before the record fails
+    # until the event ends, longer than a writer waits for it.
+    params: { busy: bool }
+    # `slot`: the pair the slot holds as the event ends, missing where it
+    # holds none: at the moment the login asks a revocation, where it
+    # asks one. `revoked`: the pairs the login asked the Space to revoke
+    # since the record failed, each known by the access secret the
+    # request bore: the pair the Space issued this login where it is
+    # that pair's, else the value whose secret it is among `issued`,
+    # `other` and `prior`.
+    effect: { slot: pair?, revoked: set of pair }
+  # The Space answers the revocation the login asked and awaits, as
+  # done; the login goes on and ends.
+  answer:
+    # `slot`: the pair the slot holds once the login ended, missing
+    # where it holds none. `revoked`: the pairs the login asked the
+    # Space to revoke after that answer, known as `fail` knows them.
+    effect: { slot: pair?, revoked: set of pair }
+files:
+  - src
+  - tsconfig.json
+  - package.json
+# The code the rule depends on: the command, which reads the slot,
+# signs in through the client and undoes the sign-in where the record
+# fails; the client's device flow, sign-out and the slot's store; the
+# lock that store takes; and the helpers that open the store and the
+# client (review.md).
+code:
+  - src/commands/login.ts
+  - src/commands/home.ts
+  - src/lib/git-host.ts
+  - src/lib/files.ts
+commands:
+  # The library's TypeScript build, into dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+# The in-memory store through which a login revokes a pair without
+# touching the slot (review.md).
+sinks: [heldOnly]

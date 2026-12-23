@@ -10,8 +10,9 @@
 // `local/credentials.yaml` (storage-19).
 
 import {
-  anotherAccountError, HostError, type AuthScope, type CredentialStore, type DeviceSignIn, type HostAccount, type StoredCredential,
+  anotherAccountError, CredentialsBusy, credentialsPath, HostError, type AuthScope, type CredentialStore, type DeviceSignIn, type HostAccount, type StoredCredential,
 } from "../lib/git-host.js";
+import { FileBusyError } from "../lib/files.js";
 import { homeFilePath, instanceAt, isSpaceGitOrigin, readHomeFile, updateHomeFile, withDisplayName, withSignIn } from "../lib/home-file.js";
 import { authTarget } from "./auth-target.js";
 import { instanceFolder } from "../lib/instance.js";
@@ -188,15 +189,26 @@ export const login: Command = async (args, interrupt) => {
         return withDisplayName(next, origin, displayName ?? instanceAt(next, origin)?.displayName ?? null, gitOrigin) ?? next;
       });
     } catch (error) {
-      // Roll back and revoke only while this sign-in's pair still stands.
-      if (issued && credentials.replace(issued, held)) {
-        await clientOf(origin, heldOnly(issued)).signOut().catch(() => undefined);
+      // Roll back and revoke only while this sign-in's pair still stands
+      // (cli-29). What cannot be undone is said after why the sign-in
+      // failed, never in its place (cli-13).
+      let left = "";
+      try {
+        if (issued && credentials.replace(issued, held) && await clientOf(origin, heldOnly(issued)).signOutWithResult() !== "revoked") {
+          left = `. ${name} did not confirm that the new sign-in was revoked — sign out its device at ${origin}/account/devices`;
+        }
+      } catch (failure) {
+        const file = credentialsPath(dir);
+        const cause = failure instanceof CredentialsBusy ? `${file} is busy` : (failure as Error).message;
+        left = `. The new sign-in at ${name} is still on this computer: ${cause.includes(file) ? cause : `${file}: ${cause}`} — ${command} --force replaces it` +
+          (held ? `. The earlier one is no longer here — sign out its device at ${origin}/account/devices` : "");
       }
       // The home file's own words name it and why; a layout from a
-      // newer Spex needs that Spex.
-      const reason = (error as Error).message;
-      const next = /unsupported format/.test(reason) ? "update Spex, then spex login again" : "fix the file, then spex login again";
-      throw new Refusal(`not signed in, nothing recorded: ${reason.includes(homeFilePath(dir)) ? reason : `${homeFilePath(dir)}: ${reason}`} — ${next}`);
+      // newer Spex needs that Spex, and a busy file its other writer.
+      const busy = error instanceof FileBusyError;
+      const reason = busy ? `${error.file} is busy` : (error as Error).message;
+      const next = busy ? "wait for the other writer to finish, then spex login again" : /unsupported format/.test(reason) ? "update Spex, then spex login again" : "fix the file, then spex login again";
+      throw new Refusal(`not signed in, nothing recorded: ${reason.includes(homeFilePath(dir)) ? reason : `${homeFilePath(dir)}: ${reason}`} — ${next}${left}`);
     }
     // A forced sign-in replaced the device's former token: that device
     // is revoked at the instance, so it lists this device once.
