@@ -2324,6 +2324,25 @@ Not fit to publish: guard <guard> could not be read
 - the second stands once, where an agent's command did what the third row names, whichever row settled its guard;
 - the third stands once for each path an agent's command changed, added or removed that is not committed, the fourth once for each path of another change that is not committed, and the last once for each guard of the project that Spex could not read, each in sorted order.
 
+#### guards-93
+
+While `spex verify` checks its guards [[guards-17](#guards-17)], the CLI shall say on standard error, as each step a person may wait for begins, which guard it is at and which step, as `<guard> (<i> of <n>): <step>`, `<i>` counting the `<n>` guards the run checks in the order it checks them ([DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md)):
+
+| `<step>` | Begins |
+| --- | --- |
+| `reading the guard` | first, and again after an agent's command |
+| `the agent is bringing the guard in step` | with that command [[guards-64](#guards-64)] |
+| `finding Java, TLC and the proof system` | with step 3, once in a run |
+| `checking the model` | with step 4, covering step 5 |
+| `testing the code` | with step 6, covering step 7, or, where the model is taken from the check record [[guards-63](#guards-63)], with the run of TLC that lists its steps |
+| `trying kept fault <j> of <m>` | with each of the guard's `<m>` kept faults, tried in step 8 |
+| `checking the proofs, <j> of <m>` | with each of its `<m>` translations whose proofs a tool checks in step 9 |
+
+- each is one line with no time and no control character, except where standard output and standard error are both terminals and `TERM` is not `dumb`;
+- there the CLI keeps one line, written as a step begins and rewritten in place each second while it waits for a tool or a command, with `, ` and the time since the step began, as `45s` or `1m 12s`, cut to fit the terminal's width, a width that is unknown or `0` counting as 80;
+- that line is taken away before anything else is printed and when the run ends or is interrupted;
+- a write to standard error that fails ends these lines alone, changing neither the report [[guards-26](#guards-26)] nor the exit status [[guards-27](#guards-27)].
+
 #### guards-27
 
 When `spex verify` or `spex approve` ends, the CLI shall exit with the status of its case, its reports on standard output and a refusal's cause on standard error:
@@ -2389,7 +2408,7 @@ When a consumer calls `readGuards(<root>)` of the published `@sublang/spex/guard
 
 When the built CLI runs `spex verify`, with real TLC on the machine's Java and the proof system `SPEX_TLAPM` names for the run of the suite, where it names one, in a fixture project the suite writes to a temp folder — a lock one user holds while others wait, which refuses a take by a user already waiting and leaves those waiting as they are, never queuing a user twice, of plain `.mjs` files; its items in a package file under `specs/packages/`, a rule, an item the rule cites and a guard item with two permitted cases and a forbidden one; and an approved guard on it with a binding of three events, two translations whose states have different shapes, a proof file for each, each case's steps and a kept fault, and no check record — the integration suite shall assert:
 
-- the command exits `0`, prints the heading, the guard's block and `1 of 1 guards pass.` and no other line, so that none of its own words is "verified" or "valid", and nothing on standard error [[guards-27](#guards-27)] [[guards-26](#guards-26)] [[guards-17](#guards-17)];
+- the command exits `0`, prints the heading, the guard's block and `1 of 1 guards pass.` and no other line, so that none of its own words is "verified" or "valid", and nothing on standard error but the lines of [[guards-93](#guards-93)] [[guards-27](#guards-27)] [[guards-26](#guards-26)] [[guards-17](#guards-17)];
 - the block's first line names the guard by its folder and the rule its guard item cites, and under it stands the rule's sentence, wrapped at 100 columns, a citation printed as `[<id>]` [[guards-1](#guards-1)] [[guards-2](#guards-2)];
 - the block then holds, in order, `Approval: approved` [[guards-19](#guards-19)], `Check record: written, commit guards/lock-9/checked.json` [[guards-76](#guards-76)], the cases line counting two translations, two permitted cases and one forbidden case [[guards-37](#guards-37)] [[guards-10](#guards-10)] [[guards-20](#guards-20)], the translations in agreement [[guards-39](#guards-39)], the model's line with TLC's version, the states, the steps and the steps at which the rule applied that the suite works out by hand, and TLC's estimate under it [[guards-6](#guards-6)] [[guards-7](#guards-7)] [[guards-38](#guards-38)], the proofs line saying that they are accepted and that the proof system, by its version, proved, for any values, that each model keeps the rule and `b` agrees with `a` [[guards-46](#guards-46)] [[guards-26](#guards-26)], the code's line with every step of the model tested and giving the model's effect and the two permitted cases gone as their steps state [[guards-21](#guards-21)] [[guards-22](#guards-22)], the line of counts with every record of the module's sequences matched, none not judged, and the records, sequences, records at which the rule applied and steps of the model reached that the suite works out by hand [[guards-26](#guards-26)], the result `Rule proved, code validated` with its seven assumptions, one to a line, the fifth naming the proof system's version and the sixth and seventh those of a binding with a module [[guards-23](#guards-23)], the versions of Spex, Node, TLC, pinned or not, the proof system with its version and `SPEX_TLAPM`, and Java [[guards-9](#guards-9)] [[guards-47](#guards-47)], under them the line of the solvers the proof system names when run with `--config`, each with its version [[guards-47](#guards-47)] [[guards-26](#guards-26)], `no Git revision` with the digest, the limits for each run of a tool and each command [[guards-10](#guards-10)], the kept fault caught at a step of a permitted case with the model's effect and the observed one [[guards-24](#guards-24)], the forbidden case reproduced by that kept fault, with the line under it naming the module's sequence of the forbidden case [[guards-71](#guards-71)] [[guards-26](#guards-26)], and `Passes` [[guards-25](#guards-25)];
 - a module that returns a set in another order than declared, an event function that returns later and an event with no effect whose function returns nothing are no failing binding [[guards-3](#guards-3)] [[guards-4](#guards-4)] [[guards-5](#guards-5)];
@@ -2955,6 +2974,17 @@ When the built CLI runs `spex verify` in variants of the fixture project of [[gu
 - with that file listed under `apart`, and with it listed under `code`, the guard is checked again [[guards-83](#guards-83)] [[guards-3](#guards-3)];
 - `spex approve` on a guard the sink leaves one that cannot be checked records its approval and exits `0` [[guards-83](#guards-83)] [[guards-16](#guards-16)] [[guards-27](#guards-27)];
 - with `apart` and no `sinks`, the declaration is refused [[guards-3](#guards-3)].
+
+#### guards-94
+
+When the built CLI runs `spex verify` in the fixture project of [[guards-29](#guards-29)], the integration suite shall assert of what it says while it runs [[guards-93](#guards-93)]:
+
+- a first run says on standard error, each on a line and in this order, that it is reading the guard, finding the tools, checking the model, testing the code, trying the kept fault and, where the run of the suite names a proof system, checking the proofs of each of the two translations, with no control character;
+- where the run of the suite names a proof system, the next run, with nothing changed, says that it is reading the guard, finding the tools and testing the code, and nothing else;
+- with a second guard, both are counted `of 2` and the tools are found once;
+- with `--revise` and an agent called, the agent's line stands between two that say the guard is read;
+- with standard error closed by its reader before the first line, the report and the exit status are those of a run that is read;
+- on macOS and Linux, where the suite finds Python 3 to make a terminal, a run there rewrites one line, with the time, for each step, takes it away before each line of the report and leaves none at its end, one interrupted while an event never returns exits `130` with its line taken away last, and one with `TERM=dumb` prints the lines without a control character.
 
 #### guards-74
 

@@ -73,6 +73,7 @@ import { bringInStep, noteOwnWrite, type AgentRun, type Brought } from "./agent.
 import { ofCodePath } from "./head.js";
 import { applyPatch } from "./patch.js";
 import { lastWords, runProcess, type Ran } from "./processes.js";
+import { progress } from "./progress.js";
 import {
   codeDigest,
   codeInputs,
@@ -1354,6 +1355,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   const ran = (): { agent?: AgentLine } => agent?.kind === "command" ? { agent } : {};
   const cannot = (cause: string): GuardReport => ({ name, cannot: [{ cause, note: null, steps: [] }], ...ran() });
   const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+  progress({ kind: "read" });
 
   // The check record, read and compared with the guard as it stands,
   // before any agent's command runs for it (guards-62). A guard whose
@@ -1400,7 +1402,9 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
       // Brought in step first (guards-64): what its command did settles
       // the guard (guards-65), which is then loaded as the command left
       // it and checked by every step.
+      progress({ kind: "agent" });
       brought = await bringInStep(root, name, run.agent.words, run.agent.run);
+      progress({ kind: "read" });
       if (brought !== null) {
         // Keep the command in the report even if checking stops here.
         agent = { kind: "command", brought };
@@ -1473,6 +1477,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
 
   // TLC, and where it runs.
   let tools: Tools;
+  progress({ kind: "tools" });
   try {
     tools = await run.tools();
   } catch (error) {
@@ -1663,6 +1668,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   // TLC lists the model's steps, which the code is tested and judged
   // against (guards-63).
   const stepsOnly = plan.notRunAgain;
+  progress({ kind: stepsOnly ? "code" : "model" });
 
   // 4. Each translation alone, every fault of every one.
   const forms = stepsOnly ? [] : await together(translations.map((translation) => checkForm(shop, translation)));
@@ -1780,6 +1786,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
       ...caused.map((entry) => entry.steps.map((step) => ({ event: step.event, params: step.params }))),
       ...inOrder(table).map(({ row, path }) => [...path.map((step) => step.call), row.call]),
     ];
+    progress({ kind: "code" });
     const copied = await runCopy(shop, sequences, null, null);
     digest = copied.digest;
     copiedCode = copied.copiedCode ?? null;
@@ -1815,7 +1822,8 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     for (const fault of without === null ? [] : guard.faults) {
       faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${without}`, reproduced: [] });
     }
-    for (const fault of without === null && !faultsTaken ? guard.faults : []) {
+    for (const [index, fault] of (without === null && !faultsTaken ? guard.faults : []).entries()) {
+      progress({ kind: "fault", at: index + 1, of: guard.faults.length });
       const patched = await runCopy(shop, sequences, fault, copied.state ?? null);
       const notCaught = (reason: string): void => {
         faults.push({ name: fault.name, tried: true, caught: null, reason, reproduced: [] });

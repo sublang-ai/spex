@@ -431,6 +431,25 @@ Where it also holds the kept faults' inputs as they stand, step 8 is not run aga
 Your code is tested before any proof is checked, so proofs of a new model wait until your code matches it.
 The guard file sets one time limit, `limits.seconds`, for each run of a tool and each command, the agent's included.
 
+### While it runs
+
+A run can take minutes, so Spex says which guard it is at, and which step, as each begins:
+
+```text
+lock-9 (1 of 1): reading the guard
+lock-9 (1 of 1): finding Java, TLC and the proof system
+lock-9 (1 of 1): checking the model
+lock-9 (1 of 1): testing the code
+lock-9 (1 of 1): trying kept fault 1 of 1
+lock-9 (1 of 1): checking the proofs, 1 of 2
+lock-9 (1 of 1): checking the proofs, 2 of 2
+```
+
+Where standard output and standard error are both a terminal, this is one line, rewritten in place, with the time the step has taken: `lock-9 (1 of 1): testing the code, 12s`.
+Trying the kept faults often takes longest, since Spex tests a copy of your code with each one.
+These lines go to standard error.
+The report goes to standard output: each guard's block when its checks end or, with `--revise`, every block at the end of the run.
+
 ## A sample run
 
 This run checked the approved `lock-9` for the first time, with the proof system that `SPEX_TLAPM` names.

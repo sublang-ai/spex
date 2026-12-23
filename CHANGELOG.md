@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `spex verify` shows where it is while it runs: the guard, the step and,
+  in a terminal, the time the step has taken. Where its output is no
+  terminal, as in most CI logs, it prints a line as each step begins.
+  These lines go to standard error, so the report on standard output is
+  as before.
+
 ### Changed
 
 - The GitHub release of each CLI version includes the package published
