@@ -1433,6 +1433,7 @@ describe("CLI integration", () => {
     const result = run(["scaffold", "--update", "--agents=claude"], { cwd: dir });
     assert.equal(result.exitCode, 0, result.stderr);
     assert.equal(parseIndicators(result.stdout).get(META), "overwritten — user-modified");
+    assert.match(result.stderr, /remains in git history/);
     assert.deepEqual(readFileSync(join(dir, META)), readFileSync(bundledPath(META)));
     assert.equal(execSync(`git show HEAD:${META}`, { cwd: dir, encoding: "utf8" }), toCrlf(edited));
   });
