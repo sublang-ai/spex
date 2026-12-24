@@ -150,13 +150,13 @@ test("release-33: inspect untracked, unstaged, staged and committed paths even w
 });
 
 test("release-33: a guard's own item, a citation or an unreadable approval bars the skills spec", t => {
-  const valid = JSON.parse(approval("guards-82", "guards-81"));
+  const valid = JSON.parse(approval("guards-80", "guards-79"));
   for (const [guard, record] of [
     ["agent-skills-2", approval("agent-skills-2", "agent-skills-1")],
-    ["guards-82", approval("guards-82", "guards-81", "agent-skills-13")],
-    ["guards-82", "{bad"],
-    ["guards-82", JSON.stringify({ ...valid, extra: true })],
-    ["guards-82", JSON.stringify({ ...valid, inputs: { ...valid.inputs, "item guards-81": [digest] } })],
+    ["guards-80", approval("guards-80", "guards-79", "agent-skills-13")],
+    ["guards-80", "{bad"],
+    ["guards-80", JSON.stringify({ ...valid, extra: true })],
+    ["guards-80", JSON.stringify({ ...valid, inputs: { ...valid.inputs, "item guards-79": [digest] } })],
   ]) {
     const { write, commit, expect } = fixture(t, { [`guards/${guard}/approval.json`]: record });
     write(skillsSpec);

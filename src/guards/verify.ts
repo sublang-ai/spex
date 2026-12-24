@@ -69,8 +69,6 @@ import {
   type Guard,
   type Limits,
 } from "./files.js";
-import { bringInStep, noteOwnWrite, type AgentRun, type Brought } from "./agent.js";
-import { ofCodePath } from "./head.js";
 import { applyPatch } from "./patch.js";
 import { lastWords, runProcess, type Ran } from "./processes.js";
 import { progress } from "./progress.js";
@@ -85,7 +83,6 @@ import {
   mapDigest,
   modelDigest,
   readRecord,
-  recordPath,
   writeRecord,
   type CheckRecord,
   type RecordRead,
@@ -329,23 +326,10 @@ export type Reproduced = { label: string; sequence: string };
 /** The project's own sequence, or each kept fault's first sequence. */
 export type ForbiddenCase = { label: string; onCode: string | null; by: { fault: string; sequence: string }[] };
 
-/** What a block says of bringing a guard in step: that `--revise` is
- * not given (guards-70), or that the change already revises the guard
- * (guards-63). */
-export type AgentLine =
-  | { kind: "not revised" }
-  | { kind: "again" }
-  /** What the agent's command changed, added or removed, sorted
-   * (guards-65). */
-  | { kind: "command"; brought: Brought };
-
 /** How a guard's inputs stand; `unreadable` is why its record could
  * not be read. */
 export type Approval = ApprovalState & {
   unreadable: string | null;
-  /** The agent's command that brought the guard in step changed or
-   * added its approval record, whatever it holds (guards-65). */
-  wrote?: boolean;
 };
 
 /** Everything found for one guard that could be checked. */
@@ -354,9 +338,9 @@ export type Checked = {
   behavior: string;
   /** The behavior item's statement. */
   statement: string;
-  /** What the block says of bringing the guard in step, after the
-   * sentence; null where it says nothing (guards-63, guards-70). */
-  agent: AgentLine | null;
+  /** The change since the check record touches the guard's code and
+   * not its model, in a run without `--full` (guards-70). */
+  codeChanged: boolean;
   approval: Approval;
   /** What the block says of the check record: why it could not be
    * read (guards-62), and what the run did to it (guards-76). */
@@ -406,21 +390,12 @@ export type Checked = {
   faults: FaultCheck[];
   /** Each forbidden case, in the item's order, and what reproduced it. */
   forbidden: ForbiddenCase[];
-  /** Why it does not pass; empty where it passes. The reasons on what
-   * the agent left not committed are added at the end of the run. */
+  /** Why it does not pass; empty where it passes. */
   reasons: string[];
-  /** How the agent's command brought it in step, where one did
-   * (guards-65); null where none ran. */
-  brought: Brought | null;
   /** Steps 4, 5 and 9 found, in this run, all that a check record's
    * `model` part says (guards-79). */
   established: boolean;
 };
-
-/** A guard an agent's command left not checked further (guards-65):
- * its name and sentence, the agent's lines and the cause of its
- * result, `Inconclusive`. */
-export type NotFurther = { name: string; behavior: string; statement: string; agent: AgentLine; inconclusive: string };
 
 /** The declaration in TLA+, as a file. */
 const DECLARATION_FILE = "Declaration.tla";
@@ -431,16 +406,14 @@ const MOST_SHOWN = 20;
 export { UNEXPECTED };
 
 /** One guard's part of the report. */
-export type GuardReport = CannotReport | Checked | NotFurther;
+export type GuardReport = CannotReport | Checked;
 
-/** A guard that cannot be checked: its causes, and, where an agent's
- * command ran for it in this run, what that command revised
- * (guards-18, guards-65). */
-export type CannotReport = { name: string; cannot: Cannot[]; agent?: AgentLine };
+/** A guard that cannot be checked, with its causes (guards-18). */
+export type CannotReport = { name: string; cannot: Cannot[] };
 
 /** Whether a guard's report is one that passes. */
 export function passes(report: GuardReport): boolean {
-  return !("cannot" in report) && !("inconclusive" in report) && report.reasons.length === 0;
+  return !("cannot" in report) && report.reasons.length === 0;
 }
 
 // ---------------------------------------------------------------
@@ -1355,38 +1328,18 @@ export type Run = {
   tools: () => Promise<Tools>;
   /** The folder of `--output`, or null. */
   keep: string | null;
-  /** With `--full`, nothing is taken from any check record and no
-   * agent is called (guards-63). */
+  /** With `--full`, nothing is taken from any check record
+   * (guards-63). */
   full?: boolean;
-  /** With `--revise`, which comes only without `--full` and with
-   * `SPEX_AGENT` naming an agent: its words and what its commands did
-   * in the run (guards-64, guards-65); null otherwise, no agent being
-   * called (guards-70). */
-  agent?: { words: string[]; run: AgentRun; records?: ReadonlyMap<string, RecordRead> } | null;
 };
 
 /** What the change since a guard's check record calls for on it
- * (guards-63): what the block says of bringing it in step, whether
+ * (guards-63): whether it touches the code and not the model, whether
  * the proofs are checked whatever the code did, whether steps 4, 5
  * and 9 are taken from the record, and the record's `faults` digest
  * where the kept faults may be taken from it too, as they are where
  * the digest taken of what was loaded and copied still matches. */
-type Plan = { agent: AgentLine | null; prove: boolean; notRunAgain: boolean; faults: string | null };
-
-/** Whether an agent's command in this run changed, added or removed
- * one of the guard's model files, a file of its code or its check
- * record (guards-63): an item's file counting as a model file. */
-function revisedByAgent(root: string, guard: GuardCore, run: AgentRun): boolean {
-  if (run.last?.revisedCode.has(guard.name)) return true;
-  const own = [`${guard.folder}/guard.yaml`, `${guard.binding.folder}/binding.yaml`, recordPath(guard.name)];
-  const folders = [`${guard.folder}/translations/`, `${guard.folder}/proofs/`];
-  const items = [guard.items.guard, guard.items.behavior, ...guard.items.cited].map((item) => item.file);
-  for (const path of run.revised) {
-    if (own.includes(path) || items.includes(path) || folders.some((folder) => path.startsWith(folder))) return true;
-    if (ofCodePath(root, guard.binding, path)) return true;
-  }
-  return false;
-}
+type Plan = { codeChanged: boolean; prove: boolean; notRunAgain: boolean; faults: string | null };
 
 /** Why a kept fault was not caught, in words and as the report file
  * says it. */
@@ -1409,22 +1362,15 @@ function shortReason(cause: Short, limits: Limits): Reason {
  * Check one guard (guards-17).
  */
 export async function checkGuard(root: string, name: string, run: Run): Promise<GuardReport> {
-  // What an agent's command did for this guard in this run, where one
-  // ran: a guard that then cannot be checked still says it (guards-65).
-  let agent: AgentLine | null = null;
-  const ran = (): { agent?: AgentLine } => agent?.kind === "command" ? { agent } : {};
-  const cannot = (cause: string): GuardReport => ({ name, cannot: [{ cause, note: null, steps: [] }], ...ran() });
+  const cannot = (cause: string): GuardReport => ({ name, cannot: [{ cause, note: null, steps: [] }] });
   const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
   progress({ kind: "read" });
 
-  // The check record, read and compared with the guard as it stands,
-  // before any agent's command runs for it (guards-62). A guard whose
-  // declaration, guard file or items do not load is one whose model
-  // the change touches, so that step 1 finds the error.
+  // The check record, read and compared with the guard as it stands
+  // (guards-62). A guard whose declaration, guard file or items do not
+  // load is one whose model the change touches, so that step 1 finds
+  // the error.
   const read = readRecord(root, name);
-  // The record as it stood before any agent's command in this run: a
-  // part a run keeps is never one an agent wrote (guards-76).
-  const prior = run.agent?.records?.get(name) ?? read;
   const full = run.full === true;
   let core: GuardCore | null = null;
   if (!full && read.record !== null) {
@@ -1434,45 +1380,21 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
       // The load below reports the error.
     }
   }
-  const agentRun = run.agent?.run ?? null;
-  // A guard whose files an agent's command in this run changed takes
-  // nothing from its record, and is not brought in step again.
-  const byAgent = agentRun !== null && core !== null && revisedByAgent(root, core, agentRun);
+  let codeChanged = false;
   let stepsOnly = false;
   let faultsAs: string | null = null;
-  let brought: Brought | null = null;
-  if (!full && !byAgent && core !== null) {
+  if (core !== null) {
     const model = read.record?.model;
     const modelAs = model !== undefined && model.sha256 === modelDigest(root, core);
     const code = read.record?.code;
     const codeAs = code === undefined || code.sha256 === codeDigest(root, core.binding);
-    if (!codeAs && !modelAs) agent = { kind: "again" };
-    else if (codeAs && modelAs) {
-      stepsOnly = true;
+    codeChanged = modelAs && !codeAs;
+    stepsOnly = modelAs;
+    if (codeAs && modelAs) {
       // The kept faults are as recorded where the record's `faults`
       // digest is that of their inputs as they stand (guards-62).
       const faults = read.record?.faults;
       if (faults !== undefined && faults.sha256 === faultsDigestNow(root, core)) faultsAs = faults.sha256;
-    }
-    else if (!codeAs && (run.agent ?? null) === null) {
-      // Without `--revise`, no agent is called (guards-70).
-      agent = { kind: "not revised" };
-      stepsOnly = true;
-    } else if (!codeAs && run.agent != null) {
-      // Brought in step first (guards-64): what its command did settles
-      // the guard (guards-65), which is then loaded as the command left
-      // it and checked by every step.
-      progress({ kind: "agent" });
-      brought = await bringInStep(root, name, run.agent.words, run.agent.run);
-      progress({ kind: "read" });
-      if (brought !== null) {
-        // Keep the command in the report even if checking stops here.
-        agent = { kind: "command", brought };
-        // Rows 1 to 3: not checked further.
-        if (brought.cause !== null) {
-          return { name, behavior: brought.rule.id, statement: brought.rule.statement, agent, inconclusive: brought.cause };
-        }
-      }
     }
   }
 
@@ -1504,8 +1426,8 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   // The digests of the files the checks read, taken as they are loaded
   // and compared when the checks end (guards-76, guards-79).
   const loaded: Loaded = { model: mapDigest(guard.modelFiles), code: codeDigest(root, guard.binding) };
-  // The comparison decided whether to call an agent. Reuse also
-  // requires the model actually loaded to match the record (guards-63).
+  // Reuse also requires the model actually loaded to match the record
+  // (guards-63).
   if (stepsOnly && loaded.model !== read.record?.model?.sha256) stepsOnly = false;
 
   // 2. The inputs against the approval record.
@@ -1518,22 +1440,12 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
     if (!(error instanceof GuardError)) throw error;
     approval = { approved: false, recorded: true, changed: [], added: [], gone: [], unreadable: error.message };
   }
-  // A record of its own the agent's command changed or added is told
-  // as the agent's, whatever it holds (guards-65).
-  if (brought?.wroteRecord) {
-    approval = { approved: false, recorded: true, changed: [], added: [], gone: [], unreadable: null, wrote: true };
-  } else if (approval.approved && brought !== null && brought.changedItems.length > 0) {
-    // The working text can match the approved digest even though the
-    // agent changed the item in the commit (guards-65).
-    approval = { ...approval, approved: false, changed: brought.changedItems };
-  }
-
   // The steps the change since the check record calls for (guards-63).
   // The proofs are checked whatever the code did with `--full`, and
-  // where the record held this very model before any agent's command:
-  // it would else lose a `model` part that still holds (guards-17).
-  const prove = full || prior.record?.model?.sha256 === loaded.model;
-  const plan: Plan = { agent, prove, notRunAgain: stepsOnly, faults: stepsOnly ? faultsAs : null };
+  // where the record held this very model: it would else lose a
+  // `model` part that still holds (guards-17).
+  const prove = full || read.record?.model?.sha256 === loaded.model;
+  const plan: Plan = { codeChanged, prove, notRunAgain: stepsOnly, faults: stepsOnly ? faultsAs : null };
 
   // TLC, and where it runs.
   let tools: Tools;
@@ -1554,16 +1466,9 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
       version: { tlc: null },
     };
     const report = await check(guard, approval, shop, plan);
-    if ("cannot" in report) return { ...report, ...ran() };
-    if (brought !== null) {
-      report.brought = brought;
-      // Another guard's approved item or record changed: this guard
-      // does not pass in this run (guards-65).
-      if (brought.others !== null) report.reasons.push(`the agent changed what a person approves: ${brought.others}`);
-    }
+    if ("cannot" in report) return report;
     // The record that is true of the guard as it stands, written once
-    // its checks end and before the run's end finds what is committed
-    // (guards-76).
+    // its checks end (guards-76).
     report.record = {
       unreadable: read.unreadable,
       wrote: keepRecord(
@@ -1572,11 +1477,10 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
         report,
         stepsOnly ? (read.record?.model ?? null) : null,
         report.faultsNotRunAgain ? (read.record?.faults ?? null) : null,
-        prior,
+        read,
         loaded,
-        run,
       ),
-      recheckProofs: report.proofs.kind === "not accepted" && prior.record?.model?.sha256 === loaded.model,
+      recheckProofs: report.proofs.kind === "not accepted" && read.record?.model?.sha256 === loaded.model,
     };
     return report;
   } catch (error) {
@@ -1596,11 +1500,10 @@ type Loaded = { model: string; code: string | null };
  * (guards-76): the `model` part where steps 4, 5 and 9 established it in
  * this run (guards-79), or the record's own where they were taken
  * from it; the `code` part where the guard passes, else the one the
- * record held before any agent's command in this run (`prior`). A
- * part whose files changed while the guard was checked, their digest
- * when its checks end not the one they had when it was loaded, is not
- * written anew: the record keeps the part `prior` held. Spex's own
- * write is no agent's doing (guards-65).
+ * record held when the guard's turn came (`read`). A part whose files
+ * changed while the guard was checked, their digest when its checks end
+ * not the one they had when it was loaded, is not written anew: the
+ * record keeps the part `read` held.
  */
 function keepRecord(
   root: string,
@@ -1608,12 +1511,11 @@ function keepRecord(
   report: Checked,
   taken: CheckRecord["model"] | null,
   takenFaults: CheckRecord["faults"] | null,
-  prior: RecordRead,
+  read: RecordRead,
   loaded: Loaded,
-  run: Run,
 ): RecordWrite {
   const standing = readRecord(root, guard.name);
-  const held = prior.record;
+  const held = read.record;
   const part: CheckRecord = {};
   const { tlc, proof } = report.versions;
   // The guard as it then stands, with fresh item digests and the
@@ -1660,9 +1562,7 @@ function keepRecord(
     const model = closingModel();
     if (core !== null && model !== null && faultsDigestOf(root, core, model, code) === report.faultsLoaded) part.faults = { sha256: report.faultsLoaded };
   }
-  const wrote = writeRecord(root, guard.name, part, standing);
-  if (wrote !== null && run.agent != null) noteOwnWrite(root, run.agent.run, recordPath(guard.name));
-  return wrote;
+  return writeRecord(root, guard.name, part, standing);
 }
 
 /**
@@ -2011,7 +1911,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     name,
     behavior: guard.items.behavior.id,
     statement: guard.items.behavior.statement,
-    agent: plan.agent,
+    codeChanged: plan.codeChanged,
     approval,
     record: { unreadable: null, wrote: null, recheckProofs: false },
     notRunAgain: plan.notRunAgain,
@@ -2064,7 +1964,6 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     faults,
     forbidden,
     reasons,
-    brought: null,
     // Every case as marked under every translation, the translations
     // in agreement or one, the model checked with the rule applying at
     // some step, and the proofs accepted (guards-79).

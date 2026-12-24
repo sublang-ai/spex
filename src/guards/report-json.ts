@@ -232,14 +232,10 @@ function checkedOf(report: Checked): object {
 }
 
 /** What follows the verdict: a guard that cannot be checked has its
- * causes alone, one an agent's command left not checked further that
- * cause (guards-65), and any other what each check found. */
+ * causes alone, and any other what each check found. */
 function factsOf(report: GuardReport): object {
   if ("cannot" in report) {
     return { result: null, cannot: report.cannot.map((one) => ({ text: one.cause, note: one.note, steps: one.steps.map(stepOf) })) };
-  }
-  if ("inconclusive" in report) {
-    return { result: "Inconclusive", reasons: ["the result is Inconclusive"], causes: [{ kind: "agent", text: report.inconclusive }] };
   }
   return checkedOf(report);
 }

@@ -176,8 +176,8 @@ one changes what the replay read.
 
 spex verify runs in the tree with no GIT_ variable but
 GIT_CEILING_DIRECTORIES, which keeps it from any repository above,
-without SPEX_AGENT, so no agent is called, SPEX_RECORDS or SPEX_REPORT,
-so the report a person reads is whole, with TMPDIR, TMP, TEMP and SPEX_HOME
+without SPEX_AGENT, so an older spex calls no agent, and without
+SPEX_RECORDS or SPEX_REPORT, so the report a person reads is whole, with TMPDIR, TMP, TEMP and SPEX_HOME
 naming folders under the kept folder, and with npm's cache and logs
 there too, so that an npx verifier writes nothing outside it. The past code loads only from the tree: the verifier and the
 rerun run without NODE_PATH, NODE_OPTIONS, NODE_COMPILE_CACHE,

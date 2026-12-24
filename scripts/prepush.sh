@@ -27,9 +27,8 @@ else
     export SPEX_TLAPM
   fi
   # Each guard's check record says what runs: the model check, the proofs
-  # and the kept faults are taken from a record that holds them. Without
-  # --revise no agent is called: a guard that needs bringing in step is
-  # brought in step before the push, and this check commits nothing.
+  # and the kept faults are taken from a record that holds them. A guard
+  # that needs bringing in step is brought in step before the push.
   node dist/cli.js verify
 fi
 npx --no-install tsc --project browser

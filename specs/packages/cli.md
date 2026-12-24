@@ -11,7 +11,7 @@ The CLI runs the same library as the IDE without needing a running app.
 Its home is the one `SPEX_HOME` names or `~/.spex` [[storage-63](storage.md#storage-63)].
 Release migration follows [DR-266](../decisions/266-spec-package-format-3.md).
 The CLI and IDE use the same words for package actions ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
-Scaffolding and linting keep their own contracts, and so do guards, whose `verify`, with its `--full` [[guards-63](guards.md#guards-63)] and `--revise` [[guards-64](guards.md#guards-64)], and `approve` the `guards` package defines [[guards-17](guards.md#guards-17)] [[guards-16](guards.md#guards-16)] ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md)).
+Scaffolding and linting keep their own contracts, and so do guards, whose `verify`, with its `--full` [[guards-63](guards.md#guards-63)], and `approve` the `guards` package defines [[guards-17](guards.md#guards-17)] [[guards-16](guards.md#guards-16)] ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md), [DR-272](../decisions/272-the-guard-skill-brings-a-guard-in-step.md)).
 
 ## External Behavior
 
@@ -55,7 +55,7 @@ Specs
   lint [<path>]                                         Check specs/ for structure, IDs and citations
 
 Guards
-  verify [--full | --revise] [--output <folder>] [<guard>…]  Check that each guard's protected behavior still holds
+  verify [--full] [--output <folder>] [<guard>…]        Check that each guard's protected behavior still holds
   approve [--full] <guard>                              Record your approval of a guard's rule and cases
   guard bundle [--provers] <guard> <folder>             Write what a guard's drafters or provers are given
   guard read                                            Print each guard's items, cases, files and state as JSON

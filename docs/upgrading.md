@@ -152,6 +152,28 @@ It checks the available specs, guards and project evidence before recommending r
 
 ## From 9.0.0
 
+- **Breaking:** `spex verify` calls no agent. Drop `--revise`: it is an
+  unknown option now, and the run exits `1`. Drop `SPEX_AGENT` too:
+  nothing reads it.
+- Remove the CI job that brought guards in step, and anything else that
+  waits for exit status `3`: no run ends with it any more. Keep the job
+  that runs `spex verify`.
+- Ask your agent instead. Where only a guard's code changed and the guard
+  no longer fits it, the report says so and what to ask for. See
+  [Bringing a guard in step](guards.md#bringing-a-guard-in-step).
+- If you ran the agent unattended, start it yourself, outside Spex, for
+  each guard whose model is as last checked and whose code is not. This
+  lists them, with [jq](https://jqlang.org/):
+
+  ```sh
+  spex guard read | jq -r '.[] | select(.checked.model == "same" and .checked.code == "changed") | .name'
+  ```
+
+  Run `spex verify` first: a guard that passes on the changed code drops
+  off the list. One whose result is `Violated on the code` stays on it:
+  look at that code before you start an agent. Spex no longer checks
+  what the agent changed, so
+  [read its commit](guards.md#review-the-revision) before you merge.
 - If a Git source in your `spex.lock` holds a compiled playbook's
   `<id>.playbook/build-manifest.json`, or the `package.json` the playbook
   engine writes beside it, update every Spex that shares the lock
@@ -172,11 +194,12 @@ It checks the available specs, guards and project evidence before recommending r
 - A playbook engine that checks the compiler's build record refuses an
   installed playbook's `<id>.mjs` until it is compiled again. Load its
   registry module instead.
-- Upgrade Spex before the `guard` skill, or with it. `guard` 5.0.0 needs
-  the `spex guard` commands, which Spex 9.0.0 does not have, and stops
-  before it drafts without them. Check `spex guard --help` before you
-  run `npx skills update`. If it fails, keep `guard` 4.0.0, which works
-  with Spex 9.0.0, or
+- Upgrade Spex and the `guard` skill together, the skill with
+  `npx skills update`. Copies from 3.12.0 to 5.0.2 look for `--revise`
+  and stop without it. `guard` 6.0.0 needs the `spex guard` commands,
+  which Spex 9.0.0 does not have, and stops without them. If
+  `spex guard --help` fails, keep `guard` 4.0.0, which works with Spex
+  9.0.0, or
   [use the CLI and skill from one checkout](guard-quickstart.md#use-a-source-checkout).
 
 ## From 8.x

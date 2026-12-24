@@ -5,17 +5,17 @@
 
 ## Status
 
-Accepted (2026-12-18); revised (2026-12-22).
+Accepted (2026-12-18); revised (2026-12-24).
 Amends [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md).
+Amended by [DR-272](272-the-guard-skill-brings-a-guard-in-step.md).
 
 ## Context
 
-Three problems with `spex verify` as it stood:
+Two problems with `spex verify` as it stood:
 
 | Problem | What happened |
 | --- | --- |
 | Kept faults repeat | A plain run reused the model check and proofs from the check record but tried every kept fault again, which took most of the run. |
-| A variable calls the agent | `SPEX_AGENT` both named an agent and asked for it, so a shell that set it in advance turned a check into a run that edits files and does not pass. |
 | Unlisted code is unseen | Code that performs a guarded effect outside the code a binding lists writes no record line, so no check on the code could find it. |
 
 ## Decision
@@ -23,14 +23,7 @@ Three problems with `spex verify` as it stood:
 Every condition that selects a check is a comparison a tool makes.
 An agent writes a guard and never decides what a run checks.
 
-### 1. Only `--revise` calls the agent
-
-- `SPEX_AGENT` names the agent's command and asks for nothing.
-- `spex verify --revise` asks for a guard to be brought in step under [DR-258](258-a-guard-keeps-in-step-with-the-code.md); a run without it calls no agent.
-- Spex refuses `--revise` where `--full` is given or `SPEX_AGENT` holds no command.
-- `SPEX_AGENT` is still removed from the agent's own environment, so that no `spex verify` the agent runs, of this version or an earlier one, calls an agent in turn.
-
-### 2. Kept faults are reused from the check record
+### 1. Kept faults are reused from the check record
 
 The check record ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)) gains a `faults` part holding one digest of:
 
@@ -57,7 +50,7 @@ Decided alongside:
 - The project's code is still validated against the model on every run, because that result also depends on files and tools no digest in the record covers.
 - No wider digest enters the record: one over all the files a run copies would change in every guard with almost every code change and put concurrent changes in conflict.
 
-### 3. A binding names its sinks
+### 2. A binding names its sinks
 
 A sink is a text by which the project's code reaches the guarded effect, such as the name of the function that performs it.
 
@@ -70,7 +63,7 @@ So an agent that brings a guard in step keeps every sink and explains each path 
 
 The `guard` skill places a probe at the sink where it can, so that each caller a test runs is observed ([DR-256](256-what-a-guard-models-and-observes.md)).
 
-### 4. A pull request checks the guards it affects
+### 3. A pull request checks the guards it affects
 
 A pull request affects a guard where either of these differs from the base's, in the bytes of a file or in which files there are:
 

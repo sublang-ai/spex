@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { B, BINDING_YAML, DECLARATION, GUARD, PROVED, RECORD, RECORD_FORMAT, RECORD_WRITTEN, SPEX_VERSION, SRC, block, filesOf, lineOf, project, scratch, spex, useFixture, write } from "./guards-fixture.test.js";
+import { B, BINDING_YAML, CODE, DECLARATION, GUARD, PROVED, RECORD, RECORD_FORMAT, RECORD_WRITTEN, SPEX_VERSION, SRC, block, filesOf, lineOf, project, scratch, spex, swap, useFixture, write } from "./guards-fixture.test.js";
 import {
   DIFFERING_B,
   NOT_RUN_AGAIN,
@@ -129,11 +129,11 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
 
   it("a record that is a folder cannot be read and cannot be written, and changes no result", async () => {
     const plain = await project();
-    const without = await spex(plain, ["verify"], { env: { SPEX_AGENT: null } });
+    const without = await spex(plain, ["verify"]);
     const dir = await project();
     mkdirSync(join(dir, ...RECORD.split("/")));
     const files = filesOf(dir);
-    const ran = await spex(dir, ["verify"], { env: { SPEX_AGENT: null } });
+    const ran = await spex(dir, ["verify"]);
     assert.deepEqual(filesOf(dir), files, "the project as it was");
     assert.ok(statSync(join(dir, ...RECORD.split("/"))).isDirectory());
     const lines = block(ran.stdout);
@@ -153,7 +153,7 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
     const outside = join(scratch, `record-outside-${Date.now()}.txt`);
     writeFileSync(outside, "Outside the project.\n");
     symlinkSync(outside, join(dir, ...RECORD.split("/")));
-    const ran = await spex(dir, ["verify"], { env: { SPEX_AGENT: null } });
+    const ran = await spex(dir, ["verify"]);
     const lines = block(ran.stdout);
     assert.ok(lines.includes(`  Check record: cannot be read — ${RECORD}: a link, not a file`), ran.stdout);
     assert.ok(lstatSync(join(dir, ...RECORD.split("/"))).isFile() || !PROVED, "a file in the link's place");
@@ -163,7 +163,7 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
   it("a link from the lock's code to the guard's folder leaves the record out of the code", { skip: (process.platform === "win32" || !PROVED) && "links on macOS and Linux, and a record's model part with a proof system" }, async () => {
     const dir = await project();
     symlinkSync(`../guards/${GUARD}`, join(dir, "src", "g"));
-    const first = await spex(dir, ["verify"], { env: { SPEX_AGENT: null } });
+    const first = await spex(dir, ["verify"]);
     assert.equal(first.stderr, "", first.stdout);
     const again = await rerun(dir);
     assert.ok(!again.lines.some((line) => line.startsWith("  Check record:")), again.stdout);
@@ -201,6 +201,22 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
     assert.equal(recordOf(dir)?.code?.sha256, mapDigest({ ...own, "src/shared/extra.mjs": sha256(readFileSync(join(dir, "lib", "extra.mjs"))) }));
   });
 
+  it("a record written over while the guard is checked: the part kept is the one it held when the guard's turn came (guards-76)", async () => {
+    // A command that puts another code digest in the project's record,
+    // on code that grants a take of a held lock.
+    const dir = await project();
+    const other = recordText({ code: { sha256: "1".repeat(64) }, format: RECORD_FORMAT });
+    const js = `require("node:fs").writeFileSync(${JSON.stringify(join(dir, ...RECORD.split("/")))}, ${JSON.stringify(other)});`;
+    write(dir, DECLARATION, `${BINDING_YAML}commands:\n  - [node, -e, ${JSON.stringify(js)}]\n`);
+    write(dir, SRC, swap(CODE, "  return false;", "  return true;"));
+    const held = { code: { sha256: "0".repeat(64) }, format: RECORD_FORMAT, model: { proofs: "1.0.0", sha256: mapDigest(modelMap(dir)), spex: SPEX_VERSION, tlc: "2.19" } };
+    write(dir, RECORD, recordText(held));
+    const ran = await rerun(dir);
+    assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Violated on the code", ran.stdout);
+    assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
+    assert.deepEqual(recordOf(dir), held);
+  });
+
   it("files changed while the guard is checked leave no record", async () => {
     const dir = await project();
     // A command that, the second time it runs, in the kept fault's
@@ -213,7 +229,7 @@ if (fs.existsSync(${JSON.stringify(marker)})) {
   fs.appendFileSync(${JSON.stringify(join(dir, ...SRC.split("/")))}, "// A comment.\\n");
 } else fs.writeFileSync(${JSON.stringify(marker)}, "");`;
     write(dir, DECLARATION, `${BINDING_YAML}commands:\n  - [node, -e, ${JSON.stringify(js)}]\n`);
-    const ran = await spex(dir, ["verify"], { env: { SPEX_AGENT: null } });
+    const ran = await spex(dir, ["verify"]);
     assert.ok(readFileSync(join(dir, ...SRC.split("/")), "utf8").endsWith("// A comment.\n"), "the command ran twice");
     assert.ok(!block(ran.stdout).some((line) => line.startsWith("  Check record:")), ran.stdout);
     assert.equal(recordOf(dir), null);

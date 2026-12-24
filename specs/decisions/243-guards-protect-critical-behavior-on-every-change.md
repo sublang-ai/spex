@@ -5,9 +5,9 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-12-23).
+Accepted (2026-11-25); revised (2026-12-24).
 Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
-Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md).
+Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-272](272-the-guard-skill-brings-a-guard-in-step.md).
 
 ## Context
 
@@ -40,8 +40,8 @@ TLC **checks** the model at the declared values.
 The proof system **proves** the rule on the model for any values allowed by the declaration.
 TLC **validates** the code against the model only on records from tests ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
 
-Spex draws nothing at random and calls no language model to check, judge or report ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
-With no agent and the same items, guard and binding files, code, check record and versions, results repeat if observations and test outcomes repeat and no tool or solver times out.
+Spex draws nothing at random and calls no language model ([DR-272](272-the-guard-skill-brings-a-guard-in-step.md)).
+With the same items, guard and binding files, code, check record and versions, results repeat if observations and test outcomes repeat and no tool or solver times out.
 Take prior evidence only as [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md) permits.
 Report what each guard proved and validated, naming its rule and, where available, the assumptions behind the result ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
 Include versions, revision, copy digest, time limit, records matched and unjudged, rule applications and model coverage where available [[guards-26](../packages/guards.md#guards-26)].
@@ -59,7 +59,7 @@ Report the first applicable result in this order [[guards-23](../packages/guards
 2. **Code differs from the model** for an illegal event or an unexpected effect the rule allows, except where a case comparison takes precedence over that effect difference ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
 3. **Rule broken on the model** when TLC finds a reachable forbidden effect on the model.
 4. **Case failed** for a mismatch in a field the case compares.
-5. **Inconclusive** when the checks cannot settle, including insufficient evidence, disagreement, an unaccepted proof, binding failure, a failed or refused agent command or a timeout.
+5. **Inconclusive** when the checks cannot settle, including insufficient evidence, disagreement, an unaccepted proof, binding failure or a timeout.
 6. **Rule proved, code validated** when the model checks and proofs hold and the observed code meets the validation conditions of [DR-244](244-a-guard-is-checked-on-the-implementation.md).
 
 What the code did comes first, because a breach on the model alone can be a misreading of the code.
@@ -79,9 +79,8 @@ Require all of these conditions [[guards-25](../packages/guards.md#guards-25)].
 - The result is **Rule proved, code validated**.
 - There is at least one kept fault and the guard catches each one.
 - Each forbidden case the code does not itself carry out is reproduced by at least one kept fault as defined in [DR-244](244-a-guard-is-checked-on-the-implementation.md).
-- No agent bringing this guard in step revised a project file in the run.
 
-The command succeeds only if every guard it checks passes and no such agent revised a project file, since a later command can change files an earlier check read.
+The command succeeds only if every guard it checks passes.
 
 ## Consequences
 

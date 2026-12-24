@@ -7,7 +7,7 @@ The whole path on one page: find a rule worth guarding, have your agent draft it
 The [README](../README.md#how-to-guard-a-rule) shows the idea on a worked example, and [Guards](guards.md) is the full guide.
 
 > [!IMPORTANT]
-> Drafting and checking a guard requires `spex guard bundle`, `spex guard read`, `spex guard tools` and `spex verify --full`, `--revise` and `--output`.
+> Drafting and checking a guard requires `spex guard bundle`, `spex guard read`, `spex guard tools` and `spex verify` with `--full` and `--output`.
 > The CLI on npm can lag behind `main`. To follow `main`, [use the CLI and skill from one checkout](#use-a-source-checkout).
 
 ## Before you start
@@ -144,9 +144,9 @@ The agent [checks what those tests add](guards.md#strengthen-an-existing-guard) 
 
 | What changed | What to do |
 | --- | --- |
-| Code the rule depends on | `spex verify` tests the changed code against the model as it stands. If the two no longer match, ask your agent to [bring the guard in step](guards.md#bringing-a-guard-in-step), then commit the revision with the new `checked.json` |
+| Code the rule depends on | `spex verify` tests the changed code against the model as it stands. If it passes, commit the new `checked.json`. If the report says the code changed since the guard last passed, and you meant the change, commit it and ask your agent to [bring the guard in step](guards.md#bringing-a-guard-in-step). Then [read the commit it makes](guards.md#review-the-revision) |
 | The rule, a case, or an item either cites | Ask your agent to update the guard: it has the model and proofs drafted again. Then run `spex approve <guard>` again, since the earlier approval no longer counts; it shows what changed ([approving again](guards.md#approving-again)) |
-| The code breaks the rule | `spex verify` prints the sequence that shows it; fix the code, not the rule. If the guard has never passed, ask your agent to finish it; otherwise ask it to bring the guard in step if the model no longer matches |
+| The code breaks the rule | `spex verify` prints the sequence that shows it; fix the code, not the rule. If the guard has never passed, ask your agent to finish it; otherwise ask it to bring the guard in step if the fixed code no longer matches the model |
 
 To see which real bugs a guard would have stopped, install `guard-history` with `npx skills add sublang-ai/spex --skill guard-history` and ask “Use guard-history on payments-3.”
 It runs the guard on commits that had past defects and on control commits without them, outside your project, and changes no file.

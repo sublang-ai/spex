@@ -64,7 +64,7 @@ function onCode(more: Partial<OnCode> = {}): OnCode {
 
 function checked(more: Partial<Checked> = {}): Checked {
   return {
-    name: "lock-9", behavior: "lock-3", statement: "It stays.", agent: null,
+    name: "lock-9", behavior: "lock-3", statement: "It stays.", codeChanged: false,
     approval: { approved: true, recorded: true, changed: [], added: [], gone: [], unreadable: null },
     record: { unreadable: null, wrote: null, recheckProofs: false },
     notRunAgain: false, faultsNotRunAgain: false,
@@ -75,7 +75,7 @@ function checked(more: Partial<Checked> = {}): Checked {
     code: onCode(), notValidated: null, result: "Rule proved, code validated", causes: [], assumes: [],
     versions: { spex: "0.0.0", node: "22", tlc: null, pinned: true, java: "21", proof: null },
     revision: "no Git revision", digest: null, copiedCode: null, faultsLoaded: null, limits: { seconds: 60 },
-    faults: [], forbidden: [], reasons: [], brought: null, established: true, ...more,
+    faults: [], forbidden: [], reasons: [], established: true, ...more,
   };
 }
 
@@ -108,15 +108,7 @@ describe("a guard's report as data", () => {
     );
   });
 
-  it("a guard an agent's command left not checked further has that cause and no key after it", () => {
-    const agent = { kind: "not revised" } as const;
-    assert.deepEqual(facts({ name: "lock-9", behavior: "lock-3", statement: "It stays.", agent, inconclusive: "the agent changed code" }), {
-      format: 1, spex: "1.2.3", guard: "lock-9", passes: false, result: "Inconclusive", reasons: ["the result is Inconclusive"],
-      causes: [{ kind: "agent", text: "the agent changed code" }],
-    });
-  });
-
-  it("a guard checked further has every key but `cannot`, in the order the item gives", () => {
+  it("a guard that could be checked has every key but `cannot`, in the order the item gives", () => {
     const read = facts(checked());
     assert.deepEqual(Object.keys(read), [
       "format", "spex", "guard", "passes", "result", "reasons", "causes", "judging",

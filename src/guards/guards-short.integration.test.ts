@@ -40,8 +40,8 @@ import {
   useFixture,
   write,
 } from "./guards-fixture.test.js";
-import { OTHER, SECOND, changedSinceRecord, standIn, withAgent } from "./guards-agent-fixture.test.js";
-import { NO_AGENT } from "./guards-record-fixture.test.js";
+import { CODE_CHANGED, commentedJs, recorded } from "./guards-record-fixture.test.js";
+import { OTHER, SECOND } from "./guards-second-fixture.test.js";
 
 useFixture();
 
@@ -197,35 +197,26 @@ describe("the short report of spex verify (guards-96)", { concurrency: 2 }, () =
     ]);
   });
 
-  it("the lines on bringing a guard in step stand where they tell why it does not pass", async () => {
+  it("the line that the code changed stands where the checks fell short for it, and not where the guard passes", async () => {
     // The kept fault's patch no longer applies to the changed code.
-    const edit = (text: string): string => swap(text, "  return false;", "  return (false);");
-    const moved = await changedSinceRecord([SRC], {}, { edit });
+    const moved = await recorded();
+    write(moved, SRC, swap(CODE, "  return false;", "  return (false);"));
     const plain = await spex(moved, ["verify"], SHORT);
-    assert.ok(block(plain.stdout).includes(NO_AGENT), plain.stdout);
+    assert.equal(block(plain.stdout).at(-2), CODE_CHANGED, plain.stdout);
     assert.match(trials(block(plain.stdout))[0], /^ {2}Kept fault grants-twice: not caught — the patch does not apply: /);
 
     // Its one kept fault is caught and does not reproduce the case.
-    const beside = await changedSinceRecord([SRC], {}, { base: (dir) => write(dir, FAULT_FILE, WAITING_FAULT) });
+    const beside = await recorded();
+    write(beside, FAULT_FILE, WAITING_FAULT);
+    write(beside, SRC, commentedJs(CODE));
     const missing = await spex(beside, ["verify"], SHORT);
-    assert.ok(block(missing.stdout).includes(NO_AGENT), missing.stdout);
+    assert.equal(block(missing.stdout).at(-2), CODE_CHANGED, missing.stdout);
     assert.deepEqual(trials(block(missing.stdout)), ["  Kept fault grants-twice: caught at step 4 of this sequence", NOT_REPRODUCED], missing.stdout);
 
-    const [idle, adds, fine, unasked] = await Promise.all(
-      [{ edit }, {}, {}, {}].map((options) => changedSinceRecord([SRC], {}, options)),
-    );
-    const nothing = await withAgent(idle, [], standIn(""), SHORT.env);
-    assert.ok(nothing.lines.includes("  Brought in step: nothing revised."), nothing.stdout);
-    const agent = standIn(`write(${JSON.stringify(OTHER_FAULT_FILE)}, ${JSON.stringify(OTHER_FAULT)}); commit([${JSON.stringify(OTHER_FAULT_FILE)}], "a kept fault");`);
-    const revised = await withAgent(adds, [], agent, SHORT.env);
-    assert.deepEqual(from(revised.lines, "  Revised by the agent:"), ["  Revised by the agent:", `    ${OTHER_FAULT_FILE}`], revised.stdout);
-
-    if (!PROVED) return;
-    const passing = await withAgent(fine, [], standIn(""), SHORT.env);
-    // Every step runs after an agent's command.
-    assert.deepEqual(versionless(passing.lines), [TITLE, RECORD_WRITTEN, PASSED, "  Passes"], passing.stdout);
-    const alike = await spex(unasked, ["verify"], SHORT);
-    assert.deepEqual(versionless(block(alike.stdout)), [TITLE, RECORD_WRITTEN, MODEL_REUSED, PASSED, "  Passes"], alike.stdout);
+    const fine = await recorded();
+    write(fine, SRC, commentedJs(CODE));
+    const passing = await spex(fine, ["verify"], SHORT);
+    assert.deepEqual(versionless(block(passing.stdout)), [TITLE, RECORD_WRITTEN, MODEL_REUSED, PASSED, "  Passes"], passing.stdout);
   });
 
   it("the versions stand where TLC is not the pinned copy", async () => {

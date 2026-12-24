@@ -56,7 +56,7 @@ fs.readFileSync = (path, ...args) => {
 };
 require("node:module").syncBuiltinESMExports();
 `);
-    const ran = await spex(dir, ["verify"], { node: ["--require", join(dir, "change.cjs")], env: { SPEX_AGENT: null } });
+    const ran = await spex(dir, ["verify"], { node: ["--require", join(dir, "change.cjs")] });
     assert.equal(ran.stderr, "", ran.stdout);
     assert.equal(ran.code, 0, ran.stdout);
     assert.equal(read(dir, SRC), CODE);
@@ -79,7 +79,7 @@ for (const explicit of [true, false]) {
     symlinkSync(`../${PROBE}`, join(dir, "src/probe.mjs"));
     symlinkSync(`../guards/${GUARD}`, join(dir, "src/guard"));
     write(dir, RECORD, recordText({ format: RECORD_FORMAT, model: modelOf(dir) }));
-    const ran = await spex(dir, ["verify"], { env: { ...TEST_ENV, SPEX_AGENT: null } });
+    const ran = await spex(dir, ["verify"], { env: { ...TEST_ENV } });
     assert.equal(ran.stderr, "", ran.stdout);
     assert.equal(ran.code, 0, ran.stdout);
     const code: Record<string, string> = { [SRC]: files[SRC], "src/extra.mjs": files["lib/extra.mjs"] };
@@ -93,7 +93,7 @@ it("a binding linked into src contributes only its paths under src (guards-77)",
   renameSync(join(dir, BINDING), join(dir, "src/binding"));
   symlinkSync("../../src/binding", join(dir, BINDING));
   write(dir, RECORD, recordText({ format: RECORD_FORMAT, model: modelOf(dir) }));
-  const ran = await spex(dir, ["verify"], { env: { SPEX_AGENT: null } });
+  const ran = await spex(dir, ["verify"]);
   assert.equal(ran.stderr, "", ran.stdout);
   assert.equal(ran.code, 0, ran.stdout);
   assert.equal(recordOf(dir)?.code?.sha256, mapDigest(codeMap(dir)));
