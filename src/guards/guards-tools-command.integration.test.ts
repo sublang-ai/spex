@@ -128,6 +128,34 @@ describe("spex guard tools", { concurrency: 3 }, () => {
     assert.ok(existsSync(join(home, "tools", "tla2tools-1.7.4.jar")));
   });
 
+  // An administrator reads a file whatever its mode says.
+  const reads = !posix || process.getuid?.() === 0;
+  it("says what the system said of a jar that cannot be read, the other lines as they were", { skip: reads }, async () => {
+    const dir = folder();
+    const named = join(folder(), "named.jar");
+    const home = folder();
+    mkdirSync(join(home, "tools"));
+    const kept = join(home, "tools", "tla2tools-1.7.4.jar");
+    for (const jar of [named, kept]) {
+      writeFileSync(jar, "a jar");
+      chmodSync(jar, 0o000);
+    }
+    try {
+      const usual = await lines(dir, { SPEX_TLAPM: null, SPEX_HOME: folder(), SPEX_TLC_JAR: null });
+      const cases: [jar: string, env: Record<string, string | null>][] = [
+        [named, { SPEX_HOME: folder(), SPEX_TLC_JAR: named }],
+        [kept, { SPEX_HOME: home, SPEX_TLC_JAR: null }],
+      ];
+      for (const [jar, env] of cases) {
+        const said = await lines(dir, { SPEX_TLAPM: null, ...env });
+        assert.equal(said[1], `TLC: none \u2014 EACCES: permission denied, open '${jar}'`);
+        assert.deepEqual([said[0], ...said.slice(2)], [usual[0], ...usual.slice(2)], "Java and the proof system are told as without it");
+      }
+    } finally {
+      for (const jar of [named, kept]) chmodSync(jar, 0o644);
+    }
+  });
+
   it("gives the proof system SPEX_TLAPM names with its solvers, or the cause a run would give", async () => {
     const dir = folder();
     const proof = async (value: string | null): Promise<string[]> => (await lines(dir, { SPEX_TLAPM: value })).slice(2);

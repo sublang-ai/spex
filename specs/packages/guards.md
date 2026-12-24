@@ -1810,6 +1810,7 @@ When `spex guard tools` runs, the CLI shall print on standard output how `spex v
 | `TLC: 2.19, the pinned copy, from SPEX_TLC_JAR` | `SPEX_TLC_JAR` names a file whose SHA-256 is the pinned one |
 | `TLC: not the pinned copy, from SPEX_TLC_JAR` | `SPEX_TLC_JAR` names a file with another SHA-256 |
 | `TLC: none — <cause>` | `SPEX_TLC_JAR` names no file, `<cause>` being a run's [[guards-9](#guards-9)] |
+| `TLC: none — <what the system said>` | the file `SPEX_TLC_JAR` names, or with it not set the jar under the Spex home, cannot be read |
 | `TLC: 2.19, the pinned copy, in the Spex home` | `SPEX_TLC_JAR` is not set and the jar under the Spex home [[guards-9](#guards-9)] holds the pinned SHA-256 |
 | `TLC: 2.19, not downloaded yet — spex verify downloads it where it first needs TLC` | `SPEX_TLC_JAR` is not set and the Spex home holds no jar with the pinned SHA-256 |
 | `Proof system: <version>, from SPEX_TLAPM`, and under it `its solvers: <solver>, <solver> …`, or `its solvers: it names none`, indented by two spaces | the proof system is found, its solvers as a result names them [[guards-47](#guards-47)] |
@@ -1817,7 +1818,7 @@ When `spex guard tools` runs, the CLI shall print on standard output how `spex v
 
 - an option or another word after the command is refused with status `1` and nothing on standard output: `spex guard tools: unknown option <option>` or `unexpected argument <word>`, and the usage line `Usage: spex guard tools`, on standard error;
 - the command runs Java with `-XX:-UsePerfData -version` and the proof system with `--version`, `--where` and `--config`, as a run does, and no other program;
-- it reads no guard and needs no project, giving the same lines in any folder for the same environment;
+- it reads no guard and needs no project, giving the same lines in any folder for the same environment, but for a path in it that is not absolute, which is taken from the current folder;
 - no line changes the status: which tool is needed is not the command's to say, `spex approve` needing none, a run needing Java and TLC, and only a fresh proof check needing the proof system [[guards-46](#guards-46)].
 
 #### guards-40
@@ -3286,7 +3287,7 @@ When the built CLI runs `spex guard tools`, in the fixture project of [[guards-2
 
 - with the machine's Java, the suite's jar and the proof system `SPEX_TLAPM` names for the run of the suite, where it names one, the command exits `0` with nothing on standard error and prints the Java version, the jar as the pinned copy from `SPEX_TLC_JAR` and the proof system's version with its solvers, or its cause where none is named, each as the suite's own lookup of the tools finds them, the same lines in a folder with no `guards/`, and the project's files are as they were [[guards-106](#guards-106)];
 - with a `PATH` that holds no Java and no `JAVA_HOME`, the Java line gives `none` with a run's cause, and on macOS and Linux, with a `JAVA_HOME` whose `java` names version `1.8.0_292`, it gives `none` with the cause that it is too old, and with one that names `17.0.2`, that version `from JAVA_HOME`, each with status `0` [[guards-106](#guards-106)];
-- with `SPEX_TLC_JAR` naming no file, the TLC line gives `none` with a run's cause; naming a file of other bytes, `not the pinned copy`; and not set, with an empty Spex home, `not downloaded yet`, the home being left empty; and, where the suite's jar is the pinned one, naming it, `the pinned copy, from SPEX_TLC_JAR`, with a copy of it under the Spex home, `the pinned copy, in the Spex home`, and with other bytes there, `not downloaded yet` [[guards-106](#guards-106)];
+- with `SPEX_TLC_JAR` naming no file, the TLC line gives `none` with a run's cause; naming a file of other bytes, `not the pinned copy`; and not set, with an empty Spex home, `not downloaded yet`, the home being left empty; and, where the suite's jar is the pinned one, naming it, `the pinned copy, from SPEX_TLC_JAR`, with a copy of it under the Spex home, `the pinned copy, in the Spex home`, and with other bytes there, `not downloaded yet`; and on macOS and Linux, naming a file the user may not read, and not set with such a file as the jar under the Spex home, `none` with what the system said, the Java and proof-system lines and the status `0` as without it [[guards-106](#guards-106)];
 - with `SPEX_TLAPM` not set, and holding spaces alone, the proof-system line gives `none` with a run's cause, and naming no file, with that cause; and on macOS and Linux, naming a stand-in that prints a version, a folder that is there and two solvers beside `SMT`, the line gives that version `from SPEX_TLAPM` with the two solvers under it, one that prints no solver gives `it names none`, and one that ends with status 3 gives `none` with a run's cause [[guards-106](#guards-106)];
 - each of a word after the command and an unknown option is refused on standard error in the words of [[guards-106](#guards-106)] with the usage line, status `1` and nothing on standard output [[guards-106](#guards-106)].
 

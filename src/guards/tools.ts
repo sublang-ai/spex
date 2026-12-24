@@ -41,6 +41,9 @@ function tlcLine(env: NodeJS.ProcessEnv): string {
       ? `${TLC_PIN.version}, the pinned copy, in the Spex home`
       : `${TLC_PIN.version}, not downloaded yet \u2014 spex verify downloads it where it first needs TLC`;
   } catch (error) {
+    // A jar that is there and cannot be read stops a run with what the
+    // system said, so the line says it and the other tools are told.
+    if (error instanceof Error && typeof (error as NodeJS.ErrnoException).code === "string") return `none \u2014 ${error.message}`;
     return none(error);
   }
 }
