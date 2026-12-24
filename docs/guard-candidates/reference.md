@@ -48,6 +48,8 @@ A guard **stops** a defect where, on a commit that had it, the guard's run finds
 | | | The rollback put the former pair over a later sign-in or refresh of another process. | `d929010c`, with the step that puts it back | `c78457de` | Stopped at its commit and before its fix, with the fix as control |
 | | | The rollback asked the Space to revoke the later sign-in. | `6cb5d403` | `c78457de` | Stopped at its commit and before its fix, with the fix as control |
 
+`cli-33` and its rule are no longer in the repository: Spex signs in to no Space ([DR-271](../../specs/decisions/271-accounts-are-registry-accounts.md)). Its rows record what it stopped while it stood.
+
 Not every introducing commit can be driven by today's bindings.
 Those of the first three defects of `environments-77`, `4554d488` and `1b2372bb`, name no `.agents/skills` in their table of agent folders, so an earlier effect of the same sequence already differs from the model and the loss after it is never judged.
 
@@ -62,7 +64,7 @@ Most replays needed a fitting on some past tree, each leaving what every step me
 
 A selection by `guard-candidates`, with the defect history counted, named six more rules; a guard was drafted for each and checked against its past defects, and an independent audit by GPT-6.3 Astra confirmed the outcomes from the kept records.
 One of them, `guards-89`, stops a past defect and is approved above, its replay run again on its approved revision.
-One, the guard of the Space sign-in's rollback, was held back while two breaches of its rule stood, a lock taken from a live writer and a home file two sign-ins could write over each other. Both are repaired (`363df294`), and it stands above as `cli-33`.
+One, the guard of the Space sign-in's rollback, was held back while two breaches of its rule stood, a lock taken from a live writer and a home file two sign-ins could write over each other. Both are repaired (`363df294`), and it stood as `cli-33` until its rule was retired.
 One, the guard of the bytes a publication uploads, was held back when three rounds of drafts reached no accepted proofs. Its rule was then split (environments-93 and environments-101) and drafted anew, and it stands above as `environments-102`.
 One, the guard of the atlas's saves (`skill-atlas-42`), stopped the defect of two servers both accepting a save of one version (`a42a71b3`, fixed by `b8669ad7`), but review found the save still unsound under a stalled writer, and its guard was given up with that repair unfinished on the branch `guards/atlas-save-sound-2`. The lock is now kept while its holder runs (`b77273f2`), and no guard of the rule is offered.
 Two drafts stop no past defect and are not offered:
