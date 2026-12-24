@@ -105,9 +105,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `account`.
 - **Breaking:** `@sublang/spex/home-file` no longer changes a home's
   instances: `withSignIn`, `withSignOut`, `withDisplayName`,
-  `withoutInstance`, `originOf`, `isSpaceGitOrigin` and
-  `InstanceRefused` are gone. It still reads formats 2 and 3 and keeps
-  the instances they list.
+  `withoutInstance`, `isSpaceGitOrigin` and `InstanceRefused` are
+  gone. It still reads formats 2 and 3 and keeps the instances they
+  list.
 - **Breaking:** `@sublang/spex/environment` no longer has
   `Requests.space`, `environmentInstance`, `setSpaceIn`,
   `rehomeBuiltinLock`, `RegistryClient.spaces()` or
