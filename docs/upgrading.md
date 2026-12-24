@@ -195,7 +195,7 @@ It checks the available specs, guards and project evidence before recommending r
   installed playbook's `<id>.mjs` until it is compiled again. Load its
   registry module instead.
 - Upgrade Spex and the `guard` skill together, the skill with
-  `npx skills update`. Copies from 3.12.0 to 5.0.2 look for `--revise`
+  `npx skills update`. Copies from 3.12.0 to 5.0.3 look for `--revise`
   and stop without it. `guard` 6.0.0 needs the `spex guard` commands,
   which Spex 9.0.0 does not have, and stops without them. If
   `spex guard --help` fails, keep `guard` 4.0.0, which works with Spex

@@ -49,7 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `guard` skill is 6.0.0. It needs a CLI with the three
   `spex guard` commands and stops before drafting on one without them,
   CLI 9.0.0 included: upgrade the CLI when you run `npx skills update`.
-  Copies from 3.12.0 to 5.0.2 look for `--revise` and stop on this CLI.
+  Copies from 3.12.0 to 5.0.3 look for `--revise` and stop on this CLI.
 - `guard-history` 2.0.1 looks for the new line about changed code in a
   replay's report, and for the earlier one from an older CLI.
 - The `guard` skill brings a guard in step in a commit of its own. It
@@ -76,6 +76,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `guard` skill 5.0.2 keeps the instructions for having proofs
   written in `references/proofs.md`, and reads them only when it has a
   proof to write, correct or check again.
+- The `guard` skill 5.0.3 keeps in references what to do where Spex
+  finds a rule broken, how to bring a guard in step and what a later
+  change calls for, and reads each only when it comes to that.
 
 ### Removed
 
