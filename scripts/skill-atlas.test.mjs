@@ -3780,6 +3780,7 @@ describe('the repository\'s skills', () => {
     assert.match(beforeMove, /Equal digests mean unchanged inputs\.[^\n]*declared code itself[^\n]*declaration[^\n]*items with the words of the cases\.\s+The steps in `guard\.yaml` and the declared values are outside the digest/);
     assert.match(beforeMove, /Note the digest with each draft\. Where the last one is not known, count the inputs as unchanged/);
     assert.match(guardZh, /把 `spex guard bundle` 现在打印的 `Facts:` 摘要与上一次[^\n]*比较。\s+摘要相同即输入不变[^\n]*\s+`guard\.yaml` 中的步骤和已声明的值不计入摘要/);
+    assert.match(guardZh, /每次起草都记下这个摘要。不知道上一次的摘要时，按输入不变处理。/, 'an unknown last digest counts as unchanged inputs, in Chinese too');
     assert.match(beforeMove, /first draft or a draft from changed inputs[^\n]*at most one redraft of all translations on unchanged inputs, whatever the reason/);
     assert.match(beforeMove, /different result, question or citation gives no further attempt/);
     for (const guidance of [beforeMove, reference('results.md')]) {
@@ -3956,6 +3957,7 @@ describe('the repository\'s skills', () => {
     assert.match(proofs, /`<folder>\/statements\/` then holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each/);
     assert.match(proofs, /without proof files, Java or TLAPM, whatever the check record holds/);
     assert.match(guardZh, /运行一次 `spex guard bundle --provers <guard> <folder>`。之后 `<folder>\/statements\/` 中就有[^\n]*即使没有证明文件、Java 或 TLAPM，无论检查记录中有什么，都能取得这些文件/);
+    assert.match(guardZh, /`SpexStatements_<name>\.tla`，这次运行还会指出按名字顺序的第一份转译。/, 'the run names the first translation in name order, in Chinese too');
     assert.match(proofs, /Do not create placeholders or overwrite existing proofs/);
     assert.match(proofs, /`Expr.Anon: Recursive`[^\n]*proofs-<n>/);
     assert.match(proofs, /translation alone triggers the error[^\n]*its Drafter as a form correction[^\n]*full input domain/);
