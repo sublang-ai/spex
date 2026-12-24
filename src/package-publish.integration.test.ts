@@ -765,7 +765,9 @@ test("cli-18: denied writes name the destination and a failed add restores both 
   assert.ok(existsSync(join(specs, "base.md")), "[cli-13] the suggested retry places the spec");
   const placed = inputs();
   const record = join(internal, "placed.json");
-  try {
+  const linked = join(dir, "linked.json");
+  for (const link of [false, true]) try {
+    if (link) { renameSync(record, linked); symlinkSync(linked, record); }
     chmodSync(record, 0o000);
     for (const args of [["add", "demo/other"], ["remove", "demo/base"], ["install"], ["list"]]) {
       const ran = await spex(dir, ...args);
@@ -775,6 +777,7 @@ test("cli-18: denied writes name the destination and a failed add restores both 
     }
   } finally {
     chmodSync(record, 0o644);
+    if (link) renameSync(linked, record);
   }
   try {
     chmodSync(specs, 0o555);
@@ -790,11 +793,20 @@ test("cli-18: denied writes name the destination and a failed add restores both 
 });
 
 test("cli-18: a placement blocker names the obstacle, restores add inputs and gives truthful list and install advice", async (t) => {
-  for (const kind of ["file", "broken link", "broken link out of the project"] as const) {
+  const agent = "cannot write .claude/skills because .claude", specs = "cannot write specs/packages because specs/packages";
+  for (const [kind, to, line, advice = line.slice(line.indexOf(" because ") + 9)] of [
+    ["file", null, `${agent} is a file — move .claude aside`],
+    // Placement writes where the link leads; list names the link.
+    ["link to a file", "theirs", "cannot write theirs/skills because theirs is a file — move theirs aside", ".claude links to a file — point .claude to a folder or move it aside"],
+    ["link to itself", ".claude", `${agent} is a broken link — repair .claude or move it aside`],
+    ["broken link", "missing-packages", `${specs} is a broken link — repair specs/packages or move it aside`],
+    ["broken link out of the project", "../../missing-packages", `${specs} is a broken link — repair specs/packages or move it aside`],
+    ["spec link to itself", "packages", `${specs} is a broken link — repair specs/packages or move it aside`],
+  ] as const) {
     for (const state of ["absent", "prior", "requested"] as const) {
       await t.test(`placement blocker: ${kind}, ${state} inputs`, { skip: kind !== "file" && process.platform === "win32" }, async () => {
         const dir = project();
-        const skill = kind === "file";
+        const skill = !line.startsWith(specs);
         const name = skill ? "demo/tool" : "demo/base";
         const blocker = skill ? ".claude" : "specs/packages";
         const placed = skill ? ".claude/skills/tool/SKILL.md" : "specs/packages/base.md";
@@ -805,8 +817,9 @@ test("cli-18: a placement blocker names the obstacle, restores add inputs and gi
           await ok(dir, ...(state === "requested" ? args : ["add", skill ? "demo/base" : "demo/tool"]));
         }
         rmSync(join(dir, blocker), { recursive: true });
-        if (skill) writeFileSync(join(dir, blocker), "keep me\n");
-        else symlinkSync(kind === "broken link" ? "missing-packages" : "../../missing-packages", join(dir, blocker));
+        if (to === "theirs") writeFileSync(join(dir, "theirs"), "keep me\n");
+        if (to === null) writeFileSync(join(dir, blocker), "keep me\n");
+        else symlinkSync(to, join(dir, blocker));
         const obstacle = snapshot(dir)[blocker];
         const inputs = () => ["spex.yaml", "spex.lock"].map((file) => existsSync(join(dir, file)) ? readFileSync(join(dir, file)) : null);
         const before = inputs();
@@ -814,17 +827,14 @@ test("cli-18: a placement blocker names the obstacle, restores add inputs and gi
           const files = snapshot(dir);
           const listed = await ok(dir, "list");
           assert.ok(listed.includes(blocker), listed);
-          assert.match(listed, skill ? /\.claude is a file/ : /specs\/packages is a broken link/);
-          assert.match(listed, /move|repair/i, "[cli-6] explain how to clear the blocker");
+          assert.ok(listed.includes(`${advice}, then run spex install`), `[cli-6] explain how to clear the blocker: ${listed}`);
           assert.doesNotMatch(listed, /spex install places it|To place missing specs, run spex install/, "[cli-6] install alone cannot fix the placement");
           assert.deepEqual(snapshot(dir), files, "[cli-6] inspection writes nothing");
         }
         const ran = await spex(dir, ...(state === "requested" ? ["install"] : args));
         assert.equal(ran.code, 1, ran.stdout + ran.stderr);
         assert.equal(ran.stdout, "", "[cli-2] a failed placement announces no success");
-        const cause = skill ? "cannot write .claude/skills because .claude is a file — move .claude aside"
-          : "cannot write specs/packages because specs/packages is a broken link — repair specs/packages or move it aside";
-        assert.equal(ran.stderr, `spex ${state === "requested" ? "install" : "add"}: ${cause}, then retry\n`, "[cli-13] name the obstacle and the repair, no runtime or temporary-path text");
+        assert.equal(ran.stderr, `spex ${state === "requested" ? "install" : "add"}: ${line}, then retry\n`, "[cli-13] name the obstacle and the repair, no runtime or temporary-path text");
         assert.deepEqual(inputs(), before, "[cli-2] restore the exact prior bytes or absence of both inputs");
         assert.equal(snapshot(dir)[blocker], obstacle, "[cli-13] preserve the obstacle");
         renameSync(join(dir, blocker), join(dir, "saved-placement-blocker"));
@@ -886,7 +896,7 @@ test("cli-18: a folder, link or special entry in the place of a file Spex keeps 
   await ok(prepared, "add", "demo/tool");
   const add = ["add", "demo/base"], remove = ["remove", "demo/tool"], install = ["install"], update = ["update"], list = ["list"];
   // The commands that meet what stands in each file's place.
-  const cases: [file: string, commands: string[][], link?: string][] = [
+  const cases: [file: string, commands: string[][], kind?: string, to?: string][] = [
     [".spex/.gitignore", [add, remove, install, update]],
     [".spex/packages.lock", [add, remove, install, update]],
     [".spex/placed.json", [add, remove, install, update, list]],
@@ -900,17 +910,29 @@ test("cli-18: a folder, link or special entry in the place of a file Spex keeps 
     [".gitattributes", [add, remove, install, update], "a link to a folder"],
     [".gitattributes", [add, remove, install, update], "a link to itself"],
     ["spex.yaml.lock", [add, remove], "a link"],
+    [".gitattributes", [add, remove, install, update], "a link", "missing/file"],
+    [".git/info/exclude", [add, remove, install, update], "a link", "../HEAD/file"],
+    // A read of a pipe would wait for a writer.
+    [".spex/.gitignore", [add, remove, install, update], "neither a file nor a folder"],
+    [".spex/placed.json", [add, remove, install, update, list], "neither a file nor a folder"],
+    [".gitattributes", [add, remove, install, update], "neither a file nor a folder"],
+    [".git/info/exclude", [add, remove, install, update], "neither a file nor a folder"],
+    [".claude/skills/.spex-exports.json", [["add", "demo/other"], remove, install, update], "neither a file nor a folder"],
+    ["spex.lock.lock", [add, remove], "neither a file nor a folder"],
   ];
-  for (const [file, commands, link] of cases) {
-    const kind = link ?? "a folder";
-    await t.test(`${file}, ${kind}`, { skip: link !== undefined && process.platform === "win32" }, async () => {
+  for (const [file, commands, kind = "a folder", to] of cases) {
+    const link = kind.startsWith("a link");
+    await t.test(`${file}, ${kind}${to ? ` to ${to}` : ""}`, { skip: kind !== "a folder" && process.platform === "win32" }, async () => {
       const dir = project();
       cpSync(prepared, dir, { recursive: true });
       rmSync(join(dir, file), { force: true });
-      const folder = link ? join(dir, "folder") : join(dir, file);
+      const folder = kind === "a folder" ? join(dir, file) : join(dir, "folder");
       mkdirSync(folder);
       writeFileSync(join(folder, "theirs"), "keep me\n");
-      if (link) symlinkSync(kind === "a link to itself" ? basename(file) : folder, join(dir, file));
+      if (link) symlinkSync(kind === "a link to itself" ? basename(file) : to ?? folder, join(dir, file));
+      else if (kind !== "a folder") execFileSync("mkfifo", [join(dir, file)]);
+      const stands = () => { const at = lstatSync(join(dir, file)); return [at.ino, at.mode]; };
+      const stood = stands();
       const inputs = () => ["spex.yaml", "spex.lock"].map((name) => readFileSync(join(dir, name), "utf8"));
       const before = inputs();
       for (const args of commands) {
@@ -919,10 +941,46 @@ test("cli-18: a folder, link or special entry in the place of a file Spex keeps 
         assert.equal(ran.stderr, `spex ${args[0]}: ${file} is ${kind} — move ${file} aside, then retry\n`, `[cli-13] ${args.join(" ")}: the obstacle and the repair, no runtime text`);
         assert.deepEqual(inputs(), before, `[cli-2] [cli-3] ${args.join(" ")}: both inputs restored`);
         assert.equal(readFileSync(join(folder, "theirs"), "utf8"), "keep me\n", `[cli-13] ${args.join(" ")}: what stands there kept`);
+        assert.deepEqual(stands(), stood, `[cli-13] ${args.join(" ")}: what stands there kept`);
       }
       renameSync(join(dir, file), join(dir, "aside"));
       const retried = await ok(dir, ...commands[0]!);
       if (file.endsWith(".spex-exports.json")) assert.match(retried, /^ {2}other {2}\.agents\/skills, \.claude\/skills$/m, "[cli-2] the retry places the skill the failed add left nothing of");
+    });
+  }
+});
+
+test("cli-18: a project below its work tree's top names what blocks the Git folder above it and restores the inputs", async (t) => {
+  const prepared = project();
+  mkdirSync(join(prepared, "below"));
+  mkdirSync(join(prepared, ".git/info"), { recursive: true });
+  writeFileSync(join(prepared, ".git/HEAD"), "ref: refs/heads/main\n");
+  writeFileSync(join(prepared, "below/spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  await ok(join(prepared, "below"), "add", "demo/tool");
+  for (const [kind, line] of [
+    ["file", "cannot write ../.git/info/exclude because ../.git/info is a file — move ../.git/info aside"],
+    ["link to a file", "cannot write ../.git/info/exclude because ../.git/info links to a file — point ../.git/info to a folder or move it aside"],
+    ["link to itself", "cannot write ../.git/info/exclude because ../.git/info is a broken link — repair ../.git/info or move it aside"],
+    ["broken link", "cannot write ../.git/info because ../.git/info is a broken link — repair ../.git/info or move it aside"],
+    ["folder at the file", "../.git/info/exclude is a folder — move ../.git/info/exclude aside"],
+  ] as const) {
+    await t.test(kind, { skip: kind.includes("link") && process.platform === "win32" }, async () => {
+      const top = project();
+      cpSync(prepared, top, { recursive: true });
+      const dir = join(top, "below");
+      const info = join(top, ".git/info");
+      rmSync(info, { recursive: true });
+      if (kind === "file") writeFileSync(info, "keep me\n");
+      else if (kind === "folder at the file") mkdirSync(join(info, "exclude"), { recursive: true });
+      else symlinkSync(kind === "link to a file" ? "HEAD" : kind === "link to itself" ? "info" : "missing", info);
+      const before = snapshot(top);
+      for (const args of [["add", "demo/other"], ["remove", "demo/tool"], ["install"]]) {
+        // With nothing left to place, a missing file is no obstacle.
+        if (kind === "broken link" && args[0] === "remove") continue;
+        const ran = await spex(dir, ...args);
+        assert.equal(ran.stderr, `spex ${args[0]}: ${line}, then retry\n`, `[cli-13] ${args.join(" ")}`);
+        for (const name of ["below/spex.yaml", "below/spex.lock", ".git/info"]) assert.equal(snapshot(top)[name], before[name], `[cli-2] [cli-3] ${args.join(" ")}: ${name} as it was`);
+      }
     });
   }
 });

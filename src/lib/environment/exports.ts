@@ -46,11 +46,12 @@ import {
   rmSync,
   statSync,
   writeFileSync,
+  type Stats,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { parseDocument, stringify as stringifyYaml } from "yaml";
 
-import { readVersioned, sha256, VersionConflictError, writeVersionedBytes, writeWorkingBytes, wrongEntry, WrongEntryError, wrongFile } from "../files.js";
+import { assertReadable, assertReplaceable, readVersioned, sha256, VersionConflictError, writeVersionedBytes, writeWorkingBytes, wrongEntry, WrongEntryError } from "../files.js";
 import { AGENT_FOLDERS } from "./agent-folders.js";
 import { rewriteForTree } from "./citations.js";
 import { isSkillName } from "./format.js";
@@ -309,8 +310,8 @@ interface ExportsRecord { names: string[]; marked: boolean; text?: string }
 
 function readExportsManifest(dir: string): ExportsRecord {
   const file = join(dir, EXPORTS_MANIFEST);
-  if (!existsSync(file)) return { names: [], marked: true };
   try {
+    if (!statSync(file).isFile()) return { names: [], marked: true };
     const text = readFileSync(file, "utf8");
     const value = JSON.parse(text) as { format?: unknown; skills?: unknown };
     const names = Array.isArray(value.skills) ? value.skills.filter(isSkillName) : [];
@@ -466,9 +467,9 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
   const changed = (name: string, action: "placed" | "removed"): void => {
     for (const folder of named) (report.skillChanges ??= []).push({ name, folder, action });
   };
-  // With a folder in the manifest's place, a skill copied in would stay
+  // Where no manifest can be written, a skill copied in would stay
   // unrecorded and count as the reader's from then on (environments-99).
-  if (lstatSync(recorded, { throwIfNoEntry: false })?.isDirectory()) throw wrongEntry(recorded, "file");
+  assertReplaceable(recorded);
   const previous = readExportsManifest(dir);
   // A folder the reader put there, one where a skill was placed
   // included, is never removed or written over (environments-76).
@@ -534,7 +535,7 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
   const manifest = join(dir, EXPORTS_MANIFEST);
   const text = `${JSON.stringify({ format: 2, skills: written.sort() }, null, 2)}\n`;
   let current: string | null = null;
-  try { current = readFileSync(manifest, "utf8"); } catch { current = null; }
+  try { if (statSync(manifest).isFile()) current = readFileSync(manifest, "utf8"); } catch { current = null; }
   if (written.length === 0) {
     // Only remove a recognized manifest that still holds what we read.
     if (previous.text !== undefined && current !== null) {
@@ -615,8 +616,8 @@ export function writeExcludeBlock(workingFolder: string, entries: string[], bloc
   const begin = excludeBegin(label);
   const end = excludeEnd(label);
   const placed = prefix === "" ? entries : entries.map((entry) => (entry.startsWith("/") ? `/${excludeLiteral(prefix)}${entry}` : entry));
-  let read: ReturnType<typeof readVersioned>;
-  try { read = readVersioned(file); } catch (error) { throw wrongFile(file, error); }
+  assertReadable(file);
+  const read = readVersioned(file);
   const text = read.bytes === null ? "" : read.bytes.toString("utf8");
   const lines = text.split("\n");
   const kept: string[] = [];
@@ -696,12 +697,13 @@ export class PlacementReadError extends Error {
   }
 }
 
-/** Why a read of a root's path found nothing: no entry stands there,
- * `ENOENT`, or the path runs under a file, `ENOTDIR`. A read that fails
- * any other way shows neither an absence nor an edit, and ends the
- * placement (environments-67). */
+/** Why a read found nothing at a path: nothing stands there, `ENOENT`,
+ * a link on the way that leads to itself included, or the path runs
+ * under a file, `ENOTDIR`. A read that fails any other way shows neither
+ * an absence nor an edit, and ends the placement (environments-67). */
 function absence(error: unknown, path: string): "ENOENT" | "ENOTDIR" {
   const code = (error as NodeJS.ErrnoException).code;
+  if (code === "ELOOP") return "ENOENT";
   if (code === "ENOENT" || code === "ENOTDIR") return code;
   throw new PlacementReadError(path);
 }
@@ -795,13 +797,16 @@ function pinLineEndings(root: string, report: ExportReport): boolean {
     report.outside.push(".gitattributes");
     return false;
   }
+  assertReadable(file);
   let prior = "";
-  try { prior = readFileSync(file, "utf8"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw wrongFile(file, error); }
+  try { prior = readFileSync(file, "utf8"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   const present = new Set(prior.split(/\r?\n/).map((line) => line.trim()));
   const missing = LF_RULES.filter((rule) => !present.has(rule));
   if (missing.length === 0) return false;
   const lead = prior === "" || prior.endsWith("\n") ? "" : "\n";
-  writeFileSync(file, `${lead}${missing.join("\n")}\n`, { flag: "a" });
+  try { writeFileSync(file, `${lead}${missing.join("\n")}\n`, { flag: "a" }); }
+  // A link into a folder that is not there.
+  catch (error) { throw (error as NodeJS.ErrnoException).code === "ENOENT" ? wrongEntry(file, "file", error) : error; }
   return true;
 }
 
@@ -825,9 +830,11 @@ function standingMarker(root: string, path: string): { name: string; version: st
  * file stands (environments-67). */
 function placedRecordText(root: string): string | null {
   const file = placedRecordPath(root);
-  try { return readFileSync(file, "utf8"); } catch (error) {
-    const named = wrongFile(file, error);
-    if (named instanceof WrongEntryError) throw named;
+  try {
+    assertReadable(file);
+    return readFileSync(file, "utf8");
+  } catch (error) {
+    if (error instanceof WrongEntryError) throw error;
     absence(error, `${SPEX_DIR}/${PLACED_RECORD}`);
     return null;
   }
@@ -1044,7 +1051,9 @@ function planSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, rem
   // Windows reports a child of a file as absent, so check the parent
   // itself. Follow links so a dangling link still fails at mkdir.
   const parent = `${SPECS}/packages`;
-  const parentStat = candidates.size > 0 ? statSync(join(root, parent), { throwIfNoEntry: false }) : undefined;
+  let parentStat: Stats | undefined;
+  try { if (candidates.size > 0) parentStat = statSync(join(root, parent), { throwIfNoEntry: false }); }
+  catch (error) { absence(error, parent); }
   const parentBlocks = parentStat !== undefined && !parentStat.isDirectory();
   // A broken link at the folder itself fails at mkdir too.
   const linked = linkedOutside(root, parent);

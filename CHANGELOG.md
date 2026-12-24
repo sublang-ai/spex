@@ -48,9 +48,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   itself, and the library's `install` now names such a link as well.
 - A folder in the place of a file Spex keeps, such as
   `.spex/.gitignore`, `.gitattributes` or `spex.lock.lock`, is now
-  named the same way. A failed `add` or `remove` restores both files
-  there too, and where `.spex/placed.json` can't be read. The repair in these messages names the path to move,
-  so it can't be taken for `spex.yaml` or `spex.lock`.
+  named the same way, as is a pipe, which used to keep the command
+  waiting, and a link there that leads to no file. A failed `add` or
+  `remove` restores both files there too, where `.spex/placed.json` can't
+  be read, and where a link to itself takes a folder's place. The repair
+  in these messages names the path to move, so it can't be taken for
+  `spex.yaml` or `spex.lock`.
 - After a folder in the place of an agent folder's
   `.spex-exports.json` is moved aside, the skills are placed there again.
   A failed `add` used to leave a copy that Spex then took for yours.

@@ -1486,7 +1486,7 @@ test("environments-100: a broken link that leaves the project through another li
     const said = await ok(dir, "install");
     assert.deepEqual(readdirSync(join(base, String(index))), ["project"], `[environments-99] ${link}: nothing made beside the project`);
     assert.equal(existsSync(join(dir, "escaped")), false, `[environments-99] ${link}: nor in it by the link's text`);
-    assert.ok(said.includes(`Warning: ${link} is a link to a place that is not inside this project`), `[cli-4] ${link}: named: ${said}`);
+    assert.ok(said.includes(`Warning: ${link} is a link to a place that is not inside this project, so Spex changed nothing there — replace ${link} with a ${link === ".gitattributes" ? "file" : "folder"} or remove it, then run spex install\n`), `[cli-4] ${link}: named: ${said}`);
     assert.ok(existsSync(join(dir, ".agents", "skills", "kit", "SKILL.md")), `${link}: the skill is placed in the other folder`);
   }
 });

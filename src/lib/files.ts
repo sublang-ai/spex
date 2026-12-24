@@ -8,7 +8,7 @@
 // the device. Their words are the host's (words.ts).
 
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, fchmodSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
+import { closeSync, fchmodSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
 import { hostname, uptime } from "node:os";
 import { readOwnerAndDacl } from "@openclaw/fs-safe/permissions";
 import { createDirectorySync, createFileSync, assertNoSymlinkParentsSync } from "@openclaw/fs-safe/advanced";
@@ -211,15 +211,36 @@ export function wrongEntry(path: string, needs: "file" | "folder", error?: unkno
   return new WrongEntryError(path, kind, needs, error);
 }
 
-/** `wrongEntry` for a failed read, replacement or removal of a file
- * that may be a link: only what a read finds through one is wrong. */
-export function wrongFile(path: string, error: unknown): unknown {
-  const named = wrongEntry(path, "file", error);
-  if (!(named instanceof WrongEntryError) || named.kind !== "a link") return named;
-  const { code } = error as NodeJS.ErrnoException;
-  if (code === "EISDIR") return new WrongEntryError(path, "a link to a folder", "file", error);
-  if (code === "ELOOP") return new WrongEntryError(path, "a link to itself", "file", error);
-  return error;
+/** `wrongEntry` for a failed replacement or removal of a file: only a
+ * folder there stops either. */
+function folderInstead(file: string, error: unknown): unknown {
+  const named = wrongEntry(file, "file", error);
+  return named instanceof WrongEntryError && named.kind === "a folder" ? named : error;
+}
+
+/** Refuse what stands at a path Spex replaces, unless it is a file or a
+ * link, which a replacement takes the place of. */
+export function assertReplaceable(path: string): void {
+  const other = wrongEntry(path, "file");
+  if (other instanceof WrongEntryError && other.kind !== "a link") throw other;
+}
+
+/** Refuse, before a read, what stands at a path and is neither a file
+ * nor a link leading to one or to nothing: some fail a read with text of
+ * the system's, and a pipe would keep it waiting. */
+export function assertReadable(path: string): void {
+  assertReplaceable(path);
+  let kind: EntryKind = "a link";
+  try {
+    const target = statSync(path);
+    if (target.isFile()) return;
+    if (target.isDirectory()) kind = "a link to a folder";
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ELOOP") kind = "a link to itself";
+    else if (code !== "ENOTDIR") return;
+  }
+  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw new WrongEntryError(path, kind, "file");
 }
 
 /** How long a writer waits for a file's lock (storage-69). */
@@ -332,7 +353,7 @@ export function removeVersioned(file: string, expected: string): void {
     });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new VersionConflictError(file);
-    throw error instanceof WrongEntryError ? error : wrongFile(file, error);
+    throw folderInstead(file, error);
   }
 }
 
@@ -400,7 +421,7 @@ function publish(file: string, bytes: Buffer | string, { privately, expected, as
   } catch (error) {
     rmSync(temporary, { force: true });
     if (versioned && (error as NodeJS.ErrnoException).code === "ENOENT") throw new VersionConflictError(file);
-    throw error instanceof WrongEntryError ? error : wrongFile(file, error);
+    throw folderInstead(file, error);
   }
   // Directory handles are not supported by Windows; the file is still synced.
   if (process.platform !== "win32") {

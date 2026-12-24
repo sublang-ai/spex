@@ -25,6 +25,7 @@ import {
   compareVersions,
   exportEnvironment,
   type EnvironmentInspection,
+  gitExclude,
   GitSourceError,
   install,
   InstallError,
@@ -332,7 +333,7 @@ export function placementBlocker(root: string, folder: string, createsLinkTarget
         }
         // Skill placement makes the directory at a link's destination.
         if (circular || (!target && !createsLinkTarget)) return { cause: `${name} is a broken link`, action: `repair ${name} or move it aside` };
-        const outside = linkedOutside(root, name);
+        const outside = name.startsWith("../") ? null : linkedOutside(root, name);
         if (outside !== null) return outsideProblem(outside);
         if (!target) return null;
         if (!target.isDirectory()) return { cause: `${name} links to a file`, action: `point ${name} to a folder or move it aside` };
@@ -365,11 +366,15 @@ export function writeFailure(root: string, error: unknown): WriteProblem | null 
   let real = root;
   try { real = realpathSync.native(root); } catch { /* the root as given */ }
   const outside = (file: string): boolean => isAbsolute(file) || file === ".." || file.startsWith("../");
+  // The work tree's Git folder, above a project below the tree's top.
+  const exclude = gitExclude(root)?.file;
+  const inGit = (path: string): boolean => exclude !== undefined && (path === dirname(exclude) || path.startsWith(join(dirname(exclude), "/")));
   for (const path of [cause.dest, cause.path]) {
     if (!path) continue;
     let file = shown(root, path);
     if (outside(file) && real !== root) file = shown(real, path);
-    if (outside(file)) continue;
+    if (outside(file) && inGit(path)) file = shown(root, path);
+    else if (outside(file)) continue;
     const target = file === ".spex" || file.startsWith(".spex/") ? ".spex/"
       : file.replace(/\.[0-9a-f-]{36}\.tmp$/i, "").replace(/\/\.spex-staging-.*$/, "/");
     const problem = placementBlocker(root, cause.syscall === "mkdir" ? target : dirname(target));

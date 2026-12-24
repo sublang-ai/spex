@@ -11,7 +11,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { VersionConflictError, writeWorkingBytes, wrongEntry } from "../files.js";
+import { assertReplaceable, VersionConflictError, writeWorkingBytes, wrongEntry } from "../files.js";
 
 /** The folder at an environment's root holding what Spex installs and
  * generates for it (environments-26). */
@@ -63,8 +63,9 @@ export function ensureSpexDir(root: string, report?: { changed: boolean }): stri
   assertOwnSpexDir(root);
   mkdirSync(dir, { recursive: true });
   const ignore = join(dir, ".gitignore");
+  assertReplaceable(ignore);
   let current: string | null = null;
-  try { current = readFileSync(ignore, "utf8"); } catch { current = null; }
+  try { if (lstatSync(ignore).isFile()) current = readFileSync(ignore, "utf8"); } catch { current = null; }
   if (current !== SPEX_GITIGNORE) {
     // A replacement, never a write through a link a clone carries there
     // (environments-99).
