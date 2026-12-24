@@ -40,6 +40,7 @@ import { HELPER, PBINDING, PGUARD, PROBE, TEST_ENV, pblock, probesProject } from
 import {
   FAULTS_ASSUMED,
   FAULTS_NOT_RUN_AGAIN,
+  noCodeChanged,
   asUnchanged,
   editAfterRead,
   faultTried,
@@ -122,7 +123,7 @@ describe("spex verify: kept faults taken from the check record (guards-84)", { c
   it("a comment added to a probe outside the binding's folder tries every kept fault again", { skip: !PROVED && "the first run's record needs a proof system" }, async () => {
     const dir = await probesProject();
     const verify = async () => {
-      const ran = await spex(dir, ["verify", PGUARD], { env: { ...TEST_ENV, SPEX_AGENT: null } });
+      const ran = await spex(dir, ["verify", PGUARD], { env: { ...TEST_ENV } });
       return { ...ran, lines: pblock(ran.stdout) };
     };
     const first = await verify();
@@ -160,6 +161,8 @@ describe("spex verify: kept faults taken from the check record (guards-84)", { c
     assert.ok(lineOf(ran.lines, "  Kept fault grants-twice:").startsWith("  Kept fault grants-twice: not caught — "), ran.stdout);
     assert.ok(ran.lines.at(-1)?.startsWith("  Does not pass — "), ran.stdout);
     assert.ok(ran.lines.at(-1)?.includes("kept fault grants-twice not caught"), ran.stdout);
+    // The code is as recorded, whatever the checks found (guards-70).
+    noCodeChanged(ran.lines);
     assert.equal(ran.code, 1);
     assert.deepEqual(recordOf(dir), { code: before?.code, format: RECORD_FORMAT, model: before?.model }, "the record holds no faults part");
     write(dir, FAULT_FILE, FAULT);

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 // `spex login [--registry <url>] [--force]` (cli-10, git-host-40,
-// DR-272): sign this computer in by the device flow at this folder's
+// DR-273): sign this computer in by the device flow at this folder's
 // registry, or at the registry named. The library's client keeps the app
 // token in `local/credentials.yaml` (storage-19) and the command caches
 // the registry's display name (cli-22); `home.yaml` stays as it is.

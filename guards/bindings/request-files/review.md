@@ -69,7 +69,7 @@ Paths the observation cannot see: a write undone within one event, an edit that 
 | [`lib/environment/reformat.ts`](../../../src/lib/environment/reformat.ts) | `emptyReformat()` writes both files, each under the version read, where neither holds a package, and restores `spex.yaml` under the version it wrote. |
 | [`lib/environment/install.ts`](../../../src/lib/environment/install.ts) | `assertCurrent()` ends the command where a file was edited while the archive was awaited, before anything is placed. |
 
-The model takes as given the texts written, from [`requests.ts`](../../../src/lib/environment/requests.ts) and [`resolve.ts`](../../../src/lib/environment/resolve.ts), and the placement in [`exports.ts`](../../../src/lib/environment/exports.ts). None of them writes either file for these commands. A change there brings no agent to the guard, but every run still tests the code.
+The model takes as given the texts written, from [`requests.ts`](../../../src/lib/environment/requests.ts) and [`resolve.ts`](../../../src/lib/environment/resolve.ts), and the placement in [`exports.ts`](../../../src/lib/environment/exports.ts). None of them writes either file for these commands. A change there does not count as a change to the guard's code, but every run still tests the code.
 
 ## Sinks
 

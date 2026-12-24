@@ -32,7 +32,7 @@ The declaration's `code` names three files of `src/lib/environment/` and `src/li
 
 The [package resolver](../../../src/lib/environment/resolve.ts), the request parser and the registry client only make the lock the driver passes in, which the model takes as given, as the section above says.
 The same holds of how a manifest says what a release provides and the rewriting of citations inside a copy.
-A change there brings no agent to the guard, but every run still tests the code against the model, so a change that alters what an install does is still found.
+A change there does not count as a change to the guard's code, but every run still tests the code against the model, so a change that alters what an install does is still found.
 
 ## Sinks
 

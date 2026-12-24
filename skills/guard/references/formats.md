@@ -190,7 +190,7 @@ commands:
 | `values` | Named sets of values, each a mapping of `declared` and, where the set is ordered, `order`. May be left out |
 | `events` | What the binding can cause, and what it can observe of each. At least one event. `params` are its named inputs and `effect` the named fields observed of it, each with a type. Either may be left out |
 | `files` | The project files a run copies. Paths that exist in the project, from the root, written with `/`, each listed once and with no `node_modules` or `.git` part. None is `guards` or under it, by name or through a link: the binding's folder is copied by itself and is no code under test. A path that leads out of the project, links followed, is refused: `files: '<path>' leads out of the project`. A folder is copied whole, without any entry named `node_modules`, `.git` or `.DS_Store` |
-| `code` | The code the rule depends on: a list of paths, each a file or folder that is an entry of `files` or under one, written as an entry of `files` is. If `code` is omitted or empty, use every file of `files`. Always exclude probes, even under named folders. A kept fault changes only these files, and `spex verify` asks for the guard to be brought in step where one of them changes and its model does not ([The check record](#the-check-record)). A path that is not copied is refused: `code: '<path>' is not among the files a run copies` |
+| `code` | The code the rule depends on: a list of paths, each a file or folder that is an entry of `files` or under one, written as an entry of `files` is. If `code` is omitted or empty, use every file of `files`. Always exclude probes, even under named folders. A kept fault changes only these files, and a change to one of them can leave the guard to be brought in step ([The check record](#the-check-record)). A path that is not copied is refused: `code: '<path>' is not among the files a run copies` |
 | `commands` | Run in the copy, in order, to build it. Each a list of words, the program first, run without a shell with the copy as working folder. A first word of `node` runs the Node that runs `spex`. A non-zero exit is a failing binding. Each is stopped after `limits.seconds` seconds, which is a timeout. May be left out |
 | `probes` | Each probe: a file holding code that writes a line or works out what one holds, as a helper the tests call to cause an event and record it does, compiled or loaded only in tests. A list of one path or more, from the root, written with `/`, each a file in the binding's folder or among `files`. A path that leads out of the project, links followed, is refused: `probes: '<path>' leads out of the project`. Stands with `tests`, or is left out ([The probes](#the-probes)) |
 | `tests` | The command that runs the project's tests with the probes on, written as an entry of `commands` is. Stands with `probes`, or is left out |
@@ -747,7 +747,7 @@ Run `spex guard bundle --provers <guard> <folder>` once with a new or empty fold
 No proof files, proof system or run of `spex verify` are needed to get these statements.
 
 Write the proofs in any order. Spex checks them in name order and stops at the first failure.
-A run without `--full` checks no proof where the code broke the rule, differed from the model or failed a case. The exception is a `--revise` run in which an agent's command ran for the guard, or changed its code or its check record, and the check record already held this model.
+A run without `--full` checks no proof where the code broke the rule, differed from the model or failed a case.
 The bundle's folder holds no file of a check. A run of `spex verify --output <output> <guard>` leaves those under `<output>/<guard>/`.
 Where TLC's parser ran, `<output>/<guard>/proofs-<n>/parse/` holds `SpexStatements_<n>.tla`, `Declaration.tla`, every translation and the proof file.
 Where the proof system has run on the file, `<output>/<guard>/proofs-<n>/prove/` holds `SpexProved_<n>.tla` too, and the proof system's output in `<n>_proofs.tlapm`.
@@ -1295,7 +1295,7 @@ Commit it with the guard and each revision.
 - Any part may be absent. The record holds no time, machine or revision, and is written only where its bytes change.
 
 Where a readable record's `model` part matches the current model digest, `spex verify` does not run the model check and the proofs again, and says `Not run again: the model check and the proofs, as the check record holds them.`
-Where it holds the model and not the code, the code changed and the model did not: the guard is to be brought in step ([SKILL.md](../SKILL.md#bringing-a-guard-in-step)).
+Where it holds the model and not the code, the code changed and the model did not: where the checks then fall short, the guard may need bringing in step ([SKILL.md](../SKILL.md#bringing-a-guard-in-step)).
 Where the model, the code, the binding's folder, the probes and the kept faults are all as the `faults` part holds them, it tries no kept fault, takes from the record that each was caught, and says `Not run again: the kept faults, as the check record holds them.`
 After changing a test or a helper outside the recorded digests, run `spex verify --full <guard>` so that the kept faults are tried afresh.
 `spex verify --full` takes nothing from any record.

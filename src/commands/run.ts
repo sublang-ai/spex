@@ -51,7 +51,7 @@ Specs
   lint [<path>]                                         Check specs/ for structure, IDs and citations
 
 Guards
-  verify [--full | --revise] [--output <folder>] [<guard>…]  Check that each guard's protected behavior still holds
+  verify [--full] [--output <folder>] [<guard>…]        Check that each guard's protected behavior still holds
   approve [--full] <guard>                              Record your approval of a guard's rule and cases
   guard bundle [--provers] <guard> <folder>             Write what a guard's drafters or provers are given
   guard read                                            Print each guard's items, cases, files and state as JSON
@@ -142,11 +142,10 @@ const HELP: Readonly<Record<string, Help>> = {
     options: [["<path>", "The folder holding specs/ (the Git repository's top level by default)"]],
   },
   verify: {
-    usage: "spex verify [--full | --revise] [--output <folder>] [<guard>…]",
+    usage: "spex verify [--full] [--output <folder>] [<guard>…]",
     options: [
       ["<guard>…", "The guards to check, by name (every guard under guards/ by default)"],
       ["--full", "Run every step, taking nothing from the check records"],
-      ["--revise", "Have the agent SPEX_AGENT names bring a guard whose code changed in step"],
       ["--output <folder>", "Leave each guard's report as data, and every file generated for TLC and the proof system with their command lines, in <folder>", "a folder"],
       ["SPEX_REPORT=all", "Set in the environment: print every line of the report in a terminal too; short prints the short report everywhere"],
     ],

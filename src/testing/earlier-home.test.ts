@@ -3,7 +3,7 @@
 
 // What an earlier version left in a home where it signed in to a Space:
 // a credential under the Space's bare origin and an entry in
-// `home.yaml`. This version writes neither (DR-272).
+// `home.yaml`. This version writes neither (DR-273).
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

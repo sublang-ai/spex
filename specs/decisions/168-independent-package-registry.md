@@ -7,7 +7,7 @@
 
 Accepted (2026-10-30); revised (2026-12-24).
 Amends [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
-Amended by [DR-200](200-publishing-names-need-registry-authority.md), [DR-216](216-registry-and-space-accounts-stay-apart.md), [DR-272](272-accounts-are-registry-accounts.md).
+Amended by [DR-200](200-publishing-names-need-registry-authority.md), [DR-216](216-registry-and-space-accounts-stay-apart.md), [DR-273](273-accounts-are-registry-accounts.md).
 
 ## Context
 

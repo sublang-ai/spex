@@ -33,9 +33,6 @@ A guard **stops** a defect where, on a commit that had it, the guard's run finds
 | | | A write took effect without comparing the stored pair at all. | `fdfdc736` | `95937d75` | Stopped at its commit and before its fix, against the same later control; caught when restored |
 | | | A writer compared the stored pair, another process stored one, and the first wrote over it. | `c6fee762`, whose DR-111 first asked for serialized updates | `2b1137db` | Stopped before its fix, against the same later control; seen at its commit, whose parent takes no lock either |
 | | | A writer held up for more than ten seconds lost its lock to another process and then wrote over that process's pair. | `2b1137db`, with the lock | `363df294` | Stopped at its commit and before its fix, with no fitting. This guard's review found the defect, and the event that shows it was added with the fix |
-| `guards-82` | A change by the agent's command to what a person approved keeps the guard from passing. | An approved item changed only in the agent's commit was read as approved. | `165f5628` | `189cbb76` | Stopped at its commit and before its fix, against a later control, `14649931`: the fix still held the third defect below. The tests name the guard twice, so runs naming it once told the first two defects from the third |
-| | | A change written after the command returned was not counted, and the guard passed. The tests make that change from a module Spex loads, which stands in for a process the command left running. | `165f5628` | `4afcc1b5` | Stopped at its commit and before its fix, on `5479fce2`, against the same later control |
-| | | A guard named twice on the command line was checked twice, and the second block passed after an agent changed the code in the first. The guard's tests name a guard twice since a review found this out of their reach. | `165f5628` | `6778e31d` | Stopped at its commit and before its fix, against the same later control |
 | `guards-89` | `spex verify --output` replaces only a folder whose `spex-verify.txt` opens with Spex's mark as its whole first line. | A first line that only started with the mark was taken for it, and the person's folder was replaced. | `e188d5db` | `a913696c` | Stopped before its fix; seen at its commit, whose parent replaced the folder under the wider rule of its day. Every run moved the CLI package's paths, setting the workspace's own `package.json` aside for the CLI's |
 | | | A linked mark file, or a guard folder linked to a marked one, was taken for a kept folder and replaced. | `e188d5db` | `a913696c` | As above |
 | `environments-71` | An exact install asks only the registry its lock records, or an explicitly trusted mapping of it. | A library install handed no list of registries asked its default registry for a package the lock records at another. | `0a58d44d`, which required an install in a project naming its registry to ask only the lock's, with library code from `9bab3b51`, written when the specs had an install ask the environment's own registry first | `0e24062e` | Stopped before its fix, on `6fdffe7c`, which only split the rule out of `environments-38`. Seen at its commit, with no control: the parent refuses the `registry` field of `spex.yaml` that the guard's module drives. That run moved the CLI package's paths and needed an adapter that packs the release through the tree's own calls, skips an account the tree's stand-in registry cannot keep, and reads the registries under the scope `spex.yaml` gives, as that tree's `spex install` does. The guard's item was widened to this host and three cases added to reach it. |
@@ -48,7 +45,7 @@ A guard **stops** a defect where, on a commit that had it, the guard's run finds
 | | | The rollback put the former pair over a later sign-in or refresh of another process. | `d929010c`, with the step that puts it back | `c78457de` | Stopped at its commit and before its fix, with the fix as control |
 | | | The rollback asked the Space to revoke the later sign-in. | `6cb5d403` | `c78457de` | Stopped at its commit and before its fix, with the fix as control |
 
-`cli-33` and its rule are no longer in the repository: Spex signs in to no Space ([DR-272](../../specs/decisions/272-accounts-are-registry-accounts.md)). Its rows record what it stopped while it stood.
+`cli-33` and its rule are no longer in the repository: Spex signs in to no Space ([DR-273](../../specs/decisions/273-accounts-are-registry-accounts.md)). Its rows record what it stopped while it stood.
 
 Not every introducing commit can be driven by today's bindings.
 Those of the first three defects of `environments-77`, `4554d488` and `1b2372bb`, name no `.agents/skills` in their table of agent folders, so an earlier effect of the same sequence already differs from the model and the loss after it is never judged.
@@ -71,6 +68,18 @@ Two drafts stop no past defect and are not offered:
 
 - `guards/record-reuse`: of the three repairs counted for its rule, one changed the intent of its day (`b5be31f2`) and two need events its model lacks, a record another version wrote (`6fda1ffc`) and two guards in one run (`c75822d4`).
 - `guards/fault-copy`: its guard catches two past defects only when their fixes are reversed on today's code (`97f3fb9e`, `56e7ca70`). On past trees one needed a change to a value the probe measures, which no fitting may make, and the other had no way to stage its trigger before its fix.
+
+## Removed with the behavior it guarded
+
+`guards-82` stopped three past defects of `spex verify` calling an agent to bring a guard in step.
+`spex verify` calls no agent now, so the rule and its guard are gone ([DR-272](../../specs/decisions/272-the-guard-skill-brings-a-guard-in-step.md)).
+Its outcomes stay here as history.
+
+| Guard | The rule | Past defect | Introduced | Fixed | Outcome |
+| --- | --- | --- | --- | --- | --- |
+| `guards-82` | A change by the agent's command to what a person approved kept the guard from passing. | An approved item changed only in the agent's commit was read as approved. | `165f5628` | `189cbb76` | Stopped at its commit and before its fix, against a later control, `14649931`: the fix still held the third defect below. The tests name the guard twice, so runs naming it once told the first two defects from the third |
+| | | A change written after the command returned was not counted, and the guard passed. The tests make that change from a module Spex loads, which stands in for a process the command left running. | `165f5628` | `4afcc1b5` | Stopped at its commit and before its fix, on `5479fce2`, against the same later control |
+| | | A guard named twice on the command line was checked twice, and the second block passed after an agent changed the code in the first. The guard's tests name a guard twice since a review found this out of their reach. | `165f5628` | `6778e31d` | Stopped at its commit and before its fix, against the same later control |
 
 ## Guards kept without a past defect
 

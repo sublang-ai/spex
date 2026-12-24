@@ -641,8 +641,8 @@ test("release-33: the pre-push check runs the guards on the CLI its build made (
 });
 
 // The pre-push check run with stand-ins for npm, node and npx on the
-// path, each writing its arguments and SPEX_AGENT, so what it hands
-// `spex verify` is seen as the command receives it.
+// path, each writing its arguments, so what it hands `spex verify` is
+// seen as the command receives it.
 function prepushRun(docs = false) {
   const dir = mkdtempSync(join(tmpdir(), "spex-prepush-verify-"));
   const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" }).trim();
@@ -658,7 +658,7 @@ function prepushRun(docs = false) {
   const log = join(dir, ".git", "calls.log");
   for (const program of ["npm", "node", "npx"]) {
     const delegate = program === "node" ? `if [[ "$1" == scripts/ci-scope.mjs ]]; then exec "${process.execPath}" "$@"; fi` : "";
-    writeFileSync(join(bin, program), `#!/usr/bin/env bash\n${delegate}\nprintf '%s %s SPEX_AGENT=%s\\n' ${program} "$*" "\${SPEX_AGENT-unset}" >> "${log}"\n`);
+    writeFileSync(join(bin, program), `#!/usr/bin/env bash\n${delegate}\nprintf '%s %s\\n' ${program} "$*" >> "${log}"\n`);
     chmodSync(join(bin, program), 0o755);
   }
   git("add", "-A");
@@ -668,27 +668,26 @@ function prepushRun(docs = false) {
   git("commit", "-q", "-am", "change");
   const run = spawnSync("bash", [join(dir, "scripts/prepush.sh")], {
     encoding: "utf8",
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, SPEX_TLAPM: docs ? "" : "/nowhere/tlapm", SPEX_AGENT: "claude -p" },
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, SPEX_TLAPM: docs ? "" : "/nowhere/tlapm" },
   });
   const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
   rmSync(dir, { recursive: true, force: true });
   return { run, calls };
 }
 
-test("release-33: the pre-push check runs plain spex verify, without --full or --revise (release-35, DR-265)", () => {
-  // No origin/main: the check needs no merge base. SPEX_AGENT is set and
-  // asks for nothing, so the check leaves it as it is.
+test("release-33: the pre-push check runs plain spex verify, without --full (release-35, DR-265)", () => {
+  // No origin/main: the check needs no merge base.
   const { run, calls } = prepushRun();
   assert.equal(run.status, 0, run.stderr);
   const verifies = calls.filter((call) => /\bverify\b/.test(call));
-  assert.deepEqual(verifies, ["node dist/cli.js verify SPEX_AGENT=claude -p"], calls.join("\n"));
+  assert.deepEqual(verifies, ["node dist/cli.js verify"], calls.join("\n"));
   assert.match(run.stdout, /prepush: clean/);
 });
 
 test("release-33: pre-push substitutes the script tests for guard verification on documentation", () => {
   const { run, calls } = prepushRun(true);
   assert.equal(run.status, 0, run.stderr);
-  assert.deepEqual(calls.map(line => line.split(" SPEX_AGENT=")[0]), [
+  assert.deepEqual(calls, [
     "npm run -s build", "node dist/cli.js lint", "npm run test:scripts", "npx --no-install tsc --project browser",
   ]);
 });
@@ -1196,7 +1195,6 @@ test("release-33: the full checks pack one archive and run every check on it (re
     assert.ok(!job["continue-on-error"]);
     for (const step of job.steps) {
       assert.ok(!step["continue-on-error"]);
-      assert.equal(step.env?.SPEX_AGENT, undefined);
       if (step.if === undefined) continue;
       if (step.run === PREPARE) {
         assert.equal(step.if, "inputs.version != ''");

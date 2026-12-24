@@ -41,9 +41,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.git/info/exclude`, so Git no longer reports it. Hosts that compile
   can write the same entries with the exported
   `compilerHistoryExcludes`, passing every path source's together.
-- The `guard` skill is 5.0.0. It needs a CLI with the three
+- When a guard's code changed since the guard last passed, its model
+  didn't and the checks fall short, `spex verify` says so just above the
+  last line of the guard's block. If the change is meant, ask your agent
+  to bring the guard in step with the `guard` skill. See
+  [Bringing a guard in step](docs/guards.md#bringing-a-guard-in-step).
+- The `guard` skill is 6.0.0. It needs a CLI with the three
   `spex guard` commands and stops before drafting on one without them,
   CLI 9.0.0 included: upgrade the CLI when you run `npx skills update`.
+  Copies from 3.12.0 to 5.0.3 look for `--revise` and stop on this CLI.
+- `guard-history` 2.0.1 looks for the new line about changed code in a
+  replay's report, and for the earlier one from an older CLI.
+- The `guard` skill brings a guard in step in a commit of its own. It
+  compares every path it changed with what it may change, and puts back
+  the rest.
 - The `guard` skill takes the drafters' and provers' inputs from
   `spex guard bundle` instead of assembling them by hand or from a
   `spex verify --output` run.
@@ -76,7 +87,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the one `--registry` names, else the project's, else the public one. A
   sign-in an earlier version stored for a Space is neither used nor
   removed, and `home.yaml` stays as it is. Your registry sign-ins are
-  kept. See [Upgrading from 9.x](docs/upgrading.md#from-9x).
+  kept. See [Upgrading from 9.0.0](docs/upgrading.md#from-900).
 - **Breaking:** `space` in `spex.yaml` is ignored, whatever its value,
   and never written. A file that has it is read and edited as before,
   and its `spex.lock` stays current.
@@ -100,6 +111,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `SpaceDirectoryEntry`. `environmentRegistry` takes the requests alone
   and returns `{ origin }`, and the functions that prepare the built-in
   package take no Space.
+- **Breaking:** `spex verify --revise` and the `SPEX_AGENT` variable.
+  `spex verify` calls no agent and never exits 3. Drop both from your
+  scripts and CI, and ask your agent to bring a guard in step instead.
+  See [upgrading](docs/upgrading.md#from-900).
 
 ### Fixed
 

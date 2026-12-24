@@ -47,7 +47,7 @@ The declaration's `code` names four files; the rest of `src` is copied and built
 | [`store.ts`](../../../src/lib/environment/store.ts) | `ContentStore.put()` verifies bytes against their digest before it writes them, and `ContentStore.copy()` verifies the stored bytes as it reads them, removing a stored file that no longer matches. The kept faults `unverified-store`, `unchecked-copy`, `altered-kept` and `crlf-stored` patch it. |
 
 Everything else the install reaches is input the model takes as given: `sha256Hex()` in [`format.ts`](../../../src/lib/environment/format.ts), a SHA-256 from `node:crypto`; `removeTree()` in [`files.ts`](../../../src/lib/files.ts), which removes the stored file; the registry client in [`registry.ts`](../../../src/lib/environment/registry.ts), which hands on the bytes each answer carries; and the archive's reading in [`tar.ts`](../../../src/lib/environment/tar.ts).
-A change there brings no agent to the guard, but every run still tests the code against the model, so a change that lets other bytes be installed or stored is still found.
+A change there does not count as a change to the guard's code, but every run still tests the code against the model, so a change that lets other bytes be installed or stored is still found.
 
 ## Sinks
 

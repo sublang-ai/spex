@@ -6,7 +6,7 @@
 // created with, the instances earlier versions signed in to with their
 // accounts, the personal records folder's name, and each working folder
 // paired with its spex repository's key. This module reads and checks
-// the file; it adds, changes and removes no instance (DR-272), and the
+// the file; it adds, changes and removes no instance (DR-273), and the
 // pairings are the app's, which checks them where it reads them. A
 // caller changes the file in one step — read, changed and written under
 // the file's lock — so what one wrote another sees at its next read.
@@ -30,7 +30,7 @@ export const HOME_FILE = "home.yaml";
 const GROUP_NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 export interface HomeAccount { id: string; login: string; displayName: string | null }
-/** An instance an earlier version signed in to (DR-127, DR-272), by its
+/** An instance an earlier version signed in to (DR-127, DR-273), by its
  * canonical origin: its client, the account it signed in as, whether it was
  * signed out since, and the display name and Git address last reported. */
 export interface HomeInstance { origin: string; clientId: typeof CLIENT_ID; account?: HomeAccount; signedOut?: boolean; displayName?: string; gitOrigin?: string }

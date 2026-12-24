@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// `spex logout [--registry <url>]` (cli-11, git-host-31, DR-272): revoke
+// `spex logout [--registry <url>]` (cli-11, git-host-31, DR-273): revoke
 // and remove this computer's sign-in at this folder's registry, or at the
 // registry named, reporting whether the registry confirmed revocation.
 // `home.yaml` and every other stored sign-in stay as they are.

@@ -70,7 +70,7 @@ if (args[0] === '--version') {
   process.exit(0);
 }
 if (args[0] === 'verify' && args.includes('--help')) {
-  console.log(\`Usage: spex verify [--full | --revise] [\${process.env.STANDIN_NO_OUTPUT ? '--keep' : '--output'} <folder>] [<guard>...]\`);
+  console.log(\`Usage: spex verify [--full] [\${process.env.STANDIN_NO_OUTPUT ? '--keep' : '--output'} <folder>] [<guard>...]\`);
   process.exit(0);
 }
 const keep = args[args.indexOf('--output') + 1];

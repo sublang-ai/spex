@@ -6,12 +6,12 @@
 ## Intent
 
 This package defines the package commands of the published `spex` executable under [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md).
-It covers the environment of the current folder read and changed with `add`, `remove`, `install`, `update`, `list` and `search`, packages built from project files with `export`, migrated with `migrate` or published with `publish`, and a device signed in to a package registry with `login`, `logout` and `whoami` ([DR-272](../decisions/272-accounts-are-registry-accounts.md)).
+It covers the environment of the current folder read and changed with `add`, `remove`, `install`, `update`, `list` and `search`, packages built from project files with `export`, migrated with `migrate` or published with `publish`, and a device signed in to a package registry with `login`, `logout` and `whoami` ([DR-273](../decisions/273-accounts-are-registry-accounts.md)).
 The CLI runs the same library as the IDE without needing a running app.
 Its home is the one `SPEX_HOME` names or `~/.spex` [[storage-63](storage.md#storage-63)].
 Release migration follows [DR-266](../decisions/266-spec-package-format-3.md).
 The CLI and IDE use the same words for package actions ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
-Scaffolding and linting keep their own contracts, and so do guards, whose `verify`, with its `--full` [[guards-63](guards.md#guards-63)] and `--revise` [[guards-64](guards.md#guards-64)], and `approve` the `guards` package defines [[guards-17](guards.md#guards-17)] [[guards-16](guards.md#guards-16)] ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md)).
+Scaffolding and linting keep their own contracts, and so do guards, whose `verify`, with its `--full` [[guards-63](guards.md#guards-63)], and `approve` the `guards` package defines [[guards-17](guards.md#guards-17)] [[guards-16](guards.md#guards-16)] ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md), [DR-272](../decisions/272-the-guard-skill-brings-a-guard-in-step.md)).
 
 ## External Behavior
 
@@ -55,7 +55,7 @@ Specs
   lint [<path>]                                         Check specs/ for structure, IDs and citations
 
 Guards
-  verify [--full | --revise] [--output <folder>] [<guard>…]  Check that each guard's protected behavior still holds
+  verify [--full] [--output <folder>] [<guard>…]        Check that each guard's protected behavior still holds
   approve [--full] <guard>                              Record your approval of a guard's rule and cases
   guard bundle [--provers] <guard> <folder>             Write what a guard's drafters or provers are given
   guard read                                            Print each guard's items, cases, files and state as JSON
@@ -246,7 +246,7 @@ When `spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]` runs, the CLI s
 
 #### cli-10
 
-When `spex login [--registry <url>] [--force]` runs, the CLI shall sign this device in by the device flow at the registry named [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin [[environments-38](environments.md#environments-38)], printing the verification URL and code and waiting for confirmation, denial or expiry [[git-host-40](git-host.md#git-host-40)] ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-272](../decisions/272-accounts-are-registry-accounts.md)):
+When `spex login [--registry <url>] [--force]` runs, the CLI shall sign this device in by the device flow at the registry named [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin [[environments-38](environments.md#environments-38)], printing the verification URL and code and waiting for confirmation, denial or expiry [[git-host-40](git-host.md#git-host-40)] ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-273](../decisions/273-accounts-are-registry-accounts.md)):
 
 - it reads the public descriptor [[environments-39](environments.md#environments-39)] and stores only the registry's credential;
 - an existing credential for that registry is reported without replacement unless `--force`, and a replaced credential is revoked after successful replacement;
@@ -255,7 +255,7 @@ When `spex login [--registry <url>] [--force]` runs, the CLI shall sign this dev
 
 #### cli-11
 
-When `spex logout [--registry <url>]` runs, the CLI shall revoke and remove the credential of the registry named [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin [[environments-38](environments.md#environments-38)], and leave `home.yaml` and every other credential as they stand ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-272](../decisions/272-accounts-are-registry-accounts.md)):
+When `spex logout [--registry <url>]` runs, the CLI shall revoke and remove the credential of the registry named [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin [[environments-38](environments.md#environments-38)], and leave `home.yaml` and every other credential as they stand ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-273](../decisions/273-accounts-are-registry-accounts.md)):
 
 - A malformed entry in that registry's credential slot is signed out as a pair is [[storage-19](storage.md#storage-19)].
 - Without a credential there, succeed with `Already signed out at <name>.` using the registry's name [[cli-22](#cli-22)].
@@ -263,7 +263,7 @@ When `spex logout [--registry <url>]` runs, the CLI shall revoke and remove the 
 
 #### cli-12
 
-When `spex whoami [--registry <url>]` runs, the CLI shall print, without secrets, one line for the account at the registry named, defaulting to the environment's package origin [[environments-38](environments.md#environments-38)]: `Registry`, its name as [[cli-22](#cli-22)] names it and `@<login>` as its account API answers, or `signed out` ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-272](../decisions/272-accounts-are-registry-accounts.md)):
+When `spex whoami [--registry <url>]` runs, the CLI shall print, without secrets, one line for the account at the registry named, defaulting to the environment's package origin [[environments-38](environments.md#environments-38)]: `Registry`, its name as [[cli-22](#cli-22)] names it and `@<login>` as its account API answers, or `signed out` ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-273](../decisions/273-accounts-are-registry-accounts.md)):
 
 ```text
 $ spex whoami

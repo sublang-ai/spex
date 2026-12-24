@@ -66,7 +66,7 @@ The declaration's `code` names six files; the rest of `src` is copied and built,
 | [`registry.ts`](../../../src/lib/environment/registry.ts) | `RegistryClient.request()` sends each request to its own URL and follows no redirect, so a request never goes on to another origin. |
 
 Everything else the install reaches is input the model takes as given: `canonicalOrigin()` in [`instance.ts`](../../../src/lib/instance.ts), `registryName()` in [`home.ts`](../../../src/commands/home.ts), which reads the descriptor of the origin it is given, the composite with the device's seed in [`builtins.ts`](../../../src/lib/environment/builtins.ts), which hands any package but the built-in to its registry, the store, and the placement of the installed skill.
-A change there brings no agent to the guard, but every run still tests the code against the model, so a change that makes an install ask another origin is still found.
+A change there does not count as a change to the guard's code, but every run still tests the code against the model, so a change that makes an install ask another origin is still found.
 
 The kept faults: `signed-in-order` restores by hand the order before 0a58d44d, the project's registry first, then the lock's, then every Space `home.yaml` lists as signed in; `current-first` puts the project's registry ahead of the lock's in the command line's registries; `project-fallback` asks the install's default registry once every registry it was handed refuses; `host-default` reverses `0e24062e`, so an install handed no registries asks its default whatever registry the lock records.
 

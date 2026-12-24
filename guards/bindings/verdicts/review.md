@@ -85,7 +85,6 @@ No stand-in supplies the approval comparison, a digest, a record, the result, a 
 ## Not driven
 
 - The real check of a translation's form, of the cases, of the comparison and of the proofs: a failure one of them hides would go unseen.
-- Runs with `--revise`: what an agent's command changed, and the reasons it adds to a guard.
 - A guard with one translation or no kept fault, two conditions that hold in every sequence here. Ordinary tests hold them: [`guards-pass`](../../../src/guards/guards-pass.integration.test.ts) for either, and [`guards-record-faults`](../../../src/guards/guards-record-faults.integration.test.ts) for a guard whose kept faults were all removed under a check record that still matches.
 - A guard that cannot be checked.
 - A change of the guard item, its cases or a cited item, an item added or gone, and an approval record that cannot be read, is a link or is edited by hand.

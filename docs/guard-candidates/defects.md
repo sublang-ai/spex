@@ -9,10 +9,11 @@ The repairs found in this repository's history, defects and changes of intent al
 - **Sources:** Git history, with fixes traced to their introducing commits by `git blame` on the fix's parent and `git log -S`; the 24 issues and 451 pull requests of `sublang-ai/spex`, screened by title, some read in full; the replays by `guard-history` behind the [reference list](reference.md), and those of six drafted guards with an independent audit of their outcomes.
 - **Sample:** two `guard-candidates` runs, by Claude Opus 5.5 and GPT-6.3 Astra. One screened about 130 subjects of the 614 commits marked `fix` or `revert` and read about 95 of their diffs; the other made a targeted review of the whole history. Neither read every commit.
 - **Left out:** commits not marked as fixes, which were not searched systematically; the desktop app and its core server, except code still in this repository; branches not merged into `main`, such as `guards/codex`; repairs the runs named without a trigger or an effect, such as those of lint, of the package store and of the re-approval difference.
+- **Removed since:** `spex verify` calls no agent any more, so the rules `guards-64`, `guards-65` and `guards-81` and the guard `guards-82` are gone ([DR-272](../../specs/decisions/272-the-guard-skill-brings-a-guard-in-step.md)). Their rows stay as history.
 - **Released:** whether a release tag (`cli-v*`, `app-v*`, `v*`) holds the introducing commit and not the fix, with the first such tag.
 
 A row's `Rule` is the rule as it stands at `cbe7f946`; a rule added since for a guard is named beside it, with its branch where it is only drafted.
-The rule of a failed Space sign-in, cli-29, and its guard `cli-33` have since been retired ([DR-272](../../specs/decisions/272-accounts-are-registry-accounts.md)).
+The rule of a failed Space sign-in, cli-29, and its guard `cli-33` have since been retired ([DR-273](../../specs/decisions/273-accounts-are-registry-accounts.md)).
 A replay in `Checked` reads `<guard> at <commit>: <outcome>, <replayed> against <control>`, the commit being the one whose guard, binding and probes were replayed, and counts only while none of them, nor a file that a link in them leads to or that the replay carried, has changed since, the guard's approval and check records, its kept faults and the binding's review note aside, which no replay judges by; a change of intent, an opposite direction or a defect out of reach is a reading that names the guard alone.
 
 | Fix | Introduced | Trigger | Old effect | Rule | Released | Checked |

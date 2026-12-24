@@ -3,15 +3,14 @@ during a run: an edit just after the load gives the start digest the
 edited bytes, so the record can name files no check read.
 
 diff --git a/src/guards/verify.ts b/src/guards/verify.ts
-index 880afa62..0b2ceb91 100644
 --- a/src/guards/verify.ts
 +++ b/src/guards/verify.ts
-@@ -1369,7 +1369,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
+@@ -1426,7 +1426,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
    }
    // The digests of the files the checks read, taken as they are loaded
    // and compared when the checks end (guards-76, guards-79).
 -  const loaded: Loaded = { model: mapDigest(guard.modelFiles), code: codeDigest(root, guard.binding) };
 +  const loaded: Loaded = { model: modelDigest(root, guard) ?? "", code: codeDigest(root, guard.binding) };
-   // The comparison decided whether to call an agent. Reuse also
-   // requires the model actually loaded to match the record (guards-63).
+   // Reuse also requires the model actually loaded to match the record
+   // (guards-63).
    if (stepsOnly && loaded.model !== read.record?.model?.sha256) stepsOnly = false;

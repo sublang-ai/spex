@@ -234,7 +234,7 @@ const COMMAND_HELP: Record<string, { aliases?: string[]; options: string[] }> = 
   whoami: { options: ["--registry <url>"] },
   scaffold: { options: ["--update", "--lang <code>", "--agents <names>"] },
   lint: { options: [] },
-  verify: { options: ["--full", "--revise", "--output <folder>"] },
+  verify: { options: ["--full", "--output <folder>"] },
   approve: { options: ["--full"] },
   "guard bundle": { options: ["--provers"] },
   "guard read": { options: [] },

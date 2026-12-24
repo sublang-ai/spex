@@ -6,7 +6,7 @@
 ## Status
 
 Accepted (2026-10-20); revised (2026-12-24).
-Amended by [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-168](168-independent-package-registry.md), [DR-216](216-registry-and-space-accounts-stay-apart.md), [DR-272](272-accounts-are-registry-accounts.md).
+Amended by [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-168](168-independent-package-registry.md), [DR-216](216-registry-and-space-accounts-stay-apart.md), [DR-273](273-accounts-are-registry-accounts.md).
 
 ## Context
 
@@ -32,7 +32,7 @@ The `@` distinguishes the folder from ordinary path segments, and an allowed hos
 Since the folder omits the scheme, refuse a home listing two origins with one folder.
 
 Read `home.yaml` in format 2 and in format 3, which adds the Git address an instance reported.
-Keep every listed instance as it was read ([DR-272](272-accounts-are-registry-accounts.md)).
+Keep every listed instance as it was read ([DR-273](273-accounts-are-registry-accounts.md)).
 
 ## Consequences
 

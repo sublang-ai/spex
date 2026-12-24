@@ -532,8 +532,7 @@ export function isCode(root: string, binding: BindingDeclaration, path: string):
  * digest counts it (guards-3, guards-75): as `isCode` finds it, by real
  * path, or by its words, a path under an entry of `files`, and of
  * `code` where it names one, and no probe. The second takes in a path
- * that is no longer there, which an agent's command may have removed
- * (guards-65), and one that cannot be resolved counts.
+ * that is no longer there, and one that cannot be resolved counts.
  */
 export function ofCodePath(root: string, binding: BindingDeclaration, path: string): boolean {
   try {
@@ -822,9 +821,8 @@ export type GuardCore = {
 /**
  * Load a guard's declaration, guard file and items, each checked as
  * `loadGuard` checks it, and nothing else of it: a guard that loads so
- * is one Spex can read for what a change touches (guards-62) and for
- * what an agent's command did (guards-65), whatever else its folder
- * holds. With `strict`, an entry of its folder that is no part of a
+ * is one Spex can read for what a change touches (guards-62), whatever
+ * else its folder holds. With `strict`, an entry of its folder that is no part of a
  * guard is refused first, as `loadGuard` refuses it.
  */
 export function loadGuardCore(root: string, name: string, index?: ItemIndex, strict = false): GuardCore {

@@ -7,7 +7,7 @@
 
 Accepted (2026-11-03); revised (2026-12-24).
 Amends [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-168](168-independent-package-registry.md), [DR-200](200-publishing-names-need-registry-authority.md).
-Amended by [DR-272](272-accounts-are-registry-accounts.md).
+Amended by [DR-273](273-accounts-are-registry-accounts.md).
 
 ## Context
 
@@ -33,7 +33,7 @@ Offline export points to the registry its printed publish commands will use.
 ### Keeping accounts separate
 
 Key registry credentials by purpose and canonical origin.
-An entry keyed by an origin alone is a Space grant an earlier version stored, which no registry request, refresh or sign-out uses or changes ([DR-272](272-accounts-are-registry-accounts.md)).
+An entry keyed by an origin alone is a Space grant an earlier version stored, which no registry request, refresh or sign-out uses or changes ([DR-273](273-accounts-are-registry-accounts.md)).
 Keep registry account metadata apart from the Space entries in `home.yaml`.
 Use only a grant for the registry being contacted or anonymous access for registry requests, including reads for older locks.
 

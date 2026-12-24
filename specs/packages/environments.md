@@ -87,7 +87,7 @@ When the package manager writes an environment's `spex.yaml`, `spex.lock` or pla
 
 #### environments-2
 
-The package manager shall read `spex.yaml` at the environment root [[environments-26](#environments-26)] as `{format: 2, language?, space?, registry?, packages}`, rejecting unknown fields and invalid values ([DR-266](../decisions/266-spec-package-format-3.md), [DR-272](../decisions/272-accounts-are-registry-accounts.md)):
+The package manager shall read `spex.yaml` at the environment root [[environments-26](#environments-26)] as `{format: 2, language?, space?, registry?, packages}`, rejecting unknown fields and invalid values ([DR-266](../decisions/266-spec-package-format-3.md), [DR-273](../decisions/273-accounts-are-registry-accounts.md)):
 
 - `language` is the preferred BCP 47 tag [[3]] for spec text. `registry` is the package origin [[environments-38](#environments-38)] and must be canonical.
 - `space` may hold any value, as earlier versions wrote a Space's origin there. It is ignored, never written or required, and an edit of the file leaves it where it stands.

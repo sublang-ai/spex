@@ -6,21 +6,24 @@ import { it } from "node:test";
 import {
   B, GUARD, PROOF_B_FILE, PROVED, RECORD_FORMAT, SPEC, SPEC_FILE, SRC, lineOf, read, swap, useFixture, write,
 } from "./guards-fixture.test.js";
-import { COMMENTED_B, OTHER, SECOND, commentedJs } from "./guards-agent-fixture.test.js";
 import {
-  CHANGED_ITEM, INCOMPLETE_B, NO_AGENT, REFUSED_B, asUnchanged, codeMap,
-  editAfterRead, faultTried, faultsOf, fourLines, mapDigest, modelMap, recordOf, recorded, saysThenFour,
+  CHANGED_ITEM, CODE_CHANGED, COMMENTED_B, INCOMPLETE_B, REFUSED_B, asUnchanged, codeMap, commentedJs,
+  editAfterRead, faultTried, faultsOf, fourLines, mapDigest, modelMap, recordOf, recorded,
 } from "./guards-record-fixture.test.js";
+import { OTHER, SECOND } from "./guards-second-fixture.test.js";
 
 useFixture();
 
-it("a later model edit cancels reuse but leaves the no-agent decision intact (guards-66)", async () => {
+it("a model edit after the comparison cancels reuse, the change since the record still one to the code alone (guards-66)", async () => {
   const dir = await recorded();
   const prior = recordOf(dir);
   assert.ok(prior?.model && prior.code);
   write(dir, SRC, commentedJs(read(dir, SRC)));
   const ran = await editAfterRead(dir, B, COMMENTED_B, []);
-  saysThenFour(ran.lines, NO_AGENT, PROVED);
+  // Without a proof system the guard is Inconclusive, and the block says
+  // that the code changed (guards-70).
+  assert.deepEqual(ran.lines.filter((line) => line === CODE_CHANGED), PROVED ? [] : [CODE_CHANGED], ran.stdout);
+  fourLines(ran.lines.filter((line) => line !== CODE_CHANGED), PROVED);
   // The code changed: the kept fault is tried, not taken from the record.
   faultTried(ran.lines);
   const after = recordOf(dir);

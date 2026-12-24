@@ -3,10 +3,9 @@ checks end, instead of holding it to the one taken as they were
 loaded and copied: an edit during the run is recorded as tried.
 
 diff --git a/src/guards/verify.ts b/src/guards/verify.ts
-index 43d71ca..bebc38e 100644
 --- a/src/guards/verify.ts
 +++ b/src/guards/verify.ts
-@@ -1587,7 +1587,8 @@ function keepRecord(
+@@ -1560,7 +1560,8 @@ function keepRecord(
    else if (codeAnew && report.faultsLoaded !== null) {
      const core = fresh();
      const model = closingModel();
@@ -14,5 +13,5 @@ index 43d71ca..bebc38e 100644
 +    const sha256 = core !== null && model !== null ? faultsDigestOf(root, core, model, code) : null;
 +    if (sha256 !== null) part.faults = { sha256 };
    }
-   const wrote = writeRecord(root, guard.name, part, standing);
-   if (wrote !== null && run.agent != null) noteOwnWrite(root, run.agent.run, recordPath(guard.name));
+   return writeRecord(root, guard.name, part, standing);
+ }

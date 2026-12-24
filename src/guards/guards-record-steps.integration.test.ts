@@ -2,12 +2,14 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-67), DR-260, DR-265: the steps `spex verify`
- * runs on the fixture committed to a Git repository with the check
- * record a first run wrote, with `SPEX_AGENT` unset: where nothing
- * changed, the checks without the code and the kept faults are taken
- * from the record and one run of TLC lists the model's steps; where the change touches the guard,
- * every step runs; and with `--full`, nothing is taken from the record.
+ * Guards package (guards-67), DR-260, DR-265, DR-272: the steps `spex
+ * verify` runs on the fixture committed to a Git repository with the
+ * check record a first run wrote: where nothing changed, the checks
+ * without the code and the kept faults are taken from the record and one
+ * run of TLC lists the model's steps; where the change touches the guard,
+ * every step runs; where it touches the code alone and the checks fall
+ * short, the block says that the code changed; and with `--full`, nothing
+ * is taken from the record.
  */
 
 import { describe, it } from "node:test";
@@ -27,6 +29,7 @@ import {
   RECORD,
   RECORD_FORMAT,
   RECORDS_OK,
+  RESULT_OK,
   RECORD_WRITTEN,
   SOLVERS,
   SPEX_VERSION,
@@ -44,15 +47,17 @@ import {
 } from "./guards-fixture.test.js";
 import { TLC_PIN } from "./tlc.js";
 import {
+  CODE_CHANGED,
+  COMMENTED_B,
   FAULTS_ASSUMED,
   FAULTS_NOT_RUN_AGAIN,
-  NO_AGENT,
   NOT_RUN_AGAIN,
   RECORD_ASSUMED,
   faultTried,
   fourLines,
   mapDigest,
   modelMap,
+  noCodeChanged,
   recordOf,
   recordText,
   recorded,
@@ -70,9 +75,6 @@ const CHOOSING = TRANSLATION_B.replace(
   "Holder(s) == s[1]",
   "First(S) == CHOOSE x \\in S : \\A y \\in S : x # y => UserBefore(x, y)\n\nHolder(s) == s[1]",
 ).replaceAll("UserFirst(Waiting(s))", "First(Waiting(s))");
-
-/** Translation b with a comment added. */
-const COMMENTED_B = swap(TRANSLATION_B, "EXTENDS Declaration\n", "EXTENDS Declaration\n\\* A comment.\n");
 
 /** The proof system the run would find without `SPEX_TLAPM`. */
 const UNSET = findProofSystem({ ...process.env, SPEX_TLAPM: undefined });
@@ -160,7 +162,7 @@ describe("spex verify after a run wrote the check record: the steps a change cal
     const before = recordOf(dir);
     write(dir, SRC, GRANTS);
     const ran = await rerun(dir);
-    assert.equal(ran.lines[3], NO_AGENT, ran.stdout);
+    noCodeChanged(ran.lines);
     assert.ok(ran.lines.includes(NOT_RUN_AGAIN), ran.stdout);
     faultTried(ran.lines);
     assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
@@ -169,7 +171,48 @@ describe("spex verify after a run wrote the check record: the steps a change cal
     assert.deepEqual(recordOf(dir), { code: before?.code, format: RECORD_FORMAT, model: before?.model }, "the model and code parts as they were, and no faults part");
   });
 
-  it("with --full, the block holds the four lines, no line on the agent or on what was not run again, and the seven assumptions", async () => {
+  it("a change to the lock's code that keeps the rule and passes the lock to another user differs from the model, and the block says that the code changed but with --full", async () => {
+    const dir = await recorded();
+    const before = recordOf(dir);
+    write(dir, SRC, swap(CODE, "lock.waiting.shift()", "lock.waiting.pop()"));
+    // The record keeps the parts it held, so a later run says so again.
+    for (const time of ["first", "second"]) {
+      const ran = await rerun(dir);
+      assert.ok(ran.lines.includes(NOT_RUN_AGAIN), ran.stdout);
+      faultTried(ran.lines);
+      assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Code differs from the model", time);
+      assert.equal(ran.lines.at(-2), CODE_CHANGED, ran.stdout);
+      assert.ok(ran.lines.at(-1)?.startsWith("  Does not pass — the result is Code differs from the model"), ran.stdout);
+      assert.equal(ran.code, 1);
+      assert.deepEqual(recordOf(dir), { code: before?.code, format: RECORD_FORMAT, model: before?.model }, time);
+    }
+    const full = await rerun(dir, ["--full"]);
+    fourLines(full.lines, false);
+    assert.equal(lineOf(full.lines, "  Result:"), "  Result: Code differs from the model", full.stdout);
+    // A change to the model besides is no change to the code alone.
+    write(dir, B, COMMENTED_B);
+    const both = await rerun(dir);
+    fourLines(both.lines, false);
+    assert.equal(lineOf(both.lines, "  Result:"), "  Result: Code differs from the model", both.stdout);
+  });
+
+  it("a change to the lock's code that the kept fault's patch no longer applies to is validated, and the block says that the code changed but with --full", async () => {
+    const dir = await recorded();
+    write(dir, SRC, swap(CODE, "  return false;", "  return (false);"));
+    const ran = await rerun(dir);
+    assert.ok(ran.lines.includes(NOT_RUN_AGAIN), ran.stdout);
+    assert.equal(lineOf(ran.lines, "  Result:"), PASSED);
+    assert.ok(lineOf(ran.lines, "  Kept fault grants-twice:").startsWith("  Kept fault grants-twice: not caught — the patch does not apply: "), ran.stdout);
+    assert.equal(ran.lines.at(-2), CODE_CHANGED, ran.stdout);
+    assert.ok(ran.lines.at(-1)?.startsWith("  Does not pass — kept fault grants-twice not caught"), ran.stdout);
+    assert.equal(ran.code, 1);
+    const full = await rerun(dir, ["--full"]);
+    fourLines(full.lines);
+    assert.equal(lineOf(full.lines, "  Result:"), RESULT_OK);
+    assert.equal(full.code, 1);
+  });
+
+  it("with --full, the block holds the four lines, no line on what was not run again, and the seven assumptions", async () => {
     // Nothing done, under --output, a comment added to a translation, and
     // the code granting a take of a held lock.
     const projects: { change: Record<string, string>; keep?: boolean }[] = [{ change: {} }, { change: {}, keep: true }, { change: { [B]: COMMENTED_B } }, { change: { [SRC]: GRANTS } }];
@@ -178,9 +221,6 @@ describe("spex verify after a run wrote the check record: the steps a change cal
       for (const [path, text] of Object.entries(change)) write(dir, path, text);
       const { lines } = await rerun(dir, keep === true ? ["--full", "--output", mkdtempSync(join(scratch, "keep-"))] : ["--full"]);
       fourLines(lines, false);
-      for (const opening of ["  Not brought", "  Revised by", "  Brought in step", "  Not run again"]) {
-        assert.ok(!lines.some((line) => line.startsWith(opening)), `no ${opening} line:\n${lines.join("\n")}`);
-      }
       const at = lines.findIndex((line) => line.startsWith("    assumes:"));
       assert.deepEqual(lines.slice(at, at + ASSUMES.length), ASSUMES);
       assert.ok(!lines[at + ASSUMES.length].includes("the check record"), lines.join("\n"));

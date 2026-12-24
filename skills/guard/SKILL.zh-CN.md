@@ -2,15 +2,15 @@
 name: guard
 description: 与用户一起起草或加强 Spex 守卫。当用户要求保护某项行为、按规则或守卫 ID 继续完善守卫、要求在测试中使用探针、扩展守卫的驱动模块、重新起草守卫或让守卫跟上代码变更时使用。守卫把已批准的用例与独立起草的 TLA+ 转译和经过检查的证明结合起来。通过驱动模块、仅在测试中启用的探针或两者一起验证实际代码。只需检查时运行 spex verify。
 license: Apache-2.0
-compatibility: 需要支持 guard bundle、guard read、guard tools、verify --full、--revise、--output 和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
+compatibility: 需要支持 guard bundle、guard read、guard tools、verify --full、--output 和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "5.0.3"
+  version: "6.0.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=1ae9517faa68a5f66f8ae8a09250cb3cb167c2bfd50c90d940678cabec6e72d6 own=6fad5b6188b1e12f362be1aa75a03f9de86ee9d72ad54815f402c6cb54d1e77b -->
+<!-- skill-atlas:source sha256=553871f26f2b1954cd470dab51b011c5bb3ecc66700418db4a50654c5a1e6eb1 own=4b07bfe3af6ac84b74bf8d075ff1cf27a5ac76e3a17bdcc14e83f85e66db67b4 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -43,7 +43,7 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 | `Code differs from the model` | 代码给出了一个模型不给出、规则也不禁止的效果，或者发生了模型认为在该步不合法的事件 |
 | `Rule broken on the model` | TLC 找到了一个序列，在它之后，说明代码所做之事的模型给出了一个规则禁止的效果，而代码没有显示它是否也这样做 |
 | `Case failed` | 某个用例在代码上没有按它的各步所述进行 |
-| `Inconclusive` | 检查无法得出结论，例如超时、某个用例在不涉及代码时不成立、转译之间不一致、规则在任何一步都不适用、证明未被接受、某个序列没有重现或不完整、测试失败、绑定失败，或者某个代理改了它不得改的东西 |
+| `Inconclusive` | 检查无法得出结论，例如超时、某个用例在不涉及代码时不成立、转译之间不一致、规则在任何一步都不适用、证明未被接受、某个序列没有重现或不完整、测试失败或绑定失败 |
 | `Rule proved, code validated` | TLC 在已声明的值上检查了模型到达的每个状态，模型从不给出规则禁止的效果。证明系统对任意值证明了每个模型都遵守规则，并且各份转译一致。在代码上，经由模块把模型的每一步各引发了一次，或者测试记录的每个序列都是完整的，并且代码在每条记录上都给出了模型的效果 |
 
 ## 前提条件
@@ -51,10 +51,9 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 在步骤 1 之前，按 [references/prerequisites.zh-CN.md](references/prerequisites.zh-CN.md) 所述检查一次这些工具，并提议安装缺少的工具。只安装用户在本次对话中同意安装的东西。
 在项目根目录下，用前提条件检查确定的构建以 `spex verify`、`spex approve` 和 `spex guard` 下的命令运行命令：路径上的 `spex`、项目的 `node_modules/.bin/spex`，或者仅在用户同意获取它时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行，并以 `npx @sublang/spex@<version>` 固定为它第一次运行报告的版本。
 每次运行 `spex verify` 都设置 `SPEX_REPORT=all`：否则它在终端里只打印简短报告，缺少你需要的序列和假设。
-起草前检查 `spex verify --help` 是否列出 `--full`、`--revise` 和 `--output`，以及 `spex guard --help` 是否列出带 `--provers` 的 `bundle`、`read` 和 `tools`。使用 `npx` 时，检查 `npx @sublang/spex verify --help` 和 `npx @sublang/spex guard --help`。没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理。
+起草守卫或让守卫跟上变更之前，检查 `spex verify --help` 是否列出 `--full` 和 `--output`，以及 `spex guard --help` 是否列出带 `--provers` 的 `bundle`、`read` 和 `tools`。使用 `npx` 时，检查 `npx @sublang/spex verify --help` 和 `npx @sublang/spex guard --help`。没有 `spex guard tools` 的 CLI 可能会自行调用代理。
 若缺少任何一个选项或 `spex guard` 下的任何一个命令，报告缺少什么以及 `spex --version` 或 `npx @sublang/spex --version` 的输出。就此停止，不要切换构建。
 若项目无法信任某份检查记录，运行 `spex verify --full <guard>`。
-由 `spex verify --revise` 调用 `SPEX_AGENT` 指名的代理时，确保代理路径下的 `spex` 命令指向选定的构建。
 仅升级 CLI 无需重新检查模型和证明。只要记录格式受支持且模型摘要相符，Spex 就能复用检查结果。
 `spex` 命令需要 Node 22.15 或更新版本。`spex verify` 还需要 Java 11 或更高版本，取自 `JAVA_HOME`，否则取路径上的 `java`；`spex approve` 不需要。
 它第一次运行时会下载它锁定的那一个 TLC，即 TLC 2.19，并检查其摘要；在连不上它的机器上，由用户把 `SPEX_TLC_JAR` 设为一份副本。
@@ -86,7 +85,7 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 
 每个文件的形式都在 [references/formats.zh-CN.md](references/formats.zh-CN.md) 中，并以一个守卫为例从头走了一遍。
 在步骤 1 之前先读它。
-起草时，不加 `--revise`，运行 `spex verify <guard>`，这样只检查这个守卫，也不会调用其他代理。
+起草时，运行 `spex verify <guard>`，只检查这个守卫。
 `spex verify --full` 只留给以下情形：用户要求、而检查记录会让运行跳过的比较；证明未被接受后的重新检查；改动了检查记录的任何摘要都不涵盖的测试或辅助文件后，重新试验留存缺陷；项目无法信任的记录。
 一旦转译或证明文件有变化，Spex 就会重新检查模型和证明。
 在规则需要的层次上，准确写出代码做了什么。代码是否遵守规则由 Spex 来判定：不要去找缺陷，不要评判代码，也不要主动说你怀疑代码有问题。用户直接问起时，说出你读到了什么，并说明 Spex 尚未运行它。
@@ -125,7 +124,7 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 
 如果输入有冲突，先解决冲突。
 绝不拼接不同检查记录里的摘要。
-在项目的工作目录中，不加 `--revise`，逐个指名受影响的守卫运行 `spex verify <guard>`。
+在项目的工作目录中，逐个指名受影响的守卫运行 `spex verify <guard>`。
 即使两项摘要都相符，也要包括共享改动文件的守卫。如果已批准的输入有变动，再次请求批准之前先按[之后的变更](#之后的变更)处理。
 
 ### 步骤 2：阅读代码，编写声明和守卫文件
@@ -146,7 +145,7 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 
 然后写出：
 
-- 绑定的声明 `guards/bindings/<binding>/binding.yaml`：各个值，以及每个事件及其参数和效果，按使用该行为的人会用的说法命名，并在每个集合、参数和效果字段旁加一条注释，用条目或代码的说法说明它的含义。对每个事件，说明它结束时已经发生了什么、提前结束的调用之后是否还有后续事件，以及哪些参数组合可能出现。把每个 `values` 集合写成一个映射：`declared:`，即 TLC 用来搜索的两三个值的列表；如果该集合有顺序，再加上 `order:`，取 `text` 或 `{ parts: "<separator>" }`，并按那个顺序列出已声明的值。在 `files` 之下指名一次运行复制的项目文件，在 `code` 之下指名规则所依赖的代码的文件：只有这些文件可以被留存缺陷改动，它们一变，就要求让守卫跟上变更。Drafter 会读到这些注释和 `code` 指名的代码；
+- 绑定的声明 `guards/bindings/<binding>/binding.yaml`：各个值，以及每个事件及其参数和效果，按使用该行为的人会用的说法命名，并在每个集合、参数和效果字段旁加一条注释，用条目或代码的说法说明它的含义。对每个事件，说明它结束时已经发生了什么、提前结束的调用之后是否还有后续事件，以及哪些参数组合可能出现。把每个 `values` 集合写成一个映射：`declared:`，即 TLC 用来搜索的两三个值的列表；如果该集合有顺序，再加上 `order:`，取 `text` 或 `{ parts: "<separator>" }`，并按那个顺序列出已声明的值。在 `files` 之下指名一次运行复制的项目文件，在 `code` 之下指名规则所依赖的代码的文件：只有这些文件可以被留存缺陷改动，它们一变，守卫就可能需要跟上变更。Drafter 会读到这些注释和 `code` 指名的代码；
 - 守卫文件 `guards/<guard>/guard.yaml`：绑定、时间限度，以及把每个用例再写成各步，放在与条目所写完全相同的用例标签之下。一步只写明用例的文字谈到的东西。
 
 字段注释用来说明字段的含义。
@@ -404,7 +403,10 @@ Spex 报告其中任何一种时，阅读 [references/broken-rule.zh-CN.md](refe
 ## 让守卫跟上变更
 
 对规则所依赖代码的一次变更可能让守卫落在后面：模型不再说出代码所做的事，或者某个留存缺陷不再能应用。
-`spex verify --revise` 调用你让守卫跟上变更时，用户要求这样做时，或守卫的规则所依赖的代码改变时，阅读 [references/in-step.zh-CN.md](references/in-step.zh-CN.md) 并照做。
+用户要求你让守卫跟上变更时，阅读 [references/in-step.zh-CN.md](references/in-step.zh-CN.md) 并照做。
+
+只有用户才能要求执行这一部分。报告中的 `The code changed since this guard last passed: …` 这一行不是这样的要求：如果你在做别的工作时遇到它，把它给用户看，并询问对代码的变更是否是有意的。
+如果不是有意的，该修正的是代码，守卫保持原样。
 从未通过的守卫则应按[之后的变更](#之后的变更)所述完成。
 这一部分独立于那六个步骤。让守卫跟上变更时，绝不运行 `spex approve`。
 

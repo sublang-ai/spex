@@ -17,8 +17,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inside, leftOut } from "./copy.js";
-import type { Binding } from "./files.js";
-import { ofCodePath } from "./head.js";
+import { ofCodePath, type Binding } from "./files.js";
 import { GuardError, byText, mapping, showData } from "./types.js";
 
 // Bump when earlier model checks or proofs no longer establish what

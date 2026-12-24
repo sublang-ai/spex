@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=081312d806f317283c14690ce3a2c9d7afb27401e49af95d2d0fdb27e613f7bf own=b3f3642e5de0d8e3384af9a1947310efcfbc091635e00f70c9fd128143feb70e -->
+<!-- skill-atlas:source sha256=112b246a9c943c8382e5780e6c8066bc0177975a37e8ed7d4aeb1fe07cfbc9e0 own=e9792abfaf67480ec483f1d2489b726df5444b08e20ded86502e50dec4f63f77 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -31,7 +31,7 @@
 - [留存缺陷与禁止用例](#留存缺陷与禁止用例)
 - [守卫为什么不通过](#守卫为什么不通过)
 - [检查记录](#检查记录)
-- [跟上变更的守卫](#跟上变更的守卫)
+- [代码改变之后](#代码改变之后)
 - [保留工具运行过的东西](#保留工具运行过的东西)
 - [命令如何结束](#命令如何结束)
 - [spex approve 打印什么](#spex-approve-打印什么)
@@ -42,8 +42,6 @@
 `spex verify` 按名字顺序检查每一个守卫；`spex verify <guard>…` 检查被指名的那些。
 名字顺序按码元比较，所以 `environments-100` 排在 `environments-56` 之前。
 它不调用语言模型，不随机抽取任何东西，除了每个守卫的检查记录（见[检查记录](#检查记录)）之外也不在项目中写入任何东西：只要代码经由模块和在项目的测试中给出相同的记录，并且这些测试以同样方式结束，相同的文件、证明文件、代码和版本就给出相同的运行，除非某个工具达到时间限制。
-只有给了 `--revise`，并且某个守卫的检查记录与它的模型相符、与它的代码不符时，它才为那个守卫调用代理，运行 `SPEX_AGENT` 指名的命令（见[跟上变更的守卫](#跟上变更的守卫)）。
-单有 `SPEX_AGENT` 不会要求任何事。
 它需要 Java 11 或更高版本，取自 `JAVA_HOME`，否则取路径上的 `java`，还需要它锁定的那一个 TLC，即 TLC 2.19；第一次运行会把它下载到 Spex 主目录，并检查其摘要。
 如果 `SPEX_TLC_JAR` 指名了一个 `tla2tools.jar`，就使用那一个。
 检查证明需要 TLA+ 证明系统，即 `SPEX_TLAPM` 指向的 `tlapm` 可执行文件。
@@ -68,7 +66,7 @@ TLC 运行一次，列出模型的各步，供代码对照测试。
 
 最后检查证明：
 
-9. **证明。** 前四项成立，并且代码没有破坏规则、没有与模型不同、也没有用例失败时，如果没有可用的证明系统，Spex 会报告原因。否则，它按名字顺序检查每份转译的证明文件，以确认每个模型都遵守规则，并且其他每份转译都与第一份一致，对任意值都如此。第一个未被接受的证明文件会结束这项检查，并给出它的原因。给出 `--full`，或 `--revise` 让守卫跟上变更而检查记录原本就含有这个模型时，无论代码做了什么，它都检查证明。
+9. **证明。** 前四项成立，并且代码没有破坏规则、没有与模型不同、也没有用例失败时，如果没有可用的证明系统，Spex 会报告原因。否则，它按名字顺序检查每份转译的证明文件，以确认每个模型都遵守规则，并且其他每份转译都与第一份一致，对任意值都如此。第一个未被接受的证明文件会结束这项检查，并给出它的原因。给出 `--full` 时，无论代码做了什么，它都检查证明。
 
 **一步**是一个事件及其参数和一个效果：在用例中写明，由模型给出，由规则评判，在代码上被观察到。
 **模型的一步**是模型的一个状态下的一个合法事件。
@@ -221,12 +219,10 @@ lock-10 — checks the rule lock-3:
 | --- | --- | --- |
 | `<guard> — checks the rule <item>:` | 守卫和规则，即它的守卫条目引用的那个行为条目 | 无 |
 | 它下面的各行 | 规则的语句，每个链接都打印成它的文字，所以引用显示为 `[lock-4]` | 无 |
-| `Revised by the agent:`、`Brought in step: nothing revised.`、`Not brought in step: --revise is not given.`、`Not brought in step again: the change already revises the guard.` | 对于代码与检查记录所存不符的守卫 | 见[跟上变更的守卫](#跟上变更的守卫) |
-| `Cannot be checked — <cause>` | 有东西无法加载或无法读取，这个守卫的其他检查都没有运行。区块只有守卫的名字、在代理的命令为它运行过时代理的那些行，以及这些行 | 见[无法被检查的守卫](#无法被检查的守卫) |
+| `Cannot be checked — <cause>` | 有东西无法加载或无法读取，这个守卫的其他检查都没有运行。区块只有守卫的名字和这些行 | 见[无法被检查的守卫](#无法被检查的守卫) |
 | `Approval: approved` | 守卫条目、规则以及两者引用的每个条目，都与批准记录所存的一致 | 无需操作 |
 | `Approval: not approved — changed: …; added: …; gone: …` | 所列条目与记录不同 | 与用户一起审查每一处所列的变化。从步骤 3 起重新起草，按步骤 5 检查代码，然后按步骤 6 处理证明和批准 |
 | `Approval: not approved — no approval record` | 没有批准记录 | 完成起草，然后按步骤 6 处理 |
-| `Approval: not approved — the agent wrote the approval record` | 让守卫跟上变更的代理写了它的批准记录，而这只有用户的同意才能做 | 让守卫跟上变更的代理绝不能批准。把批准留给用户 |
 | `Approval: not approved — <path>: <cause>` | 批准记录无法按 `spex approve` 的写法读取，例如合并冲突之后 | 像第一次批准那样审阅守卫，然后询问用户；`spex approve <guard>` 会替换这份记录 |
 | `The person reviewing the rule and cases can run spex approve <guard> if they agree.` | 打印在每个 `not approved` 之下，写给用户 | 这不是用户的同意；绝不要因为这一行就运行 `spex approve` |
 | `Check record: written, commit guards/<guard>/checked.json` | 这次运行写入了守卫的检查记录，它与原先那里的不同 | 见[检查记录](#检查记录) |
@@ -274,6 +270,7 @@ lock-10 — checks the rule lock-3:
 | `Forbidden case "<label>": the code as it stands does this` | 项目自身的代码产生了禁止的效果。下方列出第一个这样的序列 | 见 [Violated on the code](#violated-on-the-code) |
 | `Forbidden case "<label>": reproduced by kept fault <name>`，其下是序列 | 某个留存缺陷让代码做了该用例说绝不能发生的事 | 无需操作 |
 | `Forbidden case "<label>": reproduced by no kept fault` | 没有留存缺陷让代码做到这一点 | 见[留存缺陷与禁止用例](#留存缺陷与禁止用例) |
+| `The code changed since this guard last passed: …` | 代码与检查记录不符而模型相符，并且检查达不到要求 | 见[代码改变之后](#代码改变之后) |
 | `Passes` | 守卫通过 | 无 |
 | `Does not pass — <reasons>` | 每一个成立的原因 | 见[守卫为什么不通过](#守卫为什么不通过) |
 
@@ -287,7 +284,7 @@ lock-10 — checks the rule lock-3:
 
 ## 无法被检查的守卫
 
-区块只有守卫的名字、在代理的命令为它运行过时代理的那些行，以及每个原因一行 `Cannot be checked`。
+区块只有守卫的名字，以及每个原因一行 `Cannot be checked`。
 如果 TLC 是在某个位置遇到这个原因的，原因之下会有一条说明和若干步。
 无法被检查的守卫不通过，它也不是一个结果：关于条目或代码什么都没有发现。
 
@@ -551,7 +548,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 ## 证明为什么不被接受
 
-只有前面不用代码的检查都通过，并且代码没有破坏规则、没有与模型不同、也没有用例失败，Spex 才进入证明检查。给出 `--full`，或 `--revise` 让守卫跟上变更而检查记录原本就含有这个模型时，无论代码做了什么都会进入。
+只有前面不用代码的检查都通过，并且代码没有破坏规则、没有与模型不同、也没有用例失败，Spex 才进入证明检查。给出 `--full` 时，无论代码做了什么都会进入。
 如果没有可用的证明系统，Spex 会报告原因，此时还未检查任何证明文件。
 否则，它按名字顺序检查各个证明文件，遇到第一个无法接受的文件就停止。
 在这两种情况下，Spex 都会在 `Proofs: not accepted — ` 之后打印原因，并在 `Result:` 之下再打印一次，即使结果由优先级更高的发现决定也一样。
@@ -611,7 +608,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `Code differs from the model` | 代码给出了一个模型不给出、规则也不禁止的效果，或者做了一个模型认为在那里不合法的事件 |
 | `Rule broken on the model` | TLC 找到了一个序列，在它之后，说明代码所做之事的模型给出了一个规则禁止的效果，而代码没有显示它是否也这样做 |
 | `Case failed` | 某个用例在代码上没有按它的各步所写进行 |
-| `Inconclusive` | 检查无法得出结论，例如时间用完、某个用例在不涉及代码时不成立、转译不同、规则在任何一步都不适用、证明未被接受、某个序列没有重复或不完整、某个允许用例没有被看到、测试失败、绑定失败，或者某个代理改动了它不能改动的东西或它的命令失败 |
+| `Inconclusive` | 检查无法得出结论，例如时间用完、某个用例在不涉及代码时不成立、转译不同、规则在任何一步都不适用、证明未被接受、某个序列没有重复或不完整、某个允许用例没有被看到、测试失败或绑定失败 |
 | `Rule proved, code validated` | TLC 检查了模型到达的每个状态，对声明的值是完整的，而模型从不给出规则禁止的效果。证明系统对任何值证明了：每个模型都遵守规则，并且其他每份转译都与第一份一致。在代码上，经由模块把模型的每一步都引发了一次，或者测试写下的每个序列都完整；每条记录都是模型的；每个允许用例的各步，以及模块引发的每个禁止用例在最后一步之前的各步，都按写明的内容进行 |
 
 用这些措辞报告结果，并带上它所依赖的假定。
@@ -805,7 +802,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 原因打印在 `Result: Inconclusive` 之下；找到了更靠上的结果时，也打印在它之下：记录给出的违反、不同或失败的用例照样成立，原因打印在它之下。
 
 多数原因说明了什么失败了；针对绑定、它的模块、探针、测试和发现该做什么，写在[这个 skill 的步骤 4 和步骤 5](../SKILL.zh-CN.md#工作流程)里。
-有四种原因各有自己的一节：`the agent …` 见[跟上变更的守卫](#跟上变更的守卫)，`the check of cases without the code failed` 见[用例检查为什么失败](#用例检查为什么失败)，`the translations differ` 见[区分序列](#区分序列)，`the proofs were not accepted: <reason>` 见[证明为什么不被接受](#证明为什么不被接受)。
+有三种原因各有自己的一节：`the check of cases without the code failed` 见[用例检查为什么失败](#用例检查为什么失败)，`the translations differ` 见[区分序列](#区分序列)，`the proofs were not accepted: <reason>` 见[证明为什么不被接受](#证明为什么不被接受)。
 这一行没有说的是这些：
 
 - **TLC 到了时间限制。** 如果它是在比较各份转译、检查模型或列出模型的步骤时被停止的（`the translations were not compared: TLC was stopped after <n> seconds`、`a timeout: TLC was stopped after <n> seconds while it checked the model`、`… while it listed the model's steps`），先问某个模型是不是没有尽头：随每个事件增长的状态（如计数或日志）会给出这样的模型。把这一点转告那份转译的 Drafter（被检查或被列出步骤的是模型时，是第一份转译），不要为此提高时间限制。否则，声明更少的值，或调高 `limits.seconds`。在 `… while it evaluated the cases` 或 `… while it judged the records` 时被停止的运行走的是给定的步骤，所以没有尽头的模型解释不了它：声明更少的值，或调高 `limits.seconds`。在评判记录时被停止的运行一条记录也没有评判，其后的运行也没有。
@@ -1001,8 +998,8 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 如果测试触发了缺陷却没有引发违规，且原始副本和带缺陷的副本得出了规则允许的同一结果，就比较两者的原因。
 如果探针只记录结果，就查看代码自身的诊断信息。
 
-以 Spex 检查自身验证工具的守卫为例，两个副本可能都拒绝发布。
-原始副本发现代理改动了受保护的代码，于是停止检查该守卫，并以此为由拒绝发布。
+例如，某个验证工具只有在修订没有触及受保护的代码、并且每个文件都已提交时才发布它，两个副本可能都拒绝发布。
+原始副本发现受保护的代码被改动，于是停止检查，并以此为由拒绝发布。
 在带缺陷的副本上，补丁删掉了这两个判断共用的检查，于是验证工具继续运行，并写入新的检查记录。
 仅凭这份记录尚未提交这一点，就足以阻止发布。
 要检验是否允许发布的判断，就只在该判断用到这项共用检查的地方植入缺陷。
@@ -1046,8 +1043,6 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `no kept fault` | 步骤 5：守卫的每个禁止用例都需要一个留存缺陷 |
 | `kept fault <name> not caught`、`kept fault <name> not tried` | 见[留存缺陷与禁止用例](#留存缺陷与禁止用例) |
 | `forbidden case "<label>" reproduced by no kept fault` | 同上 |
-| `the agent changed what a person approves: <path>` | 见[跟上变更的守卫](#跟上变更的守卫) |
-| `brought in step: run again on the committed revision`、`brought in step, not committed: <path>` | 同上 |
 
 只有以下各项都成立时，守卫才通过：
 
@@ -1056,8 +1051,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 - 它有两份或更多转译，并且它们一致；
 - 结果是 `Rule proved, code validated`，这需要证明被接受；
 - 它至少有一个留存缺陷，并且每一个都被抓住；
-- 项目自身代码没有触发的每个禁止用例都由留存缺陷再现；
-- 在这次运行中没有代理改动过任何文件。
+- 项目自身代码没有触发的每个禁止用例都由留存缺陷再现。
 
 留存缺陷取自检查记录时，由记录提供每个缺陷都被抓住、它们再现了每个禁止用例这两点；留存缺陷的数目仍按守卫现在的样子计算。
 
@@ -1079,8 +1073,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | --- | --- |
 | 与模型相符，与代码相符或没有 `code` 部分，并且与留存缺陷相符 | 验证代码；形式、用例、转译之间的比较、模型、证明和留存缺陷都取自记录 |
 | 与模型相符，与代码相符或没有 `code` 部分，但与留存缺陷不符 | 除形式、用例、转译之间的比较、模型和证明的检查之外的每一项检查，那些取自记录 |
-| 与模型相符，与代码不符 | 给了 `--revise` 时，先让守卫跟上变更（见[跟上变更的守卫](#跟上变更的守卫)），然后运行每一项检查；没给时，同上一行，区块写着 `Not brought in step: --revise is not given.` |
-| 与模型不符，并且存有一个不同的 `code` 部分 | 每一项检查，不调用代理；区块写着 `Not brought in step again: the change already revises the guard.` |
+| 与模型相符，与代码不符 | 同上一行；如果检查达不到要求，见[代码改变之后](#代码改变之后) |
 | 与模型不符；缺失；无法读取 | 每一项检查 |
 
 记录提交之后什么都没有改变时，从守卫的 `Approval:` 一行起：
@@ -1095,7 +1088,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 ```
 
 这时它的 `assumes:` 各行以 `the check record is true of this model: not checked` 和 `the check record is true of these kept faults: not checked` 结束，区块在版本各行之后写着 `Not run again: the kept faults, as the check record holds them.`：结果依赖于存有这份记录的提交。
-如果需要重新进行检查记录会让它跳过的检查，例如更换了证明系统之后，或改动了检查记录各项摘要之外的测试或辅助文件之后，就运行 `spex verify --full <guard>`。它不调用代理，只更新这个守卫的记录。
+如果需要重新进行检查记录会让它跳过的检查，例如更换了证明系统之后，或改动了检查记录各项摘要之外的测试或辅助文件之后，就运行 `spex verify --full <guard>`。它只更新这个守卫的记录。
 
 不是 `spex verify` 所写形式的记录算作没有记录。
 两个各自改变了守卫模型的分支合并之后，记录中有一处冲突；运行会说明这一点，检查一切，并重新写入它：
@@ -1115,120 +1108,35 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 守卫的条目、用例各步和批准记录都显示在变更的差异中：有人运行了 `spex approve` 时 `approval.json` 会改变，用例的各步改变时 `guard.yaml` 会改变。
 没有工具检查各步是否说出了用例的平实文字所说的内容，所以把那些步骤连同文字一起给用户看。
 
-## 跟上变更的守卫
+## 代码改变之后
 
-如果某个守卫的检查记录与它的模型相符、与它的代码不符，并且给了 `spex verify --revise`，它会在检查该守卫之前，在项目根目录运行变量 `SPEX_AGENT` 所含的命令。
-`--revise` 与 `--full` 同时给出时会被拒绝，报告 `spex verify: --revise cannot be given with --full`；`SPEX_AGENT` 不含任何词时也会被拒绝，报告 `spex verify: --revise needs an agent — name its command in SPEX_AGENT`；两种拒绝都不检查任何守卫。
-它在标准输入上给命令这段文字，针对该守卫和它的规则：
-
-```text
-Bring the guard lock-9 in step with the code its rule lock-3 depends on.
-That code has changed since the guard last passed.
-Follow the guard skill's step for bringing a guard in step.
-Commit what you revise, with the check record `spex verify` leaves.
-```
-
-命令运行时的环境是 `spex verify` 得到的环境去掉 `SPEX_AGENT`，所以它运行的 `spex verify` 无论带什么选项都不能调用代理。
-它不显示命令的任何输出。
-不加 `--revise` 时，不论 `SPEX_AGENT` 含有什么，它都不调用代理，按守卫现在的样子检查它，并在规则的语句之下说明这一点：
+如果某个守卫的检查记录与它的模型相符、与它的代码不符，那就是自守卫上次通过以来代码改变了，而模型没有。
+如果检查因此达不到要求，区块最后一行的正前方会有一行说明这一点，简短报告中也有。
+这里对锁的代码的一次改动重写了某个留存缺陷的补丁所改的那一行。从 `Kept fault` 行到末尾，报告写着：
 
 ```text
-  Not brought in step: --revise is not given.
-  Approval: approved
-```
-
-命令结束时，`spex verify` 把项目的文件和 `HEAD` 所指的提交与之前的样子相比较，在 `Revised by the agent:` 之下列出命令改动、新增或删除的每个路径，或者写 `Brought in step: nothing revised.`，然后检查修订后的守卫。
-命令改动了其模型、代码或检查记录的守卫不从它的记录中取用任何东西：每一项检查都在它上面运行。
-代理修订过的守卫在那次运行中不通过：修订与对它的检查是分开的两次运行。
-一次运行中，如果代理修订了它触及的每个路径，提交了每一个，没有留下其他未提交的改动，没有改动它不能改动的东西，并且它的命令没有失败，这次运行就**适合发布**：它以 `Guards were brought in step: run again on the committed revision.` 结束，退出状态为 `3`。
-Spex 在命令之后写入的检查记录也算在改动之中：它与代理提交的那份不同时，它就是未提交的，这次运行就不适合发布。
-所以代理只对指定的守卫运行 `spex verify <guard>`，并把它修订的东西连同那次运行留下的记录一起提交。
-这里代理在代码移动后的位置重新植入了留存缺陷，并把它连同记录一起提交：
-
-```text
-Protect critical behavior on every change
-
-lock-9 — checks the rule lock-3:
-  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
-  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
-  Revised by the agent:
-    guards/lock-9/checked.json
-    guards/lock-9/faults/grants-twice.patch
-  Approval: approved
-  Cases, without the code: each of 2 translations allows the 2 permitted cases and forbids the 1 forbidden case
-  Translations against each other: 2 translations, in agreement at every step TLC reached
-  On the model: TLC 2.19 checked every state the model of translation a reaches: 13 states, 52 steps; the rule applied at 24 steps
-    TLC's own estimate of the chance it missed a state: 1.4E-16
-  Proofs: accepted — the proof system 451dd89 proved, for any values, that each model keeps the rule and b agrees with a
-  On the code: 52 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
-    the 2 permitted cases went as their steps state
-    156 records in 55 sequences: 156 matched, 0 not judged; the rule applied at 76; they reached 52 of the model's 52 steps
-  Result: Rule proved, code validated
-```
-
-以及在它的假定和版本之后，区块和运行的结尾：
-
-```text
-  Forbidden case "a second taker gets the lock": reproduced by kept fault grants-twice
-    grants-twice: the module, the forbidden case "a second taker gets the lock"
-  Does not pass — brought in step: run again on the committed revision
+  Kept fault grants-twice: not caught — the patch does not apply: the change at line 10 of src/lock.mjs matches nowhere in the file
+  Forbidden case "a second taker gets the lock": reproduced by no kept fault
+  The code changed since this guard last passed: if the change is meant, ask your agent to bring this guard in step with the guard skill.
+  Does not pass — kept fault grants-twice not caught; forbidden case "a second taker gets the lock" reproduced by no kept fault
 
 0 of 1 guards pass.
-Guards were brought in step: run again on the committed revision.
 ```
 
-作业只能在退出状态为 `3` 时发布代理的提交；下一次运行在那个提交上进行、不加 `--revise`，由它检查这些提交。
+在 `Rule proved, code validated` 之下，只有试验过留存缺陷，并且其中有一个没有被抓住，或有某个禁止用例没有被任何缺陷再现时，这一行才出现。
+在 `Violated on the code` 之下它从不出现：先看代码。
+在其他每种结果之下，它都会出现。
+它并不表示模型落后了：代码中的错误也会给出同样的一行。
+给出 `--full` 时不打印它。
 
-运行不适合发布时，它的退出状态为 `1`，一行 `Not fit to publish:` 指出每个原因，最后一行说不要发布。
-这里代理重新植入了留存缺陷，提交时却没有带上检查记录：
+把报告的发现给用户看，并询问对代码的变更是否是有意的：
 
-```text
-Protect critical behavior on every change
+| 变更 | 接下来做什么 |
+| --- | --- |
+| 是有意的 | 用户要求时，按[技能](../SKILL.zh-CN.md#让守卫跟上变更)所述让守卫跟上变更 |
+| 不是有意的 | 该修正的是代码，守卫保持原样。只有用户要求时才由你修正。然后再次运行 `spex verify <guard>` |
 
-lock-9 — checks the rule lock-3:
-  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
-  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
-  Revised by the agent:
-    guards/lock-9/faults/grants-twice.patch
-  Approval: approved
-  Check record: written, commit guards/lock-9/checked.json
-  …
-  Does not pass — brought in step: run again on the committed revision
-
-0 of 1 guards pass.
-Not fit to publish: changed outside the agent's revision, not committed: guards/lock-9/checked.json
-Guards were brought in step, not fit to publish: do not publish the agent's commits.
-```
-
-这里代理改动了规则所依赖的代码（这是它绝不能做的），并留下另一个未提交的文件：
-
-```text
-lock-9 — checks the rule lock-3:
-  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
-  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
-  Revised by the agent:
-    lib/lock.mjs
-    src/lock.mjs
-  Result: Inconclusive
-    the agent changed code the rule depends on: src/lock.mjs
-  Does not pass — the result is Inconclusive
-
-0 of 1 guards pass.
-Not fit to publish: an agent changed what it may not: src/lock.mjs
-Not fit to publish: not committed: lib/lock.mjs
-Guards were brought in step, not fit to publish: do not publish the agent's commits.
-```
-
-| 打印的内容 | 含义 | 下一步 |
-| --- | --- | --- |
-| `the agent changed code the rule depends on: <path>` | 代理改动了某个守卫的规则所依赖的代码中的一个文件。不再进一步检查该守卫 | 代理让守卫跟上代码；它绝不改动代码。丢弃代理对那个文件的改动 |
-| `the agent changed a kept fault that still applied: <path>`、`the agent changed another guard's kept fault: <path>` | 代理改动了这个守卫的一个补丁仍能应用的留存缺陷，或另一个守卫的任何留存缺陷 | 丢弃那个改动。只有补丁不再能应用的缺陷才可以被替换，并且只能是这个守卫的 |
-| `the agent's command could not start: <cause>`、`… was stopped after <n> seconds`、`… ended with status <n>`、`… was ended before it finished` | 命令失败 | 给用户看；修正 `SPEX_AGENT` 或代理的设置 |
-| `Approval: not approved — the agent wrote the approval record`、`the agent changed what a person approves: <path>` | 代理改动了某个守卫所批准的条目，或某份批准记录 | 只有用户的同意才能批准。丢弃那个改动，或者让用户审查它并批准 |
-| `brought in step, not committed: <path>` | 代理修订了一个路径却没有提交它 | 代理要提交它所修订的东西 |
-| `Not fit to publish: changed outside the agent's revision, not committed: <path>` | 工作文件夹中还有别的东西没有提交。如果这个路径是守卫自己的 `checked.json`，那就是代理没有提交检查记录，或者提交的不是 `spex verify` 随后写入的那一份 | 代理运行 `spex verify <guard>`，并把它留下的记录连同修订一起提交。其他情况下，在运行之前提交或丢弃那个改动 |
-| `the agent changed another guard's check record: <path>` | 代理改动、新增或删除了一个它并非为之被调用的守卫的检查记录 | 丢弃那个改动：只有 `spex verify` 在检查某个守卫的运行中才写入它的记录 |
-| `Not fit to publish: guard <guard> could not be read` | 在某条命令之前或之后，某个守卫的声明、守卫文件或条目无法读取 | 修正该守卫自己的区块所指出的东西 |
+这一行既不是修订守卫的要求，也不是批准它的同意。
 
 ## 保留工具运行过的东西
 
@@ -1308,19 +1216,18 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 
 ## 命令如何结束
 
-用法行是 `Usage: spex verify [--full | --revise] [--output <folder>] [<guard>…]`。
+用法行是 `Usage: spex verify [--full] [--output <folder>] [<guard>…]`。
 
 | 情形 | 退出状态 |
 | --- | --- |
 | 它检查的每个守卫都通过，或者 `No guards under guards/.` | `0` |
-| 某个代理的命令修订了文件，并且这次运行适合发布 | `3` |
-| 某个守卫不通过或无法被检查；某个代理的命令修订了文件而这次运行不适合发布；某个名字不是守卫；未知的选项；它拒绝的 `--output`；无法写下的 `report.json`，它在报告之后指出；与 `--full` 同时给出、或 `SPEX_AGENT` 没有指名代理时的 `--revise`；操作系统的临时文件夹位于项目中，`spex verify: the OS temp folder <path> lies in the project — point TMPDIR, or TEMP and TMP on Windows, at a folder outside it`；Node 早于 22.15 | `1` |
+| 某个守卫不通过或无法被检查；某个名字不是守卫；未知的选项；它拒绝的 `--output`；无法写下的 `report.json`，它在报告之后指出；操作系统的临时文件夹位于项目中，`spex verify: the OS temp folder <path> lies in the project — point TMPDIR, or TEMP and TMP on Windows, at a folder outside it`；Node 早于 22.15 | `1` |
 | 中断（SIGINT） | `130` |
 | 退出（SIGQUIT） | `131` |
 | 结束请求（SIGTERM）；挂断（SIGHUP） | `143`；`129` |
 
 收到这四个信号中的任何一个时，`spex verify` 先停止它启动的每个进程，并删除每个临时文件夹。
-报告的第一行是标题 `Protect critical behavior on every change`，最后一行是 `<p> of <n> guards pass.`；代理修订过文件时，最后是其后说明是否发布的那一行。
+报告的第一行是标题 `Protect critical behavior on every change`，最后一行是 `<p> of <n> guards pass.`
 
 ## spex approve 打印什么
 

@@ -36,7 +36,7 @@ The home file shall encode `home.yaml` as exactly `{format, device, origin, inst
 | `folders` | an array of `{path, repository, aliases?}`: a normalized absolute working folder, the key of its spex repository, and optional former working directories recorded in its sessions |
 
 - an instance is recorded by its URL's origin — the scheme, the host in lowercase, and the port where it is not the scheme's default — and a URL with a path beyond `/`, a query or a user, a scheme other than `https` or `http`, `http` on a host that is not loopback, or a host holding `_` or a character outside a key segment's is refused, as are two entries with one origin or one folder (the origin's host prefixed with `@`, followed by `_<port>` for an explicit port or HTTP, defaulting to 80 for HTTP);
-- the library adds, changes and removes no instance, and a change to another field writes each one back as it was read ([DR-272](../decisions/272-accounts-are-registry-accounts.md));
+- the library adds, changes and removes no instance, and a change to another field writes each one back as it was read ([DR-273](../decisions/273-accounts-are-registry-accounts.md));
 - the home's **default instance** is the first entry of `instances`, or `origin` while `instances` is empty;
 - each path and each repository key appears at most once; a key names a clone under `workspace/`, so the global records repository is paired like a project's;
 - each change the library makes applies to the file as it reads at that instant, read, changed and written in one step under the file's lock [[storage-69](#storage-69)], so changes of several processes all land and a change an editor made since stands ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md));
