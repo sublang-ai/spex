@@ -196,11 +196,9 @@ It checks the available specs, guards and project evidence before recommending r
   registry module instead.
 - Upgrade Spex and the `guard` skill together, the skill with
   `npx skills update`. Copies from 3.12.0 to 5.0.3 look for `--revise`
-  and stop without it. `guard` 6.0.0 needs the `spex guard` commands,
-  which Spex 9.0.0 does not have, and stops without them. If
-  `spex guard --help` fails, keep `guard` 4.0.0, which works with Spex
-  9.0.0, or
-  [use the CLI and skill from one checkout](guard-quickstart.md#use-a-source-checkout).
+  and stop without it. `guard` 6.0.0 needs the `spex guard` commands
+  of Spex 10.0.0 and stops without them. While you stay on Spex 9.0.0,
+  keep `guard` 4.0.0.
 - **Breaking:** `spex login`, `logout` and `whoami` act on a registry
   account alone, and `--space` is refused as an unknown option. Remove
   it from scripts. No command replaces it: the CLI has no Space account.

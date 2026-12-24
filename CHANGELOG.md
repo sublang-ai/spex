@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [10.0.0] - 2026-12-24
+
 ### Added
 
 - `spex guard bundle <guard> <folder>` writes what the agents drafting
@@ -103,9 +105,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `account`.
 - **Breaking:** `@sublang/spex/home-file` no longer changes a home's
   instances: `withSignIn`, `withSignOut`, `withDisplayName`,
-  `withoutInstance`, `originOf`, `isSpaceGitOrigin` and
-  `InstanceRefused` are gone. It still reads formats 2 and 3 and keeps
-  the instances they list.
+  `withoutInstance`, `isSpaceGitOrigin` and `InstanceRefused` are
+  gone. It still reads formats 2 and 3 and keeps the instances they
+  list.
 - **Breaking:** `@sublang/spex/environment` no longer has
   `Requests.space`, `environmentInstance`, `setSpaceIn`,
   `rehomeBuiltinLock`, `RegistryClient.spaces()` or
@@ -1258,7 +1260,8 @@ into this release. npm users upgrade straight from 0.3.0.
 - Integration tests exercising the CLI binary end-to-end
 - RELEASE spec package with package hygiene and pre-release checks
 
-[Unreleased]: https://github.com/sublang-ai/spex/compare/cli-v9.0.0...HEAD
+[Unreleased]: https://github.com/sublang-ai/spex/compare/cli-v10.0.0...HEAD
+[10.0.0]: https://github.com/sublang-ai/spex/compare/cli-v9.0.0...cli-v10.0.0
 [9.0.0]: https://github.com/sublang-ai/spex/compare/cli-v8.0.0...cli-v9.0.0
 [8.0.0]: https://github.com/sublang-ai/spex/compare/cli-v7.0.0...cli-v8.0.0
 [7.0.0]: https://github.com/sublang-ai/spex/compare/cli-v6.0.0...cli-v7.0.0
