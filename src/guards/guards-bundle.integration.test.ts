@@ -10,6 +10,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -20,6 +21,7 @@ import {
   A,
   B,
   BINDING_YAML,
+  CLI,
   CODE,
   DECLARATION,
   GUARD,
@@ -101,22 +103,25 @@ const DECLARED = BINDING_YAML.slice(BINDING_YAML.indexOf("values:"), BINDING_YAM
 
 /** A module for `node --import` that stands in for another program
  * writing in the bundle's folder (guards-102): just before the command
- * writes the file `SPEX_TEST_FIRST` names, it puts a note beside the
- * bundle and that file in its place. */
+ * makes the file `SPEX_TEST_FIRST` names, however it makes it, it puts
+ * a note beside the bundle and that file in its place. */
 const ANOTHER = `import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
 const write = fs.writeFileSync;
 const first = process.env.SPEX_TEST_FIRST;
 let put = false;
-fs.writeFileSync = function (file, ...rest) {
-  if (!put && path.resolve(String(file)) === first) {
-    put = true;
-    write(path.join(process.env.SPEX_TEST_FOLDER, "note.txt"), "mine\\n");
-    write(first, "theirs\\n");
-  }
-  return write.call(this, file, ...rest);
-};
+for (const name of ["openSync", "writeFileSync"]) {
+  const made = fs[name];
+  fs[name] = function (file, ...rest) {
+    if (!put && typeof file === "string" && path.resolve(file) === first) {
+      put = true;
+      write(path.join(process.env.SPEX_TEST_FOLDER, "note.txt"), "mine\\n");
+      write(first, "theirs\\n");
+    }
+    return made.call(this, file, ...rest);
+  };
+}
 syncBuiltinESMExports();
 `;
 
@@ -398,5 +403,32 @@ describe("spex guard bundle", { concurrency: 3 }, () => {
       }
     }
     assert.deepEqual(filesOf(dir), before);
+  });
+
+  // Windows has no limit on a file's size to set for one command.
+  it("leaves nothing of a bundle where the system ends the write of a file partway", { skip: process.platform === "win32" }, async () => {
+    const dir = await project({ [SRC]: `${CODE}// ${"x".repeat(8192)}\n` }, { approve: false });
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    for (const [name, value] of Object.entries(noTools())) {
+      if (value === null) delete env[name];
+      else env[name] = value;
+    }
+    for (const there of [false, true]) {
+      const out = fresh();
+      if (there) mkdirSync(out);
+      // No file past two blocks, of 512 or 1,024 bytes by the shell: the
+      // code file is past either, and its write ends partway.
+      const ran = spawnSync("/bin/sh", ["-c", 'ulimit -f 2 && exec "$0" "$@"', process.execPath, CLI, "guard", "bundle", GUARD, out], { cwd: dir, env, encoding: "utf8" });
+      const told = `the folder ${there ? "there" : "made"}`;
+      assert.ok(ran.stderr.startsWith(`spex guard bundle: ${out}: EFBIG`), `${told}: ${ran.stderr}`);
+      assert.equal(ran.stdout, "", told);
+      assert.equal(ran.status, 1, told);
+      if (there) assert.deepEqual(readdirSync(out), [], told);
+      else assert.ok(!existsSync(out), told);
+      // Without the limit the same folder is taken.
+      const again = await spex(dir, ["guard", "bundle", GUARD, out], { env: noTools() });
+      assert.equal(again.code, 0, `${told}: ${again.stderr}`);
+      assert.ok(listed(out).includes(`code/${SRC}`), told);
+    }
   });
 });
