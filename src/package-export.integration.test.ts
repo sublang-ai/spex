@@ -377,6 +377,13 @@ test("cli-26: explicit own placements warn and export without placement markers,
   assert.match(fresh.stderr, /Warning:.*acme\/hello/);
   assert.equal(readFileSync(join(dir, "spex-packages/other/hello/spec/hello.md"), "utf8"), body);
   assert.equal(readFileSync(join(dir, spec), "utf8"), stacked);
+  // A read of a pipe would wait for a writer.
+  if (process.platform !== "win32") {
+    execFileSync("mkfifo", [join(dir, ".spex/placed.json")]);
+    const piped = await spex(dir, "export", "third/hello", "--spec", spec);
+    assert.equal(piped.code, 0, piped.stderr);
+    assert.match(piped.stderr, /Warning:.*acme\/hello/, "[cli-23] the marker alone names the package where the record is no file");
+  }
 });
 
 test("cli-26: repeated skill path variants differ from distinct folders declaring one name", async () => {

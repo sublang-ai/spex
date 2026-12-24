@@ -564,11 +564,15 @@ export function gitExclude(workingFolder: string): { file: string; prefix: strin
     if (stat) {
       const prefix = segments.reverse().join("/");
       if (stat.isDirectory()) return { file: join(dotGit, "info", "exclude"), prefix };
-      const match = /^gitdir:\s*(.+)$/m.exec(readFileSync(dotGit, "utf8"));
+      const read = (file: string): string => {
+        try { return readFileSync(file, "utf8"); }
+        catch { throw new PlacementReadError(relative(resolve(workingFolder), file).split(sep).join("/")); }
+      };
+      const match = /^gitdir:\s*(.+)$/m.exec(read(dotGit));
       if (!match) return null;
       const gitDir = resolve(dir, match[1]!.trim());
       const commonFile = join(gitDir, "commondir");
-      const common = existsSync(commonFile) ? resolve(gitDir, readFileSync(commonFile, "utf8").trim()) : gitDir;
+      const common = existsSync(commonFile) ? resolve(gitDir, read(commonFile).trim()) : gitDir;
       return { file: join(common, "info", "exclude"), prefix };
     }
     if (dirname(dir) === dir) return null;
@@ -687,8 +691,8 @@ function isDirectory(path: string): boolean {
  * have it. */
 const NOT_A_FILE = "not a file";
 
-/** A file or folder the placement of specs reads that stands and cannot
- * be read, by its path from the root: the placement ends there, before
+/** A file or folder a placement reads that stands and cannot be read, by
+ * its path from the root: the placement ends there, that of specs before
  * it writes or removes a placed spec or the record (environments-67). */
 export class PlacementReadError extends Error {
   constructor(readonly path: string) {

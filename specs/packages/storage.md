@@ -72,7 +72,7 @@ When a writer replaces a file under the version it read, changes the home file [
 
 ### storage-73
 
-While something other than a file stands at a file's lock [[storage-69](#storage-69)] a folder stands at the file or, for a removal or a write under its version, another entry that is neither a file nor a link does, when a writer takes that lock or replaces or removes that file, the shared file library shall fail leaving both as they are, with an error of code `wrong_entry` that holds the path, what stands there and that a file belongs there, its message advising to move it aside.
+While something other than a file stands at a file's lock [[storage-69](#storage-69)], a folder stands at the file or, for a removal or a write under its version, an entry that is neither a file, a folder nor a link, or a link to such an entry, does, when a writer takes that lock or replaces or removes that file, the shared file library shall fail leaving both as they are, with an error of code `wrong_entry` that holds the path, what stands there and that a file belongs there, its message advising to move it aside.
 
 ### storage-71
 
