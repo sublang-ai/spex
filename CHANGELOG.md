@@ -97,9 +97,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and writes the registry sign-in of that address. `startDeviceSignIn()`
   takes no arguments and `startBrowserSignIn()` no `admit`. Gone are
   `describe`, `repositories`, `repository`, `create`, `prepareBranch`,
-  `credential`, `onHold`, their types, `AuthScope`, `AdmitAccount`,
-  `anotherAccountError`, the error kinds `pending` and `name_taken` and
-  the sign-in cause `account`.
+  `credential`, `holding`, `onHold`, their types, `AuthScope`,
+  `AdmitAccount`, `anotherAccountError`, the `retryRead` call option,
+  the error kinds `pending` and `name_taken` and the sign-in cause
+  `account`.
 - **Breaking:** `@sublang/spex/home-file` no longer changes a home's
   instances: `withSignIn`, `withSignOut`, `withDisplayName`,
   `withoutInstance`, `originOf`, `isSpaceGitOrigin` and
