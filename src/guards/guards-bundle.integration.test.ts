@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { loadBinding } from "./files.js";
 import { codeDigest } from "./record.js";
 import {
@@ -96,6 +97,27 @@ function mapDigest(map: Record<string, string>): string {
 }
 
 const DECLARED = BINDING_YAML.slice(BINDING_YAML.indexOf("values:"), BINDING_YAML.indexOf("files:"));
+
+/** A module for `node --import` that stands in for another program
+ * writing in the bundle's folder (guards-102): just before the command
+ * writes the file `SPEX_TEST_FIRST` names, it puts a note beside the
+ * bundle and that file in its place. */
+const ANOTHER = `import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import path from "node:path";
+const write = fs.writeFileSync;
+const first = process.env.SPEX_TEST_FIRST;
+let put = false;
+fs.writeFileSync = function (file, ...rest) {
+  if (!put && path.resolve(String(file)) === first) {
+    put = true;
+    write(path.join(process.env.SPEX_TEST_FOLDER, "note.txt"), "mine\\n");
+    write(first, "theirs\\n");
+  }
+  return write.call(this, file, ...rest);
+};
+syncBuiltinESMExports();
+`;
 
 describe("spex guard bundle", { concurrency: 3 }, () => {
   it("writes the drafters' bundle: the items, the declaration's values and events, the declaration in TLA+ and the code, read-only, with nothing changed in the project", async () => {
@@ -327,5 +349,35 @@ describe("spex guard bundle", { concurrency: 3 }, () => {
       assert.equal(ran.code, 1);
       assert.ok(!existsSync(to), "nothing is written");
     }
+  });
+
+  it("removes only what it wrote where another program writes a file of the bundle first", async () => {
+    const dir = await project({}, { approve: false });
+    const before = filesOf(dir);
+    const another = join(scratch, "bundle-another.mjs");
+    writeFileSync(another, ANOTHER);
+    // The bundle's first file, a later one, and one in a folder the
+    // command makes, which then holds the other program's file.
+    for (const taken of ["rule.md", "Declaration.tla", "cited/lock-4.md"]) {
+      for (const there of [false, true]) {
+        const out = fresh();
+        if (there) mkdirSync(out);
+        const file = join(out, ...taken.split("/"));
+        const ran = await spex(dir, ["guard", "bundle", GUARD, out], {
+          node: ["--import", pathToFileURL(another).href],
+          env: { ...noTools(), SPEX_TEST_FOLDER: out, SPEX_TEST_FIRST: file },
+        });
+        const told = `${taken}, the folder ${there ? "there" : "made"}`;
+        assert.ok(ran.stderr.startsWith(`spex guard bundle: ${out}: EEXIST`), `${told}: ${ran.stderr}`);
+        assert.equal(ran.stdout, "", told);
+        assert.equal(ran.code, 1, told);
+        assert.deepEqual(listed(out), ["note.txt", taken].sort(), told);
+        assert.equal(read(out, "note.txt"), "mine\n", told);
+        assert.equal(read(out, taken), "theirs\n", told);
+        // No folder of the command's is left empty.
+        assert.deepEqual(readdirSync(out).sort(), ["note.txt", taken.split("/")[0]!].sort(), told);
+      }
+    }
+    assert.deepEqual(filesOf(dir), before);
   });
 });

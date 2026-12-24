@@ -15,7 +15,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { Lexer } from "yaml";
 import { misuse } from "../commands/run.js";
@@ -184,24 +184,54 @@ function itemFiles(items: GuardItems): Map<string, Buffer> {
   return files;
 }
 
-/** Write `files` under `folder`, each read-only, creating the folder
- * where it is not there. What was written is removed again where one
- * of them cannot be written, so that no part of a bundle is left. */
+/** Make `folder` with the folders above it that are not there, and
+ * note in `made` each one this call made, the outermost first. */
+function makeFolder(folder: string, made: string[]): void {
+  const missing: string[] = [];
+  for (let at = folder; absent(at) && dirname(at) !== at; at = dirname(at)) missing.unshift(at);
+  for (const one of missing) {
+    try {
+      mkdirSync(one);
+      made.push(one);
+    } catch (error) {
+      // Made by another program meanwhile: it is not this call's.
+      if ((error as NodeJS.ErrnoException | null)?.code !== "EEXIST") throw error;
+    }
+  }
+}
+
+/** Write `files` under `folder`, each read-only and none in the place
+ * of a file that is there, creating the folder where it is not there.
+ * Where one of them cannot be written, the files this call wrote are
+ * removed again, and each folder it made that then holds nothing, so
+ * that no part of a bundle is left and nothing of another program's
+ * is touched (guards-102). */
 function writeBundle(folder: string, files: ReadonlyMap<string, Buffer>): void {
-  const made = absent(folder);
+  const wrote: string[] = [];
+  const made: string[] = [];
   try {
     for (const [path, bytes] of files) {
       const to = join(folder, ...path.split("/"));
-      mkdirSync(dirname(to), { recursive: true });
+      makeFolder(dirname(to), made);
       writeFileSync(to, bytes, { flag: "wx" });
+      wrote.push(to);
       chmodSync(to, 0o444);
     }
   } catch (error) {
-    try {
-      if (made) rmSync(folder, { recursive: true, force: true });
-      else for (const name of readdirSync(folder)) rmSync(join(folder, name), { recursive: true, force: true });
-    } catch {
-      // The first failure is the one to report.
+    // The first failure is the one to report, whatever stays behind.
+    for (const file of wrote.reverse()) {
+      try {
+        rmSync(file, { force: true });
+      } catch {
+        // Left where it is.
+      }
+    }
+    for (const one of made.reverse()) {
+      try {
+        rmdirSync(one);
+      } catch {
+        // It holds an entry that is not this call's.
+      }
     }
     throw error;
   }
