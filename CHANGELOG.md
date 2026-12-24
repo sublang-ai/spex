@@ -21,8 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   itself or under a file. All of these are named at `home.yaml` in the
   Spex home as well.
 - A failed `add` or `remove` no longer leaves its change in `spex.yaml`
-  and `spex.lock` in those cases, nor where `.spex/placed.json` or a
-  `.git` file can't be read or a link to itself takes a folder's place.
+  and `spex.lock` in those cases, nor where `.spex/placed.json` can't be
+  read or a link to itself takes a folder's place.
+- Where a `.git` file can't be read, `spex add`, `remove`, `install` and
+  `update` now name it and say to make it readable. They used to say to
+  make a folder writable, or named the Spex home.
 - The repair in these messages names the path to move, so it can't be
   taken for `spex.yaml` or `spex.lock`.
 - After a folder in the place of an agent folder's
@@ -30,11 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A failed `add` used to leave a copy that Spex then took for yours.
 - A link at `.spex/packages` that leads nowhere no longer stops an
   install: Spex replaces it, as it does any other link there.
-- Library: where something else stands at `.spex` or at a file Spex
-  keeps, `exportEnvironment` and the file writers throw the new
-  `WrongEntryError` of `@sublang/spex/files`, with code `wrong_entry`,
-  instead of a system error, and `install` throws an `InstallError`
-  with it as the `cause`.
+- Library: where a file or a special entry stands at `.spex`, or
+  something other than a file where Spex keeps one, `exportEnvironment`
+  and the file writers throw the new `WrongEntryError` of
+  `@sublang/spex/files`, with code `wrong_entry`, and `install` throws
+  an `InstallError` with it as the `cause`. They used to pass on a
+  system error or, for `.spex/placed.json`, a `PlacementReadError`.
+  `exportEnvironment` and `removeExports` now throw a
+  `PlacementReadError` for a `.git` file, or the `commondir` it leads
+  to, that can't be read, instead of a system error.
 
 ## [10.0.0] - 2026-12-24
 

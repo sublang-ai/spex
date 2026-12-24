@@ -25,7 +25,7 @@ import {
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { fileVersion, removeTree, VersionConflictError, WrongEntryError } from "../files.js";
 import { instanceFolder } from "../instance.js";
@@ -45,7 +45,6 @@ import {
   moduleLocations,
   ORGS_TIMEOUT_MS,
   packFiles,
-  PlacementReadError,
   parseRequests,
   parseRequirement,
   portablePathIssues,
@@ -56,7 +55,6 @@ import {
   readReleaseFolder,
   RegistryClient,
   RegistryError,
-  removeExports,
   requestsDigest,
   resolve,
   satisfies,
@@ -1622,34 +1620,6 @@ test("environments-100: a host's placement names what stands in the place of a f
     rmSync(at, { recursive: true });
     await exportEnvironment(options);
     assert.ok(existsSync(skill), `${file}: the skill is placed once it is gone`);
-  }
-});
-
-test("environments-22: a Git file that leads to the exclude file and cannot be read fails a placement and a removal, which name it", async () => {
-  await publishSimple("acme/unread-git", "1.0.0");
-  const denies = process.platform !== "win32" && process.getuid?.() !== 0;
-  for (const above of [false, true]) for (const file of denies ? ["commondir", ".git"] : ["commondir"]) {
-    const home = makeHome();
-    const lock = locked(await resolveText(home.clone, requestsYaml({ "acme/unread-git": { version: "1.0.0" } })));
-    await writeLock(join(home.clone, "spex.lock"), lock);
-    await installAsOnDisk({ root: home.clone, lock, store: home.store, cache: home.cache, registry: client, git: gitSource(home.cache), pathRoot: null });
-    const options = { root: home.clone, lock, workingFolder: home.clone, userHome: null, agents: [] };
-    const top = above ? dirname(home.clone) : home.clone;
-    const dotGit = join(top, ".git");
-    rmSync(join(home.clone, ".git"), { recursive: true, force: true });
-    writeFileSync(dotGit, "gitdir: linked\n");
-    mkdirSync(join(top, "linked"));
-    const common = join(top, "linked", "commondir");
-    if (file === "commondir") mkdirSync(common);
-    else chmodSync(dotGit, 0o000);
-    const named = `${above ? "../" : ""}${file === "commondir" ? "linked/commondir" : ".git"}`;
-    const fails = (error: unknown): boolean => error instanceof PlacementReadError && error.path === named;
-    await assert.rejects(exportEnvironment(options), fails, `[environments-107] a placement names ${named}`);
-    assert.throws(() => removeExports(home.clone), fails, `[environments-107] a removal names ${named}`);
-    if (file === "commondir") rmSync(common, { recursive: true });
-    else chmodSync(dotGit, 0o644);
-    await exportEnvironment(options);
-    assert.match(readFileSync(join(top, "linked", "info", "exclude"), "utf8"), /\.claude\/skills\/unread-git\/$/m, `[environments-107] ${named}: the placement succeeds once it reads`);
   }
 });
 

@@ -4,7 +4,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse, stringify } from "yaml";
@@ -14,7 +14,7 @@ import { snapshot } from "../../testing/packed-cli.test.js";
 import { makeRelease, startStandinRegistry, type StandinRegistry } from "../../testing/index.js";
 import {
   appletLocations, ContentStore, exportEnvironment, gitSource, inspectEnvironment, install, INSTALL_RECORD,
-  launchModules, moduleLocations, parseLock, parseRequests, prepareEnvironment, publishRelease, RegistryClient,
+  launchModules, moduleLocations, parseLock, parseRequests, PlacementReadError, prepareEnvironment, publishRelease, RegistryClient,
   readSpecPlacements, removeExports, resolve, StaleLockError, writeLock, type ExportReport, type InstallEngine, type Lock,
 } from "./index.js";
 
@@ -524,6 +524,32 @@ const untouched = (dir: string): unknown => {
   const files = snapshot(dir);
   return [files, ["", ...Object.keys(files)].map((path) => [path, lstatSync(join(dir, path)).mtimeMs])];
 };
+
+test("environments-22: a Git file that leads to the exclude file and cannot be read fails a placement and a removal, which name it", async () => {
+  const denies = process.platform !== "win32" && process.getuid?.() !== 0;
+  for (const above of [false, true]) for (const file of denies ? ["commondir", ".git"] : ["commondir"]) {
+    const env = environment("registry");
+    const lock = await installEnvironment(env);
+    const workingFolder = above ? join(env.root, "below") : env.root;
+    mkdirSync(workingFolder, { recursive: true });
+    const options = { root: env.root, lock, workingFolder, userHome: null, agents: [] };
+    const dotGit = join(env.root, ".git");
+    rmSync(dotGit, { recursive: true });
+    writeFileSync(dotGit, "gitdir: linked\n");
+    mkdirSync(join(env.root, "linked"));
+    const common = join(env.root, "linked", "commondir");
+    if (file === "commondir") mkdirSync(common);
+    else chmodSync(dotGit, 0o000);
+    const named = `${above ? "../" : ""}${file === "commondir" ? "linked/commondir" : ".git"}`;
+    const fails = (error: unknown): boolean => error instanceof PlacementReadError && error.path === named;
+    await assert.rejects(exportEnvironment(options), fails, `[environments-107] a placement names ${named}`);
+    assert.throws(() => removeExports(workingFolder), fails, `[environments-107] a removal names ${named}`);
+    if (file === "commondir") rmSync(common, { recursive: true });
+    else chmodSync(dotGit, 0o644);
+    await exportEnvironment(options);
+    assert.match(readFileSync(join(env.root, "linked", "info", "exclude"), "utf8"), /\/\.claude\/skills\/native\/$/m, `[environments-107] ${named}: the placement succeeds once it reads`);
+  }
+});
 
 test("environments-100: a link leading out of the project, in place of any folder or file an install touches, leaves everything there as it was", async (t) => {
   const home = scratch();
