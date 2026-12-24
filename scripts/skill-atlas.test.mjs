@@ -4082,16 +4082,18 @@ describe('the repository\'s skills', () => {
     // A test or helper can be covered through the binding's folder or `code`: only one outside the recorded digests escapes them.
     const DOCS = path.join(REPO, 'docs', 'guards.md');
     const docs = fs.readFileSync(DOCS, 'utf8');
+    const ALL_UNDIGESTED = /(?:test or (?:a )?helper|helper) that is no probe|no probe is under no digest/;
+    const ALL_UNDIGESTED_ZH = /不是探针的测试或辅助文件/;
     for (const [name, guidance] of [['later-changes.md', reference('later-changes.md')], ['formats.md', reference('formats.md')], ['results.md', reference('results.md')], ['docs/guards.md', docs]]) {
       assert.match(guidance, /a test or (?:a )?helper outside the recorded digests/i, `${name}: a test or helper outside the recorded digests`);
-      assert.doesNotMatch(guidance, /(?:test or (?:a )?helper|helper) that is no probe|no probe is under no digest/, `${name}: no claim that every test or helper beyond the probes is undigested`);
+      assert.doesNotMatch(guidance, ALL_UNDIGESTED, `${name}: no claim that every test or helper beyond the probes is undigested`);
     }
-    assert.doesNotMatch(text, /(?:test or (?:a )?helper|helper) that is no probe|no probe is under no digest/, 'SKILL.md: the same');
-    assert.doesNotMatch(guardZh, /不是探针的测试或辅助文件/, 'SKILL.zh-CN.md: the same');
+    assert.doesNotMatch(text, ALL_UNDIGESTED, 'SKILL.md: the same');
+    assert.doesNotMatch(guardZh, ALL_UNDIGESTED_ZH, 'SKILL.zh-CN.md: the same');
     for (const file of ['references/later-changes.zh-CN.md', 'references/formats.zh-CN.md', 'references/results.zh-CN.md']) {
       const zh = fs.readFileSync(path.join(guard.dir, file), 'utf8');
       assert.match(zh, /检查记录各项摘要之外的测试或辅助文件/, `${file}: a test or helper outside the recorded digests`);
-      assert.doesNotMatch(zh, /不是探针的测试或辅助文件/, `${file}: no claim about every test or helper that is no probe`);
+      assert.doesNotMatch(zh, ALL_UNDIGESTED_ZH, `${file}: no claim about every test or helper that is no probe`);
     }
     // A part whose digests differ keeps its model or code part; reused faults stay, and fresh trials whose inputs change drop them (guards-76).
     assert.match(docs, /a file changed while a guard is checked leaves its `model` or `code` part as the record held it\.\nA run that reuses `faults` keeps it unchanged\.\nIf the inputs change during fresh trials, the run drops `faults`\.\n/);
@@ -4361,18 +4363,17 @@ describe('the repository\'s skills', () => {
     const source = fs.readFileSync(guard.file, 'utf8');
     const zh = fs.readFileSync(path.join(guard.dir, 'SKILL.zh-CN.md'), 'utf8');
     const check = stepText(guard, guard.steps[4]);
-    const evidence = (suffix) => fs.readFileSync(path.join(guard.dir, 'references', `evidence${suffix}.md`), 'utf8');
-    const enGuide = evidence('');
-    const zhGuide = evidence('.zh-CN');
+    const reference = (name) => fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8');
+    const enGuide = reference('evidence.md');
+    const zhGuide = reference('evidence.zh-CN.md');
 
     assert.match(guard.frontmatter.description, /resume a guard by rule or guard ID.*require test probes/);
     assert.match(source.split('## Workflow')[0], /references\/evidence\.md#resume-a-guard/);
     assert.match(stepText(guard, guard.steps[1]), /actual tests.*proposed driver.*before settling the events/);
     assert.match(check, /references\/evidence\.md/);
     assert.match(check, /Use both.*another path or at another boundary/);
-    const laterChanges = (suffix) => fs.readFileSync(path.join(guard.dir, 'references', `later-changes${suffix}.md`), 'utf8');
-    assert.match(laterChanges(''), /evidence\.md#check-the-contribution.*each test the review note relies on/);
-    assert.match(laterChanges('.zh-CN'), /审查说明所依赖的测试.*evidence\.zh-CN\.md#核实探针提供的证据/);
+    assert.match(reference('later-changes.md'), /evidence\.md#check-the-contribution.*each test the review note relies on/);
+    assert.match(reference('later-changes.zh-CN.md'), /审查说明所依赖的测试.*evidence\.zh-CN\.md#核实探针提供的证据/);
     assert.match(zh, /规则 ID 或守卫 ID[\s\S]*references\/evidence\.zh-CN\.md#继续完善已有守卫/);
     assert.match(zh, /确定事件之前.*比较实际测试与拟用的驱动模块/);
     assert.match(zh, /其他路径或边界.*两者并用/);
