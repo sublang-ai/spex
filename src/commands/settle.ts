@@ -71,9 +71,9 @@ import {
   type VersionResource,
 } from "../lib/environment/index.js";
 import { localManifest } from "../lib/environment/requirements.js";
-import { FileBusyError, fileVersion, removeVersioned, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
+import { FileBusyError, fileVersion, removeVersioned, sha256, VersionConflictError, writeVersionedBytes, WrongEntryError, type FileVersion } from "../lib/files.js";
 import type { AuthScope } from "../lib/git-host.js";
-import { incompatibleReleases, legacyFolder, missingRequestedFolder, packageProblems, shown, type Environment, type ReadRequests } from "./environment.js";
+import { incompatibleReleases, legacyFolder, missingRequestedFolder, packageProblems, shown, type Environment, type ReadRequests, wrongEntryProblem } from "./environment.js";
 import { Refusal } from "./run.js";
 import { bareAddRecovery, LOCK_RECOVERY, lockedVersionFailure, requiringReleases, versionFailure, yankNotices } from "./versions.js";
 
@@ -310,7 +310,7 @@ interface WriteProblem { cause: string; action: string }
  * repair (environments-99). */
 function outsideProblem(path: string): WriteProblem {
   const kind = path === ".gitattributes" ? "file" : "folder";
-  return { cause: `${path} is a link to a place that is not inside this project`, action: `replace it with a ${kind} or remove it` };
+  return { cause: `${path} is a link to a place that is not inside this project`, action: `replace ${path} with a ${kind} or remove it` };
 }
 
 /** Find the first existing obstacle. An absent directory is normally
@@ -319,19 +319,20 @@ export function placementBlocker(root: string, folder: string, createsLinkTarget
   let path = root;
   for (const part of folder.split("/")) {
     path = join(path, part);
+    const name = shown(root, path);
     try {
       const entry = lstatSync(path, { throwIfNoEntry: false });
       if (!entry) return null;
       if (entry.isSymbolicLink()) {
         const target = statSync(path, { throwIfNoEntry: false });
         // Skill placement makes the directory at a link's destination.
-        if (!target && !createsLinkTarget) return { cause: `${shown(root, path)} is a broken link`, action: "repair it or move it aside" };
-        const outside = linkedOutside(root, shown(root, path));
+        if (!target && !createsLinkTarget) return { cause: `${name} is a broken link`, action: `repair ${name} or move it aside` };
+        const outside = linkedOutside(root, name);
         if (outside !== null) return outsideProblem(outside);
         if (!target) return null;
-        if (!target.isDirectory()) return { cause: `${shown(root, path)} links to a file`, action: "point it to a folder or move it aside" };
+        if (!target.isDirectory()) return { cause: `${name} links to a file`, action: `point ${name} to a folder or move it aside` };
       } else if (!entry.isDirectory()) {
-        return { cause: `${shown(root, path)} is a file`, action: "move it aside" };
+        return { cause: `${name} is a file`, action: `move ${name} aside` };
       }
     } catch { return null; } // Do not guess at an inaccessible path.
   }
@@ -343,14 +344,16 @@ export function writeFailure(root: string, error: unknown): WriteProblem | null 
   if (error instanceof InstalledTreeBusyError || error instanceof FileBusyError) {
     return { cause: `${shown(root, error.file)} is busy`, action: "wait for the other writer to finish" };
   }
-  const linked = error instanceof InstallError ? error.cause : error;
-  if (linked instanceof LinkedSpexDirError) {
-    return { cause: `${shown(root, linked.path)} is a link`, action: "replace it with a folder or remove it" };
+  const failed = error instanceof InstallError ? error.cause : error;
+  if (failed instanceof LinkedSpexDirError) {
+    const path = shown(root, failed.path);
+    return { cause: `${path} is a link`, action: `replace ${path} with a folder or remove it` };
   }
-  const cause = (error instanceof InstallError ? error.cause : error) as (NodeJS.ErrnoException & { dest?: string }) | undefined;
+  if (failed instanceof WrongEntryError) return wrongEntryProblem(root, failed);
+  const cause = failed as (NodeJS.ErrnoException & { dest?: string }) | undefined;
   const denied = cause?.code === "EACCES" || cause?.code === "EPERM" || cause?.code === "EROFS";
   if (!cause || (!denied && !["ENOTDIR", "ENOENT", "EEXIST"].includes(cause.code ?? ""))) return null;
-  const action = cause.code === "EPERM" ? "close programs using it and check write access" : "make the folder writable";
+  const action = (place: string): string => cause.code === "EPERM" ? `close programs using ${place} and check write access` : "make the folder writable";
   // Skill placement writes where links resolve, as the real path names
   // it; on Windows that also expands a short (8.3) name in the root.
   let real = root;
@@ -361,15 +364,15 @@ export function writeFailure(root: string, error: unknown): WriteProblem | null 
     let file = shown(root, path);
     if (outside(file) && real !== root) file = shown(real, path);
     if (outside(file)) continue;
-    const own = file === ".spex" || file.startsWith(".spex/");
-    const target = own ? ".spex/"
+    const target = file.startsWith(".spex/") ? ".spex/"
       : file.replace(/\.[0-9a-f-]{36}\.tmp$/i, "").replace(/\/\.spex-staging-.*$/, "/");
-    const problem = placementBlocker(root, own || cause.syscall === "mkdir" ? target : dirname(target));
+    const problem = placementBlocker(root, cause.syscall === "mkdir" ? target : dirname(target));
     if (problem) return { cause: `cannot write ${target} because ${problem.cause}`, action: problem.action };
-    if (denied) return { cause: `cannot write ${target}`, action };
+    if (denied) return { cause: `cannot write ${target}`, action: action(target) };
   }
   if (!denied) return null;
-  return { cause: cause.path || cause.dest ? "cannot write the Spex home" : "cannot write the package files", action };
+  const place = cause.path || cause.dest ? "the Spex home" : "the package files";
+  return { cause: `cannot write ${place}`, action: action(place) };
 }
 
 /** Only an explicit update can replace an old lock. Resolve proposed

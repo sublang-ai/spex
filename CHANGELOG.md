@@ -46,6 +46,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `add` or `remove` there no longer leaves its change in `spex.yaml` and
   `spex.lock`. The same holds where `.spex` is a link to a file or to
   itself, and the library's `install` now names such a link as well.
+- A folder in the place of a file Spex keeps, such as
+  `.spex/.gitignore`, `.gitattributes` or `spex.lock.lock`, is now
+  named the same way, and a failed `add` or `remove` restores both
+  files there too. The repair in these messages names the path to move,
+  so it can't be taken for `spex.yaml` or `spex.lock`.
+- Library: where something else stands at `.spex` or at a file Spex
+  keeps, `install`, `exportEnvironment` and the file writers throw the
+  new `WrongEntryError` of `@sublang/spex/files`, with code
+  `wrong_entry`, instead of a system error.
 - A release read from a folder or a Git revision no longer includes the
   two files a playbook compiler writes about the machine it ran on:
   `<id>.playbook/build-manifest.json` and the playbook engine's

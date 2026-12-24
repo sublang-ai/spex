@@ -1493,7 +1493,7 @@ test("environments-100: a broken link that leaves the project through another li
 
 test("environments-100, cli-18: a skills folder a link puts outside the project is named and left as it was, with nothing selected and with a skill and a spec to place", async () => {
   const base = join(SCRATCH, "linked-skills");
-  const warning = (path: string): string => `Warning: ${path} is a link to a place that is not inside this project, so Spex changed nothing there — replace it with a folder or remove it, then run spex install\n`;
+  const warning = (path: string): string => `Warning: ${path} is a link to a place that is not inside this project, so Spex changed nothing there — replace ${path} with a folder or remove it, then run spex install\n`;
   const cases = [".claude/skills", ".claude"].flatMap((link) => [1, 2].flatMap((format) => [false, true].map((select) => ({ link, format, select }))));
   for (const [index, { link, format, select }] of cases.entries()) {
     const what = `${link}, format ${format}, ${select ? "kit selected" : "nothing selected"}`;
@@ -1518,7 +1518,7 @@ test("environments-100, cli-18: a skills folder a link puts outside the project 
     if (!select) continue;
     assert.match(said, /^ {2}kit {2}\.agents\/skills$/m, `[cli-4] ${what}: the skill placed in the other folder alone`);
     const listed = await ok(dir, "list");
-    assert.ok(listed.includes(`\n${link} is a link to a place that is not inside this project — replace it with a folder or remove it, then run spex install\n`), `[cli-6] ${what}: ${listed}`);
+    assert.ok(listed.includes(`\n${link} is a link to a place that is not inside this project — replace ${link} with a folder or remove it, then run spex install\n`), `[cli-6] ${what}: ${listed}`);
     assert.doesNotMatch(listed, /yours is there|missing from/, `[cli-6] ${what}: no other reason given`);
     rmSync(join(dir, link));
     assert.match(await ok(dir, "install"), /^ {2}kit {2}\.agents\/skills, \.claude\/skills$/m, `[cli-4] ${what}: placed once the link is gone`);
@@ -1528,7 +1528,7 @@ test("environments-100, cli-18: a skills folder a link puts outside the project 
   const outside = join(base, "specs");
   mkdirSync(join(outside, "packages"), { recursive: true });
   symlinkSync(outside, join(dir, "specs"), "junction");
-  const line = "  spec not placed — specs is a link to a place that is not inside this project. Replace it with a folder or remove it, then run spex install\n";
+  const line = "  spec not placed — specs is a link to a place that is not inside this project. Replace specs with a folder or remove it, then run spex install\n";
   for (const command of ["install", "list"]) assert.ok((await ok(dir, command)).includes(line), `[${command === "install" ? "cli-4" : "cli-6"}] the spec's line names the link`);
   assert.deepEqual(snapshot(outside), { "packages/": "" }, "[environments-99] no spec placed outside the project");
 });

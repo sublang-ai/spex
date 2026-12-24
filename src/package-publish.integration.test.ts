@@ -817,8 +817,8 @@ test("cli-18: a placement blocker names the obstacle, restores add inputs and gi
 test("cli-18: a file or link at .spex stops a command, which names it and restores the inputs", async (t) => {
   for (const kind of ["file", "link to a file", "link to a folder", "link to itself", "broken link"] as const) {
     await t.test(kind, { skip: kind !== "file" && process.platform === "win32" }, async () => {
-      const cause = kind === "file" ? "cannot write .spex/ because .spex is a file — move it aside, then retry"
-        : ".spex is a link — replace it with a folder or remove it, then retry";
+      const cause = kind === "file" ? ".spex is a file — move .spex aside, then retry"
+        : ".spex is a link — replace .spex with a folder or remove it, then retry";
       const block = (dir: string): void => {
         rmSync(join(dir, ".spex"), { recursive: true, force: true });
         if (kind === "file") writeFileSync(join(dir, ".spex"), "keep me\n");
@@ -853,6 +853,52 @@ test("cli-18: a file or link at .spex stops a command, which names it and restor
       rmSync(join(added, ".spex"));
       await ok(added, "remove", "demo/tool");
       assert.ok(lstatSync(join(added, ".spex")).isDirectory(), "[cli-3] the remove succeeds once the obstacle is gone");
+    });
+  }
+});
+
+test("cli-18: a folder or link in the place of a file Spex keeps stops a command, which names it and restores the inputs", async (t) => {
+  const prepared = project();
+  writeFileSync(join(prepared, "spex.yaml"), `# keep this comment\nformat: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  mkdirSync(join(prepared, ".git/info"), { recursive: true });
+  writeFileSync(join(prepared, ".git/HEAD"), "ref: refs/heads/main\n");
+  await ok(prepared, "add", "demo/tool");
+  const add = ["add", "demo/base"], remove = ["remove", "demo/tool"], install = ["install"], update = ["update"], list = ["list"];
+  // What reads or writes each file: a command not named here leaves it alone.
+  const cases: [file: string, commands: string[][], link?: string][] = [
+    [".spex/.gitignore", [add, remove, install, update]],
+    [".spex/packages.lock", [add, remove, install, update]],
+    [".spex/placed.json", [add, remove, install, update, list]],
+    [".gitattributes", [add, remove, install, update]],
+    [".git/info/exclude", [add, remove, install, update]],
+    [".claude/skills/.spex-exports.json", [["add", "demo/other"]]],
+    ["spex.yaml.lock", [add, remove]],
+    ["spex.lock.lock", [add, remove]],
+    [".spex/packages.lock", [add, remove, install, update], "a link"],
+    [".spex/placed.json", [add, remove, install, update, list], "a link to a folder"],
+    [".gitattributes", [add, remove, install, update], "a link to a folder"],
+  ];
+  for (const [file, commands, link] of cases) {
+    const kind = link ?? "a folder";
+    await t.test(`${file}, ${kind}`, { skip: link !== undefined && process.platform === "win32" }, async () => {
+      const dir = project();
+      cpSync(prepared, dir, { recursive: true });
+      rmSync(join(dir, file), { force: true });
+      const folder = link ? join(dir, "folder") : join(dir, file);
+      mkdirSync(folder);
+      writeFileSync(join(folder, "theirs"), "keep me\n");
+      if (link) symlinkSync(folder, join(dir, file));
+      const inputs = () => ["spex.yaml", "spex.lock"].map((name) => readFileSync(join(dir, name), "utf8"));
+      const before = inputs();
+      for (const args of commands) {
+        const ran = await spex(dir, ...args);
+        assert.equal(ran.code, 1, `${args.join(" ")}: ${ran.stdout}${ran.stderr}`);
+        assert.equal(ran.stderr, `spex ${args[0]}: ${file} is ${kind} — move ${file} aside, then retry\n`, `[cli-13] ${args.join(" ")}: the obstacle and the repair, no runtime text`);
+        assert.deepEqual(inputs(), before, `[cli-2] [cli-3] ${args.join(" ")}: both inputs restored`);
+        assert.equal(readFileSync(join(dir, file, "theirs"), "utf8"), "keep me\n", `[cli-13] ${args.join(" ")}: what stands there kept`);
+      }
+      renameSync(join(dir, file), join(dir, "aside"));
+      await ok(dir, ...commands[0]!);
     });
   }
 });
@@ -894,9 +940,8 @@ test("cli-18: a placement blocker preserves concurrent edits while undoing the o
     writeFileSync(join(dir, ".claude"), "keep me\n");
     const ran = await runPackedCli(CLI, dir, HOME, ["add", "demo/tool", "--path", "local"], { EDIT_INPUT: edit }, preload);
     assert.equal(ran.code, 1, ran.stdout + ran.stderr);
-    assert.match(ran.stderr, /\.claude is a file/);
-    assert.ok(ran.stderr.includes(`${edit} changed meanwhile`), ran.stderr);
-    assert.doesNotMatch(ran.stderr, /ENOTDIR|ENOENT|mkdir|Error:/, "[cli-13] the real blocker is expressed in the CLI's words");
+    assert.equal(ran.stderr, `spex add: cannot write .claude/skills because .claude is a file, ${edit} changed meanwhile — review spex.yaml and spex.lock, move .claude aside, then retry\n`,
+      "[cli-13] the blocker in the CLI's words, the repair naming it");
     assert.equal(readFileSync(join(dir, edit), "utf8"), "concurrent edit", "[cli-2] preserve the other writer's bytes");
     assert.equal(existsSync(join(dir, edit === "spex.yaml" ? "spex.lock" : "spex.yaml")), false, "[cli-2] undo this add's other input");
     assert.equal(readFileSync(join(dir, ".claude"), "utf8"), "keep me\n");
@@ -958,7 +1003,7 @@ test("cli-18: a denied lock or placement write undoes a first add and preserves 
     assert.equal(ran.code, 1, ran.stdout + ran.stderr);
     assert.equal(ran.stdout, "", "[cli-2] no creation announced for a failed add");
     assert.ok(ran.stderr.startsWith(`spex add: cannot write ${target}`), ran.stderr);
-    if (target === "spex.lock") assert.match(ran.stderr, /close programs using it and check write access, then retry/);
+    if (target === "spex.lock") assert.match(ran.stderr, /close programs using spex\.lock and check write access, then retry/);
     if (edit) assert.ok(ran.stderr.includes(`${edit} changed meanwhile`), ran.stderr);
     for (const file of ["spex.yaml", "spex.lock"]) {
       if (file === edit) assert.equal(readFileSync(join(dir, file), "utf8"), "concurrent edit", "[cli-2] preserve the other writer's bytes");

@@ -188,6 +188,34 @@ export class FileBusyError extends Error {
   }
 }
 
+/** Something else stands where Spex keeps a file or a folder of its own
+ * (storage-73). `kind` is what stands there, as a noun phrase. */
+export class WrongEntryError extends Error {
+  readonly code = "wrong_entry";
+  constructor(readonly path: string, readonly kind: string, readonly needs: "file" | "folder", cause?: unknown) {
+    super(`${path} is ${kind} where Spex needs a ${needs}: move it aside`, { cause });
+    this.name = "WrongEntryError";
+  }
+}
+
+/** A failed step's error as a WrongEntryError, where something other
+ * than what Spex `needs` stands at `path`; else the error as it is. */
+export function wrongEntry(path: string, needs: "file" | "folder", error?: unknown): unknown {
+  let entry: Stats | undefined;
+  try { entry = lstatSync(path, { throwIfNoEntry: false }); } catch { return error; }
+  if (!entry || (needs === "file" ? entry.isFile() : entry.isDirectory())) return error;
+  const kind = entry.isDirectory() ? "a folder" : entry.isFile() ? "a file" : entry.isSymbolicLink() ? "a link" : "neither a file nor a folder";
+  return new WrongEntryError(path, kind, needs, error);
+}
+
+/** A failed read or replacement of the file at `path`, naming a folder
+ * that stands there, or a link to one, which a read alone follows. */
+export function folderThere(path: string, error: unknown): unknown {
+  const named = wrongEntry(path, "file", error);
+  if (!(named instanceof WrongEntryError) || named.kind === "a folder") return named;
+  return named.kind === "a link" && (error as NodeJS.ErrnoException).code === "EISDIR" ? new WrongEntryError(path, "a link to a folder", "file", error) : error;
+}
+
 /** How long a writer waits for a file's lock (storage-69). */
 const LOCK_WAIT_MS = 1000;
 /** How long a lock stands where this machine cannot tell whether its
@@ -236,6 +264,7 @@ export function withFileLock<T>(file: string, step: (assertHeld: () => void) => 
       });
     } catch (error) {
       const { code } = error as NodeJS.ErrnoException;
+      if (code === "not-file") throw wrongEntry(`${file}.lock`, "file", error);
       if (code !== "file_lock_timeout" && code !== "file_lock_stale") throw error;
       // Another writer took over the same ended lock first: wait for it.
       if (code === "file_lock_timeout" || performance.now() >= deadline) throw new FileBusyError(file);
@@ -365,7 +394,7 @@ function publish(file: string, bytes: Buffer | string, { privately, expected, as
   } catch (error) {
     rmSync(temporary, { force: true });
     if (versioned && (error as NodeJS.ErrnoException).code === "ENOENT") throw new VersionConflictError(file);
-    throw error;
+    throw error instanceof WrongEntryError ? error : folderThere(file, error);
   }
   // Directory handles are not supported by Windows; the file is still synced.
   if (process.platform !== "win32") {

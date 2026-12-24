@@ -50,7 +50,7 @@ import {
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { parseDocument, stringify as stringifyYaml } from "yaml";
 
-import { readVersioned, sha256, VersionConflictError, writeVersionedBytes, writeWorkingBytes } from "../files.js";
+import { folderThere, readVersioned, sha256, VersionConflictError, writeVersionedBytes, writeWorkingBytes, WrongEntryError } from "../files.js";
 import { AGENT_FOLDERS } from "./agent-folders.js";
 import { rewriteForTree } from "./citations.js";
 import { isSkillName } from "./format.js";
@@ -611,7 +611,8 @@ export function writeExcludeBlock(workingFolder: string, entries: string[], bloc
   const begin = excludeBegin(label);
   const end = excludeEnd(label);
   const placed = prefix === "" ? entries : entries.map((entry) => (entry.startsWith("/") ? `/${excludeLiteral(prefix)}${entry}` : entry));
-  const read = readVersioned(file);
+  let read: ReturnType<typeof readVersioned>;
+  try { read = readVersioned(file); } catch (error) { throw folderThere(file, error); }
   const text = read.bytes === null ? "" : read.bytes.toString("utf8");
   const lines = text.split("\n");
   const kept: string[] = [];
@@ -791,7 +792,7 @@ function pinLineEndings(root: string, report: ExportReport): boolean {
     return false;
   }
   let prior = "";
-  try { prior = readFileSync(file, "utf8"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+  try { prior = readFileSync(file, "utf8"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw folderThere(file, error); }
   const present = new Set(prior.split(/\r?\n/).map((line) => line.trim()));
   const missing = LF_RULES.filter((rule) => !present.has(rule));
   if (missing.length === 0) return false;
@@ -819,7 +820,13 @@ function standingMarker(root: string, path: string): { name: string; version: st
 /** The root's placement record as its file holds it, or null where no
  * file stands (environments-67). */
 function placedRecordText(root: string): string | null {
-  try { return readFileSync(placedRecordPath(root), "utf8"); } catch (error) { absence(error, `${SPEX_DIR}/${PLACED_RECORD}`); return null; }
+  const file = placedRecordPath(root);
+  try { return readFileSync(file, "utf8"); } catch (error) {
+    const named = folderThere(file, error);
+    if (named instanceof WrongEntryError) throw named;
+    absence(error, `${SPEX_DIR}/${PLACED_RECORD}`);
+    return null;
+  }
 }
 
 /** A release's spec file as text, a failure naming its path from the

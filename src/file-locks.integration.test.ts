@@ -7,13 +7,13 @@
 
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import fs, { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { hostname, tmpdir, uptime } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { fileVersion, readVersioned, removeVersioned, VersionConflictError, writeVersionedBytes, writeWorkingBytes } from "./lib/files.js";
+import { fileVersion, readVersioned, removeVersioned, VersionConflictError, writeVersionedBytes, writeWorkingBytes, WrongEntryError } from "./lib/files.js";
 import { homeFilePath, readHomeFile, updateHomeFile } from "./lib/home-file.js";
 
 const MINUTE = 60_000;
@@ -158,6 +158,25 @@ test("storage-70: a write that is refused or fails leaves no lock and no folder"
   assert.throws(() => updateHomeFile(dir, () => { throw new Error("refused"); }, { env: {} }), /refused/);
   assert.deepEqual(readdirSync(dir), ["spex.yaml"], "[storage-69] the lock goes and no folder is made");
   assert.equal(readFileSync(file, "utf8"), "first\n");
+});
+
+test("storage-70: a folder at the file or its lock is named and kept", (t) => {
+  const dir = scratch(t);
+  const file = join(dir, "spex.yaml");
+  const named = (path: string) => (error: unknown): boolean => error instanceof WrongEntryError && error.code === "wrong_entry"
+    && error.path === path && error.kind === "a folder" && error.needs === "file" && error.message === `${path} is a folder where Spex needs a file: move it aside`;
+  mkdirSync(file);
+  assert.throws(() => writeWorkingBytes(file, "ours\n"), named(file), "[storage-73]");
+  assert.throws(() => writeVersionedBytes(file, "ours\n", null), named(file), "[storage-73]");
+  assert.deepEqual(readdirSync(dir), ["spex.yaml"], "[storage-73] the folder stays and no other file is left");
+  rmSync(file, { recursive: true });
+  writeFileSync(file, "first\n");
+  mkdirSync(`${file}.lock`);
+  const version = fileVersion(file)!;
+  assert.throws(() => writeVersionedBytes(file, "ours\n", version), named(`${file}.lock`), "[storage-73]");
+  assert.throws(() => removeVersioned(file, version), named(`${file}.lock`), "[storage-73]");
+  assert.equal(readFileSync(file, "utf8"), "first\n", "[storage-73] the file is unchanged");
+  assert.deepEqual(readdirSync(dir), ["spex.yaml", "spex.yaml.lock"]);
 });
 
 /** Locks left on the file, and whether the next writer takes each over. */

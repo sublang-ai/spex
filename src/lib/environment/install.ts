@@ -632,7 +632,8 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
   // from an earlier install as Git ignores them.
   excludeEngineLinks(pathRoot, playbooks, confined);
   if (confined && pathRoot !== null) await assertConfined(lock, pathRoot);
-  // Whatever a link there leads to, nothing is looked up through it.
+  // Whatever a link there leads to, nothing is looked up through it,
+  // nor under a file there.
   try { assertOwnSpexDir(root); }
   catch (error) { throw new InstallError(undefined, `installing failed; the last files stay: ${(error as Error).message}`, error); }
   const target = installedDir(root);

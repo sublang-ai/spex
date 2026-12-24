@@ -397,6 +397,7 @@ Spex suggests a close match when it finds only one. For example,
   `meta.yaml` of that package, and a package the registry does not list
   to you are each refused before anything is written.
   If a write is denied, a file blocks a skill folder,
+  a folder stands where Spex keeps a file,
   a broken link prevents creating `specs/packages`,
   or the installed folder or a file is busy, `add` or `remove` restores `spex.yaml`
   and `spex.lock`. It removes either file if it created it, leaves concurrent edits
@@ -529,8 +530,10 @@ Spex suggests a close match when it finds only one. For example,
 
   If `.spex` or `.claude` is a file, move it aside so Spex can create
   its folder there. If `.spex` is a link, remove it or replace it with
-  a folder. If `specs/packages` is a broken link, repair it or move the
-  link aside. Then retry the failed command. If `add` restored your
+  a folder. If a command says that a path is a folder, such as
+  `.spex/.gitignore`, `.gitattributes` or `spex.lock.lock`, Spex keeps a
+  file there, so move the folder aside. If `specs/packages` is a broken
+  link, repair it or move the link aside. Then retry the failed command. If `add` restored your
   previous requests, repeat the `add` to save the new one.
 
   If a project file blocks placement, including a regular file at

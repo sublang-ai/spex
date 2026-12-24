@@ -7,7 +7,7 @@ import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { withFileLockSync } from "@openclaw/fs-safe/file-lock";
-import { isObject } from "../files.js";
+import { isObject, wrongEntry } from "../files.js";
 import { assertOwnSpexDir, ensureSpexDir, installedDir, spexDir } from "./layout.js";
 import { isPathSource, sourceValue, type Lock, type Resolution } from "./lock.js";
 
@@ -72,6 +72,7 @@ export function withInstalledTree<T, R>(root: string, check: () => T, update: (c
   } catch (error) {
     const code = (error as NodeJS.ErrnoException)?.code;
     if (code === "file_lock_timeout" || code === "file_lock_stale") throw new InstalledTreeBusyError(target);
+    if (code === "not-file") throw wrongEntry(`${target}.lock`, "file", error);
     throw error;
   }
 }

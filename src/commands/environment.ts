@@ -51,7 +51,7 @@ import {
 import { skillFrontmatter } from "../lib/environment/format.js";
 import { emptyReformat } from "../lib/environment/reformat.js";
 import { actualPath, within } from "../lib/environment/source-path.js";
-import { readVersioned, type FileVersion } from "../lib/files.js";
+import { readVersioned, WrongEntryError, type FileVersion } from "../lib/files.js";
 import { CredentialChanged, type AuthScope, type GitHostClient } from "../lib/git-host.js";
 import { accountAt, instanceAt, type HomeFile, type HomeInstance } from "../lib/home-file.js";
 import { canonicalOrigin } from "../lib/instance.js";
@@ -141,6 +141,13 @@ export interface ReadLock extends ReadInput { lock: Lock }
 export function shown(root: string, path: string): string {
   const inside = relative(root, path);
   return inside === "" ? "." : inside.split(sep).join("/");
+}
+
+/** What stands where Spex keeps a file or folder of its own, and the
+ * repair (cli-13). */
+export function wrongEntryProblem(root: string, { path, kind }: WrongEntryError): { cause: string; action: string } {
+  const name = shown(root, path);
+  return { cause: `${name} is ${kind}`, action: `move ${name} aside` };
 }
 
 /** Only a local path request overrides the default publication folder. */
@@ -281,6 +288,10 @@ export function inputRefusal(error: unknown, root?: string): Refusal {
     const guided = ["format", "packages", "language", "space", "registry", "version", "request", "managed-path"];
     if (error.issues.every(({ rule }) => guided.includes(rule))) return new Refusal(error.message);
     return new Refusal(`${error.message} — fix the file, then retry`);
+  }
+  if (root && error instanceof WrongEntryError) {
+    const { cause, action } = wrongEntryProblem(root, error);
+    return new Refusal(`${cause} — ${action}, then retry`);
   }
   if (root && error instanceof Error && "code" in error) {
     // A directory read can fail without a path.

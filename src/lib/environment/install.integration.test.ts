@@ -14,7 +14,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
-import { fileVersion } from "../files.js";
+import { fileVersion, WrongEntryError } from "../files.js";
 import { writeExcludeBlock } from "./exports.js";
 import { makeRelease, startStandinRegistry, type ReleaseFixture, type StandinRegistry } from "../../testing/index.js";
 import {
@@ -159,6 +159,34 @@ test("environments-100: a host's install names a link at .spex, whatever it lead
     assert.equal(existsSync(join(env.workingFolder, "nothing")), false);
     rmSync(own);
   }
+});
+
+test("environments-100: a host's install names a file at .spex, or a folder where it keeps a file there", async () => {
+  const env = await environment();
+  await installAsOnDisk(env);
+  const own = join(env.workingFolder, ".spex");
+  const cases = [
+    { at: own, kind: "a file", needs: "folder" },
+    { at: join(own, ".gitignore"), kind: "a folder", needs: "file" },
+    { at: join(own, "packages.lock"), kind: "a folder", needs: "file" },
+  ];
+  for (const { at, kind, needs } of cases) {
+    const theirs = join(at, "theirs");
+    rmSync(at, { recursive: true, force: true });
+    if (needs === "folder") writeFileSync(at, "keep me\n");
+    else {
+      mkdirSync(at, { recursive: true });
+      writeFileSync(theirs, "keep me\n");
+      // The lock is taken only for a tree to replace.
+      rmSync(join(own, "packages"), { recursive: true, force: true });
+    }
+    await assert.rejects(installAsOnDisk(env), (error) => error instanceof InstallError && error.cause instanceof WrongEntryError
+      && error.cause.path === at && error.cause.kind === kind && error.cause.needs === needs
+      && error.message === `installing failed; the last files stay: ${at} is ${kind} where Spex needs a ${needs}: move it aside`, `[environments-99] ${at}`);
+    assert.equal(readFileSync(needs === "folder" ? at : theirs, "utf8"), "keep me\n", "[environments-99] what stands there stays");
+    rmSync(at, { recursive: true });
+  }
+  assert.deepEqual((await installAsOnDisk(env)).installed, ["acme/ship-kit"]);
 });
 
 test("cli-14: an install with no engine places the release's files and prepares or links nothing", async (t) => {
