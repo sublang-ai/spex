@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=9189a44e5cc5869c5f5046dc66ca575e626143048e94f214801903cd7f5703c5 own=a1957fe0ee59a6e134b79b0e9fa667e73a80fdf3c67c8b872c641f04de632f29 -->
+<!-- skill-atlas:source sha256=ff047b98886dc15353cc7b5e633b90851a2711f4f6197cf33156c57723f400d2 own=e62e2379a37694fc960cd77cb66e05100fc28c37703d1e700ea550d57355407f -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -750,8 +750,9 @@ THEOREM SpexAgrees == Agrees BY AgreementProved
 
 可以按任意顺序编写证明。Spex 按名字顺序检查，遇到第一个失败就停止。
 不带 `--full` 的运行，如果代码破坏了规则、与模型不同或有用例失败，就不检查任何证明。例外是这样的 `--revise` 运行：代理的命令为这个守卫运行过，或改动了它的代码或检查记录，而检查记录原本就含有这个模型。
-如果 TLC 的解析器已运行，`<folder>/<guard>/proofs-<n>/parse/` 中有 `SpexStatements_<n>.tla`、`Declaration.tla`、每份转译和这个证明文件。
-如果证明系统已在该文件上运行过，`proofs-<n>/prove/` 中还有 `SpexProved_<n>.tla`，以及证明系统的输出 `<n>_proofs.tlapm`。
+文件包的文件夹里没有检查留下的文件。运行 `spex verify --output <output> <guard>` 会把这些文件留在 `<output>/<guard>/` 下。
+如果 TLC 的解析器已运行，`<output>/<guard>/proofs-<n>/parse/` 中有 `SpexStatements_<n>.tla`、`Declaration.tla`、每份转译和这个证明文件。
+如果证明系统已在该文件上运行过，`<output>/<guard>/proofs-<n>/prove/` 中还有 `SpexProved_<n>.tla`，以及证明系统的输出 `<n>_proofs.tlapm`。
 
 ### 一个证明文件包含什么
 

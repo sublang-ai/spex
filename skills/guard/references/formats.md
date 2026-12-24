@@ -748,8 +748,9 @@ No proof files, proof system or run of `spex verify` are needed to get these sta
 
 Write the proofs in any order. Spex checks them in name order and stops at the first failure.
 A run without `--full` checks no proof where the code broke the rule, differed from the model or failed a case. The exception is a `--revise` run in which an agent's command ran for the guard, or changed its code or its check record, and the check record already held this model.
-Where TLC's parser ran, `<folder>/<guard>/proofs-<n>/parse/` holds `SpexStatements_<n>.tla`, `Declaration.tla`, every translation and the proof file.
-Where the proof system has run on the file, `proofs-<n>/prove/` holds `SpexProved_<n>.tla` too, and the proof system's output in `<n>_proofs.tlapm`.
+The bundle's folder holds no file of a check. A run of `spex verify --output <output> <guard>` leaves those under `<output>/<guard>/`.
+Where TLC's parser ran, `<output>/<guard>/proofs-<n>/parse/` holds `SpexStatements_<n>.tla`, `Declaration.tla`, every translation and the proof file.
+Where the proof system has run on the file, `<output>/<guard>/proofs-<n>/prove/` holds `SpexProved_<n>.tla` too, and the proof system's output in `<n>_proofs.tlapm`.
 
 ### What a proof file holds
 
