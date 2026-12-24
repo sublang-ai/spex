@@ -2537,7 +2537,7 @@ When `spex guard read` runs, the CLI shall print on standard output the entries 
 | an error that is no entry's problem, as of a `guards/` folder that cannot be listed | `1` | `spex guard read: <what the system said>` |
 
 - the usage line is `Usage: spex guard read`;
-- the root is the one `spex verify` reads the guards of, so the command prints the same entries from every folder of the project;
+- the root is the one `spex verify` reads the guards of, so the command prints the same entries from every folder of a Git repository, and outside one those of the current folder;
 - the JSON goes to standard output and a refusal's cause to standard error, a refusal printing nothing on standard output;
 - the same files give the same bytes, so two readings are compared as text;
 - the command judges no guard: an entry with a problem, an approval that is not `approved` or a part of the check record that is not `same` changes neither the status nor what else is printed.
@@ -2613,7 +2613,7 @@ When `spex guard bundle` runs, the CLI shall check no guard, run neither TLC, TL
 - a folder in the project is refused for the reason `--output` refuses one [[guards-41](#guards-41)];
 - a refusal is found before anything is written and prints nothing on standard output;
 - where a file cannot be written, as where another program wrote it first or the system ends the write partway, the command removes what stands at the path of each file it made, the one written in part among them, and each folder it made that then holds nothing, and nothing at another path, so that a file another program has put in the place of one the command made goes with it;
-- the guard is the one of that name under the project's root [[guards-1](#guards-1)], from every folder of the project, and the command starts no program but the Git that tells that root;
+- the guard is the one of that name under the project's root [[guards-1](#guards-1)], the same from every folder of a Git repository and outside one the current folder, and the command starts no program but the Git that tells that root;
 - the command needs neither Java, TLC nor the proof system [[guards-9](#guards-9)] [[guards-47](#guards-47)], and searches no file for a sink [[guards-83](#guards-83)].
 
 ## Verification

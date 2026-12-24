@@ -35,7 +35,7 @@ Judgment stays with the skill and the person: settling a difference, choosing th
 
 - A command that gives an agent what Spex derives stands under `spex guard`, apart from `spex verify` and `spex approve`, the two that establish and record.
 - A command under `spex guard` checks no guard, calls no language model and writes nothing in the project.
-- `spex guard bundle` and `spex guard read` work on the guards of the project's root, found as `spex verify` finds it [[guards-1](../packages/guards.md#guards-1)], so the three read the same guards from every folder of the project.
+- `spex guard bundle` and `spex guard read` work on the guards of the project's root, found as `spex verify` finds it [[guards-1](../packages/guards.md#guards-1)], so the three read the same guards from every folder of a Git repository, and outside one those of the current folder.
 - Finding the root asks Git for it. Beyond that, only `spex guard tools` runs a program: it asks Java and the proof system what they are, as a run does before it uses them.
 
 ### The drafters' bundle

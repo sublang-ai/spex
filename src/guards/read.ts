@@ -7,10 +7,10 @@
  * JSON. It is the library's reader reached from the command line, so
  * an agent and a host read a guard alike, and the root is the one
  * `spex verify` reads (guards-1), so both find the same guards from
- * every folder of the project. Git is asked for that root; beyond
- * that the command reads files alone, starts no program and writes
- * nothing. It judges no guard, so it exits 0 whatever the entries
- * hold.
+ * every folder of a Git repository, and outside one read the current
+ * folder. Git is asked for that root; beyond that the command reads
+ * files alone, starts no program and writes nothing. It judges no
+ * guard, so it exits 0 whatever the entries hold.
  */
 
 import { misuse } from "../commands/run.js";
