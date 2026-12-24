@@ -1362,8 +1362,10 @@ A guard that cannot be read whole still gives what could be read, with `unknown`
 The command exits `0` whatever the entries hold, since it judges no guard: only `spex verify` tells whether a guard passes, and `same` means the record matches, not that the guard passed.
 The same files print the same bytes, so two readings compare as text.
 Save one before a change to the specs or a shared file and one after, and the difference shows each guard whose items moved or whose approval or check state the change altered.
-The difference can miss a guard: one with neither an approval record nor a check record yet reads the same after an item is reworded in place.
-To find every guard a change touches, also look for the ID of each item you edit under `item`, `rule` and `cited`, and for a shared file, read the declaration of each entry's `binding` for the paths it names.
+The difference can miss a guard: an entry holds the words of the cases and of no other item, so a guard with neither an approval record nor a check record yet reads the same after its rule or an item it cites is reworded in place.
+To find every guard a change touches, also look for the ID of each item you edit under `item`, `rule` and `cited`.
+For a shared file, read the declaration of each entry's `binding` for the paths it names.
+An entry with `problems` may hold no `binding`: read that guard's `guard.yaml` for the binding it names before you rule the guard out.
 
 Tools written in JavaScript can call the same reader as `readGuards(root)` from `@sublang/spex/guards`.
 
