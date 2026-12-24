@@ -192,6 +192,9 @@ Where two forbidden cases end the same steps in different effects, they need a f
 
 ## Commands
 
+The three `spex guard` commands are newer than CLI 9.0.0.
+If `spex guard --help` fails, [build the CLI from a source checkout](guard-quickstart.md#use-a-source-checkout).
+
 ```sh
 spex verify                     # check every guard under guards/
 spex verify lock-9              # check the guards you name

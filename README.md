@@ -173,7 +173,8 @@ Choose a red line your software must never break, such as no double charge, no r
 Start with one that is costly to break, fits in one sentence and involves code your tests can run.
 
 1. Install Java 11 or later and the TLA+ proof system, which `spex verify` needs ([setup](docs/guards.md#what-spex-verify-needs)), or let the `guard` skill check them before it drafts and install what is missing with your agreement.
-2. Add the `guard` skill, the instructions your agent follows to guard a rule:
+2. Add the `guard` skill, the instructions your agent follows to guard a rule.
+   It needs the `spex guard` commands, which CLI 9.0.0 does not have: if `spex guard --help` fails, [use the CLI and skill from one checkout](docs/guard-quickstart.md#use-a-source-checkout) instead of this command.
 
    ```sh
    npx skills add sublang-ai/spex --skill guard
