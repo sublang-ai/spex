@@ -240,6 +240,13 @@ describe("spex guard bundle", { concurrency: 3 }, () => {
     assert.equal(read(markedComment.folder, "declaration.yaml"), read(folder, "declaration.yaml"));
     assert.equal(markedComment.facts, facts);
 
+    // An alias whose anchor stands in the two sections reads there as
+    // it does in the file.
+    const anchored = swap(swap(BINDING_YAML, "take:\n    params: { who: user }", "take:\n    params: &who { who: user }"), "leave:\n    params: { who: user }", "leave:\n    params: *who");
+    const aliased = await drafted({ [DECLARATION]: anchored });
+    assert.equal(read(aliased.folder, "declaration.yaml"), anchored.slice(anchored.indexOf("values:"), anchored.indexOf("files:")));
+    assert.equal(read(aliased.folder, "Declaration.tla"), read(plain.folder, "Declaration.tla"));
+
     // The digest of these files is the digest of the code the rule
     // depends on (guards-75), as a passing run records it.
     const code = Object.fromEntries(
@@ -378,6 +385,12 @@ describe("spex guard bundle", { concurrency: 3 }, () => {
         { [DECLARATION]: BINDING_YAML.replace("values:\n", "values:   \n").replace("events:\n", "'events':\n") },
         [],
         `${DECLARATION}: its top-level keys cannot be told apart as written \u2014 write each at the start of a line of its own`,
+      ],
+      // The two sections alone would name an anchor they do not hold.
+      [
+        { [DECLARATION]: swap(swap(BINDING_YAML, "format: 1\n", "format: 1\nsinks: &users [ann, bob, cy]\n"), "declared: [ann, bob, cy]", "declared: *users") },
+        [],
+        `${DECLARATION}: its values and events do not read the same without its other keys \u2014 write no alias in them to an anchor under another key`,
       ],
     ];
     for (const [change, args, cause] of unread) {

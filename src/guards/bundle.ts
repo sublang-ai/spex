@@ -17,6 +17,7 @@
 import { createHash } from "node:crypto";
 import { chmodSync, closeSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { Lexer } from "yaml";
 import { misuse } from "../commands/run.js";
 import { resolveBase } from "../resolve-base.js";
@@ -100,7 +101,9 @@ function folderFault(root: string, folder: string): string | null {
  * its key to the line before the next top-level key's. A key that is
  * not written plainly at the start of a line, with or without white
  * space before its colon, cannot be told from what surrounds it, and
- * is refused.
+ * is refused. So are two sections that do not read alone as they do
+ * in the file, as with an alias to an anchor under another key: they
+ * are handed over without the file's other keys.
  */
 export function declaredSections(text: string): string {
   // A byte order mark says how the file is encoded and is no part of
@@ -114,7 +117,8 @@ export function declaredSections(text: string): string {
     while (from > 0 && lines[from - 1]!.startsWith("#")) from -= 1;
     keys.push({ name, from });
   });
-  const declared = Object.keys(mapping(parseYaml(text)));
+  const whole = mapping(parseYaml(text));
+  const declared = Object.keys(whole);
   if (keys.length !== declared.length || keys.some((key, at) => key.name !== declared[at])) {
     throw new GuardError("its top-level keys cannot be told apart as written \u2014 write each at the start of a line of its own");
   }
@@ -125,7 +129,18 @@ export function declaredSections(text: string): string {
     while (part.length > 0 && part[part.length - 1]!.trim() === "") part.pop();
     parts.push(part.join("\n"));
   });
-  return `${parts.join("\n")}\n`;
+  const sections = `${parts.join("\n")}\n`;
+  let alone: unknown;
+  try {
+    alone = parseYaml(sections);
+  } catch {
+    alone = undefined;
+  }
+  const read = alone !== null && typeof alone === "object" ? (alone as Record<string, unknown>) : {};
+  if (SECTIONS.some((name) => !isDeepStrictEqual(read[name], whole[name]))) {
+    throw new GuardError("its values and events do not read the same without its other keys \u2014 write no alias in them to an anchor under another key");
+  }
+  return sections;
 }
 
 /** Each comment of a YAML text, from its `#` to the end of its line
