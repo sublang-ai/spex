@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=770c201a4b55537fc0593585beb4d1e57a5cb79c07b0da2948004ea3967a81ad own=7e59278f5cb90d562c5acde3a95ece4ccad201591494a46a30708b03c33d61ff -->
+<!-- skill-atlas:source sha256=80767ae8354c114fb4cee68d32c119ca73e8c0225da4e293ab3d44095c68ab50 own=559d99a9dab8c0b042b56c84c2f7894097b7fb8e4ee40a7084e6e0c83185c7cc -->
 > 本文件是 `broken-rule.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 完成 Spex 发现规则被破坏的守卫
@@ -17,5 +17,3 @@
 5. 说明接下来会怎样。在代码改动之前，或对于失败的用例，在用户改动用例之前，守卫无法通过 `spex verify`，在 CI 中也一样。用户可以现在就提交，也可以与那次改动一起提交。改动之后，用户要再次请你处理这个守卫。如果 `On the model:` 一行写着 `Rule broken on the model`，或用例在不用代码时就已失败，那么无论 Spex 是否也在代码上运行出它，在你让模型跟上改动后的代码之前，报告仍会显示这个发现：代码不再这样做之后，如果 Spex 在代码上运行了那一步，结果是 `Code differs from the model`；否则结果不变。如果 Spex 只在代码上发现它，代码不再这样做之后这个发现就会消失，但守卫仍然缺少尚待编写的留存缺陷。无论哪种情况，`spex verify --revise` 都不会为从未通过的守卫调用代理。
 
 不要要求修复代码，也不要要求编写回归测试：守卫保存了 Spex 的发现，也会检查修复结果。
-
-代码改动后，从步骤 2 继续，需要重新起草转译时按步骤 3 进行，在步骤 5 中为每个还没有留存缺陷的禁止用例添加一个，并在步骤 6 中补写缺少的证明。让其中一个留存缺陷撤销这次改动：如果 Spex 先前只在模型上发现规则被破坏，只有这个留存缺陷被抓住，才能在代码上证实模型所展示的问题。

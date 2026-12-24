@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=9099df94ee26ad917babd901892199c441ec813ce01029c8f8d11152c866431d own=aa62948ecd61b1232e554f794bd95a73364beb1e67e8f5116296b34b5cf970cf -->
+<!-- skill-atlas:source sha256=1ae9517faa68a5f66f8ae8a09250cb3cb167c2bfd50c90d940678cabec6e72d6 own=6fad5b6188b1e12f362be1aa75a03f9de86ee9d72ad54815f402c6cb54d1e77b -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -287,6 +287,7 @@ Spex 报告其中任何一种时，阅读 [references/broken-rule.zh-CN.md](refe
 只有用户在本次对话中要求你改动项目自身的代码，你才能改动它。
 要求起草守卫或守护某个行为、文件、任何工具或代理的输出（包括 CLI 提示）或先前的对话，都不构成这种授权。
 若用户要求改动，就把它与守卫文件的改动分开。改动对外接口的约定之前，先阅读使用它的代码，包括声明范围之外的代码。
+代码改动后，从步骤 2 继续，需要重新起草转译时按步骤 3 进行，在步骤 5 中为每个还没有留存缺陷的禁止用例添加一个，并在步骤 6 中补写缺少的证明。让其中一个留存缺陷撤销这次改动：如果 Spex 先前只在模型上发现规则被破坏，只有这个留存缺陷被抓住，才能在代码上证实模型所展示的问题。
 
 #### 对保证有争议
 
@@ -409,7 +410,7 @@ Spex 报告其中任何一种时，阅读 [references/broken-rule.zh-CN.md](refe
 
 ## 之后的变更
 
-改动条目、转译、规则所依赖的代码、探针、测试、留存缺陷或绑定之后，阅读 [references/later-changes.zh-CN.md](references/later-changes.zh-CN.md) 并照做。
+改动条目、转译、规则所依赖的代码、探针、测试、辅助文件、留存缺陷或绑定之后，阅读 [references/later-changes.zh-CN.md](references/later-changes.zh-CN.md) 并照做。
 
 - 同一接口上的第二个守卫复用该绑定：从步骤 1 开始写一条新的规则，并在它的守卫文件中写上同一个绑定。
 
