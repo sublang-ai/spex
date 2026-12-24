@@ -15,7 +15,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, fchmodSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { Lexer } from "yaml";
@@ -223,10 +223,11 @@ function makeFolder(folder: string, made: string[]): void {
 /** Write `files` under `folder`, each read-only and none in the place
  * of a file that is there, creating the folder where it is not there.
  * A file is this call's from the moment it is made, written in part or
- * whole. Where one of them cannot be written, what stands at the path
- * of each file this call made is removed again, and each folder it
- * made that then holds nothing, so that no part of a bundle is left
- * and no other path is touched (guards-102). */
+ * whole, and permission to write is taken from that file, whatever
+ * stands at its path by then. Where one of them cannot be written,
+ * what stands at the path of each file this call made is removed
+ * again, and each folder it made that then holds nothing, so that no
+ * part of a bundle is left and no other path is touched (guards-102). */
 function writeBundle(folder: string, files: ReadonlyMap<string, Buffer>): void {
   const wrote: string[] = [];
   const made: string[] = [];
@@ -238,6 +239,7 @@ function writeBundle(folder: string, files: ReadonlyMap<string, Buffer>): void {
       wrote.push(to);
       try {
         writeFileSync(file, bytes);
+        fchmodSync(file, 0o444);
       } catch (error) {
         try {
           closeSync(file);
@@ -247,7 +249,6 @@ function writeBundle(folder: string, files: ReadonlyMap<string, Buffer>): void {
         throw error;
       }
       closeSync(file);
-      chmodSync(to, 0o444);
     }
   } catch (error) {
     // The first failure is the one to report, whatever stays behind.

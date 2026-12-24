@@ -142,6 +142,36 @@ for (const name of ["openSync", "writeFileSync"]) {
 syncBuiltinESMExports();
 `;
 
+/** A module for `node --import` that stands in for another program
+ * that puts its own file in the place of one the command has written
+ * (guards-102): once the command has written the file
+ * `SPEX_TEST_SWAP` names, it moves a file of its own, which may be
+ * written, over it. */
+const SWAPS = `import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import path from "node:path";
+const { chmodSync, openSync, renameSync, writeFileSync } = fs;
+const swap = process.env.SPEX_TEST_SWAP;
+let made = -1;
+fs.openSync = function (file, ...rest) {
+  const opened = openSync.call(this, file, ...rest);
+  if (typeof file === "string" && path.resolve(file) === swap) made = opened;
+  return opened;
+};
+fs.writeFileSync = function (file, ...rest) {
+  const done = writeFileSync.call(this, file, ...rest);
+  if ((typeof file === "number" && file === made) || (typeof file === "string" && path.resolve(file) === swap)) {
+    made = -1;
+    const theirs = swap + ".theirs";
+    writeFileSync(theirs, "theirs\\n");
+    chmodSync(theirs, 0o644);
+    renameSync(theirs, swap);
+  }
+  return done;
+};
+syncBuiltinESMExports();
+`;
+
 describe("spex guard bundle", { concurrency: 3 }, () => {
   it("writes the drafters' bundle: the items, the declaration's values and events, the declaration in TLA+ and the code, read-only, with nothing changed in the project", async () => {
     const dir = await project({}, { approve: false });
@@ -443,6 +473,29 @@ describe("spex guard bundle", { concurrency: 3 }, () => {
       }
     }
     assert.deepEqual(filesOf(dir), before);
+  });
+
+  // On Windows a file's mode says only whether it may be written, and
+  // a file that is open is not moved over.
+  it("takes permission to write from the file it made, not from one put in its place", { skip: process.platform === "win32" }, async () => {
+    const dir = await project({}, { approve: false });
+    const swaps = join(scratch, "bundle-swaps.mjs");
+    writeFileSync(swaps, SWAPS);
+    for (const taken of ["rule.md", "Declaration.tla", "cited/lock-4.md"]) {
+      const out = fresh();
+      const file = join(out, ...taken.split("/"));
+      const ran = await spex(dir, ["guard", "bundle", GUARD, out], {
+        node: ["--import", pathToFileURL(swaps).href],
+        env: { ...noTools(), SPEX_TEST_SWAP: file },
+      });
+      assert.equal(ran.stderr, "", taken);
+      assert.equal(ran.code, 0, taken);
+      assert.equal(read(out, taken), "theirs\n", taken);
+      assert.equal(statSync(file).mode & 0o777, 0o644, `${taken}: the other program's file keeps its mode`);
+      for (const path of listed(out)) {
+        if (path !== taken) assert.equal(statSync(join(out, ...path.split("/"))).mode & 0o222, 0, `${taken}: ${path} may not be written`);
+      }
+    }
   });
 
   // Windows has no limit on a file's size to set for one command.
