@@ -10,6 +10,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Where a folder stands in the place of a file Spex keeps, such as
+  `.spex/.gitignore`, `.gitattributes` or `spex.lock.lock`, `spex add`,
+  `remove`, `install` and `update` now say so and what to do, instead of
+  showing a system error. They also name a pipe there, which used to
+  keep the command waiting, and a link at `.spex/placed.json`,
+  `.gitattributes` or `.git/info/exclude` that leads to a folder, to
+  itself or under a file. All of these are named at `home.yaml` in the
+  Spex home as well.
+- A failed `add` or `remove` no longer leaves its change in `spex.yaml`
+  and `spex.lock` in those cases, nor where `.spex/placed.json` can't be
+  read or a link to itself takes a folder's place.
+- Where a `.git` file can't be read, `spex add`, `remove`, `install` and
+  `update` now name it and say to make it readable. They used to say to
+  make a folder writable, or named the Spex home.
+- The repair in these messages names the path to move, so it can't be
+  taken for `spex.yaml` or `spex.lock`.
+- After a folder in the place of an agent folder's
+  `.spex-exports.json` is moved aside, the skills are placed there again.
+  A failed `add` used to leave a copy that Spex then took for yours.
+- A link at `.spex/packages` that leads nowhere no longer stops an
+  install: Spex replaces it, as it does any other link there.
+- Library: where a file or a special entry stands at `.spex`, or
+  something other than a file where Spex keeps one, `exportEnvironment`
+  and the file writers throw the new `WrongEntryError` of
+  `@sublang/spex/files`, with code `wrong_entry`, and `install` throws
+  an `InstallError` with it as the `cause`. They used to pass on a
+  system error or, for `.spex/placed.json`, a `PlacementReadError`.
+  `exportEnvironment` and `removeExports` now throw a
+  `PlacementReadError` for a `.git` file, or the `commondir` it leads
+  to, that can't be read, instead of a system error.
+
 ## [10.0.0] - 2026-12-24
 
 ### Added

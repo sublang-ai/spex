@@ -27,7 +27,7 @@ import fsp from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { fileVersion, removeTree, VersionConflictError } from "../files.js";
+import { fileVersion, removeTree, VersionConflictError, WrongEntryError } from "../files.js";
 import { instanceFolder } from "../instance.js";
 import {
   ContentStore,
@@ -1589,6 +1589,37 @@ test("environments-21: writer sidecars bound busy waits, recover dead, self and 
     live.kill();
     await exited;
     rmSync(file, { force: true });
+  }
+});
+
+test("environments-100: a host's placement names what stands in the place of a file it keeps, places no skill beside it and goes on once it is gone", async () => {
+  await publishSimple("acme/kept-file", "1.0.0");
+  const cases: [file: string, kind: string][] = [".claude/skills/.spex-exports.json", ".spex/placed.json", ".gitattributes", ".git/info/exclude"].map((file) => [file, "a folder"]);
+  if (process.platform !== "win32") cases.push([".spex/placed.json", "a link to a folder"], [".gitattributes", "neither a file nor a folder"]);
+  for (const [file, kind] of cases) {
+    const home = makeHome();
+    const lock = locked(await resolveText(home.clone, requestsYaml({ "acme/kept-file": { version: "1.0.0" } })));
+    await writeLock(join(home.clone, "spex.lock"), lock);
+    await installAsOnDisk({ root: home.clone, lock, store: home.store, cache: home.cache, registry: client, git: gitSource(home.cache), pathRoot: null });
+    const options = { root: home.clone, lock, workingFolder: home.clone, userHome: null, agents: [] };
+    const at = join(home.clone, ...file.split("/"));
+    rmSync(at, { force: true });
+    const folder = kind === "a folder" ? at : join(home.clone, "folder");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "theirs"), "keep me\n");
+    if (kind === "a link to a folder") symlinkSync(folder, at);
+    if (kind === "neither a file nor a folder") execFileSync("mkfifo", [at]);
+    const stood = lstatSync(at).ino;
+    mkdirSync(join(home.clone, "specs"), { recursive: true });
+    await assert.rejects(exportEnvironment(options), (error) => error instanceof WrongEntryError && error.code === "wrong_entry"
+      && error.path === at && error.kind === kind && error.needs === "file", `[environments-99] ${file}, ${kind}`);
+    assert.equal(lstatSync(at).ino, stood, `[environments-99] ${file}, ${kind}: what stands there stays`);
+    assert.equal(readFileSync(join(folder, "theirs"), "utf8"), "keep me\n", `[environments-99] ${file}, ${kind}: with what it holds`);
+    const skill = join(home.clone, ".claude", "skills", "kept-file");
+    if (file.endsWith(".spex-exports.json")) assert.equal(existsSync(skill), false, "[environments-99] no skill placed beside it");
+    rmSync(at, { recursive: true });
+    await exportEnvironment(options);
+    assert.ok(existsSync(skill), `${file}: the skill is placed once it is gone`);
   }
 });
 

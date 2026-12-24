@@ -3,11 +3,11 @@
 
 // Installation and read-only host queries use the same evidence of
 // which immutable releases stand under .spex/packages/ (environments-64).
-import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { withFileLockSync } from "@openclaw/fs-safe/file-lock";
-import { isObject } from "../files.js";
+import { isObject, wrongEntry } from "../files.js";
 import { assertOwnSpexDir, ensureSpexDir, installedDir, spexDir } from "./layout.js";
 import { isPathSource, sourceValue, type Lock, type Resolution } from "./lock.js";
 
@@ -72,6 +72,7 @@ export function withInstalledTree<T, R>(root: string, check: () => T, update: (c
   } catch (error) {
     const code = (error as NodeJS.ErrnoException)?.code;
     if (code === "file_lock_timeout" || code === "file_lock_stale") throw new InstalledTreeBusyError(target);
+    if (code === "not-file") throw wrongEntry(`${target}.lock`, "file", error);
     throw error;
   }
 }
@@ -124,7 +125,9 @@ export function installRecord(lock: Lock): Record<string, unknown> {
 
 function readInstallRecord(target: string): { text: string; packages: Record<string, unknown> } | null {
   try {
-    const text = readFileSync(join(target, INSTALL_RECORD), "utf8");
+    const file = join(target, INSTALL_RECORD);
+    if (!statSync(file).isFile()) return null;
+    const text = readFileSync(file, "utf8");
     const value = JSON.parse(text) as { format?: unknown; packages?: unknown };
     if (value.format !== INSTALL_RECORD_FORMAT) return null;
     return { text, packages: typeof value.packages === "object" && value.packages !== null ? value.packages as Record<string, unknown> : {} };

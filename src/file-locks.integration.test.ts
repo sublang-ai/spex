@@ -6,14 +6,14 @@
 // is taken over only where its holder has ended.
 
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import fs, { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { hostname, tmpdir, uptime } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { fileVersion, readVersioned, removeVersioned, VersionConflictError, writeVersionedBytes, writeWorkingBytes } from "./lib/files.js";
+import { fileVersion, readVersioned, removeVersioned, VersionConflictError, writeVersionedBytes, writeWorkingBytes, WrongEntryError } from "./lib/files.js";
 import { homeFilePath, readHomeFile, updateHomeFile } from "./lib/home-file.js";
 
 const MINUTE = 60_000;
@@ -158,6 +158,43 @@ test("storage-70: a write that is refused or fails leaves no lock and no folder"
   assert.throws(() => updateHomeFile(dir, () => { throw new Error("refused"); }, { env: {} }), /refused/);
   assert.deepEqual(readdirSync(dir), ["spex.yaml"], "[storage-69] the lock goes and no folder is made");
   assert.equal(readFileSync(file, "utf8"), "first\n");
+});
+
+test("storage-70: a folder, a pipe or a link to a pipe at the file, or anything but a file at its lock, is named and kept", (t) => {
+  const dir = scratch(t);
+  const file = join(dir, "spex.yaml");
+  const named = (path: string, kind = "a folder") => (error: unknown): boolean => error instanceof WrongEntryError && error.code === "wrong_entry"
+    && error.path === path && error.kind === kind && error.needs === "file" && error.message === `${path} is ${kind} where Spex needs a file: move it aside`;
+  mkdirSync(file);
+  assert.throws(() => writeWorkingBytes(file, "ours\n"), named(file), "[storage-73]");
+  assert.throws(() => writeVersionedBytes(file, "ours\n", null), named(file), "[storage-73]");
+  assert.throws(() => removeVersioned(file, "0".repeat(64)), named(file), "[storage-73]");
+  if (process.platform !== "win32") {
+    const pipe = join(dir, "pipe");
+    execFileSync("mkfifo", [pipe]);
+    assert.throws(() => writeVersionedBytes(pipe, "ours\n", null), named(pipe, "neither a file nor a folder"), "[storage-73] a pipe is refused, never waited for");
+    assert.throws(() => removeVersioned(pipe, "0".repeat(64)), named(pipe, "neither a file nor a folder"), "[storage-73]");
+    const link = join(dir, "link");
+    symlinkSync(pipe, link);
+    assert.throws(() => writeVersionedBytes(link, "ours\n", null), named(link, "a link"), "[storage-73] nor is one a link leads to");
+    assert.throws(() => removeVersioned(link, "0".repeat(64)), named(link, "a link"), "[storage-73]");
+    rmSync(link);
+    rmSync(pipe);
+  }
+  assert.deepEqual(readdirSync(dir), ["spex.yaml"], "[storage-73] the folder stays and no other file is left");
+  rmSync(file, { recursive: true });
+  writeFileSync(file, "first\n");
+  const lock = `${file}.lock`;
+  const version = fileVersion(file)!;
+  for (const kind of process.platform === "win32" ? ["a folder"] : ["a folder", "a link"]) {
+    if (kind === "a folder") mkdirSync(lock);
+    else symlinkSync("elsewhere", lock);
+    assert.throws(() => writeVersionedBytes(file, "ours\n", version), named(lock, kind), "[storage-73]");
+    assert.throws(() => removeVersioned(file, version), named(lock, kind), "[storage-73]");
+    assert.equal(readFileSync(file, "utf8"), "first\n", "[storage-73] the file is unchanged");
+    assert.deepEqual(readdirSync(dir), ["spex.yaml", "spex.yaml.lock"], "[storage-73] what stands at the lock stays");
+    rmSync(lock, { recursive: true });
+  }
 });
 
 /** Locks left on the file, and whether the next writer takes each over. */

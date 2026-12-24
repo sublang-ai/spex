@@ -34,6 +34,7 @@ import {
   parseLock,
   parseRegistrySettings,
   parseRequests,
+  PlacementReadError,
   RegistryClient,
   RegistryError,
   RequestsError,
@@ -48,7 +49,7 @@ import {
 import { skillFrontmatter } from "../lib/environment/format.js";
 import { emptyReformat } from "../lib/environment/reformat.js";
 import { actualPath, within } from "../lib/environment/source-path.js";
-import { readVersioned, type FileVersion } from "../lib/files.js";
+import { readVersioned, WrongEntryError, type FileVersion } from "../lib/files.js";
 import { CredentialChanged, type GitHostClient } from "../lib/git-host.js";
 import type { HomeFile } from "../lib/home-file.js";
 import { canonicalOrigin } from "../lib/instance.js";
@@ -138,6 +139,15 @@ export interface ReadLock extends ReadInput { lock: Lock }
 export function shown(root: string, path: string): string {
   const inside = relative(root, path);
   return inside === "" ? "." : inside.split(sep).join("/");
+}
+
+/** What is wrong with a path Spex reads or writes, and the repair
+ * (cli-13): something else stands there, or it cannot be read. */
+export function pathProblem(root: string, error: unknown): { cause: string; action: string } | null {
+  if (error instanceof PlacementReadError) return { cause: `${error.path} cannot be read`, action: `make ${error.path} readable` };
+  if (!(error instanceof WrongEntryError)) return null;
+  const name = shown(root, error.path);
+  return { cause: `${name} is ${error.kind}`, action: `move ${name} aside` };
 }
 
 /** Only a local path request overrides the default publication folder. */
@@ -286,6 +296,8 @@ export function inputRefusal(error: unknown, root?: string): Refusal {
       if (("path" in error && error.path === file) || (error.code === "EISDIR" && isDirectory(file))) return unreadable(name);
     }
   }
+  const problem = root ? pathProblem(root, error) : null;
+  if (problem) return new Refusal(`${problem.cause} — ${problem.action}, then retry`);
   throw error;
 }
 

@@ -632,7 +632,8 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
   // from an earlier install as Git ignores them.
   excludeEngineLinks(pathRoot, playbooks, confined);
   if (confined && pathRoot !== null) await assertConfined(lock, pathRoot);
-  // Whatever a link there leads to, nothing is looked up through it.
+  // Whatever a link there leads to, nothing is looked up through it,
+  // nor under a file there.
   try { assertOwnSpexDir(root); }
   catch (error) { throw new InstallError(undefined, `installing failed; the last files stay: ${(error as Error).message}`, error); }
   const target = installedDir(root);
@@ -731,7 +732,8 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
 
 /** Swap a complete staged tree in for the installed one. */
 function replaceTree(staging: string, target: string, trash: string): void {
-  const hadOld = existsSync(target);
+  // A link that leads nowhere is moved aside as any old tree is.
+  const hadOld = lstatSync(target, { throwIfNoEntry: false }) !== undefined;
   if (hadOld) {
     mkdirSync(dirname(trash), { recursive: true });
     try {

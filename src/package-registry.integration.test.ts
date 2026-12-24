@@ -1117,11 +1117,26 @@ test("cli-18: an unreadable input stops edits and inspection until access is res
   }
 });
 
-test("cli-18: a directory at the lock path cannot be repaired by update", async () => {
+test("cli-18: a directory at the lock path, or a pipe, cannot be repaired by update", async () => {
   const f = await fixture();
   mkdirSync(join(f.dir, "spex.lock"));
   for (const command of ["list", "install", "update"]) {
     await refused(f, [command], "cannot read spex.lock — check that it is a file and you have permission to read it");
+  }
+  if (process.platform !== "win32") {
+    // A read of a pipe would wait for a writer.
+    rmSync(join(f.dir, "spex.lock"), { recursive: true });
+    execFileSync("mkfifo", [join(f.dir, "spex.lock")]);
+    const line = "cannot read spex.lock — check that it is a file and you have permission to read it";
+    await refused(f, ["list"], line);
+    for (const format of [1, 2]) {
+      const text = `format: ${format}\npackages: {}\n`;
+      writeFileSync(join(f.dir, "spex.yaml"), text);
+      for (const args of format === 1 ? [["update"]] : [["list"], ["install"], ["update"], ["add", "acme/tool"], ["rm", "acme/tool"]]) {
+        assert.deepEqual(await run(f, ...args), { code: 1, stdout: "", stderr: `spex ${args[0]}: ${line}\n` }, `[cli-13] ${args.join(" ")}, format ${format}`);
+        assert.equal(readFileSync(join(f.dir, "spex.yaml"), "utf8"), text, "[cli-2] [cli-3] the requests as they were");
+      }
+    }
   }
   assert.deepEqual(f.registry.script.requests, []);
 });

@@ -71,6 +71,10 @@ When a writer replaces a file under the version it read, changes the home file [
 - The writer's own lock is gone after a success, a conflict or a failure.
 - A write under no version takes no lock.
 
+### storage-73
+
+While something other than a file stands at a file's lock [[storage-69](#storage-69)], a folder stands at the file or, for a removal or a write under its version, an entry that is neither a file, a folder nor a link, or a link to such an entry, does, when a writer takes that lock or replaces or removes that file, the shared file library shall fail leaving both as they are, with an error of code `wrong_entry` that holds the path, what stands there and that a file belongs there, its message advising to move it aside.
+
 ### storage-71
 
 When callers in any number of processes ask for the refresh lock of a credential slot [[storage-19](#storage-19)], the credential store shall grant it to one caller at a time until that caller's step ends ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)):
@@ -146,7 +150,8 @@ When an integration suite runs several processes changing one file, and leaves l
 - home file changes made at once by several processes keep every instance [[storage-2](#storage-2)];
 - each lock the table names is taken over or kept as it says, a kept one leaving the file unchanged and the error naming it [[storage-69](#storage-69)];
 - a removal refuses a file that changed or is locked, a writer that lost its lock changes nothing, and a write under no version succeeds beside a lock [[storage-69](#storage-69)];
-- no lock remains after a success, a conflict or a failure, and no missing folder is made [[storage-69](#storage-69)].
+- no lock remains after a success, a conflict or a failure, and no missing folder is made [[storage-69](#storage-69)];
+- a folder, a pipe or a link to a pipe at the file, and a folder or a link at its lock, fails each write and removal that meets it, named and kept [[storage-73](#storage-73)].
 
 ### storage-72
 

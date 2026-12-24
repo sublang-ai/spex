@@ -8,7 +8,7 @@
 // the device. Their words are the host's (words.ts).
 
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, fchmodSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
+import { closeSync, fchmodSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
 import { hostname, uptime } from "node:os";
 import { readOwnerAndDacl } from "@openclaw/fs-safe/permissions";
 import { createDirectorySync, createFileSync, assertNoSymlinkParentsSync } from "@openclaw/fs-safe/advanced";
@@ -188,6 +188,61 @@ export class FileBusyError extends Error {
   }
 }
 
+/** What stands at a path, for a WrongEntryError. */
+export type EntryKind = "a file" | "a folder" | "a link" | "a link to a folder" | "a link to itself" | "neither a file nor a folder";
+
+/** Something else stands where Spex keeps a file or a folder
+ * (storage-73, environments-99). */
+export class WrongEntryError extends Error {
+  readonly code = "wrong_entry";
+  constructor(readonly path: string, readonly kind: EntryKind, readonly needs: "file" | "folder", cause?: unknown) {
+    super(`${path} is ${kind} where Spex needs a ${needs}: move it aside`, { cause });
+    this.name = "WrongEntryError";
+  }
+}
+
+/** A failed step's error as a WrongEntryError, where something other
+ * than what Spex `needs` stands at `path`; else the error as it is. */
+export function wrongEntry(path: string, needs: "file" | "folder", error?: unknown): unknown {
+  let entry: Stats | undefined;
+  try { entry = lstatSync(path, { throwIfNoEntry: false }); } catch { return error; }
+  if (!entry || (needs === "file" ? entry.isFile() : entry.isDirectory())) return error;
+  const kind = entry.isDirectory() ? "a folder" : entry.isFile() ? "a file" : entry.isSymbolicLink() ? "a link" : "neither a file nor a folder";
+  return new WrongEntryError(path, kind, needs, error);
+}
+
+/** `wrongEntry` for a failed replacement or removal of a file: only a
+ * folder there stops either. */
+function folderInstead(file: string, error: unknown): unknown {
+  const named = wrongEntry(file, "file", error);
+  return named instanceof WrongEntryError && named.kind === "a folder" ? named : error;
+}
+
+/** Refuse what stands at a path Spex replaces, unless it is a file or a
+ * link, which a replacement takes the place of. */
+export function assertReplaceable(path: string): void {
+  const other = wrongEntry(path, "file");
+  if (other instanceof WrongEntryError && other.kind !== "a link") throw other;
+}
+
+/** Refuse, before a read, what stands at a path and is neither a file
+ * nor a link leading to one or to nothing: some fail a read with text of
+ * the system's, and a pipe would keep it waiting. */
+export function assertReadable(path: string): void {
+  assertReplaceable(path);
+  let kind: EntryKind = "a link";
+  try {
+    const target = statSync(path);
+    if (target.isFile()) return;
+    if (target.isDirectory()) kind = "a link to a folder";
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ELOOP") kind = "a link to itself";
+    else if (code !== "ENOTDIR") return;
+  }
+  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw new WrongEntryError(path, kind, "file");
+}
+
 /** How long a writer waits for a file's lock (storage-69). */
 const LOCK_WAIT_MS = 1000;
 /** How long a lock stands where this machine cannot tell whether its
@@ -236,6 +291,7 @@ export function withFileLock<T>(file: string, step: (assertHeld: () => void) => 
       });
     } catch (error) {
       const { code } = error as NodeJS.ErrnoException;
+      if (code === "not-file") throw wrongEntry(`${file}.lock`, "file", error);
       if (code !== "file_lock_timeout" && code !== "file_lock_stale") throw error;
       // Another writer took over the same ended lock first: wait for it.
       if (code === "file_lock_timeout" || performance.now() >= deadline) throw new FileBusyError(file);
@@ -249,8 +305,14 @@ export function withFileLock<T>(file: string, step: (assertHeld: () => void) => 
   }
 }
 
-/** A file's bytes with their version; null bytes where it is absent. */
+/** A file's bytes with their version; null bytes where it is absent. An
+ * entry that is neither a file nor a folder is refused before the read:
+ * a pipe would keep it waiting. */
 export function readVersioned(file: string): { bytes: Buffer | null; version: FileVersion } {
+  const entry = statSync(file, { throwIfNoEntry: false });
+  if (entry && !entry.isFile() && !entry.isDirectory()) {
+    throw wrongEntry(file, "file") ?? new VersionConflictError(file);
+  }
   let bytes: Buffer;
   try { bytes = readFileSync(file); }
   catch (error) {
@@ -297,7 +359,7 @@ export function removeVersioned(file: string, expected: string): void {
     });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new VersionConflictError(file);
-    throw error;
+    throw folderInstead(file, error);
   }
 }
 
@@ -365,7 +427,7 @@ function publish(file: string, bytes: Buffer | string, { privately, expected, as
   } catch (error) {
     rmSync(temporary, { force: true });
     if (versioned && (error as NodeJS.ErrnoException).code === "ENOENT") throw new VersionConflictError(file);
-    throw error;
+    throw folderInstead(file, error);
   }
   // Directory handles are not supported by Windows; the file is still synced.
   if (process.platform !== "win32") {

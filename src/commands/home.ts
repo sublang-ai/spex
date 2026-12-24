@@ -12,7 +12,7 @@ import { hostname, homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 import { RegistryClient } from "../lib/environment/registry.js";
-import { writeApplicationBytes } from "../lib/files.js";
+import { assertReadable, writeApplicationBytes, WrongEntryError } from "../lib/files.js";
 import { fileCredentialStore, GitHostClient, HostError, retryAfterSeconds, type CredentialStore } from "../lib/git-host.js";
 import { homeFilePath, readHomeFile, type HomeFile } from "../lib/home-file.js";
 import { canonicalOrigin, instanceFolder, parseOrigin, type OriginRefused, type OriginRefusal } from "../lib/instance.js";
@@ -27,11 +27,13 @@ export function homeDir(env: NodeJS.ProcessEnv = process.env): string {
 /** `home.yaml` as it stands, null where none stands; one that will not
  * read refuses the command naming the file and the library's reason. */
 export function readHome(dir: string): HomeFile | null {
+  const file = homeFilePath(dir);
   try {
+    assertReadable(file);
     return readHomeFile(dir);
   } catch (error) {
+    if (error instanceof WrongEntryError) throw new Refusal(`${file} is ${error.kind} — move ${file} aside, then retry`);
     const reason = error instanceof Error ? error.message : String(error);
-    const file = homeFilePath(dir);
     // A layout this Spex does not read is a newer Spex's: update Spex.
     const next = /unsupported format/.test(reason) ? "update Spex" : "fix the file, then retry";
     throw new Refusal(`${reason.startsWith(file) ? `${file} cannot be read${reason.slice(file.length)}` : `${file} cannot be read: ${reason}`} — ${next}`);
