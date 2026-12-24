@@ -37,6 +37,7 @@ import {
   parseLock,
   parseRegistrySettings,
   parseRequests,
+  PlacementReadError,
   RegistryClient,
   RegistryError,
   RequestsError,
@@ -143,11 +144,13 @@ export function shown(root: string, path: string): string {
   return inside === "" ? "." : inside.split(sep).join("/");
 }
 
-/** What stands where Spex keeps a file or folder of its own, and the
- * repair (cli-13). */
-export function wrongEntryProblem(root: string, { path, kind }: WrongEntryError): { cause: string; action: string } {
-  const name = shown(root, path);
-  return { cause: `${name} is ${kind}`, action: `move ${name} aside` };
+/** What is wrong with a path Spex reads or writes, and the repair
+ * (cli-13): something else stands there, or it cannot be read. */
+export function pathProblem(root: string, error: unknown): { cause: string; action: string } | null {
+  if (error instanceof PlacementReadError) return { cause: `${error.path} cannot be read`, action: `make ${error.path} readable` };
+  if (!(error instanceof WrongEntryError)) return null;
+  const name = shown(root, error.path);
+  return { cause: `${name} is ${error.kind}`, action: `move ${name} aside` };
 }
 
 /** Only a local path request overrides the default publication folder. */
@@ -289,10 +292,8 @@ export function inputRefusal(error: unknown, root?: string): Refusal {
     if (error.issues.every(({ rule }) => guided.includes(rule))) return new Refusal(error.message);
     return new Refusal(`${error.message} — fix the file, then retry`);
   }
-  if (root && error instanceof WrongEntryError) {
-    const { cause, action } = wrongEntryProblem(root, error);
-    return new Refusal(`${cause} — ${action}, then retry`);
-  }
+  const problem = root ? pathProblem(root, error) : null;
+  if (problem) return new Refusal(`${problem.cause} — ${problem.action}, then retry`);
   if (root && error instanceof Error && "code" in error) {
     // A directory read can fail without a path.
     for (const name of ["spex.yaml", "spex.lock"] as const) {

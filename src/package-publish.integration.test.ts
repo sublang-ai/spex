@@ -11,7 +11,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
@@ -752,9 +752,30 @@ test("cli-18: denied writes name the destination and a failed add restores both 
   } finally {
     chmodSync(specs, 0o755);
   }
+  const fresh = project();
+  for (const file of ["spex.yaml", "spex.lock"]) copyFileSync(join(dir, file), join(fresh, file));
+  try {
+    chmodSync(fresh, 0o555);
+    const ran = await spex(fresh, "install");
+    assert.equal(ran.stderr, "spex install: cannot write .spex/ — make the folder writable, then retry\n", "[cli-13]");
+  } finally {
+    chmodSync(fresh, 0o755);
+  }
   await ok(dir, "add", "demo/base");
   assert.ok(existsSync(join(specs, "base.md")), "[cli-13] the suggested retry places the spec");
   const placed = inputs();
+  const record = join(internal, "placed.json");
+  try {
+    chmodSync(record, 0o000);
+    for (const args of [["add", "demo/other"], ["remove", "demo/base"], ["install"], ["list"]]) {
+      const ran = await spex(dir, ...args);
+      assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+      assert.equal(ran.stderr, `spex ${args[0]}: .spex/placed.json cannot be read — make .spex/placed.json readable, then retry\n`, "[cli-13] name the unreadable file and remedy");
+      assert.deepEqual(inputs(), placed, "[cli-2] [cli-3] the request and lock bytes stay as they were");
+    }
+  } finally {
+    chmodSync(record, 0o644);
+  }
   try {
     chmodSync(specs, 0o555);
     const ran = await spex(dir, "remove", "demo/base");
@@ -801,9 +822,9 @@ test("cli-18: a placement blocker names the obstacle, restores add inputs and gi
         const ran = await spex(dir, ...(state === "requested" ? ["install"] : args));
         assert.equal(ran.code, 1, ran.stdout + ran.stderr);
         assert.equal(ran.stdout, "", "[cli-2] a failed placement announces no success");
-        assert.match(ran.stderr, skill ? /\.claude is a file/ : /specs\/packages is a broken link/, "[cli-13] name the actual obstacle");
-        assert.match(ran.stderr, /move|repair/i);
-        assert.doesNotMatch(ran.stderr, /ENOTDIR|ENOENT|mkdir|Error:|node:|\.tmp|\.spex-staging-/, "[cli-13] no runtime or temporary-path text");
+        const cause = skill ? "cannot write .claude/skills because .claude is a file — move .claude aside"
+          : "cannot write specs/packages because specs/packages is a broken link — repair specs/packages or move it aside";
+        assert.equal(ran.stderr, `spex ${state === "requested" ? "install" : "add"}: ${cause}, then retry\n`, "[cli-13] name the obstacle and the repair, no runtime or temporary-path text");
         assert.deepEqual(inputs(), before, "[cli-2] restore the exact prior bytes or absence of both inputs");
         assert.equal(snapshot(dir)[blocker], obstacle, "[cli-13] preserve the obstacle");
         renameSync(join(dir, blocker), join(dir, "saved-placement-blocker"));
@@ -857,26 +878,28 @@ test("cli-18: a file or link at .spex stops a command, which names it and restor
   }
 });
 
-test("cli-18: a folder or link in the place of a file Spex keeps stops a command, which names it and restores the inputs", async (t) => {
+test("cli-18: a folder, link or special entry in the place of a file Spex keeps stops a command, which names it and restores the inputs", async (t) => {
   const prepared = project();
   writeFileSync(join(prepared, "spex.yaml"), `# keep this comment\nformat: 2\nregistry: ${registry.url}\npackages: {}\n`);
   mkdirSync(join(prepared, ".git/info"), { recursive: true });
   writeFileSync(join(prepared, ".git/HEAD"), "ref: refs/heads/main\n");
   await ok(prepared, "add", "demo/tool");
   const add = ["add", "demo/base"], remove = ["remove", "demo/tool"], install = ["install"], update = ["update"], list = ["list"];
-  // What reads or writes each file: a command not named here leaves it alone.
+  // The commands that meet what stands in each file's place.
   const cases: [file: string, commands: string[][], link?: string][] = [
     [".spex/.gitignore", [add, remove, install, update]],
     [".spex/packages.lock", [add, remove, install, update]],
     [".spex/placed.json", [add, remove, install, update, list]],
     [".gitattributes", [add, remove, install, update]],
     [".git/info/exclude", [add, remove, install, update]],
-    [".claude/skills/.spex-exports.json", [["add", "demo/other"]]],
+    [".claude/skills/.spex-exports.json", [["add", "demo/other"], remove, install, update]],
     ["spex.yaml.lock", [add, remove]],
     ["spex.lock.lock", [add, remove]],
     [".spex/packages.lock", [add, remove, install, update], "a link"],
     [".spex/placed.json", [add, remove, install, update, list], "a link to a folder"],
     [".gitattributes", [add, remove, install, update], "a link to a folder"],
+    [".gitattributes", [add, remove, install, update], "a link to itself"],
+    ["spex.yaml.lock", [add, remove], "a link"],
   ];
   for (const [file, commands, link] of cases) {
     const kind = link ?? "a folder";
@@ -887,7 +910,7 @@ test("cli-18: a folder or link in the place of a file Spex keeps stops a command
       const folder = link ? join(dir, "folder") : join(dir, file);
       mkdirSync(folder);
       writeFileSync(join(folder, "theirs"), "keep me\n");
-      if (link) symlinkSync(folder, join(dir, file));
+      if (link) symlinkSync(kind === "a link to itself" ? basename(file) : folder, join(dir, file));
       const inputs = () => ["spex.yaml", "spex.lock"].map((name) => readFileSync(join(dir, name), "utf8"));
       const before = inputs();
       for (const args of commands) {
@@ -895,10 +918,11 @@ test("cli-18: a folder or link in the place of a file Spex keeps stops a command
         assert.equal(ran.code, 1, `${args.join(" ")}: ${ran.stdout}${ran.stderr}`);
         assert.equal(ran.stderr, `spex ${args[0]}: ${file} is ${kind} — move ${file} aside, then retry\n`, `[cli-13] ${args.join(" ")}: the obstacle and the repair, no runtime text`);
         assert.deepEqual(inputs(), before, `[cli-2] [cli-3] ${args.join(" ")}: both inputs restored`);
-        assert.equal(readFileSync(join(dir, file, "theirs"), "utf8"), "keep me\n", `[cli-13] ${args.join(" ")}: what stands there kept`);
+        assert.equal(readFileSync(join(folder, "theirs"), "utf8"), "keep me\n", `[cli-13] ${args.join(" ")}: what stands there kept`);
       }
       renameSync(join(dir, file), join(dir, "aside"));
-      await ok(dir, ...commands[0]!);
+      const retried = await ok(dir, ...commands[0]!);
+      if (file.endsWith(".spex-exports.json")) assert.match(retried, /^ {2}other {2}\.agents\/skills, \.claude\/skills$/m, "[cli-2] the retry places the skill the failed add left nothing of");
     });
   }
 });

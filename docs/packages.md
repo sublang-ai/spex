@@ -397,7 +397,7 @@ Spex suggests a close match when it finds only one. For example,
   `meta.yaml` of that package, and a package the registry does not list
   to you are each refused before anything is written.
   If a write is denied, a file blocks a skill folder,
-  a folder stands where Spex keeps a file,
+  a folder stands where Spex keeps a file, a placed file can't be read,
   a broken link prevents creating `specs/packages`,
   or the installed folder or a file is busy, `add` or `remove` restores `spex.yaml`
   and `spex.lock`. It removes either file if it created it, leaves concurrent edits

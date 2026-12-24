@@ -732,7 +732,8 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
 
 /** Swap a complete staged tree in for the installed one. */
 function replaceTree(staging: string, target: string, trash: string): void {
-  const hadOld = existsSync(target);
+  // A link that leads nowhere is moved aside as any old tree is.
+  const hadOld = lstatSync(target, { throwIfNoEntry: false }) !== undefined;
   if (hadOld) {
     mkdirSync(dirname(trash), { recursive: true });
     try {

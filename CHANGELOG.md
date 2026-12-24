@@ -48,13 +48,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   itself, and the library's `install` now names such a link as well.
 - A folder in the place of a file Spex keeps, such as
   `.spex/.gitignore`, `.gitattributes` or `spex.lock.lock`, is now
-  named the same way, and a failed `add` or `remove` restores both
-  files there too. The repair in these messages names the path to move,
+  named the same way. A failed `add` or `remove` restores both files
+  there too, and where `.spex/placed.json` can't be read. The repair in these messages names the path to move,
   so it can't be taken for `spex.yaml` or `spex.lock`.
+- After a folder in the place of an agent folder's
+  `.spex-exports.json` is moved aside, the skills are placed there again.
+  A failed `add` used to leave a copy that Spex then took for yours.
+- A link at `.spex/packages` that leads nowhere no longer stops an
+  install: Spex replaces it, as it does any other link there.
 - Library: where something else stands at `.spex` or at a file Spex
-  keeps, `install`, `exportEnvironment` and the file writers throw the
-  new `WrongEntryError` of `@sublang/spex/files`, with code
-  `wrong_entry`, instead of a system error.
+  keeps, `exportEnvironment` and the file writers throw the new
+  `WrongEntryError` of `@sublang/spex/files`, with code `wrong_entry`,
+  instead of a system error, and `install` throws an `InstallError`
+  with it as the `cause`.
 - A release read from a folder or a Git revision no longer includes the
   two files a playbook compiler writes about the machine it ran on:
   `<id>.playbook/build-manifest.json` and the playbook engine's

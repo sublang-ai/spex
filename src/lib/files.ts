@@ -188,11 +188,14 @@ export class FileBusyError extends Error {
   }
 }
 
-/** Something else stands where Spex keeps a file or a folder of its own
- * (storage-73). `kind` is what stands there, as a noun phrase. */
+/** What stands at a path, for a WrongEntryError. */
+export type EntryKind = "a file" | "a folder" | "a link" | "a link to a folder" | "a link to itself" | "neither a file nor a folder";
+
+/** Something else stands where Spex keeps a file or a folder
+ * (storage-73, environments-99). */
 export class WrongEntryError extends Error {
   readonly code = "wrong_entry";
-  constructor(readonly path: string, readonly kind: string, readonly needs: "file" | "folder", cause?: unknown) {
+  constructor(readonly path: string, readonly kind: EntryKind, readonly needs: "file" | "folder", cause?: unknown) {
     super(`${path} is ${kind} where Spex needs a ${needs}: move it aside`, { cause });
     this.name = "WrongEntryError";
   }
@@ -208,12 +211,15 @@ export function wrongEntry(path: string, needs: "file" | "folder", error?: unkno
   return new WrongEntryError(path, kind, needs, error);
 }
 
-/** A failed read or replacement of the file at `path`, naming a folder
- * that stands there, or a link to one, which a read alone follows. */
-export function folderThere(path: string, error: unknown): unknown {
+/** `wrongEntry` for a failed read, replacement or removal of a file
+ * that may be a link: only what a read finds through one is wrong. */
+export function wrongFile(path: string, error: unknown): unknown {
   const named = wrongEntry(path, "file", error);
-  if (!(named instanceof WrongEntryError) || named.kind === "a folder") return named;
-  return named.kind === "a link" && (error as NodeJS.ErrnoException).code === "EISDIR" ? new WrongEntryError(path, "a link to a folder", "file", error) : error;
+  if (!(named instanceof WrongEntryError) || named.kind !== "a link") return named;
+  const { code } = error as NodeJS.ErrnoException;
+  if (code === "EISDIR") return new WrongEntryError(path, "a link to a folder", "file", error);
+  if (code === "ELOOP") return new WrongEntryError(path, "a link to itself", "file", error);
+  return error;
 }
 
 /** How long a writer waits for a file's lock (storage-69). */
@@ -326,7 +332,7 @@ export function removeVersioned(file: string, expected: string): void {
     });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new VersionConflictError(file);
-    throw error;
+    throw error instanceof WrongEntryError ? error : wrongFile(file, error);
   }
 }
 
@@ -394,7 +400,7 @@ function publish(file: string, bytes: Buffer | string, { privately, expected, as
   } catch (error) {
     rmSync(temporary, { force: true });
     if (versioned && (error as NodeJS.ErrnoException).code === "ENOENT") throw new VersionConflictError(file);
-    throw error instanceof WrongEntryError ? error : folderThere(file, error);
+    throw error instanceof WrongEntryError ? error : wrongFile(file, error);
   }
   // Directory handles are not supported by Windows; the file is still synced.
   if (process.platform !== "win32") {

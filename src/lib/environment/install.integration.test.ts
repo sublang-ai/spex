@@ -10,7 +10,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
@@ -187,6 +187,22 @@ test("environments-100: a host's install names a file at .spex, or a folder wher
     rmSync(at, { recursive: true });
   }
   assert.deepEqual((await installAsOnDisk(env)).installed, ["acme/ship-kit"]);
+});
+
+test("environments-100: a link at the installed files is replaced, wherever it leads", { skip: process.platform === "win32" }, async () => {
+  const env = await environment();
+  await installAsOnDisk(env);
+  const installed = join(env.workingFolder, ".spex", "packages");
+  const theirs = join(env.workingFolder, "theirs");
+  mkdirSync(theirs);
+  writeFileSync(join(theirs, "keep"), "keep me\n");
+  for (const to of [theirs, "packages", "nothing"]) {
+    rmSync(installed, { recursive: true });
+    symlinkSync(to, installed);
+    assert.deepEqual((await installAsOnDisk(env)).installed, ["acme/ship-kit"], `[environments-99] a link to ${to}`);
+    assert.ok(lstatSync(installed).isDirectory(), "[environments-99] the installed files stand in its place");
+    assert.deepEqual(readdirSync(theirs), ["keep"], "[environments-99] what it leads to stays");
+  }
 });
 
 test("cli-14: an install with no engine places the release's files and prepares or links nothing", async (t) => {

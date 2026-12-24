@@ -71,9 +71,9 @@ import {
   type VersionResource,
 } from "../lib/environment/index.js";
 import { localManifest } from "../lib/environment/requirements.js";
-import { FileBusyError, fileVersion, removeVersioned, sha256, VersionConflictError, writeVersionedBytes, WrongEntryError, type FileVersion } from "../lib/files.js";
+import { FileBusyError, fileVersion, removeVersioned, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
 import type { AuthScope } from "../lib/git-host.js";
-import { incompatibleReleases, legacyFolder, missingRequestedFolder, packageProblems, shown, type Environment, type ReadRequests, wrongEntryProblem } from "./environment.js";
+import { incompatibleReleases, legacyFolder, missingRequestedFolder, packageProblems, pathProblem, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
 import { bareAddRecovery, LOCK_RECOVERY, lockedVersionFailure, requiringReleases, versionFailure, yankNotices } from "./versions.js";
 
@@ -324,9 +324,14 @@ export function placementBlocker(root: string, folder: string, createsLinkTarget
       const entry = lstatSync(path, { throwIfNoEntry: false });
       if (!entry) return null;
       if (entry.isSymbolicLink()) {
-        const target = statSync(path, { throwIfNoEntry: false });
+        let target, circular = false;
+        try { target = statSync(path, { throwIfNoEntry: false }); }
+        catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ELOOP") throw error;
+          circular = true;
+        }
         // Skill placement makes the directory at a link's destination.
-        if (!target && !createsLinkTarget) return { cause: `${name} is a broken link`, action: `repair ${name} or move it aside` };
+        if (circular || (!target && !createsLinkTarget)) return { cause: `${name} is a broken link`, action: `repair ${name} or move it aside` };
         const outside = linkedOutside(root, name);
         if (outside !== null) return outsideProblem(outside);
         if (!target) return null;
@@ -349,10 +354,11 @@ export function writeFailure(root: string, error: unknown): WriteProblem | null 
     const path = shown(root, failed.path);
     return { cause: `${path} is a link`, action: `replace ${path} with a folder or remove it` };
   }
-  if (failed instanceof WrongEntryError) return wrongEntryProblem(root, failed);
+  const problem = pathProblem(root, failed);
+  if (problem) return problem;
   const cause = failed as (NodeJS.ErrnoException & { dest?: string }) | undefined;
   const denied = cause?.code === "EACCES" || cause?.code === "EPERM" || cause?.code === "EROFS";
-  if (!cause || (!denied && !["ENOTDIR", "ENOENT", "EEXIST"].includes(cause.code ?? ""))) return null;
+  if (!cause || (!denied && !["ENOTDIR", "ENOENT", "EEXIST", "ELOOP"].includes(cause.code ?? ""))) return null;
   const action = (place: string): string => cause.code === "EPERM" ? `close programs using ${place} and check write access` : "make the folder writable";
   // Skill placement writes where links resolve, as the real path names
   // it; on Windows that also expands a short (8.3) name in the root.
@@ -364,7 +370,7 @@ export function writeFailure(root: string, error: unknown): WriteProblem | null 
     let file = shown(root, path);
     if (outside(file) && real !== root) file = shown(real, path);
     if (outside(file)) continue;
-    const target = file.startsWith(".spex/") ? ".spex/"
+    const target = file === ".spex" || file.startsWith(".spex/") ? ".spex/"
       : file.replace(/\.[0-9a-f-]{36}\.tmp$/i, "").replace(/\/\.spex-staging-.*$/, "/");
     const problem = placementBlocker(root, cause.syscall === "mkdir" ? target : dirname(target));
     if (problem) return { cause: `cannot write ${target} because ${problem.cause}`, action: problem.action };

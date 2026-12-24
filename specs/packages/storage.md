@@ -72,7 +72,7 @@ When a writer replaces a file under the version it read, changes the home file [
 
 ### storage-73
 
-When something other than a file stands at the lock [[storage-69](#storage-69)] a writer takes, or a folder stands at the file a writer replaces, the shared file library shall fail leaving it and the file unchanged, with an error of code `wrong_entry` holding the path, what stands there and that a file belongs there, its message advising to move it aside.
+While something other than a file stands at a file's lock [[storage-69](#storage-69)] or a folder stands at the file, when a writer takes that lock or replaces or removes that file, the shared file library shall fail leaving both as they are, with an error of code `wrong_entry` that holds the path, what stands there and that a file belongs there, its message advising to move it aside.
 
 ### storage-71
 
@@ -150,7 +150,7 @@ When an integration suite runs several processes changing one file, and leaves l
 - each lock the table names is taken over or kept as it says, a kept one leaving the file unchanged and the error naming it [[storage-69](#storage-69)];
 - a removal refuses a file that changed or is locked, a writer that lost its lock changes nothing, and a write under no version succeeds beside a lock [[storage-69](#storage-69)];
 - no lock remains after a success, a conflict or a failure, and no missing folder is made [[storage-69](#storage-69)];
-- a folder at the file or at its lock fails each write and removal that meets it, named and kept [[storage-73](#storage-73)].
+- a folder at the file, and a folder or a link at its lock, fails each write and removal that meets it, named and kept [[storage-73](#storage-73)].
 
 ### storage-72
 

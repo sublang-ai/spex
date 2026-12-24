@@ -50,7 +50,7 @@ import {
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { parseDocument, stringify as stringifyYaml } from "yaml";
 
-import { folderThere, readVersioned, sha256, VersionConflictError, writeVersionedBytes, writeWorkingBytes, WrongEntryError } from "../files.js";
+import { readVersioned, sha256, VersionConflictError, writeVersionedBytes, writeWorkingBytes, wrongEntry, WrongEntryError, wrongFile } from "../files.js";
 import { AGENT_FOLDERS } from "./agent-folders.js";
 import { rewriteForTree } from "./citations.js";
 import { isSkillName } from "./format.js";
@@ -455,7 +455,8 @@ export function linkedOutside(root: string, path: string): string | null {
 
 function mirror(skillsDir: string, names: string[], folder: string, named: string[], report: ExportReport, rename: (from: string, to: string) => void): string[] {
   // With nothing to place, only an earlier placement needs attention.
-  if (names.length === 0 && !existsSync(join(folder, EXPORTS_MANIFEST))) return [];
+  const recorded = join(folder, EXPORTS_MANIFEST);
+  if (names.length === 0 && !existsSync(recorded)) return [];
   // The folder as it is on disk, made there where a link points at it
   // before it exists, so the staging copy beside it shares its
   // filesystem even where a link puts it elsewhere.
@@ -465,6 +466,9 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
   const changed = (name: string, action: "placed" | "removed"): void => {
     for (const folder of named) (report.skillChanges ??= []).push({ name, folder, action });
   };
+  // With a folder in the manifest's place, a skill copied in would stay
+  // unrecorded and count as the reader's from then on (environments-99).
+  if (lstatSync(recorded, { throwIfNoEntry: false })?.isDirectory()) throw wrongEntry(recorded, "file");
   const previous = readExportsManifest(dir);
   // A folder the reader put there, one where a skill was placed
   // included, is never removed or written over (environments-76).
@@ -612,7 +616,7 @@ export function writeExcludeBlock(workingFolder: string, entries: string[], bloc
   const end = excludeEnd(label);
   const placed = prefix === "" ? entries : entries.map((entry) => (entry.startsWith("/") ? `/${excludeLiteral(prefix)}${entry}` : entry));
   let read: ReturnType<typeof readVersioned>;
-  try { read = readVersioned(file); } catch (error) { throw folderThere(file, error); }
+  try { read = readVersioned(file); } catch (error) { throw wrongFile(file, error); }
   const text = read.bytes === null ? "" : read.bytes.toString("utf8");
   const lines = text.split("\n");
   const kept: string[] = [];
@@ -792,7 +796,7 @@ function pinLineEndings(root: string, report: ExportReport): boolean {
     return false;
   }
   let prior = "";
-  try { prior = readFileSync(file, "utf8"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw folderThere(file, error); }
+  try { prior = readFileSync(file, "utf8"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw wrongFile(file, error); }
   const present = new Set(prior.split(/\r?\n/).map((line) => line.trim()));
   const missing = LF_RULES.filter((rule) => !present.has(rule));
   if (missing.length === 0) return false;
@@ -822,7 +826,7 @@ function standingMarker(root: string, path: string): { name: string; version: st
 function placedRecordText(root: string): string | null {
   const file = placedRecordPath(root);
   try { return readFileSync(file, "utf8"); } catch (error) {
-    const named = folderThere(file, error);
+    const named = wrongFile(file, error);
     if (named instanceof WrongEntryError) throw named;
     absence(error, `${SPEX_DIR}/${PLACED_RECORD}`);
     return null;
