@@ -2612,7 +2612,7 @@ When `spex guard bundle` runs, the CLI shall check no guard, run neither TLC, TL
 - the folder is made where it is not there, with the folders above it, and every file is written without permission to write it, so that the agents of one draft read the same bytes, that permission being taken from the file the command made and from no file another program has put in its place;
 - a bundle replaces nothing: a folder that holds an entry is refused whatever the entry is, so no mark decides here [[guards-88](#guards-88)];
 - a folder in the project is refused for the reason `--output` refuses one [[guards-41](#guards-41)];
-- a refusal is found before anything is written and prints nothing on standard output;
+- a refusal prints nothing on standard output and, but for that of a file that cannot be written, is found before anything is written;
 - where a file cannot be written, as where another program wrote it first or the system ends the write partway, the command removes what stands at the path of each file it made, the one written in part among them, and each folder it made that then holds nothing, and nothing at another path, so that a file another program has put in the place of one the command made goes with it;
 - the guard is the one of that name under the project's root [[guards-1](#guards-1)], the same from every folder of a Git repository and outside one the current folder, and the command starts no program but the Git that tells that root;
 - the command needs neither Java, TLC nor the proof system [[guards-9](#guards-9)] [[guards-47](#guards-47)], and searches no file for a sink [[guards-83](#guards-83)].

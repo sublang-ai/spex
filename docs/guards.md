@@ -1286,6 +1286,8 @@ The statements are the files a [kept run](#keeping-a-runs-files) leaves once it 
 
 The folder must be new or empty and lie outside your project.
 A bundle replaces nothing, and its files are read-only so that every agent of one draft reads the same bytes.
+Keep the folder to this command until it exits.
+Where a file cannot be written, as on a full disk, the command removes the files it made, by their paths, and the folders it made that are then empty, so a file another program put in the place of one of them is removed with them.
 The command writes nothing in your project.
 
 ```text
