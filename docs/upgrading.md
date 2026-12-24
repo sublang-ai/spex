@@ -84,7 +84,7 @@ Brought spex.yaml and spex.lock to format 2
 Up to date
 ```
 
-Commit both files and skip the steps below. The other package commands change nothing and tell you to run `spex update`.
+If your project commits these files, commit both. Then skip the steps below. The other package commands change nothing and tell you to run `spex update`.
 This shortcut needs an ordinary UTF-8 `spex.yaml` with no other error. If either file is a link, or `spex.yaml` has an invalid field, set `format: 2` yourself and correct what Spex reports.
 
 You can run `spex login`, `spex whoami`, `spex logout` and `spex search <query>` before editing `spex.yaml`.
