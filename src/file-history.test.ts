@@ -91,9 +91,11 @@ describe("file-history manifest records releases (SCAF-21)", () => {
   // target pristine (SCAF-22) — an intermediate commit's hash is
   // unreachable and must not accumulate. Truth therefore comes from
   // the release tags, not from commit history: every version a tag
-  // shipped must still be present, in tag order. Without git, or in
-  // a shallow clone missing tags, the check covers what is available.
-  it("keeps every released version, in order, and nothing unreleased", () => {
+  // shipped must still be present, in tag order. Finding a version
+  // released under an earlier path takes the renames, so a shallow
+  // clone, which lacks them, skips the check. CI fetches the whole
+  // history and must not skip it.
+  it("keeps every released version, in order, and nothing unreleased", (t) => {
     let gitRoot: string;
     let tags: string[];
     try {
@@ -116,6 +118,15 @@ describe("file-history manifest records releases (SCAF-21)", () => {
         .sort((a, b) => compareVersions(a.replace(/^(cli-)?v/, ""), b.replace(/^(cli-)?v/, "")));
     } catch {
       return; // not a git checkout
+    }
+    const shallow = execFileSync("git", ["rev-parse", "--is-shallow-repository"], {
+      cwd: gitRoot,
+      encoding: "utf-8",
+    }).trim() === "true";
+    if (shallow) {
+      assert.ok(!process.env.CI, "CI needs the whole Git history for this check: check out with fetch-depth: 0");
+      t.skip("needs the whole Git history: git fetch --unshallow --tags");
+      return;
     }
     if (tags.length === 0) return; // no releases to check against
 
