@@ -65,6 +65,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `guard` skill 5.0.2 keeps the instructions for having proofs
   written in `references/proofs.md`, and reads them only when it has a
   proof to write, correct or check again.
+- The `guard` skill 5.0.3 keeps in references what to do where Spex
+  finds a rule broken, how to bring a guard in step and what a later
+  change calls for, and reads each only when it comes to that.
 
 ### Removed
 
