@@ -3709,7 +3709,17 @@ describe('the repository\'s skills', () => {
     assert.deepEqual(guard.steps.map((st) => st.title), ['Write the items with the person', 'Read the code and write the declaration and the guard file', 'Have the translations drafted', 'Settle each distinguishing sequence', 'Write the binding and the kept faults, then run the code', 'Have the proofs written, then finish']);
     assert.ok(!atlas.edges.some((e) => e.from === guard.id && e.kind === 'calls'), 'guard calls no other skill');
 
-    const [items, declaration, translations, sequence, binding, proofs] = guard.steps.map((st) => stepText(guard, st));
+    const [items, declaration, translations, sequence, binding, sixth] = guard.steps.map((st) => stepText(guard, st));
+    const reference = (name) => fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8');
+    // The sixth step has the agent read references/proofs.md before any work on a
+    // proof, so the assertions on the step read the two together.
+    const withProofs = (step, name, finishHeading) => {
+      const at = step.indexOf(finishHeading);
+      return `${step.slice(0, at)}${reference(name)}\n${step.slice(at)}`;
+    };
+    const proofs = withProofs(sixth, 'proofs.md', '#### The finish');
+    assert.match(sixth, /^Before you have any proof written, corrected or checked again, and whenever a `Proofs:` line says `not accepted`, read \[references\/proofs\.md\]\(references\/proofs\.md\) and follow it\.$/m, 'the sixth step has the proof reference read before any work on a proof');
+    assert.match(sixth, /^Where Spex already accepted every proof, in Step 5's last run or from the check record, go on to \[the finish\]\(#the-finish\), even without TLAPM\.$/m, 'accepted proofs go straight to the finish');
     // The code is run in the fifth step, before any proof is written; the
     // sixth ends with what a finished guard's report shows.
     const finish = proofs.slice(proofs.indexOf('#### The finish'));
@@ -3753,7 +3763,14 @@ describe('the repository\'s skills', () => {
     assert.match(translations, /asks for more readings up front, start all Drafters together/, 'extra readings requested before drafting');
     assert.match(translations, /case failures leave fewer than two translations, use at least three fresh Drafters on the next permitted full redraft[^\n]*no extra redraft/, 'an insufficient pair after case failures');
     assert.match(translations, /Never drop a translation to save work or decide a difference by majority vote/, 'no voting or pruning');
-    const guardZh = fs.readFileSync(path.join(guard.dir, 'SKILL.zh-CN.md'), 'utf8');
+    const skillZh = fs.readFileSync(path.join(guard.dir, 'SKILL.zh-CN.md'), 'utf8');
+    // The scan gives a translated step no lines, so the Chinese sixth step is cut
+    // from its heading to the next section.
+    const sixthZhAt = skillZh.indexOf('### 步骤 6：');
+    const sixthZh = skillZh.slice(sixthZhAt, skillZh.indexOf('\n## ', sixthZhAt));
+    const guardZh = withProofs(skillZh, 'proofs.zh-CN.md', '#### 收尾');
+    assert.match(sixthZh, /^在让代理编写、改正或重新检查任何证明之前，以及每当 `Proofs:` 行显示 `not accepted` 时，阅读 \[references\/proofs\.zh-CN\.md\]\(references\/proofs\.zh-CN\.md\) 并照做。$/m, 'zh-CN the proof reference read before any work on a proof');
+    assert.match(sixthZh, /^如果 Spex 已经在步骤 5 最后一次运行中或从检查记录接受了每个证明，就进入\[收尾\]\(#收尾\)，即使没有 TLAPM。$/m, 'zh-CN accepted proofs go straight to the finish');
     assert.match(guardZh, /^### 步骤 5：编写绑定和留存缺陷，然后运行代码$[\s\S]*^### 步骤 6：让证明被写出来，然后收尾$/m);
     assert.match(guardZh, /默认启动两个 Drafter/, 'zh-CN two by default');
     assert.match(guardZh, /事先要求更多份独立解读，就在同一轮启动所有 Drafter/, 'zh-CN extra readings requested before drafting');
@@ -3769,7 +3786,6 @@ describe('the repository\'s skills', () => {
       assert.doesNotMatch(instructions, /readGuards|@sublang\/spex\/guards|inspect by hand|manual inspection|手动检查/, 'no import of the library and no inspection by hand');
     }
     assert.match(guardZh, /逐个守卫与先前的读取结果比较。文件相同时打印的字节也相同，所以两次输出可以按文本比较。/);
-    const reference = (name) => fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8');
     assert.match(translations, /Use fresh Drafters for every redraft/);
     assert.match(translations, /Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project\.\s+Keep that folder[^\n]*out of the Drafters' inputs[\s\S]*Run `spex guard bundle <guard> <folder>`/);
     assert.doesNotMatch(translations, /--output/, 'the third step takes the declaration in TLA+ from the bundle, with no run of spex verify');
@@ -3849,7 +3865,7 @@ describe('the repository\'s skills', () => {
     assert.match(text, /What Spex finds of the code, the rule broken or a case failed, never stops the guard from being \[finished, offered for approval and committed\]\(#when-spex-finds-the-rule-broken\)/);
     assert.match(guardZh, /代码是否遵守规则由 Spex 来判定：不要去找缺陷，不要评判代码，也不要主动说你怀疑代码有问题/);
     assert.match(guardZh, /无论 Spex 发现代码有什么问题[^\n]*都不妨碍\[完成守卫、提请批准和提交\]/);
-    for (const name of ['evidence', 'formats', 'results', 'drafter-prompt', 'prover-prompt']) {
+    for (const name of ['evidence', 'formats', 'results', 'drafter-prompt', 'prover-prompt', 'proofs']) {
       assert.doesNotMatch(reference(`${name}.md`), HUNTS, `${name}.md neither has the agent look for a bug nor holds a guard back for one`);
       assert.doesNotMatch(reference(`${name}.zh-CN.md`), HUNTS_ZH, `${name}.zh-CN.md the same`);
     }
@@ -3952,7 +3968,7 @@ describe('the repository\'s skills', () => {
     assert.match(proofs, /each missing proof file, [^\n]+ in any order/);
     assert.match(proofs, /`spex guard bundle --provers <guard> <folder>` once, with a new or empty folder outside the project/);
     assert.match(proofs, /the run names the first translation in name order/);
-    assert.match(proofs, /If no proof changed, read the `Proofs:` line of Step 5's last run, or go on to \[the finish\]\(#the-finish\) for `Not run again:` even without TLAPM/);
+    assert.match(proofs, /If no proof changed, read the `Proofs:` line of Step 5's last run, or go on to \[the finish\]\(\.\.\/SKILL\.md#the-finish\) for `Not run again:` even without TLAPM/);
     assert.match(proofs, /After adding or correcting proofs, run `spex verify <guard>`/);
     assert.match(proofs, /`<folder>\/statements\/` then holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each/);
     assert.match(proofs, /without proof files, Java or TLAPM, whatever the check record holds/);
@@ -4265,7 +4281,7 @@ describe('the repository\'s skills', () => {
     assert.match(guardZh, /^## 前提条件$/m);
     assert.match(guardZh, /在步骤 1 之前，按 \[references\/prerequisites\.zh-CN\.md\]\(references\/prerequisites\.zh-CN\.md\) 所述检查一次这些工具，并提议安装缺少的工具。只安装用户在本次对话中同意安装的东西。/);
     assert.match(text, /`Cannot be checked — <another file, an item, Java or TLC>: <cause>` \| Correct what is named, or offer to install what is missing as in \[Prerequisites\]\(#prerequisites\)/);
-    assert.match(proofs, /If the run reports no proof system, offer to install it as in \[Prerequisites\]\(#prerequisites\) and run again, or report the proofs as unchecked and stop here until the proof system is available\./);
+    assert.match(proofs, /If the run reports no proof system, offer to install it as in \[Prerequisites\]\(\.\.\/SKILL\.md#prerequisites\) and run again, or report the proofs as unchecked and stop here until the proof system is available\./);
     assert.doesNotMatch(text, /[Hh]ave the person (?:install|set `SPEX_TLAPM`)|The person installs TLAPM/, 'no text leaves the installs to the person alone');
     assert.ok(guardZh.indexOf('\n## 前提条件\n') > 0 && guardZh.indexOf('\n## 前提条件\n') < guardZh.indexOf('\n### 步骤 1：'), 'the zh-CN Prerequisites part before Step 1');
     assert.match(prerequisites, /`node_modules\/\.bin\/spex`, or, only where the person agreed to fetch it, `npx @sublang\/spex verify`/, 'npx only on agreement');
