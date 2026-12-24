@@ -152,6 +152,28 @@ It checks the available specs, guards and project evidence before recommending r
 
 ## From 9.0.0
 
+- **Breaking:** `spex verify` calls no agent. Drop `--revise`: it is an
+  unknown option now, and the run exits `1`. Drop `SPEX_AGENT` too:
+  nothing reads it.
+- Remove the CI job that brought guards in step, and anything else that
+  waits for exit status `3`: no run ends with it any more. Keep the job
+  that runs `spex verify`.
+- Ask your agent instead. Where only a guard's code changed and the guard
+  no longer fits it, the report says so and what to ask for. See
+  [Bringing a guard in step](guards.md#bringing-a-guard-in-step).
+- If you ran the agent unattended, start it yourself, outside Spex, for
+  each guard whose model is as last checked and whose code is not. This
+  lists them, with [jq](https://jqlang.org/):
+
+  ```sh
+  spex guard read | jq -r '.[] | select(.checked.model == "same" and .checked.code == "changed") | .name'
+  ```
+
+  Run `spex verify` first: a guard that passes on the changed code drops
+  off the list. One whose result is `Violated on the code` stays on it:
+  look at that code before you start an agent. Spex no longer checks
+  what the agent changed, so
+  [read its commit](guards.md#review-the-revision) before you merge.
 - If a Git source in your `spex.lock` holds a compiled playbook's
   `<id>.playbook/build-manifest.json`, or the `package.json` the playbook
   engine writes beside it, update every Spex that shares the lock
@@ -172,12 +194,25 @@ It checks the available specs, guards and project evidence before recommending r
 - A playbook engine that checks the compiler's build record refuses an
   installed playbook's `<id>.mjs` until it is compiled again. Load its
   registry module instead.
-- Upgrade Spex before the `guard` skill, or with it. `guard` 5.0.0 needs
-  the `spex guard` commands, which Spex 9.0.0 does not have, and stops
-  before it drafts without them. Check `spex guard --help` before you
-  run `npx skills update`. If it fails, keep `guard` 4.0.0, which works
-  with Spex 9.0.0, or
-  [use the CLI and skill from one checkout](guard-quickstart.md#use-a-source-checkout).
+- Upgrade Spex and the `guard` skill together, the skill with
+  `npx skills update`. Copies from 3.12.0 to 5.0.3 look for `--revise`
+  and stop without it. `guard` 6.0.0 needs the `spex guard` commands
+  of Spex 10.0.0 and stops without them. While you stay on Spex 9.0.0,
+  keep `guard` 4.0.0.
+- **Breaking:** `spex login`, `logout` and `whoami` act on a registry
+  account alone, and `--space` is refused as an unknown option. Remove
+  it from scripts. No command replaces it: the CLI has no Space account.
+  Registry sign-ins, `spex.yaml` and `spex.lock` stay as they are, so
+  you needn't sign in or resolve again.
+- `space` in `spex.yaml` is ignored, and `spex` no longer writes it.
+  Leave it or remove it. Removing it changes the file, so run
+  `spex install` afterwards.
+- A Space sign-in stored in your Spex home stays there unused, because a
+  Spex app sharing the home may still use it. To end it, sign out in
+  that app, or run `spex logout --space <url>` with Spex 9 before you
+  upgrade.
+- If you import `@sublang/spex/git-host`, `home-file` or `environment`,
+  the [changelog](../CHANGELOG.md) lists the exports that are gone.
 
 ## From 8.x
 
@@ -290,8 +325,8 @@ top-level commands that need no app:
 | `spex package search <query>` | `spex search <query>` |
 | `spex package status` | `spex list` |
 | `spex package publish <folder> [--dry-run]` | `spex publish <org>/<pkg> [--dry-run]` |
-| `spex auth login --instance <origin>` | `spex login --space <url>` |
-| `spex auth status` | `spex whoami --space <url>` |
+| `spex auth login --instance <origin>` | `spex login --registry <url>`, for a registry account |
+| `spex auth status` | `spex whoami --registry <url>` |
 | none | `spex logout` |
 | `spex project add <folder>`, `spex project list` | none: no project needs adding |
 | `--server`, `SPEX_SERVER_URL`, `--project`, `--timeout` | none: no app is needed |
@@ -305,13 +340,11 @@ into its project folder at the app's next start.
 - A `spex.yaml` without `registry` uses the public registry for search,
   resolution and publishing. Name another package service in `registry`
   or use `spex publish --registry <url>` for one publication.
-- `spex whoami` shows the registry account. Use
-  `spex whoami --space <url>` for a Space account.
+- `spex whoami` shows the registry account.
 - `spex.lock` keeps each package's registry, version and checksum as
   recorded. An install downloads only from the registry it records,
-  never from another Space you signed in to.
-- A sign-in an earlier release saved stays a Space sign-in and never
-  counts at a registry: run `spex login --registry <url>` once for
+  never from another registry you signed in to.
+- A sign-in 4.x saved never counts at a registry: run `spex login --registry <url>` once for
   private packages and publishing.
 
 A folder `spex package init` made at `spex-packages/<name>/` needs

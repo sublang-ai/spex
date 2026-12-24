@@ -6,13 +6,12 @@ diff --git a/src/commands/settle.ts b/src/commands/settle.ts
 index b17595e..0dae128 100644
 --- a/src/commands/settle.ts
 +++ b/src/commands/settle.ts
-@@ -70,7 +70,7 @@ import {
+@@ -70,6 +70,6 @@ import {
    type VersionResource,
  } from "../lib/environment/index.js";
  import { localManifest } from "../lib/environment/requirements.js";
 -import { FileBusyError, fileVersion, removeVersioned, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
 +import { FileBusyError, fileVersion, removeVersioned, sha256, VersionConflictError, writeVersionedBytes, writeWorkingBytes, type FileVersion } from "../lib/files.js";
- import type { AuthScope } from "../lib/git-host.js";
  import { incompatibleReleases, legacyFolder, missingRequestedFolder, packageProblems, pathProblem, shown, type Environment, type ReadRequests } from "./environment.js";
  import { Refusal } from "./run.js";
 @@ -400,7 +400,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE

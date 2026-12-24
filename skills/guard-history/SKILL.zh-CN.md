@@ -2,15 +2,15 @@
 name: guard-history
 description: 显示一个 Spex 守卫能拦下项目的哪些以往缺陷。在提交历史、问题和拉取请求中找出已修复的缺陷，然后用守卫的现状，对照引入每个缺陷的提交的代码和一个没有该缺陷的提交的代码进行检查。当用户询问一个守卫是否值得保留、守卫能防止哪些真实缺陷、要用历史支持一个守卫，或要删减拦不下任何已知缺陷的守卫和守卫候选规则时使用。除被要求更新的缺陷台账外，不改动项目中的任何内容。用 guard-candidates 选择规则，用 guard 起草守卫。
 license: Apache-2.0
-compatibility: 需要包含项目历史的 Git（部分克隆需要 2.45 或更新版本）、Node 22.15 或更新版本、tar，以及支持 verify --output 和 --revise 的 spex 命令和 Java 11 或更高版本，且一次比较中的每次重放都使用同一个已确定的版本。与守卫模型相符的已提交检查记录提供模型检查和证明；重新检查证明需要通过 SPEX_TLAPM 指定 TLAPM，自行检查证明的绑定测试也是如此。问题和拉取请求的历史需要代码托管平台的命令行工具，例如 gh。
+compatibility: 需要包含项目历史的 Git（部分克隆需要 2.45 或更新版本）、Node 22.15 或更新版本、tar，以及支持 verify --output 的 spex 命令和 Java 11 或更高版本，且一次比较中的每次重放都使用同一个已确定的版本。与守卫模型相符的已提交检查记录提供模型检查和证明；重新检查证明需要通过 SPEX_TLAPM 指定 TLAPM，自行检查证明的绑定测试也是如此。问题和拉取请求的历史需要代码托管平台的命令行工具，例如 gh。
 metadata:
   author: sublang-ai
-  version: "2.0.0"
+  version: "2.0.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=aec2d9782e6a0149e8e5f85dba64b71cd4ba70adbf8c899376dcdd86a305f4f1 own=6aecdb40f559008fb0ba4d55ff41c22b94e151354afe1a84363f3d9862a61258 -->
+<!-- skill-atlas:source sha256=0de2baab49f28cbbc1d67e7a9ae2dbd073401dfa561577619e8e30d24952808c own=fceca146552a3272ad41cd22b3099b677de3bf70aace2509c9fd84f5c47847ec -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # 守卫历史
@@ -90,7 +90,7 @@ node <skill>/scripts/replay.mjs --guard <guard> --at <introducing commit>~1 --ou
 重放中出现以下几行属于预期，不算发现：
 
 - `Does not pass` 和 `reproduced by no kept fault`，因为留存缺陷没有带过去。只有结果才算数。
-- `Not brought in step: --revise is not given`，因为过去的代码与检查记录中的代码不同。
+- `The code changed since this guard last passed: …`，或较旧的 CLI 给出的 `Not brought in step: --revise is not given`，因为过去的代码与检查记录中的代码不同。
 
 `Model check and proofs: checked here` 是关于这次重放的发现：检查记录缺失、无法读取或不再与模型相符，适配器可能导致这种情况。这时证明需要 `SPEX_TLAPM`。没有它，一次运行仍可能报告代码上的违规、差异或失败的用例，但绝不会报告 `Rule proved, code validated`。
 

@@ -2,10 +2,10 @@
 name: guard-history
 description: Shows which past defects of a project a Spex guard would have stopped. Finds repaired defects in the commit history, issues and pull requests, then checks the guard as it stands today against the code of the commit that introduced each defect and against a commit without it. Use when asked whether a guard earns its keep, which real bugs a guard would have prevented, to back a guard with history, or to prune guards and guard candidates that stop no known defect. Changes nothing in the project but a defect ledger it is asked to update. Use guard-candidates to choose rules and guard to draft one.
 license: Apache-2.0
-compatibility: Requires Git with the project's history (2.45 or newer in a partial clone), Node 22.15 or newer, tar, and the spex command with verify --output and --revise and Java 11 or later, one identified version for every replay of a comparison. A committed check record that matches the guard's model supplies the model check and the proofs; a fresh proof check needs TLAPM via SPEX_TLAPM, as do a binding's tests that check proofs themselves. Issue and pull request history needs the host's CLI, such as gh.
+compatibility: Requires Git with the project's history (2.45 or newer in a partial clone), Node 22.15 or newer, tar, and the spex command with verify --output and Java 11 or later, one identified version for every replay of a comparison. A committed check record that matches the guard's model supplies the model check and the proofs; a fresh proof check needs TLAPM via SPEX_TLAPM, as do a binding's tests that check proofs themselves. Issue and pull request history needs the host's CLI, such as gh.
 metadata:
   author: sublang-ai
-  version: "2.0.0"
+  version: "2.0.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -88,7 +88,7 @@ The script exports the commit's tree, lays today's `specs/`, guard, binding and 
 These lines of a replay are expected and no finding:
 
 - `Does not pass` and `reproduced by no kept fault`, since the kept faults were left behind. Only the result counts.
-- `Not brought in step: --revise is not given`, since past code differs from the code the record holds.
+- `The code changed since this guard last passed: …`, or `Not brought in step: --revise is not given` from an older CLI, since past code differs from the code the record holds.
 
 `Model check and proofs: checked here` is a finding about the replay: the check record was missing, unreadable or no longer matched the model, which an adapter can cause. The proofs then need `SPEX_TLAPM`. Without it a run can still report a violation, a difference or a failed case on the code, but never `Rule proved, code validated`.
 

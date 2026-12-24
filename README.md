@@ -79,7 +79,7 @@ In the package above, you can choose `payments-2` as the rule to guard.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/formal-verification-dark.svg">
-  <img src="docs/assets/formal-verification-light.svg" alt="Guarding a rule in seven steps: you choose the rule; the agents make it exact and write its cases, and you approve them; agents write the model; mature tools model-check it, validate the real code and check the proofs; CI rechecks every change. An optional agent can update the guard. You approve only the rule and cases">
+  <img src="docs/assets/formal-verification-light.svg" alt="Guarding a rule in seven steps: you choose the rule; the agents make it exact and write its cases, and you approve them; agents write the model; mature tools model-check it, validate the real code and check the proofs; CI rechecks every change. If a guard no longer fits, you ask your agent to update it. You approve only the rule and cases">
 </picture>
 
 1. **Choose the rule.**
@@ -103,7 +103,7 @@ In the package above, you can choose `payments-2` as the rule to guard.
 7. **Continuous verification.**
   From then on, `spex verify` validates the code on every change (step 5).
   It repeats the model check and proofs (steps 4 and 6) only if the model has changed since they last passed.
-  If your code changed and the guard no longer fits it, `spex verify --revise` has your agent update the guard, then runs steps 4 to 6 again.
+  If your code changed and the guard no longer fits it, the report says so. You ask your agent to [bring the guard in step](docs/guards.md#bringing-a-guard-in-step).
 
 Agents write the model, proofs and tests, but no AI judges them:
 Spex, TLC and the TLA+ proof system do. The approach is known as lightweight formal methods [[1]],
@@ -174,7 +174,7 @@ Start with one that is costly to break, fits in one sentence and involves code y
 
 1. Install Java 11 or later and the TLA+ proof system, which `spex verify` needs ([setup](docs/guards.md#what-spex-verify-needs)), or let the `guard` skill check them before it drafts and install what is missing with your agreement.
 2. Add the `guard` skill, the instructions your agent follows to guard a rule.
-   It needs the `spex guard` commands, which CLI 9.0.0 does not have: if `spex guard --help` fails, [use the CLI and skill from one checkout](docs/guard-quickstart.md#use-a-source-checkout) instead of this command.
+   It needs CLI 10.0.0 or later: if `spex guard --help` fails, run `npm install -g @sublang/spex@latest` first.
 
    ```sh
    npx skills add sublang-ai/spex --skill guard
@@ -229,7 +229,7 @@ It fails if the code no longer fits the model, a tested run breaks the rule, or 
 Run `spex verify --full` before a release.
 A full run checks every guard from scratch.
 
-This repository [checks its own guards](guards) without an agent: the ones a pull request affects before it merges, and all of them in full for every release.
+This repository [checks its own guards](guards): the ones a pull request affects before it merges, and all of them in full for every release.
 [Guard your first rule](docs/guard-quickstart.md) is the whole path on one page, from finding a rule to CI, and [Guards](docs/guards.md) explains guards in full.
 
 ### Check a guard against past defects

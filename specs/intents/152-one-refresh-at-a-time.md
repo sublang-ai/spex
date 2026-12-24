@@ -54,8 +54,7 @@ npm run build
 node dist/cli.js lint
 node --test --test-timeout=600000 --import=@sublang/spex/testing/exit-guard \
   dist/credential-writes.integration.test.js dist/credential-refresh.integration.test.js \
-  dist/registry-purpose.integration.test.js dist/login-rollback.integration.test.js \
-  dist/package-exports.test.js
+  dist/registry-purpose.integration.test.js dist/package-exports.test.js
 node --test --test-timeout=600000 --import=@sublang/spex/testing/exit-guard \
   --test-name-pattern='^cli-16: publish by name to the registry |^cli-18: (each cause of the table |a refused sign-in gives |reauthentication during a rights check )' \
   dist/package-publish.integration.test.js dist/package-registry.integration.test.js

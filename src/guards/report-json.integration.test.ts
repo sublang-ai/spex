@@ -15,7 +15,6 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { KEPT_FILE } from "./checks.js";
-import { OTHER, OTHER_GUARD_FILE, SECOND, changedSinceRecord, standIn, withAgent } from "./guards-agent-fixture.test.js";
 import {
   A,
   B,
@@ -29,7 +28,6 @@ import {
   GUARD_YAML,
   MODULE,
   NO_PROOF_SYSTEM,
-  OTHER_FAULT,
   PROOFS,
   PROOF_B_FILE,
   PROVED,
@@ -63,6 +61,7 @@ import {
   probesProject,
 } from "./guards-probes-fixture.test.js";
 import { recorded } from "./guards-record-fixture.test.js";
+import { OTHER, OTHER_GUARD_FILE, SECOND } from "./guards-second-fixture.test.js";
 
 useFixture();
 
@@ -393,30 +392,6 @@ test("many takes and leaves", () => {
     assert.deepEqual(readdirSync(join(keep, OTHER)).sort(), ["notes.txt", REPORT, KEPT_FILE].sort());
   });
 
-  it("with --revise, has the reasons the end of the run gives, and the cause of a guard the agent left not checked further", async () => {
-    const fault = `guards/${GUARD}/faults/last-waiting.patch`;
-    const adds = standIn(`write(${JSON.stringify(fault)}, ${JSON.stringify(OTHER_FAULT)});`);
-    const keep = fresh();
-    const revised = await withAgent(await changedSinceRecord(), ["--output", keep], adds);
-    const report = reported(keep, revised.lines);
-    const reasons = ["kept fault last-waiting not caught", `brought in step, not committed: ${fault}`];
-    assert.deepEqual(report.reasons, [...(PROVED ? [] : ["the result is Inconclusive"]), ...reasons]);
-    assert.equal(revised.lines.at(-1), `  Does not pass — ${report.reasons?.join("; ")}`);
-
-    const changes = standIn(`write(${JSON.stringify(SRC)}, read(${JSON.stringify(SRC)}) + "// Another.\\n");`);
-    const further = await withAgent(await changedSinceRecord(), ["--output", keep], changes);
-    assert.deepEqual(reported(keep, further.lines), {
-      format: 1,
-      spex: SPEX_VERSION,
-      guard: GUARD,
-      passes: false,
-      result: "Inconclusive",
-      reasons: ["the result is Inconclusive"],
-      causes: [{ kind: "agent", text: `the agent changed code the rule depends on: ${SRC}` }],
-    });
-    assert.deepEqual(readdirSync(join(keep, GUARD)).sort(), [REPORT, KEPT_FILE].sort());
-  });
-
   it("is not left by a run that is interrupted, nor any part of it", { skip: process.platform === "win32" }, async () => {
     // The signal comes from inside the run, from an event that never
     // returns.
@@ -438,13 +413,22 @@ test("many takes and leaves", () => {
   });
 
   it("is not written into a folder that no longer bears the mark, and the run says so after its report and fails", async () => {
+    // A command of the binding, run in a copy for the first guard, puts
+    // another folder where Spex made the second one's.
     const keep = fresh();
     const folder = join(keep, GUARD);
-    const mine = standIn(`remove(${JSON.stringify(folder)}); write(${JSON.stringify(join(folder, "notes.txt"))}, "mine");`);
-    const ran = await withAgent(await changedSinceRecord(), ["--output", keep], mine);
+    const js = `const fs = require("node:fs");
+const folder = ${JSON.stringify(folder)};
+if (fs.existsSync(folder + "/${KEPT_FILE}")) {
+  fs.rmSync(folder, { recursive: true });
+  fs.mkdirSync(folder);
+  fs.writeFileSync(folder + "/notes.txt", "mine");
+}`;
+    const dir = await project({ ...SECOND, [DECLARATION]: `${BINDING_YAML}commands:\n  - [node, -e, ${JSON.stringify(js)}]\n` });
+    const ran = await spex(dir, ["verify", "--output", keep, OTHER, GUARD]);
     assert.equal(ran.code, 1);
     assert.equal(ran.stderr, `spex verify: --output ${keep}: ${GUARD}/${REPORT}: ${realpathSync.native(folder)} was not kept by spex verify\n`);
-    assert.ok(ran.stdout.endsWith("0 of 1 guards pass.\n"), ran.stdout);
+    assert.ok(ran.stdout.endsWith("0 of 2 guards pass.\n"), ran.stdout);
     assert.deepEqual(readdirSync(folder), ["notes.txt"]);
     assert.equal(readFileSync(join(folder, "notes.txt"), "utf8"), "mine");
   });

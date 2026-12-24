@@ -5,24 +5,23 @@
 
 ## Status
 
-Accepted (2026-10-30); revised (2026-12-14).
+Accepted (2026-10-30); revised (2026-12-24).
 Amends [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
-Amended by [DR-200](200-publishing-names-need-registry-authority.md), [DR-216](216-registry-and-space-accounts-stay-apart.md).
+Amended by [DR-200](200-publishing-names-need-registry-authority.md), [DR-216](216-registry-and-space-accounts-stay-apart.md), [DR-273](273-accounts-are-registry-accounts.md).
 
 ## Context
 
-Projects in different Spaces can use the same registry.
-Even when the two services share an origin, access to a project’s records grants no right to download a private release or publish under a registry namespace.
+Projects whose records live in different places can use the same registry.
+Access to a project’s records grants no right to download a private release or publish under a registry namespace.
 Identical bytes at two registries do not transfer ownership of a namespace or permission to use it.
 
 ## Decision
 
-A Space holds records.
-A registry supplies immutable package releases and controls namespace ownership, private reads and publication.
-Keep `registry` independent of `space` in `spex.yaml` and select the service and grant by purpose ([DR-216](216-registry-and-space-accounts-stay-apart.md)).
+A registry holds no project records.
+It supplies immutable package releases and controls namespace ownership, private reads and publication.
+Name it as `registry` in `spex.yaml` and use only a grant it issued ([DR-216](216-registry-and-space-accounts-stay-apart.md)).
 
-Read the registry descriptor and Space directory without credentials.
-A directory entry grants no trust to receive credentials.
+Read the registry descriptor without credentials.
 Read the sign-in providers from the descriptor.
 The canonical registry authenticates through GitHub.com or GitLab.com.
 Never follow a redirect to another origin on an authenticated read, even if the next request would omit the credential.
@@ -37,4 +36,4 @@ For those downloads verify the locked version, checksum and file digests without
 
 ## Consequences
 
-Neither the current registry choice nor a list of signed-in Spaces supplies a fallback when the locked registry refuses a release.
+Neither the current registry choice nor the home’s other sign-ins supply a fallback when the locked registry refuses a release.

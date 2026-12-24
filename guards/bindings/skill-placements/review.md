@@ -47,7 +47,7 @@ The declaration's `code` names two files of `src/lib/environment/`; the rest of 
 | [`agent-folders.ts`](../../../src/lib/environment/agent-folders.ts) | The agent table names the project-level and user-level folders an install writes, `.claude/skills` and `.agents/skills`, and the folders `removeExports()` reads. |
 
 Everything else the install reaches is input the model takes as given: the requests, release, lock and install record the driver writes, how a manifest says what a release provides, the building of `.spex/skills/`, the exclude file's block and the placement of specs, of which this package has none. The production `installRecord()` supplies only the installed-inventory record; preservation is judged independently from the bytes in the agent folders. The driver bypasses package resolution and installation and observes their valid output boundary.
-A change there brings no agent to the guard, but every run still tests the code against the model, so a change that alters what an install leaves in the agent folders is still found.
+A change there does not count as a change to the guard's code, but every run still tests the code against the model, so a change that alters what an install leaves in the agent folders is still found.
 
 ## Sinks
 

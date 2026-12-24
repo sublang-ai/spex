@@ -55,6 +55,7 @@ import {
   useFixture,
   write,
 } from "./guards-fixture.test.js";
+import { OTHER, OTHER_GUARD_FILE, SECOND } from "./guards-second-fixture.test.js";
 
 useFixture();
 
@@ -575,8 +576,8 @@ Object.defineProperty(process, "stdout", { value: pipe });
     const dir = await project();
     const files = filesOf(dir);
     const cases: [string[], string][] = [
-      [["verify", "--fast"], "spex verify: unknown option --fast\nUsage: spex verify [--full | --revise] [--output <folder>] [<guard>…]\n"],
-      [["verify", "--output"], "spex verify: --output needs a folder\nUsage: spex verify [--full | --revise] [--output <folder>] [<guard>…]\n"],
+      [["verify", "--fast"], "spex verify: unknown option --fast\nUsage: spex verify [--full] [--output <folder>] [<guard>…]\n"],
+      [["verify", "--output"], "spex verify: --output needs a folder\nUsage: spex verify [--full] [--output <folder>] [<guard>…]\n"],
       [["verify", "lock-10"], "spex verify: lock-10 is no guard under guards/\n"],
       [["approve"], "spex approve: missing <guard>\nUsage: spex approve [--full] <guard>\n"],
       [["approve", GUARD, "x"], "spex approve: unexpected argument x\nUsage: spex approve [--full] <guard>\n"],
@@ -595,6 +596,15 @@ Object.defineProperty(process, "stdout", { value: pipe });
     const ran = await spex(none, ["verify"]);
     assert.equal(ran.stdout, "No guards under guards/.\n");
     assert.equal(ran.code, 0);
+  });
+
+  it("spex verify checks a guard named twice once, where it is first named, with --full and --output too", async () => {
+    const dir = await project({ ...SECOND, [GUARD_FILE]: "cases: [", [OTHER_GUARD_FILE]: "cases: [" }, { approve: false });
+    const ran = await spex(dir, ["verify", "--full", "--output", join(scratch, "named-twice"), GUARD, OTHER, OTHER, GUARD]);
+    assert.equal(ran.stderr, "", ran.stdout);
+    assert.deepEqual(ran.stdout.split("\n").filter((line) => line === GUARD || line === OTHER), [GUARD, OTHER], ran.stdout);
+    assert.ok(ran.stdout.endsWith("0 of 2 guards pass.\n"), ran.stdout);
+    assert.equal(ran.code, 1, ran.stdout);
   });
 
   it("spex verify refuses to run with the OS temp folder in the project, writing nothing", async () => {

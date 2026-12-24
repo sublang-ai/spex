@@ -59,7 +59,7 @@ async function fixture(packages: Record<string, unknown> = {}, maxArchiveBytes?:
   mkdirSync(home);
   execFileSync("git", ["init", "--quiet", dir]);
   writeFileSync(join(home, "home.yaml"), stringify({ format: 2, device: randomUUID(), origin: registry.url, instances: [], own: "tester", folders: [] }));
-  assert.ok(fileCredentialStore(home, registry.url, "registry").replace(null, { access: TOKEN, accessExpiresAt: Date.now() + 86_400_000, refresh: REFRESH }));
+  assert.ok(fileCredentialStore(home, registry.url).replace(null, { access: TOKEN, accessExpiresAt: Date.now() + 86_400_000, refresh: REFRESH }));
   registry.script.setAccount(TOKEN, { id: "7", login: "tester" });
   registry.script.setOrgs(TOKEN, [{ name: "acme", path: "acme", role: "Owner" }]);
   writeFileSync(join(dir, "spex.yaml"), stringify({ format: 2, registry: registry.url, packages }));
@@ -426,7 +426,7 @@ test("cli-18: a locked private package keeps sign-in and owner recovery", async 
     const home = mkdtempSync(join(SCRATCH, "private-reader-"));
     if (signedIn) {
       const other = `spex-at-${randomUUID()}`;
-      fileCredentialStore(home, f.registry.url, "registry").replace(null, { access: other, accessExpiresAt: Date.now() + 86_400_000, refresh: `refresh-${other}` });
+      fileCredentialStore(home, f.registry.url).replace(null, { access: other, accessExpiresAt: Date.now() + 86_400_000, refresh: `refresh-${other}` });
       f.registry.script.setAccount(other, { id: "8", login: "sam" });
     }
     const reader = { ...f, home };

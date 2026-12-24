@@ -5,9 +5,9 @@
 
 ## Status
 
-Accepted (2026-12-11); revised (2026-12-17).
+Accepted (2026-12-11); revised (2026-12-24).
 Amends [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md).
-Amended by [DR-265](265-checks-follow-what-a-change-can-affect.md).
+Amended by [DR-265](265-checks-follow-what-a-change-can-affect.md), [DR-272](272-the-guard-skill-brings-a-guard-in-step.md).
 
 ## Context
 
@@ -41,14 +41,13 @@ Use the first applicable row for each guard, subject to the prerequisites in [DR
 
 | Condition | Checks |
 | --- | --- |
-| `--full` or an agent command in this run already changed this guard's model files, code or check record | Run all checks without calling an agent. |
-| Model touched, whether or not code changed | Run all checks without an agent, reporting when the change already revises both code and model. |
-| Code touched, model not, and `--revise` given | Bring the guard in step under [DR-258](258-a-guard-keeps-in-step-with-the-code.md), then run all checks unless refused. |
-| Code touched, model not, and no `--revise` | Report that the guard was not brought in step and reuse the model check and proofs. |
+| `--full` | Run all checks. |
+| Model touched, whether or not code changed | Run all checks. |
+| Code touched, model not | Reuse the model check and proofs, and where the checks fall short for it say whom to ask to bring the guard in step ([DR-272](272-the-guard-skill-brings-a-guard-in-step.md)). |
 | Neither touched | Reuse the model check and proofs, and the kept faults too where the `faults` digest matches. |
 
 Reread the items when loading the guard.
-If the model files and items actually loaded fail to match the recorded digest, run any omitted checks without reconsidering the agent decision.
+If the model files and items actually loaded fail to match the recorded digest, run any omitted checks.
 When reusing evidence, take the findings on cases, agreement, the model and proofs from the record for the result and pass decision.
 Say what was reused and disclose that the result assumes the record is true.
 On reuse omit the translation form check, the case, agreement and model checks without the code, and the proof check.
@@ -59,20 +58,19 @@ TLC still lists the first translation's model steps without checking the rule, a
 ### Recording the evidence
 
 After checking a guard in either mode, write its check record only if its bytes change [[guards-76](../packages/guards.md#guards-76)].
-Leave the record alone if the guard could not be checked or checking stopped on refusal of an agent's work.
+Leave the record alone if the guard could not be checked.
 Keep a reused model part unchanged.
 Record fresh model evidence only when every applicable form, case, agreement and model check in [DR-244](244-a-guard-is-checked-on-the-implementation.md) succeeds and all proofs are accepted.
 This can hold with one translation even though the guard cannot pass ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)).
 Omit the model part if the fresh checks fall short.
-Record the code digest if the guard passes or would pass but for being brought in step in this run.
+Record the code digest if the guard passes.
 Otherwise keep the previous code digest to detect changes since that evidence.
 Record the `faults` digest on the same condition where the kept faults were tried, keep it where they were skipped and otherwise remove it, as also where its readings fail or disagree.
 
 Record new evidence only for the model actually loaded or the code copied before the build, with matching digests at load and at the end of the checks.
-If those readings fail or disagree for an otherwise earned part, retain its value from before any agent command in the run, if any.
+If those readings fail or disagree for an otherwise earned part, retain the value the record held when the guard's turn came, if any.
 Remove a readable record when it loses its last part.
 Report changes to the record and failures to make them, leaving the result and exit status unaffected by write failures.
-Spex writes before assessing a revision for publication under [DR-258](258-a-guard-keeps-in-step-with-the-code.md), so a difference from the agent's commit counts as an uncommitted change.
 
 ### Trust
 

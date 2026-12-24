@@ -137,7 +137,7 @@ describe("spex verify: sinks outside the code the rule depends on", { concurrenc
     const dir = await recorded(declared());
     assert.ok(recordOf(dir)?.model && recordOf(dir)?.code, "the record holds the model and the code");
     write(dir, "src/more.mjs", "// take(\n");
-    const again = await spex(dir, ["verify"], { env: { SPEX_AGENT: null } });
+    const again = await spex(dir, ["verify"]);
     assert.ok(again.stdout.includes(`\n${held("src/more.mjs", SINK)}\n`), again.stdout);
     assert.equal(again.code, 1);
   });

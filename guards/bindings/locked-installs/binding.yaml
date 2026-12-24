@@ -6,8 +6,8 @@
 # 1.0.0 from the registry at one origin, run by `spex install`, by a
 # host of the library that trusts one origin in the place of the lock's
 # registry or by a host of the library that hands the install no
-# registries, while the person signs in at either origin to its
-# registry, its Space or both. The release is format 3, with skills/greet in main;
+# registries, while the person signs in to the registry at either origin,
+# an earlier version signed in to the Space there, or both. The release is format 3, with skills/greet in main;
 # spex.yaml and spex.lock are format 2.
 format: 1
 values:
@@ -27,8 +27,8 @@ events:
   # again keeps it.
   signin_registry:
     params: { at: origin }
-  # The person signs in to the Space at `at` (`spex login --space`): from
-  # then on the home keeps that origin's Space grant, its access secret
+  # An earlier version of Spex signs in to the Space at `at` in this home,
+  # which this version no longer does: from then on the home keeps that origin's Space grant, its access secret
   # current throughout, and lists the Space as signed in. Signing in
   # there again keeps it.
   signin_space:

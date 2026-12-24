@@ -14,6 +14,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { Environment } from "./commands/environment.js";
 import { CredentialsBusy, credentialsPath, fileCredentialStore } from "./lib/git-host.js";
+import { spaceSignIn, storeSpaceSignIn } from "./testing/earlier-home.test.js";
 
 const origin = "https://packages.invalid";
 const initial = { access: "first", refresh: "original", accessExpiresAt: Number.MAX_SAFE_INTEGER };
@@ -21,7 +22,7 @@ const initial = { access: "first", refresh: "original", accessExpiresAt: Number.
 function scratch(t: TestContext) {
   const home = mkdtempSync(join(tmpdir(), "spex-writers-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
-  const store = fileCredentialStore(home, origin, "registry");
+  const store = fileCredentialStore(home, origin);
   assert.ok(store.replace(null, initial));
   return { home, store };
 }
@@ -37,7 +38,7 @@ test("storage-66: another process cannot sign out in the middle of publishing a 
       attempted = true;
       const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
         import { fileCredentialStore } from ${JSON.stringify(new URL("./lib/git-host.js", import.meta.url).href)};
-        const store = fileCredentialStore(process.argv[1], ${JSON.stringify(origin)}, "registry");
+        const store = fileCredentialStore(process.argv[1], ${JSON.stringify(origin)});
         try {
           console.log(store.replace(${JSON.stringify(initial)}, null));
         } catch (error) {
@@ -89,6 +90,18 @@ function lockOf(home: string, payload: Record<string, unknown>): string {
   writeFileSync(lock, JSON.stringify(payload), { mode: 0o600 });
   return lock;
 }
+
+test("storage-68: a sign-in an earlier version stored for a Space stays as it is", async (t) => {
+  const { home, store } = scratch(t);
+  const space = { access: "space", refresh: "space-refresh", accessExpiresAt: 0 };
+  storeSpaceSignIn(home, origin, space);
+  assert.deepEqual(await store.read(), initial, "[storage-19] the registry's slot alone is read");
+  assert.ok(store.replace(initial, null));
+  assert.deepEqual(spaceSignIn(home, origin), space);
+  assert.equal(await store.read(), null, "[storage-19] it is never read as the registry's");
+  assert.ok(store.replace(null, initial));
+  assert.deepEqual(spaceSignIn(home, origin), space);
+});
 
 test("storage-68: a lock left by a process that ended is taken over", async (t) => {
   const { home, store } = scratch(t);
@@ -174,7 +187,7 @@ test("storage-71: one process at a time holds a slot's refresh lock, holding up 
 
   const child = spawn(process.execPath, ["--input-type=module", "-e", `
     import { fileCredentialStore } from ${JSON.stringify(new URL("./lib/git-host.js", import.meta.url).href)};
-    const store = fileCredentialStore(process.argv[1], ${JSON.stringify(origin)}, "registry");
+    const store = fileCredentialStore(process.argv[1], ${JSON.stringify(origin)});
     const step = store.withRefreshLock(async () => { console.log((await store.read()).access); });
     console.log("asked");
     await step;
@@ -186,8 +199,8 @@ test("storage-71: one process at a time holds a slot's refresh lock, holding up 
     child.stdout.on("data", (bytes) => { out += String(bytes); if (out.includes("asked")) resolve(); });
   });
   await asked;
-  // The same origin's Space slot, and a write to this slot, go on.
-  assert.equal(await fileCredentialStore(home, origin).withRefreshLock!(async () => "free"), "free");
+  // Another registry's slot, and a write to this slot, go on.
+  assert.equal(await fileCredentialStore(home, "https://other.invalid").withRefreshLock!(async () => "free"), "free");
   assert.ok(store.replace(initial, { ...initial, access: "rotated" }));
   await delay(300);
   assert.equal(out.trim(), "asked");

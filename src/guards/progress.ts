@@ -11,7 +11,7 @@
 
 /** A step of a guard's checks, as a person waits for it. */
 export type Step =
-  | { kind: "read" | "agent" | "tools" | "model" | "code" }
+  | { kind: "read" | "tools" | "model" | "code" }
   | { kind: "fault" | "proofs"; at: number; of: number };
 
 /** Where the lines go: standard error, or a stand-in of the tests. */
@@ -19,7 +19,6 @@ export type Sink = { write(text: string): unknown; columns?: number };
 
 const WORDS = {
   read: "reading the guard",
-  agent: "the agent is bringing the guard in step",
   tools: "finding Java, TLC and the proof system",
   model: "checking the model",
   code: "testing the code",

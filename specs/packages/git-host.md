@@ -1,11 +1,12 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
 
-# git-host: The Git Host Client
+# git-host: The Sign-In Client
 
 ## Intent
 
-The shared client implements registry and Space authorization, purpose-scoped credentials and the service requests used by the command line and its library consumers. Each origin supplies its own account and grants.
+The shared client signs in to a package registry, reads the account and keeps its credential current for the command line and its library consumers.
+Each origin supplies its own account and grants.
 
 ## External Behavior
 
@@ -20,29 +21,24 @@ When the library creates `home.yaml` [[storage-2](storage.md#storage-2)], it sha
 
 #### git-host-40
 
-When a caller starts a device sign-in for a registry or Space, the shared client shall send the device label and public client ID `spex` to the selected origin, return its user code, verification URI, expiry and poll interval, and poll the scoped token endpoint [[git-host-31](#git-host-31)]:
+When a caller starts a device sign-in, the shared client shall send the device label and public client ID `spex` to the registry's origin, return its user code, verification URI, expiry and poll interval, and poll the token endpoint [[git-host-31](#git-host-31)]:
 
 - it prefers the verification URI completed with the user code when provided, uses the specified interval and backs off on slow-down;
 - the pair is stored only after a token and the corresponding account have been read and the starting pair is still current [[storage-66](storage.md#storage-66)]; denial, expiry or cancellation stores nothing.
-
-### Reads and Writes
-
-#### git-host-41
-
-When a caller requests Git credentials for a package source from a signed-in Space, the shared client shall request the credential for the selected Git origin from that Space using its current Space grant [[git-host-31](#git-host-31)], returning the issued username, secret and expiry to the transport on success and no credential on refusal.
 
 ### Registry purpose
 
 #### git-host-31
 
-The shared sign-in client shall bind each authorization, device, token, refresh and revoke request to its `registry` or `space` scope, defaulting an omitted client scope to `space`, and keep credentials independently by canonical origin and purpose, treating legacy origin-only entries solely as Space credentials ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)):
+The shared sign-in client shall name the `registry` scope in each authorization, device, token, refresh and revoke request and keep each credential in the registry slot of its canonical origin [[storage-19](storage.md#storage-19)] ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-273](../decisions/273-accounts-are-registry-accounts.md)):
 
-- registry sign-in reads its account through the registry account API, acquires no host description or Git origin, and registers no Space;
+- sign-in reads its account through the registry account API and changes no entry of `home.yaml`;
 - an unexpected or malformed device, token or account reply retains its HTTP status for diagnosis and does not invalidate a stored credential;
 - HTTP 429 and server failures use their status even with an absent or malformed error body, preserve the stored pair and retain the rate limit's `Retry-After` hold; HTTP 501 without an `internal_error` or `provider_unavailable` service error remains an unexpected reply identifying an unsupported endpoint;
 - sign-out sends nothing while the credential file's lock cannot be taken [[storage-69](storage.md#storage-69)], and fails with the credential unchanged. Once revocation was asked, it tries the removal for 20 seconds, then fails saying that the sign-in is still on this computer;
 - sign-out otherwise removes the local credential even when revocation fails and reports confirmed revocation to callers requesting the outcome only on a final HTTP 204 from the revoke endpoint;
-- refresh, refusal and sign-out affect only the selected purpose's credential, even when both share an origin, and use the complete pair that the call used [[storage-66](storage.md#storage-66)], including when a registry caller reports a refusal.
+- an entry keyed by the origin alone, as an earlier version stored for a Space, is never read as the registry's credential, sent, refreshed or removed;
+- refresh, refusal and sign-out use the complete pair that the call used [[storage-66](storage.md#storage-66)], including when a caller reports a refusal.
 
 #### git-host-43
 
@@ -69,11 +65,11 @@ When a service refuses a call's access secret with an answer that signs the devi
 
 When a real shared-client integration runs against an HTTP service fixture at one origin, it shall verify the following account behavior:
 
-- Space and registry grants survive each other's login, refresh and logout. Legacy credentials are Space-only, each auth request carries its scope, registry login asks no host API and a refused registry grant leaves Space usable [[git-host-31](#git-host-31)].
+- Each auth request carries the registry scope, and sign-in asks only the registry's account API [[git-host-31](#git-host-31)].
+- An entry an earlier version stored for a Space at that origin signs no one in, is never sent and stands unchanged after a sign-in, refresh, refusal and sign-out [[git-host-31](#git-host-31)].
 - Unexpected account and refresh replies preserve the pair. Only a confirmed revoke, including one after refresh, reports remote sign-out [[git-host-31](#git-host-31)].
 - HTML and empty HTTP 429 and server failures preserve the pair and status, rate limits hold subsequent requests for `Retry-After`, and device polling recovers after a temporary server failure; an HTML HTTP 501 remains an unexpected reply [[git-host-31](#git-host-31)] [[git-host-40](#git-host-40)].
-- Through the device endpoint, approval returns the selected account and stores its pair, while denial or expiry stores nothing [[git-host-40](#git-host-40)].
-- A scoped request for a Git credential returns the origin-specific transport credential only on success [[git-host-41](#git-host-41)].
+- Through the device endpoint, approval returns the account and stores its pair, while denial or expiry stores nothing [[git-host-40](#git-host-40)].
 
 #### git-host-42
 
@@ -81,7 +77,7 @@ When the shared client creates a new home through the package in a scratch direc
 
 #### git-host-45
 
-When real processes sharing a scratch home call an HTTP service fixture that retires a pair on refresh and revokes the device if a refresh secret is used twice, the integration suite shall verify for a registry grant and a Space grant:
+When real processes sharing a scratch home call an HTTP service fixture that retires a pair on refresh and revokes the device if a refresh secret is used twice, the integration suite shall verify:
 
 - several calls starting together with an expired pair all succeed after one refresh request, with the device unrevoked and the resulting pair stored [[git-host-43](#git-host-43)];
 - a call that waited for the lock and finds another pair expiring within a minute refreshes that pair once and succeeds [[git-host-43](#git-host-43)];

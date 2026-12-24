@@ -54,7 +54,6 @@ export {
   stagedBuiltinPackage,
   prepareBuiltinEnvironment,
   prepareProjectEnvironment,
-  rehomeBuiltinLock,
   builtinRegistrySource,
   compositeRegistry,
   ensureBuiltinRequest,

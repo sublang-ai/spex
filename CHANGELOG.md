@@ -10,6 +10,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Where a folder stands in the place of a file Spex keeps, such as
+  `.spex/.gitignore`, `.gitattributes` or `spex.lock.lock`, `spex add`,
+  `remove`, `install` and `update` now say so and what to do, instead of
+  showing a system error. They also name a pipe there, which used to
+  keep the command waiting, and a link at `.spex/placed.json`,
+  `.gitattributes` or `.git/info/exclude` that leads to a folder, to
+  itself or under a file. All of these are named at `home.yaml` in the
+  Spex home as well.
+- A failed `add` or `remove` no longer leaves its change in `spex.yaml`
+  and `spex.lock` in those cases, nor where `.spex/placed.json` or a
+  `.git` file can't be read or a link to itself takes a folder's place.
+- The repair in these messages names the path to move, so it can't be
+  taken for `spex.yaml` or `spex.lock`.
+- After a folder in the place of an agent folder's
+  `.spex-exports.json` is moved aside, the skills are placed there again.
+  A failed `add` used to leave a copy that Spex then took for yours.
+- A link at `.spex/packages` that leads nowhere no longer stops an
+  install: Spex replaces it, as it does any other link there.
+- Library: where something else stands at `.spex` or at a file Spex
+  keeps, `exportEnvironment` and the file writers throw the new
+  `WrongEntryError` of `@sublang/spex/files`, with code `wrong_entry`,
+  instead of a system error, and `install` throws an `InstallError`
+  with it as the `cause`.
+
+## [10.0.0] - 2026-12-24
+
 ### Added
 
 - `spex guard bundle <guard> <folder>` writes what the agents drafting
@@ -33,59 +61,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   locks no package from format 1 to format 2 and returns the names of
   the files it wrote. Any other environment stays as written.
 
-### Fixed
-
-- `spex update` brings a project with no packages from format 1 to
-  format 2. It used to refuse until you edited `spex.yaml` by hand,
-  although there was nothing to review. In `spex.yaml` only the format's
-  number changes. Other package commands now point such a project to
-  `spex update`. A project that requests or locks a package still needs
-  its [review](docs/upgrading.md#review-requests-and-replace-the-old-lock).
-- Where `.spex` is a file, `spex add`, `remove`, `install` and `update`
-  now say so and what to do, instead of showing a system error. A failed
-  `add` or `remove` there no longer leaves its change in `spex.yaml` and
-  `spex.lock`. The same holds where `.spex` is a link to a file or to
-  itself, and the library's `install` now names such a link as well.
-- A folder in the place of a file Spex keeps, such as
-  `.spex/.gitignore`, `.gitattributes` or `spex.lock.lock`, is now
-  named the same way, as is a pipe, which used to keep the command
-  waiting, and a link at `.spex/placed.json`, `.gitattributes` or
-  `.git/info/exclude` that leads to a folder, to itself or under a file.
-  All of these are named at `home.yaml` in the Spex home as well. A
-  failed `add` or `remove` restores both files there too, where
-  `.spex/placed.json` or a `.git` file can't be read, and where a link
-  to itself takes a folder's place. The repair in these messages names
-  the path to move, so it can't be taken for `spex.yaml` or `spex.lock`.
-- After a folder in the place of an agent folder's
-  `.spex-exports.json` is moved aside, the skills are placed there again.
-  A failed `add` used to leave a copy that Spex then took for yours.
-- A link at `.spex/packages` that leads nowhere no longer stops an
-  install: Spex replaces it, as it does any other link there.
-- Library: where something else stands at `.spex` or at a file Spex
-  keeps, `exportEnvironment` and the file writers throw the new
-  `WrongEntryError` of `@sublang/spex/files`, with code `wrong_entry`,
-  instead of a system error, and `install` throws an `InstallError`
-  with it as the `cause`.
-- A release read from a folder or a Git revision no longer includes the
-  two files a playbook compiler writes about the machine it ran on:
-  `<id>.playbook/build-manifest.json` and the playbook engine's
-  `<id>.playbook/package.json`. Both hold absolute paths, so
-  `spex publish` would have uploaded the author's folder names. A
-  `package.json` of your own in that folder is still included, and a
-  lock or archive that already lists either file installs as before.
-  A Git source whose revision holds either file locks without it from
-  now on, and an earlier Spex refuses that new lock: update every
-  reader of the lock, or remove the two files from the revision.
-  The engine's file also gave the modules in `<id>.playbook/` their
-  module type. A compile writes it again; a release read without one
-  can state the type in a `package.json` at the playbook root. The
-  compiler's entry `<id>.mjs` names the build record, so an engine
-  that checks it now asks for a compile everywhere, as it already did
-  wherever the same engine did not stand at the recorded path.
-- A working folder below its repository's top whose path holds `[`,
-  `*`, `?` or `\` now has its entries in `.git/info/exclude` match
-  that folder alone.
-
 ### Changed
 
 - Library: where a host's engine links a path source's playbooks, the
@@ -94,9 +69,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.git/info/exclude`, so Git no longer reports it. Hosts that compile
   can write the same entries with the exported
   `compilerHistoryExcludes`, passing every path source's together.
-- The `guard` skill is 5.0.0. It needs a CLI with the three
+- When a guard's code changed since the guard last passed, its model
+  didn't and the checks fall short, `spex verify` says so just above the
+  last line of the guard's block. If the change is meant, ask your agent
+  to bring the guard in step with the `guard` skill. See
+  [Bringing a guard in step](docs/guards.md#bringing-a-guard-in-step).
+- The `guard` skill is 6.0.0. It needs a CLI with the three
   `spex guard` commands and stops before drafting on one without them,
   CLI 9.0.0 included: upgrade the CLI when you run `npx skills update`.
+  Copies from 3.12.0 to 5.0.3 look for `--revise` and stop on this CLI.
+- `guard-history` 2.0.1 looks for the new line about changed code in a
+  replay's report, and for the earlier one from an older CLI.
+- The `guard` skill brings a guard in step in a commit of its own. It
+  compares every path it changed with what it may change, and puts back
+  the rest.
 - The `guard` skill takes the drafters' and provers' inputs from
   `spex guard bundle` instead of assembling them by hand or from a
   `spex verify --output` run.
@@ -118,6 +104,79 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `guard` skill 5.0.2 keeps the instructions for having proofs
   written in `references/proofs.md`, and reads them only when it has a
   proof to write, correct or check again.
+- The `guard` skill 5.0.3 keeps in references what to do where Spex
+  finds a rule broken, how to bring a guard in step and what a later
+  change calls for, and reads each only when it comes to that.
+
+### Removed
+
+- **Breaking:** `--space` on `spex login`, `logout` and `whoami`, and with
+  it every Space account. The three commands act on the registry alone:
+  the one `--registry` names, else the project's, else the public one. A
+  sign-in an earlier version stored for a Space is neither used nor
+  removed, and `home.yaml` stays as it is. Your registry sign-ins are
+  kept. See [Upgrading from 9.0.0](docs/upgrading.md#from-900).
+- **Breaking:** `space` in `spex.yaml` is ignored, whatever its value,
+  and never written. A file that has it is read and edited as before,
+  and its `spex.lock` stays current.
+- **Breaking:** `@sublang/spex/git-host` is a registry's account client
+  alone. `fileCredentialStore(home, url)` and `GitHostClient` take no
+  scope. Leaving it out used to mean a Space: the same call now reads
+  and writes the registry sign-in of that address. `startDeviceSignIn()`
+  takes no arguments and `startBrowserSignIn()` no `admit`. Gone are
+  `describe`, `repositories`, `repository`, `create`, `prepareBranch`,
+  `credential`, `holding`, `onHold`, their types, `AuthScope`,
+  `AdmitAccount`, `anotherAccountError`, the `retryRead` call option,
+  the error kinds `pending` and `name_taken` and the sign-in cause
+  `account`.
+- **Breaking:** `@sublang/spex/home-file` no longer changes a home's
+  instances: `withSignIn`, `withSignOut`, `withDisplayName`,
+  `withoutInstance`, `isSpaceGitOrigin` and `InstanceRefused` are
+  gone. It still reads formats 2 and 3 and keeps the instances they
+  list.
+- **Breaking:** `@sublang/spex/environment` no longer has
+  `Requests.space`, `environmentInstance`, `setSpaceIn`,
+  `rehomeBuiltinLock`, `RegistryClient.spaces()` or
+  `SpaceDirectoryEntry`. `environmentRegistry` takes the requests alone
+  and returns `{ origin }`, and the functions that prepare the built-in
+  package take no Space.
+- **Breaking:** `spex verify --revise` and the `SPEX_AGENT` variable.
+  `spex verify` calls no agent and never exits 3. Drop both from your
+  scripts and CI, and ask your agent to bring a guard in step instead.
+  See [upgrading](docs/upgrading.md#from-900).
+
+### Fixed
+
+- `spex update` brings a project with no packages from format 1 to
+  format 2. It used to refuse until you edited `spex.yaml` by hand,
+  although there was nothing to review. In `spex.yaml` only the format's
+  number changes. Other package commands now point such a project to
+  `spex update`. A project that requests or locks a package still needs
+  its [review](docs/upgrading.md#review-requests-and-replace-the-old-lock).
+- Where `.spex` is a file, `spex add`, `remove`, `install` and `update`
+  now say so and what to do, instead of showing a system error. A failed
+  `add` or `remove` there no longer leaves its change in `spex.yaml` and
+  `spex.lock`. The same holds where `.spex` is a link to a file or to
+  itself, and the library's `install` now names such a link as well.
+- A release read from a folder or a Git revision no longer includes the
+  two files a playbook compiler writes about the machine it ran on:
+  `<id>.playbook/build-manifest.json` and the playbook engine's
+  `<id>.playbook/package.json`. Both hold absolute paths, so
+  `spex publish` would have uploaded the author's folder names. A
+  `package.json` of your own in that folder is still included, and a
+  lock or archive that already lists either file installs as before.
+  A Git source whose revision holds either file locks without it from
+  now on, and an earlier Spex refuses that new lock: update every
+  reader of the lock, or remove the two files from the revision.
+  The engine's file also gave the modules in `<id>.playbook/` their
+  module type. A compile writes it again; a release read without one
+  can state the type in a `package.json` at the playbook root. The
+  compiler's entry `<id>.mjs` names the build record, so an engine
+  that checks it now asks for a compile everywhere, as it already did
+  wherever the same engine did not stand at the recorded path.
+- A working folder below its repository's top whose path holds `[`,
+  `*`, `?` or `\` now has its entries in `.git/info/exclude` match
+  that folder alone.
 
 ## [9.0.0] - 2026-12-23
 
@@ -1227,7 +1286,8 @@ into this release. npm users upgrade straight from 0.3.0.
 - Integration tests exercising the CLI binary end-to-end
 - RELEASE spec package with package hygiene and pre-release checks
 
-[Unreleased]: https://github.com/sublang-ai/spex/compare/cli-v9.0.0...HEAD
+[Unreleased]: https://github.com/sublang-ai/spex/compare/cli-v10.0.0...HEAD
+[10.0.0]: https://github.com/sublang-ai/spex/compare/cli-v9.0.0...cli-v10.0.0
 [9.0.0]: https://github.com/sublang-ai/spex/compare/cli-v8.0.0...cli-v9.0.0
 [8.0.0]: https://github.com/sublang-ai/spex/compare/cli-v7.0.0...cli-v8.0.0
 [7.0.0]: https://github.com/sublang-ai/spex/compare/cli-v6.0.0...cli-v7.0.0

@@ -115,12 +115,12 @@ test("storage-70: home file changes of several processes all land", async (t) =>
   const home = join(scratch(t), "home");
   // No conflict is retried: each change reads the file under the lock.
   await together(6, `
-    import { homeFilePath, updateHomeFile, withSignIn } from ${HOME_FILE};
+    import { updateHomeFile } from ${HOME_FILE};
     ${RETRY}
     const [id, home] = process.argv.slice(1);
     const account = { id, login: "reader" + id, displayName: null };
-    for (let i = 0; i < 10; i += 1) retried(() => updateHomeFile(home, (current) =>
-      withSignIn(current, "https://space-" + id + "-" + i + ".example", account, homeFilePath(home)), { env: {} }), ["file_busy"]);
+    for (let i = 0; i < 10; i += 1) retried(() => updateHomeFile(home, (current) => ({ ...current,
+      instances: [...current.instances, { origin: "https://space-" + id + "-" + i + ".example", clientId: "spex", account }] }), { env: {} }), ["file_busy"]);
   `, home);
   const origins = readHomeFile(home)!.instances.map((instance) => instance.origin).sort();
   const expected = Array.from({ length: 60 }, (_, n) => `https://space-${Math.floor(n / 10)}-${n % 10}.example`).sort();

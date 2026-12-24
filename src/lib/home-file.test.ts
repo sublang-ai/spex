@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// The home file's instances changed in one step: a home made where none
-// stands, an entry added, signed out, renamed and forgotten, and a write
-// refused where another writer changed the file meanwhile.
+// The home file changed in one step: a home made where none stands, the
+// instances earlier versions listed kept through a change of another
+// field, and a write refused where another writer changed the file
+// meanwhile.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -13,42 +14,44 @@ import { join } from "node:path";
 import { parse } from "yaml";
 
 import { StorageFormatError, VersionConflictError } from "./files.js";
-import {
-  accountAt, defaultInstanceOf, homeFilePath, InstanceRefused, readHomeFile, updateHomeFile,
-  withDisplayName, withoutInstance, withSignIn, withSignOut,
-} from "./home-file.js";
+import { accountAt, defaultInstanceOf, homeFilePath, instanceAt, instanceByFolder, readHomeFile, updateHomeFile, type HomeInstance } from "./home-file.js";
 
 const ada = { id: "1", login: "ada", displayName: "Ada" };
-const env = { SPEX_HOST_URL: "https://spex.pub" } as NodeJS.ProcessEnv;
+const env = { SPEX_HOST_URL: "HTTPS://Spex.Pub/" } as NodeJS.ProcessEnv;
 
-test("home file: a home is made where none stands, and each instance change is one versioned write", () => {
+test("home file: a home is made where none stands and keeps the origin it was created with", () => {
   const root = join(mkdtempSync(join(tmpdir(), "spex-home-file-")), "home");
   assert.equal(readHomeFile(root), null);
-  const file = homeFilePath(root);
-  const first = updateHomeFile(root, (home) => withSignIn(home, "HTTPS://Spex.Pub/", ada, file), { env });
+  const first = updateHomeFile(root, (home) => home, { env });
   assert.equal(first.origin, "https://spex.pub");
-  assert.deepEqual(first.instances, [{ origin: "https://spex.pub", clientId: "spex", account: ada }]);
-  assert.deepEqual(parse(readFileSync(file, "utf8")), first);
-  assert.deepEqual(accountAt(first), ada);
-
-  const named = updateHomeFile(root, (home) => withDisplayName(home, "https://spex.pub", "Spex Space"), { env: { SPEX_HOST_URL: "https://other.example" } });
+  assert.deepEqual(first.instances, []);
+  assert.deepEqual(defaultInstanceOf(first), { origin: "https://spex.pub", clientId: "spex" });
+  assert.deepEqual(parse(readFileSync(homeFilePath(root), "utf8")), first);
+  updateHomeFile(root, (home) => ({ ...home, own: "ada" }), { env: { SPEX_HOST_URL: "https://other.example" } });
   assert.equal(readHomeFile(root)?.origin, "https://spex.pub", "[git-host-42] changing the setting preserves the home’s creation origin");
-  assert.equal(defaultInstanceOf(named).displayName, "Spex Space");
-  const out = updateHomeFile(root, (home) => withSignOut(home));
-  assert.equal(accountAt(out), null);
-  assert.equal(readHomeFile(root)?.instances[0]?.signedOut, true);
-  const again = updateHomeFile(root, (home) => withSignIn(home, "https://spex.pub", ada, file));
-  assert.equal(again.instances[0]?.displayName, "Spex Space", "a sign-in keeps the display name as last read");
-  assert.throws(() => updateHomeFile(root, (home) => withSignIn(home, "https://spex.pub", { ...ada, id: "2" }, file)),
-    (error: unknown) => error instanceof InstanceRefused && error.reason === "another-account");
-  assert.throws(() => updateHomeFile(root, (home) => withoutInstance(home, "https://spex.pub")),
-    (error: unknown) => error instanceof InstanceRefused && error.reason === "signed-in");
-  updateHomeFile(root, (home) => withSignOut(home, "https://spex.pub"));
-  const forgotten = updateHomeFile(root, (home) => withoutInstance(home, "https://spex.pub"));
-  assert.deepEqual(forgotten.instances, []);
-  const before = readFileSync(file, "utf8");
-  assert.deepEqual(updateHomeFile(root, (home) => withoutInstance(home, "https://spex.pub")), forgotten, "forgetting an instance not listed changes nothing");
-  assert.equal(readFileSync(file, "utf8"), before);
+});
+
+test("home file: the instances of either format are read and kept through a change of another field", () => {
+  for (const format of [2, 3] as const) {
+    const root = mkdtempSync(join(tmpdir(), "spex-home-file-"));
+    const instances: HomeInstance[] = [
+      { origin: "https://spex.pub", clientId: "spex", account: ada, displayName: "Spex Space", ...(format === 3 ? { gitOrigin: "https://git.example/base" } : {}) },
+      { origin: "http://127.0.0.1:4100", clientId: "spex", account: { id: "2", login: "bea", displayName: null }, signedOut: true },
+    ];
+    const home = { format, device: "00000000-0000-4000-8000-000000000000", origin: "https://first.example", instances, own: "ada", folders: [] };
+    const text = `# kept\n${JSON.stringify(home)}\n`;
+    writeFileSync(homeFilePath(root), text);
+    const read = readHomeFile(root)!;
+    assert.deepEqual(read, home);
+    assert.deepEqual(accountAt(read), ada);
+    assert.equal(accountAt(read, "http://127.0.0.1:4100"), null, "a signed-out instance has no account");
+    assert.deepEqual(instanceAt(read, "HTTPS://Spex.Pub/"), instances[0]);
+    assert.deepEqual(instanceByFolder(read, "@127.0.0.1_4100"), instances[1]);
+    updateHomeFile(root, () => null);
+    assert.equal(readFileSync(homeFilePath(root), "utf8"), text, "no change writes nothing");
+    updateHomeFile(root, (current) => ({ ...current, own: "work" }));
+    assert.deepEqual(readHomeFile(root), { ...home, own: "work" });
+  }
 });
 
 test("home file: a change overtaken by another writer is refused and leaves that writer's file", () => {
@@ -57,16 +60,16 @@ test("home file: a change overtaken by another writer is refused and leaves that
   updateHomeFile(root, (home) => home, { env });
   assert.throws(() => updateHomeFile(root, (home) => {
     writeFileSync(file, `${readFileSync(file, "utf8")}# another writer\n`);
-    return withSignIn(home, "https://spex.pub", ada, file);
+    return { ...home, own: "ada" };
   }), VersionConflictError);
   assert.match(readFileSync(file, "utf8"), /# another writer/);
-  assert.deepEqual(readHomeFile(root)?.instances, []);
+  assert.notEqual(readHomeFile(root)?.own, "ada");
 });
 
 test("home file: a file another format or a URL that is no origin is refused, never guessed", () => {
   const root = mkdtempSync(join(tmpdir(), "spex-home-file-"));
   writeFileSync(homeFilePath(root), "format: 1\n");
-  assert.throws(() => readHomeFile(root), (error: unknown) => error instanceof StorageFormatError && /migration to several Spaces has not run/.test(error.reason));
+  assert.throws(() => readHomeFile(root), (error: unknown) => error instanceof StorageFormatError && /this version does not read it/.test(error.reason));
   assert.throws(() => updateHomeFile(mkdtempSync(join(tmpdir(), "spex-home-file-")), (home) => home, { env: { SPEX_HOST_URL: "ftp://spex.pub" } }),
-    (error: unknown) => error instanceof StorageFormatError && error.reason === "ftp://spex.pub is not a Space's address");
+    (error: unknown) => error instanceof StorageFormatError && error.reason === "ftp://spex.pub is not a service's address");
 });

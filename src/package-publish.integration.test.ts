@@ -20,6 +20,7 @@ import { packFiles } from "./lib/environment/archive.js";
 import { ContentStore, parseLock, publishRelease, readPlacedRecord, readPublishableRelease, RegistryClient, requestsDigest, seedBuiltinPackage, serializeLock, type RegistrySourceLock, type Resolution } from "./lib/environment/index.js";
 import { readOwnerAndDacl } from "@openclaw/fs-safe/permissions";
 import { fileCredentialStore } from "./lib/git-host.js";
+import { spaceSignIn, storeSpaceSignIn } from "./testing/earlier-home.test.js";
 import { makeRelease, startStandinRegistry, type ReleaseFixture, type StandinRegistry } from "./testing/index.js";
 
 import {
@@ -669,7 +670,7 @@ test("cli-16: publish defaults to the public registry and an explicit registry o
     }));
     for (const [origin, fixture] of [[publicOrigin, publicRegistry], [registry.url, registry]] as const) {
       const access = `spex-at-${randomUUID()}`;
-      assert.ok(fileCredentialStore(home, origin, "registry").replace(null, { access, refresh: `refresh-${access}`, accessExpiresAt: Date.now() + 86_400_000 }));
+      assert.ok(fileCredentialStore(home, origin).replace(null, { access, refresh: `refresh-${access}`, accessExpiresAt: Date.now() + 86_400_000 }));
       fixture.script.setPrivate("routing", [access]);
       fixture.script.setOrgs(access, [{ name: "routing", path: "routing", role: "Owner" }]);
       fixture.script.clearRequests();
@@ -689,7 +690,7 @@ test("cli-16: publish defaults to the public registry and an explicit registry o
       assert.equal(preview.code, 0, preview.stderr);
       assert.match(preview.stdout, /^Publishing routing\/hello@0\.1\.0 to Public Registry$/m);
     }
-    assert.equal(registry.script.requests.length, 0, "[cli-9] the default and configured Space are never asked");
+    assert.equal(registry.script.requests.length, 0, "[cli-9] the home's origin and the address spex.yaml gives as `space` are never asked");
     assert.equal(publicRegistry.script.requests.filter((request) => request === "GET /api/v1/account/orgs").length, 2);
     assert.equal(publicRegistry.script.requests.some((request) => request.startsWith("PUT ")), false, "[cli-9] previews do not upload");
 
@@ -1458,7 +1459,7 @@ test("cli-18: each cause of the table names the registry by its name and ends in
   const signedIn = join(SCRATCH, "causes-home");
   mkdirSync(signedIn, { recursive: true });
   copyFileSync(join(HOME, "home.yaml"), join(signedIn, "home.yaml"));
-  assert.ok(fileCredentialStore(signedIn, registry.url, "registry").replace(null, { access: other, accessExpiresAt: Date.now() + 86_400_000, refresh: `refresh-${other}` }));
+  assert.ok(fileCredentialStore(signedIn, registry.url).replace(null, { access: other, accessExpiresAt: Date.now() + 86_400_000, refresh: `refresh-${other}` }));
   registry.script.setAccount(other, { id: "8", login: "sam" });
   registry.script.setOrgs(other, []);
   const hidden = `secret/tool: not at ${REGISTRY}, or not shared with @sam — check the name, or ask its owner`;
@@ -1485,16 +1486,17 @@ test("cli-18: each cause of the table names the registry by its name and ends in
     registry.script.answer(route, null);
   }
 
-  // A valid Space-only credential grants no package access, even at the same origin.
+  // A sign-in an earlier version stored for a Space grants no package
+  // access, even at the same origin.
   const legacy = workingFolder(join(SCRATCH, "causes-legacy"));
   writeFileSync(join(legacy, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   const spaceOnly = join(SCRATCH, "space-only-home");
   mkdirSync(spaceOnly, { recursive: true });
   copyFileSync(join(HOME, "home.yaml"), join(spaceOnly, "home.yaml"));
   const spaceGrant = { access: other, accessExpiresAt: Date.now() + 86_400_000, refresh: `refresh-${other}` };
-  assert.ok(fileCredentialStore(spaceOnly, registry.url, "space").replace(null, spaceGrant));
+  storeSpaceSignIn(spaceOnly, registry.url, spaceGrant);
   await refusedWith(spaceOnly, legacy, ["add", "secret/tool"], `secret/tool: not at ${REGISTRY}, or private — spex login, then retry`, "Space-only sign-in leaves the registry signed out");
-  assert.deepEqual(await fileCredentialStore(spaceOnly, registry.url, "space").read(), spaceGrant);
+  assert.deepEqual(spaceSignIn(spaceOnly, registry.url), spaceGrant);
 
   // The sign-in expired.
   registry.script.refuseTokens(other, "token_expired");

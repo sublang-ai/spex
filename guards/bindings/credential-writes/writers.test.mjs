@@ -43,11 +43,11 @@ test('the client\'s own refused call removes the pair it presented', async t => 
 test('the client\'s own refused call after only the expiry changed', async t => {
   assert.equal((await run(t, 'call refused', first, [expiry])).accessExpiresAt, 4102444800001);
 });
-test('a denied Space refresh cannot remove a new sign-in beside a registry grant', async t => {
-  assert.ok(await run(t, 'denied refresh', first, [null, refresh], { scope: 'space', neighbor: true }));
+test('a denied refresh cannot remove a new sign-in beside a pair stored for a Space', async t => {
+  assert.ok(await run(t, 'denied refresh', first, [null, refresh], { neighbor: true }));
 });
-test('a current Space sign-out rewrites the file beside a registry grant', async t => {
-  assert.equal(await run(t, 'sign-out', first, [], { scope: 'space', neighbor: true }), null);
+test('a current sign-out rewrites the file beside a pair stored for a Space', async t => {
+  assert.equal(await run(t, 'sign-out', first, [], { neighbor: true }), null);
 });
 
 // A rival signs in from another process at each moment of the writer's
@@ -70,11 +70,11 @@ for (const rival of ['compared', 'changing']) {
   test(`a rival at the client's own refused call, ${rival}`, async t => {
     assert.equal(await run(t, 'call refused', first, [], { rival }), null);
   });
-  test(`a rival at a denied Space refresh beside a registry grant, ${rival}`, async t => {
-    assert.equal(await run(t, 'denied refresh', first, [], { scope: 'space', neighbor: true, rival }), null);
+  test(`a rival at a denied refresh beside a pair stored for a Space, ${rival}`, async t => {
+    assert.equal(await run(t, 'denied refresh', first, [], { neighbor: true, rival }), null);
   });
-  test(`a rival at a Space sign-out beside a registry grant, ${rival}`, async t => {
-    assert.equal(await run(t, 'sign-out', first, [], { scope: 'space', neighbor: true, rival }), null);
+  test(`a rival at a sign-out beside a pair stored for a Space, ${rival}`, async t => {
+    assert.equal(await run(t, 'sign-out', first, [], { neighbor: true, rival }), null);
   });
 }
 

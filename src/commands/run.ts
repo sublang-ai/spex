@@ -5,7 +5,7 @@
 // success exits 0; a refusal or failure prints its cause on standard
 // error and exits 1; an interrupt exits 130 once whatever the command
 // was waiting on is cancelled. A command prints no secret: it names
-// accounts, registries, Spaces and the device flow's user code, never
+// accounts, registries and the device flow's user code, never
 // a token.
 //
 // It also holds the usage and each command's help (cli-21, DR-165):
@@ -42,16 +42,16 @@ Your packages
   publish [<org>/<pkg>] [--registry <url>] [--dry-run]      Publish it to the registry
 
 Sign-in
-  login [--registry <url> | --space <url>]              Sign in with a code in your browser
-  logout [--registry <url> | --space <url>]             Sign out
-  whoami [--registry <url> | --space <url>]             Who you are signed in as, and where
+  login [--registry <url>]                              Sign in with a code in your browser
+  logout [--registry <url>]                             Sign out
+  whoami [--registry <url>]                             Who you are signed in as, and where
 
 Specs
   scaffold [<path> | --update]                          Start specs/ and point your agents at it
   lint [<path>]                                         Check specs/ for structure, IDs and citations
 
 Guards
-  verify [--full | --revise] [--output <folder>] [<guard>…]  Check that each guard's protected behavior still holds
+  verify [--full] [--output <folder>] [<guard>…]        Check that each guard's protected behavior still holds
   approve [--full] <guard>                              Record your approval of a guard's rule and cases
   guard bundle [--provers] <guard> <folder>             Write what a guard's drafters or provers are given
   guard read                                            Print each guard's items, cases, files and state as JSON
@@ -110,25 +110,22 @@ const HELP: Readonly<Record<string, Help>> = {
     ],
   },
   login: {
-    usage: "spex login [--registry <url> | --space <url>] [--force]",
+    usage: "spex login [--registry <url>] [--force]",
     options: [
       ["--registry <url>", "Sign in at this registry, not this folder's", "a URL"],
-      ["--space <url>", "Sign in at this Space", "a URL"],
       ["--force", "Sign in again where already signed in"],
     ],
   },
   logout: {
-    usage: "spex logout [--registry <url> | --space <url>]",
+    usage: "spex logout [--registry <url>]",
     options: [
       ["--registry <url>", "Sign out at this registry, not this folder's", "a URL"],
-      ["--space <url>", "Sign out at this Space", "a URL"],
     ],
   },
   whoami: {
-    usage: "spex whoami [--registry <url> | --space <url>]",
+    usage: "spex whoami [--registry <url>]",
     options: [
-      ["--registry <url>", "Show this registry alone", "a URL"],
-      ["--space <url>", "Show this Space alone", "a URL"],
+      ["--registry <url>", "Show this registry, not this folder's", "a URL"],
     ],
   },
   scaffold: {
@@ -145,11 +142,10 @@ const HELP: Readonly<Record<string, Help>> = {
     options: [["<path>", "The folder holding specs/ (the Git repository's top level by default)"]],
   },
   verify: {
-    usage: "spex verify [--full | --revise] [--output <folder>] [<guard>…]",
+    usage: "spex verify [--full] [--output <folder>] [<guard>…]",
     options: [
       ["<guard>…", "The guards to check, by name (every guard under guards/ by default)"],
       ["--full", "Run every step, taking nothing from the check records"],
-      ["--revise", "Have the agent SPEX_AGENT names bring a guard whose code changed in step"],
       ["--output <folder>", "Leave each guard's report as data, and every file generated for TLC and the proof system with their command lines, in <folder>", "a folder"],
       ["SPEX_REPORT=all", "Set in the environment: print every line of the report in a terminal too; short prints the short report everywhere"],
     ],

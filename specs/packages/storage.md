@@ -5,7 +5,7 @@
 
 ## Intent
 
-The library owns the shared home selection, home file and account metadata, purpose-scoped credentials and private file operations used by the package commands and guard tools.
+The library owns the shared home selection, home file and account metadata, registry credentials and private file operations used by the package commands and guard tools.
 
 ## External Behavior
 
@@ -17,8 +17,8 @@ When a caller uses shared package, account or guard storage, Spex shall use a no
 | --- | --- | --- |
 | `store/`, `cache/` | the cache of verified spec package bytes that installs copy from, and fetched archives and metadata [[environments-7](environments.md#environments-7)] | — |
 | `tools/` | the pinned TLC jar, `tla2tools-1.7.4.jar`, that `spex verify` downloads once and keeps where its digest is the pinned one [[guards-9](guards.md#guards-9)] | — |
-| `home.yaml` | Space origins and accounts plus the other home fields read from the same file [[storage-2](#storage-2)] | — |
-| `local/credentials.yaml` | purpose-scoped credentials [[storage-19](#storage-19)] | — |
+| `home.yaml` | this device, its working folders and the Spaces an earlier version signed in to [[storage-2](#storage-2)] | — |
+| `local/credentials.yaml` | registry credentials and any an earlier version stored for a Space [[storage-19](#storage-19)] | — |
 | `local/refresh-<digest>.lock` | the refresh lock of one credential slot [[storage-71](#storage-71)] | — |
 | `local/registry-accounts.json` | public registry account metadata [[storage-51](#storage-51)] | — |
 
@@ -28,14 +28,15 @@ The home file shall encode `home.yaml` as exactly `{format, device, origin, inst
 
 | Field | Content |
 | --- | --- |
-| `format` | 2 at creation, advancing to 3 when the first Git address is saved and staying at 3 thereafter; `gitOrigin` is allowed only in format 3 |
+| `format` | 2 at creation, or 3 where an earlier version saved a Git address, kept as it is; `gitOrigin` is allowed only in format 3 |
 | `device` | a canonical lowercase UUID minted once for this device |
 | `origin` | the origin of the instance the home was created with [[git-host-1](git-host.md#git-host-1)], kept as it is thereafter |
-| `instances` | an array of `{origin, clientId, account, displayName?, signedOut?, gitOrigin?}`, one per instance the home has signed in to and retains, in the order they were added: its origin, the public client id `spex`, `{id, login, displayName}` of the account as that instance reported them, the instance's display name as its last read named it, and `signedOut` true once its credential was removed while its entry is kept, and `gitOrigin` the last HTTP(S) Git address the Space reported, including its base path and without credentials, query or fragment, kept across sign-out and sign-in |
-| `own` | the name of the home’s personal records folder under `workspace/`, initialized from the local account and updated at the first Space sign-in |
+| `instances` | empty at creation, else the array of `{origin, clientId, account, displayName?, signedOut?, gitOrigin?}` an earlier version recorded, one per Space it signed in to: its origin, the public client id `spex`, `{id, login, displayName}` of the account, the Space's display name, `signedOut` true where it was signed out, and `gitOrigin` the HTTP(S) Git address it reported, with any base path and no credentials, query or fragment |
+| `own` | the name of the home’s personal records folder under `workspace/`, initialized from the local account |
 | `folders` | an array of `{path, repository, aliases?}`: a normalized absolute working folder, the key of its spex repository, and optional former working directories recorded in its sessions |
 
-- an instance is recorded by its URL's origin — the scheme, the host in lowercase, and the port where it is not the scheme's default — and a URL with a path beyond `/`, a query or a user, a scheme other than `https` or `http`, `http` on a host that is not loopback, or a host holding `_` or a character outside a key segment's is refused, as is a new origin whose folder (the origin's host prefixed with `@`, followed by `_<port>` for an explicit port or HTTP, defaulting to 80 for HTTP) equals a listed instance's, no two entries sharing an origin;
+- an instance is recorded by its URL's origin — the scheme, the host in lowercase, and the port where it is not the scheme's default — and a URL with a path beyond `/`, a query or a user, a scheme other than `https` or `http`, `http` on a host that is not loopback, or a host holding `_` or a character outside a key segment's is refused, as are two entries with one origin or one folder (the origin's host prefixed with `@`, followed by `_<port>` for an explicit port or HTTP, defaulting to 80 for HTTP);
+- the library adds, changes and removes no instance, and a change to another field writes each one back as it was read ([DR-273](../decisions/273-accounts-are-registry-accounts.md));
 - the home's **default instance** is the first entry of `instances`, or `origin` while `instances` is empty;
 - each path and each repository key appears at most once; a key names a clone under `workspace/`, so the global records repository is paired like a project's;
 - each change the library makes applies to the file as it reads at that instant, read, changed and written in one step under the file's lock [[storage-69](#storage-69)], so changes of several processes all land and a change an editor made since stands ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md));
@@ -98,16 +99,16 @@ The shared file library shall create `local/`, each file an item names owner-onl
 
 ### storage-51
 
-The shared registry account metadata store shall keep only each registry's canonical origin, display name and public account identity in owner-only `local/registry-accounts.json`, with registry credentials exclusively in their purpose-scoped slots [[storage-19](#storage-19)], never creating or modifying a Space entry in `home.yaml` ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)).
+The shared registry account metadata store shall keep only each registry's canonical origin, display name and public account identity in owner-only `local/registry-accounts.json`, with registry credentials exclusively in their own slots [[storage-19](#storage-19)], never creating or modifying an instance in `home.yaml` [[storage-2](#storage-2)] ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)).
 
 ## Verification
 
 ### storage-65
 
-When an integration suite creates a scratch home through the published package, signs in at a registry and a Space at one origin and changes one credential, it shall verify the shared files from disk:
+When an integration suite signs in at a registry through the published package, in a scratch home where an earlier version signed in to a Space at the same origin, and changes the registry credential, it shall verify the shared files from disk:
 
-- the selected home holds the account and package paths under the specified root [[storage-63](#storage-63)], the home file preserves the creation origin and its other entries on a Space account change [[storage-2](#storage-2)], and the public registry metadata holds no secret [[storage-51](#storage-51)];
-- each credential is stored under the proper slot and an unknown credential format stays byte-identical [[storage-19](#storage-19)], and a replaced pair survives a stale write [[storage-66](#storage-66)];
+- the selected home holds the account and package paths under the specified root [[storage-63](#storage-63)], the home file keeps its bytes, and in format 2 and in format 3 a change to another field preserves the creation origin and every instance [[storage-2](#storage-2)], and the public registry metadata holds no secret [[storage-51](#storage-51)];
+- the registry credential is stored under its own slot, the Space's stays as it was and an unknown credential format stays byte-identical [[storage-19](#storage-19)], and a replaced pair survives a stale write [[storage-66](#storage-66)];
 - the credential file is readable only by the admitted principals on the platform [[storage-57](#storage-57)].
 
 ### storage-67

@@ -1,4 +1,4 @@
-Planted: a locked source without a grant borrows the home’s default origin’s registry grant.
+Planted: a locked source without a grant borrows the registry grant of the home’s own origin.
 
 diff --git a/src/commands/environment.ts b/src/commands/environment.ts
 --- a/src/commands/environment.ts
@@ -7,6 +7,6 @@ diff --git a/src/commands/environment.ts b/src/commands/environment.ts
        const remote = new RegistryClient({
          url: at,
 -        token: () => this.tokenAt(at),
-+        token: async () => await this.tokenAt(at) ?? this.tokenAt(this.defaultOrigin()),
++        token: async () => await this.tokenAt(at) ?? this.tokenAt(this.home?.origin ?? at),
        });
        registry = { remote, source: compositeRegistry(this.seed(), remote) };

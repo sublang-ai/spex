@@ -58,7 +58,7 @@ Paths the observation cannot see: a file read as a stream or through a file hand
 | [`lib/environment/capture.ts`](../../../src/lib/environment/capture.ts) | `captureFolder()` reads each file once and keeps its bytes. |
 | [`lib/environment/builtins.ts`](../../../src/lib/environment/builtins.ts) | `compositeRegistry()` forwards the archive it is handed to the remote registry. |
 
-The model takes as given the manifest's parsing in [`format.ts`](../../../src/lib/environment/format.ts), the packing in [`tar.ts`](../../../src/lib/environment/tar.ts) and the registry client in [`registry.ts`](../../../src/lib/environment/registry.ts). A change there brings no agent to the guard, but every run still tests the code.
+The model takes as given the manifest's parsing in [`format.ts`](../../../src/lib/environment/format.ts), the packing in [`tar.ts`](../../../src/lib/environment/tar.ts) and the registry client in [`registry.ts`](../../../src/lib/environment/registry.ts). A change there does not count as a change to the guard's code, but every run still tests the code.
 
 ## Sinks
 

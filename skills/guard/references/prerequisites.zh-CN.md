@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=8354bbe26cd61771a927f9b0289246edda8ced4dbd97e16fd0003ec0fd65d8d9 own=81e67fe9891b3a650ab255ad16438a4d7ffdcee517719870dec46ef9b1af0bc2 -->
+<!-- skill-atlas:source sha256=47636a77e13d411b60f9b946a7c5009464494c79effb485d4e6c54559d230d60 own=2accb93999065da352a5c7ece88e5fb0d75d1e2d9a1ddb3617b3b4d657cf462c -->
 > 本文件是 `prerequisites.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 前提条件
@@ -10,7 +10,7 @@
 | 工具 | 检查 | 谁需要它 |
 | --- | --- | --- |
 | Node 22.15 或更新版本 | `node --version` | `spex` 命令 |
-| `spex` | 路径上的 `spex`，否则用项目的 `node_modules/.bin/spex`：它的 `--version`，`verify --help` 列出 `--full`、`--revise` 和 `--output`，以及 `guard --help` 列出带 `--provers` 的 `bundle`、`read` 和 `tools` | 每一步 |
+| `spex` | 路径上的 `spex`，否则用项目的 `node_modules/.bin/spex`：它的 `--version`，`verify --help` 列出 `--full` 和 `--output`，以及 `guard --help` 列出带 `--provers` 的 `bundle`、`read` 和 `tools` | 每一步 |
 | Java 11 或更高版本 | `spex guard tools` 的 `Java:` 行 | `spex verify` |
 | 证明系统 | `spex guard tools` 的 `Proof system:` 行 | 实际检查证明 |
 
@@ -27,7 +27,7 @@ TLC 无需检查：`spex verify` 会下载它锁定的那一个 TLC，还没下�
 对每个缺少的工具，说明你要安装什么、从哪里获取、装到哪里，然后询问用户。
 只安装用户在本次对话中同意安装的东西。
 要求守护某项行为或起草守卫并不等于这种同意；明确要求你安装前提条件的请求才是。
-没有人应答时，例如 `spex verify --revise` 通过 `SPEX_AGENT` 调用你时，什么也不要安装，并在输出中说明缺少什么。
+没有人应答时，什么也不要安装，并在输出中说明缺少什么。
 
 ## 安装
 
