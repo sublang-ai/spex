@@ -160,7 +160,7 @@ test("storage-70: a write that is refused or fails leaves no lock and no folder"
   assert.equal(readFileSync(file, "utf8"), "first\n");
 });
 
-test("storage-70: a folder or a pipe at the file, or anything but a file at its lock, is named and kept", (t) => {
+test("storage-70: a folder, a pipe or a link to a pipe at the file, or anything but a file at its lock, is named and kept", (t) => {
   const dir = scratch(t);
   const file = join(dir, "spex.yaml");
   const named = (path: string, kind = "a folder") => (error: unknown): boolean => error instanceof WrongEntryError && error.code === "wrong_entry"
@@ -174,6 +174,11 @@ test("storage-70: a folder or a pipe at the file, or anything but a file at its 
     execFileSync("mkfifo", [pipe]);
     assert.throws(() => writeVersionedBytes(pipe, "ours\n", null), named(pipe, "neither a file nor a folder"), "[storage-73] a pipe is refused, never waited for");
     assert.throws(() => removeVersioned(pipe, "0".repeat(64)), named(pipe, "neither a file nor a folder"), "[storage-73]");
+    const link = join(dir, "link");
+    symlinkSync(pipe, link);
+    assert.throws(() => writeVersionedBytes(link, "ours\n", null), named(link, "a link"), "[storage-73] nor is one a link leads to");
+    assert.throws(() => removeVersioned(link, "0".repeat(64)), named(link, "a link"), "[storage-73]");
+    rmSync(link);
     rmSync(pipe);
   }
   assert.deepEqual(readdirSync(dir), ["spex.yaml"], "[storage-73] the folder stays and no other file is left");

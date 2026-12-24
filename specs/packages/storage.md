@@ -150,7 +150,7 @@ When an integration suite runs several processes changing one file, and leaves l
 - each lock the table names is taken over or kept as it says, a kept one leaving the file unchanged and the error naming it [[storage-69](#storage-69)];
 - a removal refuses a file that changed or is locked, a writer that lost its lock changes nothing, and a write under no version succeeds beside a lock [[storage-69](#storage-69)];
 - no lock remains after a success, a conflict or a failure, and no missing folder is made [[storage-69](#storage-69)];
-- a folder or a pipe at the file, and a folder or a link at its lock, fails each write and removal that meets it, named and kept [[storage-73](#storage-73)].
+- a folder, a pipe or a link to a pipe at the file, and a folder or a link at its lock, fails each write and removal that meets it, named and kept [[storage-73](#storage-73)].
 
 ### storage-72
 

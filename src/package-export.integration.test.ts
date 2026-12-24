@@ -383,6 +383,12 @@ test("cli-26: explicit own placements warn and export without placement markers,
     const piped = await spex(dir, "export", "third/hello", "--spec", spec);
     assert.equal(piped.code, 0, piped.stderr);
     assert.match(piped.stderr, /Warning:.*acme\/hello/, "[cli-23] the marker alone names the package where the record is no file");
+    const manifest = join(dir, ".agents/skills/.spex-exports.json");
+    rmSync(manifest);
+    execFileSync("mkfifo", [manifest]);
+    const unowned = await spex(dir, "export", "fourth/hello", "--spec", spec, "--skill", skill);
+    assert.equal(unowned.code, 0, unowned.stderr);
+    assert.doesNotMatch(unowned.stderr, /\.agents\/skills\/greet/, "[cli-23] a record that is no file names no placed skill");
   }
 });
 
