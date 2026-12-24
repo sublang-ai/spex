@@ -3710,11 +3710,12 @@ describe('the repository\'s skills', () => {
     assert.ok(!atlas.edges.some((e) => e.from === guard.id && e.kind === 'calls'), 'guard calls no other skill');
 
     const [items, declaration, translations, sequence, binding, sixth] = guard.steps.map((st) => stepText(guard, st));
+    const reference = (name) => fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8');
     // The sixth step has the agent read references/proofs.md before any work on a
     // proof, so the assertions on the step read the two together.
     const withProofs = (step, name, finishHeading) => {
       const at = step.indexOf(finishHeading);
-      return `${step.slice(0, at)}${fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8')}\n${step.slice(at)}`;
+      return `${step.slice(0, at)}${reference(name)}\n${step.slice(at)}`;
     };
     const proofs = withProofs(sixth, 'proofs.md', '#### The finish');
     assert.match(sixth, /^Before you have any proof written, corrected or checked again, and whenever a `Proofs:` line says `not accepted`, read \[references\/proofs\.md\]\(references\/proofs\.md\) and follow it\.$/m, 'the sixth step has the proof reference read before any work on a proof');
@@ -3762,8 +3763,14 @@ describe('the repository\'s skills', () => {
     assert.match(translations, /asks for more readings up front, start all Drafters together/, 'extra readings requested before drafting');
     assert.match(translations, /case failures leave fewer than two translations, use at least three fresh Drafters on the next permitted full redraft[^\n]*no extra redraft/, 'an insufficient pair after case failures');
     assert.match(translations, /Never drop a translation to save work or decide a difference by majority vote/, 'no voting or pruning');
-    const guardZh = withProofs(fs.readFileSync(path.join(guard.dir, 'SKILL.zh-CN.md'), 'utf8'), 'proofs.zh-CN.md', '#### 收尾');
-    assert.match(guardZh, /^在让代理编写、改正或重新检查任何证明之前，以及每当 `Proofs:` 行显示 `not accepted` 时，阅读 \[references\/proofs\.zh-CN\.md\]\(references\/proofs\.zh-CN\.md\) 并照做。$/m, 'zh-CN the proof reference read before any work on a proof');
+    const skillZh = fs.readFileSync(path.join(guard.dir, 'SKILL.zh-CN.md'), 'utf8');
+    // The scan gives a translated step no lines, so the Chinese sixth step is cut
+    // from its heading to the next section.
+    const sixthZhAt = skillZh.indexOf('### 步骤 6：');
+    const sixthZh = skillZh.slice(sixthZhAt, skillZh.indexOf('\n## ', sixthZhAt));
+    const guardZh = withProofs(skillZh, 'proofs.zh-CN.md', '#### 收尾');
+    assert.match(sixthZh, /^在让代理编写、改正或重新检查任何证明之前，以及每当 `Proofs:` 行显示 `not accepted` 时，阅读 \[references\/proofs\.zh-CN\.md\]\(references\/proofs\.zh-CN\.md\) 并照做。$/m, 'zh-CN the proof reference read before any work on a proof');
+    assert.match(sixthZh, /^如果 Spex 已经在步骤 5 最后一次运行中或从检查记录接受了每个证明，就进入\[收尾\]\(#收尾\)，即使没有 TLAPM。$/m, 'zh-CN accepted proofs go straight to the finish');
     assert.match(guardZh, /^### 步骤 5：编写绑定和留存缺陷，然后运行代码$[\s\S]*^### 步骤 6：让证明被写出来，然后收尾$/m);
     assert.match(guardZh, /默认启动两个 Drafter/, 'zh-CN two by default');
     assert.match(guardZh, /事先要求更多份独立解读，就在同一轮启动所有 Drafter/, 'zh-CN extra readings requested before drafting');
@@ -3779,7 +3786,6 @@ describe('the repository\'s skills', () => {
       assert.doesNotMatch(instructions, /readGuards|@sublang\/spex\/guards|inspect by hand|manual inspection|手动检查/, 'no import of the library and no inspection by hand');
     }
     assert.match(guardZh, /逐个守卫与先前的读取结果比较。文件相同时打印的字节也相同，所以两次输出可以按文本比较。/);
-    const reference = (name) => fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8');
     assert.match(translations, /Use fresh Drafters for every redraft/);
     assert.match(translations, /Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project\.\s+Keep that folder[^\n]*out of the Drafters' inputs[\s\S]*Run `spex guard bundle <guard> <folder>`/);
     assert.doesNotMatch(translations, /--output/, 'the third step takes the declaration in TLA+ from the bundle, with no run of spex verify');
