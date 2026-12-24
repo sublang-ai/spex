@@ -149,6 +149,7 @@ test("environments-19: playbook capture omits the compiler's records of its mach
     // Either record as an interrupted write left it, whole or cut short.
     [`${root}ship.playbook/package.json.6f1c2a34-0000-4000-8000-000000000001.tmp`]: engine.slice(0, 120),
     [`${root}ship.playbook/build-manifest.json.6f1c2a34-0000-4000-8000-000000000002.tmp`]: build,
+    [`${root}ship.playbook/package.json.x.tmp`]: engine,
   };
   const kept = {
     [`${root}ship.md`]: "# Ship\n",
@@ -157,6 +158,8 @@ test("environments-19: playbook capture omits the compiler's records of its mach
     [`${root}other.playbook/package.json`]: engine, [`${root}other.playbook/build-manifest.json`]: build,
     [`${root}ship.playbook/support/package.json`]: engine, [`${root}ship.playbook/support/build-manifest.json`]: build,
     [`${root}ship.playbook/package.json.md`]: engine, [`${root}ship.playbook/notes.tmp`]: build, [`${root}package.json.1.tmp`]: engine,
+    [`${root}ship.playbook/package.json.tmp`]: "{}\n", [`${root}ship.playbook/build-manifest.json.tmp`]: "{}\n",
+    [`${root}ship.playbook/package.json..tmp`]: "{}\n",
     "skills/help/SKILL.md": skill, "skills/help/help.playbook/package.json": engine, "skills/help/help.playbook/build-manifest.json": build,
   };
   const dir = fixture({ main: ["playbooks/ship"] }, { ...kept, ...omitted });

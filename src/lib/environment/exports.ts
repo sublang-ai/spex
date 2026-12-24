@@ -571,6 +571,12 @@ export function gitExclude(workingFolder: string): { file: string; prefix: strin
   }
 }
 
+/** A path's segments as a Git exclude pattern that matches them alone,
+ * each character Git reads as a pattern escaped (environments-106). */
+export function excludeLiteral(path: string): string {
+  return path.replace(/[\\*?[]/g, "\\$&");
+}
+
 /** The `info/exclude` file of a working folder's Git, where it lies in
  * a work tree. */
 export function gitExcludeFile(workingFolder: string): string | null {
@@ -584,7 +590,8 @@ export function gitExcludeFile(workingFolder: string): string | null {
 function readerLines(lines: readonly string[], prefix: string, entries: readonly string[]): string[] {
   const ours = (line: string): boolean => line.endsWith(`/${EXPORTS_MANIFEST}`) || line.endsWith(`/${STAGING_PREFIX}*/`);
   const last = lines.map(ours).lastIndexOf(true);
-  const folders = new Set(Object.values(AGENT_FOLDERS).map(({ project }) => `${prefix === "" ? "" : `/${prefix}`}/${project}`));
+  // As written now, and as written before the folder's path was escaped.
+  const folders = new Set(Object.values(AGENT_FOLDERS).flatMap(({ project }) => [prefix, excludeLiteral(prefix)].map((under) => `${under === "" ? "" : `/${under}`}/${project}`)));
   const skill = (line: string): boolean => line.endsWith("/") && folders.has(line.slice(0, line.lastIndexOf("/", line.length - 2)));
   return lines.filter((line, index) => !entries.includes(line) && !(index <= last && (ours(line) || skill(line))));
 }
@@ -593,7 +600,8 @@ function readerLines(lines: readonly string[], prefix: string, entries: readonly
  * the version read: the file changed meanwhile is refused as a conflict,
  * never overwritten (DR-111). The file is the folder's, so its mode is
  * kept; one made new is 0644. A folder below its work tree's top keeps
- * a block of its own, its anchored entries placed under its path, so
+ * a block of its own, its anchored entries placed under its path, that
+ * path matched as it is spelled and never as a pattern, so
  * two such folders of one work tree never replace each other's. */
 export function writeExcludeBlock(workingFolder: string, entries: string[], block: ExcludeBlock = "exports"): boolean {
   const found = gitExclude(workingFolder);
@@ -602,7 +610,7 @@ export function writeExcludeBlock(workingFolder: string, entries: string[], bloc
   const label = prefix === "" ? block : `${block} /${prefix}/`;
   const begin = excludeBegin(label);
   const end = excludeEnd(label);
-  const placed = prefix === "" ? entries : entries.map((entry) => (entry.startsWith("/") ? `/${prefix}${entry}` : entry));
+  const placed = prefix === "" ? entries : entries.map((entry) => (entry.startsWith("/") ? `/${excludeLiteral(prefix)}${entry}` : entry));
   const read = readVersioned(file);
   const text = read.bytes === null ? "" : read.bytes.toString("utf8");
   const lines = text.split("\n");

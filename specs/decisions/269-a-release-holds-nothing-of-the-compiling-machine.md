@@ -23,7 +23,8 @@ A playbook compiler now also writes two records of the machine it ran on into th
 In a compile observed with `slc` 0.25.0 and `@sublang/playbook` 21.0.0, these two were the only files capture kept that named a path of the machine.
 Each is written under a temporary name, `<name>.<suffix>.tmp`, and renamed, so an interrupted compile can leave that file behind.
 Published, they would show every reader of the release the author's folder names, usually a home folder named for an account.
-They serve no other machine: the paths they name exist only where the compile ran, and the compiler writes both files again where it next runs.
+They are of use only where the same engine stands at the same path.
+An engine that checks the build record refuses one whose engine it does not find there, and a compile writes both files again.
 
 A `package.json` in `<id>.playbook/` can also be the author's own, giving the module type of a `<id>.playbook/<id>.registry.js`, a location hosts look a module up at [[environments-84](../packages/environments.md#environments-84)].
 
@@ -49,6 +50,7 @@ Where a host's engine links a path source's playbooks, list the compiler's histo
   The two records are small and rewritten in place, so whether Git holds them stays the project's choice.
 - Anchor the entries to each linked path source's `playbooks/`, the only place capture omits those folders.
   A broader pattern would ignore a file some release holds, which the global records repository then refuses to sync.
+  Only a path source lying under another's playbook root can still hold a file the other's entries ignore.
 - Write the local exclude file, as for the engine links, never an ignore file the project would commit.
 - Keep the entries in a block of their own, so a host that writes the engine links' block itself does not remove them.
 - A failure to write them stops nothing: unlike a link, history a sync carries breaks no other machine.
@@ -62,11 +64,19 @@ A Git revision that holds either record locks fewer files at its next resolution
 A version of Spex from before this decision refuses the new lock of such a revision, since it reads the record in the revision and finds it absent from the lock.
 Every reader of that lock needs a version with this decision, or the revision drops the two files.
 
-A module in `<id>.playbook/` that took its module type from the engine's manifest loses it in the release.
-Name such a module `.mjs`, or state the type in a `package.json` of the playbook root.
+The engine's manifest also gave every module in `<id>.playbook/`, the compiler's generated ones among them, its module type.
+A compile writes the manifest again; a host that only links its engine into the folder does not.
+A registry module bundled into one `.mjs` file needs none.
+Read otherwise, those modules take their type from the nearest `package.json` above them, the reader's project's where the release holds none.
+A release meant to be read so states the type in a `package.json` at the playbook root, or names its own modules `.mjs`.
+
+The compiler's entry `<id>.mjs` names the build record, and an engine that checks the record refuses the entry without one.
+It refused the record already wherever the same engine did not stand at the recorded path; elsewhere, as where the compile ran, an installed copy no longer passes until it is compiled again.
+The registry modules hosts look up [[environments-84](../packages/environments.md#environments-84)] name no build record.
 
 The entries reach a work tree at the first install that links its playbooks.
-A host that compiles earlier can write the same block before the compile, from the entries the library derives for a path source.
+A host that compiles earlier can write the same block before the compile, from the entries the library derives for a path source, every linked source's together since a write replaces the block.
+The entries of a source no longer linked stay until an install next links playbooks, and ignore nothing but compiler history.
 History Git already tracks stays tracked.
 
 A compiler that ignored its own history would cover projects that compile without such a host; that is outside Spex.

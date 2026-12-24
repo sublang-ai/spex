@@ -50,7 +50,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { seedServes } from "./builtins.js";
 import { fileVersion, removeTree, VersionConflictError, writeApplicationFile, type FileVersion } from "../files.js";
 import { canonicalOrigin, instanceFolder, parseOrigin } from "../instance.js";
-import { BUILTIN_PACKAGE_NAME, writeExcludeBlock } from "./exports.js";
+import { BUILTIN_PACKAGE_NAME, excludeLiteral, writeExcludeBlock } from "./exports.js";
 import { portablePathIssues, sha256Hex, type ReleaseManifest } from "./format.js";
 import { checkRequestFolders, parseRequests } from "./requests.js";
 import { checkRequirements, localManifest } from "./requirements.js";
@@ -76,11 +76,12 @@ export const ENGINE_LINKS_EXCLUDE = "**/playbooks/*/node_modules/";
 /** The Git exclude entries for the compiler's build history and
  * verifier support, at any depth under the playbook roots of the path
  * source at `source` — its `/`-separated path below the working folder,
- * empty for the folder itself (environments-104): exactly what a release
- * omits of them (environments-1), so no file of a release is ignored. */
+ * empty for the folder itself (environments-104): exactly what that
+ * source's release omits of them (environments-1), so none of its files
+ * is ignored. One block holds every source's entries, so a caller
+ * writing it passes them all. */
 export function compilerHistoryExcludes(source: string): string[] {
-  const literal = (segment: string): string => segment.replace(/[\\*?[]/g, "\\$&");
-  const root = source.split("/").filter((segment) => segment !== "" && segment !== ".").map(literal).join("/");
+  const root = source.split("/").filter((segment) => segment !== "" && segment !== ".").map(excludeLiteral).join("/");
   const playbooks = `${root === "" ? "" : `/${root}`}/playbooks/*/**`;
   return [`${playbooks}/.slc/`, `${playbooks}/.slc-verify/`];
 }

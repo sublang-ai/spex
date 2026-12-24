@@ -40,7 +40,7 @@ function belowPlaybook(path: string, layout: CaptureRoot): { id: string; rest: s
 const BUILD_RECORD = "build-manifest.json";
 const ENGINE_RECORD = "package.json";
 const ENGINE_MARK = "sublangArtifactEnvironment";
-const unfinished = (name: string, record: string): boolean => name.startsWith(`${record}.`) && name.endsWith(".tmp");
+const unfinished = (name: string, record: string): boolean => name.startsWith(`${record}.`) && name.endsWith(".tmp") && name.length > record.length + 5;
 
 export function excluded(path: string, name: string, directory: boolean, layout: CaptureRoot): boolean {
   if (directory ? name === ".git" || name === "node_modules" : name === ".git" || name === ".DS_Store") return true;

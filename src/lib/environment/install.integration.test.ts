@@ -240,6 +240,58 @@ test("environments-105: an install given an engine lists the compiler's history 
   assert.ok(blocks().includes(linksBlock) && blocks().includes(historyBlock), blocks());
   assert.deepEqual(logged.mock.calls.map((call) => call.arguments.join(" ")), []);
 
+  // Two path sources in a folder treated as the global records
+  // repository: one block holds both sources' entries, and neither is
+  // refused for a `.slc/` file its release holds outside a playbook root.
+  const records = scratch("spex-cli-records-");
+  execFileSync("git", ["init", "--quiet", records]);
+  for (const [path, name, id] of [["more/b[1]", "acme/a-kit", "run"], ["kits/a", "acme/b-kit", "walk"]] as const) {
+    const folder = join(records, ...path.split("/"));
+    await makeRelease(folder, manifestOf(name, "0.1.0", { [id]: { kind: "playbook", language: "en" } }), playbookFiles(id));
+    for (const file of ["skills/help/SKILL.md", "skills/help/.slc/data.txt", "skills/help/playbooks/q/.slc-verify/data.txt", `playbooks/${id}/.slc/latest`]) {
+      mkdirSync(dirname(join(folder, file)), { recursive: true });
+      writeFileSync(join(folder, file), file.endsWith("SKILL.md") ? "---\nname: help\ndescription: Help\n---\n" : "compiled\n");
+    }
+  }
+  // A folder the name of the source at `more/b[1]` would match as a pattern.
+  mkdirSync(join(records, "more", "b1", "playbooks", "run", ".slc"), { recursive: true });
+  writeFileSync(join(records, "more", "b1", "playbooks", "run", ".slc", "latest"), "compiled\n");
+  const both = `format: 2\npackages:\n  acme/a-kit: {"path":"more/b[1]"}\n  acme/b-kit: {"path":"kits/a"}\n`;
+  writeFileSync(join(records, "spex.yaml"), both);
+  const resolved = await resolve({ requests: parseRequests(both), requestsText: both, registry: client, pathRoot: records, confined: true, git: env.base.git });
+  if (!resolved.ok) assert.fail(`resolution failed: ${JSON.stringify(resolved.conflicts)}`);
+  await writeLock(join(records, "spex.lock"), resolved.lock);
+  linked.length = 0;
+  const recordsLinked: string[] = [];
+  await install({ ...env.base, root: records, lock: resolved.lock, pathRoot: records, confined: true, lockVersion: fileVersion(join(records, "spex.lock")),
+    engine: { prepare: async () => null, link: (folder) => { recordsLinked.push(relative(records, folder).split("\\").join("/")); } } });
+  assert.deepEqual(recordsLinked.sort(), ["kits/a/playbooks/walk", "more/b[1]/playbooks/run"]);
+  assert.ok(readFileSync(join(records, ".git", "info", "exclude"), "utf8").includes([
+    "# >>> spex compiler history (managed by Spex; do not edit)",
+    "/kits/a/playbooks/*/**/.slc/", "/kits/a/playbooks/*/**/.slc-verify/",
+    "/more/b\\[1]/playbooks/*/**/.slc/", "/more/b\\[1]/playbooks/*/**/.slc-verify/",
+    "# <<< spex compiler history", "",
+  ].join("\n")), readFileSync(join(records, ".git", "info", "exclude"), "utf8"));
+  const inRecords = execFileSync("git", ["-C", records, "status", "--porcelain", "--untracked-files=all", "--", "kits", "more"], { encoding: "utf8" })
+    .split("\n").filter(Boolean).map((line) => line.slice(3)).filter((path) => path.includes(".slc")).sort();
+  assert.deepEqual(inRecords, [
+    "kits/a/skills/help/.slc/data.txt", "kits/a/skills/help/playbooks/q/.slc-verify/data.txt",
+    "more/b1/playbooks/run/.slc/latest",
+    "more/b[1]/skills/help/.slc/data.txt", "more/b[1]/skills/help/playbooks/q/.slc-verify/data.txt",
+  ], "each source's history is ignored, and nothing its release holds or another folder's");
+  assert.deepEqual(logged.mock.calls.map((call) => call.arguments.join(" ")), []);
+
+  // A working folder below its work tree's top, its path a pattern to
+  // Git: its entries match that folder alone.
+  for (const folder of ["s[u]b", "sub"]) {
+    mkdirSync(join(env.workingFolder, folder, "kit", "playbooks", "walk", ".slc"), { recursive: true });
+    writeFileSync(join(env.workingFolder, folder, "kit", "playbooks", "walk", ".slc", "latest"), "compiled\n");
+  }
+  assert.equal(writeExcludeBlock(join(env.workingFolder, "s[u]b"), compilerHistoryExcludes("kit"), "compiler history"), true);
+  assert.ok(blocks().includes("# >>> spex compiler history /s[u]b/ (managed by Spex; do not edit)\n/s\\[u]b/kit/playbooks/*/**/.slc/\n/s\\[u]b/kit/playbooks/*/**/.slc-verify/\n# <<< spex compiler history /s[u]b/\n"), blocks());
+  assert.ok(blocks().includes(historyBlock), "the folder above keeps its own block");
+  assert.deepEqual(status(":(literal)s[u]b", ":(literal)sub"), ["sub/kit/playbooks/walk/.slc/latest"]);
+
   // A path with Git's glob characters is listed literally.
   assert.deepEqual(compilerHistoryExcludes("a[b]/c*d/e?f\\g"), ["/a\\[b]/c\\*d/e\\?f\\\\g/playbooks/*/**/.slc/", "/a\\[b]/c\\*d/e\\?f\\\\g/playbooks/*/**/.slc-verify/"]);
   assert.deepEqual(compilerHistoryExcludes("./"), ["/playbooks/*/**/.slc/", "/playbooks/*/**/.slc-verify/"]);
@@ -250,7 +302,7 @@ test("environments-105: an install given an engine lists the compiler's history 
       writeFileSync(join(env.workingFolder, path), "compiled\n");
     }
     writeExcludeBlock(env.workingFolder, compilerHistoryExcludes("k[i]t*"), "compiler history");
-    assert.deepEqual(status(...odd.map((path) => `:(literal)${path}`)), [JSON.stringify(odd[1]!).slice(1, -1)].map((path) => path), "only the folder named is ignored, none its name would match as a pattern");
+    assert.deepEqual(status(...odd.map((path) => `:(literal)${path}`)), [odd[1]], "only the folder named is ignored, none its name would match as a pattern");
   }
 
   // The exclude file out of reach: logged, and the folder linked all the same.
