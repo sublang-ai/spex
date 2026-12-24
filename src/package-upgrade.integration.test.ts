@@ -674,7 +674,7 @@ test("cli-28: an explicit update brings a project with no package to format 2 wi
   put(stopped, { "spex.yaml": earlier, "spex.lock": earlierLock, ".spex": "a file in the folder's place\n" });
   const failed = await run(stopped, ["update"], { offline: true });
   assert.equal(failed.code, 1, failed.stdout);
-  assert.match(failed.stderr, /\.spex/);
+  assert.equal(failed.stderr, "spex update: cannot write .spex/ because .spex is a file — move it aside, then retry\n", "[cli-13] the obstacle and the repair");
   assert.equal(failed.stdout, "Brought spex.yaml and spex.lock to format 2\n", "[cli-5] a failed update still names the files written");
   assert.deepEqual(["spex.yaml", "spex.lock"].map((name) => readFileSync(join(stopped, name), "utf8")), [later, laterLock]);
 
