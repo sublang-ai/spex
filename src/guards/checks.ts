@@ -230,8 +230,8 @@ export const REPORT_FILE = "report.json";
 /**
  * Leave a guard's report file in `<folder>/<guard>` of `--output`
  * (guards-41), or say why it could not be written. The folder was made
- * anew before the first guard was checked, and an agent's command or a
- * person may have put something else there since: only one that still
+ * anew before the first guard was checked, and a command of the
+ * project's or a person may have put something else there since: only one that still
  * bears the mark is written into. The file is written whole under a
  * name of this run's own, `wx` so that nothing standing there and
  * nothing a link there leads to is written over, and then renamed, so

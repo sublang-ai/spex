@@ -13,7 +13,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { BINDING_MJS, CLI, GUARD, MODULE, PROVED, block, project, scratch, spex, swap, tools, useFixture } from "./guards-fixture.test.js";
-import { OTHER, SECOND, changedSinceRecord, notes, standIn, withAgent } from "./guards-agent-fixture.test.js";
+import { OTHER, SECOND } from "./guards-second-fixture.test.js";
 
 useFixture();
 
@@ -81,14 +81,6 @@ describe("what spex verify says while it runs (guards-94)", { concurrency: 2 }, 
     assert.equal(ran.progress[0], at(READ, guards[0], "1 of 2"));
     assert.ok(ran.progress.includes(at(READ, guards[1], "2 of 2")), ran.progress.join("\n"));
     assert.equal(ran.progress.filter((line) => line.endsWith(TOOLS)).length, 1);
-  });
-
-  it("an agent's command stands between two readings of the guard", async () => {
-    const dir = await changedSinceRecord();
-    const agent = standIn("");
-    const ran = await withAgent(dir, [], agent);
-    assert.equal(notes(agent).given.length, 1);
-    assert.deepEqual(ran.progress.slice(0, 3), [READ, "the agent is bringing the guard in step", READ].map((step) => at(step)));
   });
 
   it("a reader of standard error that went away changes neither the report nor the status", async () => {

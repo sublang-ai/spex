@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=6e4c2cc2590bd7b0a8e4b75271aa9d617d97f2d67877f193420766352dd0f430 own=3f0ee7fa32902bb115711d6dfb9d5fa87e6afb8670e7d5799d5c9fc1e3174a93 -->
+<!-- skill-atlas:source sha256=8e44556fd6a32114aa331c34324467411fd24291b8ec2e7c1148f9df3f19cc12 own=5aa88b73ad0e08ade820904f884e8a5f762a3fa536f81e01fe5fadef31ca6c57 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -192,7 +192,7 @@ commands:
 | `values` | 具名的值的集合，每个都是一个由 `declared` 以及（集合有顺序时）`order` 组成的映射。可以省略 |
 | `events` | 绑定能引发什么，以及能从每个事件观察到什么。至少一个事件。`params` 是它的具名输入，`effect` 是从它观察到的具名字段，各带一个类型。两者都可以省略 |
 | `files` | 一次运行会复制的项目文件。项目中存在的路径，从根目录算起，用 `/` 书写，每个只列一次，且不含 `node_modules` 或 `.git` 这一段。任何一项都不能是 `guards` 或位于其下，无论是按名字还是经由链接：绑定的文件夹会单独复制，不是被测代码。跟随链接后通到项目之外的路径会被拒绝：`files: '<path>' leads out of the project`。文件夹会整个复制，但不含任何名为 `node_modules`、`.git` 或 `.DS_Store` 的条目 |
-| `code` | 规则所依赖的代码：一个路径列表，每一项是 `files` 中的一项或位于其下的文件或文件夹，写法与 `files` 的一项相同。省略或为空时，取 `files` 中的每个文件。始终排除探针，即使它在所列文件夹中。留存缺陷只改动这些文件；其中某个文件改变而模型没有改变时，`spex verify` 会要求让守卫跟上变更（[检查记录](#检查记录)）。不被复制的路径会被拒绝：`code: '<path>' is not among the files a run copies` |
+| `code` | 规则所依赖的代码：一个路径列表，每一项是 `files` 中的一项或位于其下的文件或文件夹，写法与 `files` 的一项相同。省略或为空时，取 `files` 中的每个文件。始终排除探针，即使它在所列文件夹中。留存缺陷只改动这些文件；其中某个文件改变时，守卫可能需要跟上变更（[检查记录](#检查记录)）。不被复制的路径会被拒绝：`code: '<path>' is not among the files a run copies` |
 | `commands` | 在副本中依次运行，用来构建它。每条命令是一个词的列表，程序在前，不经 shell 运行，以副本为工作文件夹。第一个词为 `node` 时，运行的是运行 `spex` 的那个 Node。非零退出状态算作绑定失败。每条命令在 `limits.seconds` 秒后被停止，这算作超时。可以省略 |
 | `probes` | 每个探针：一个装着写下一行、或算出一行所含内容的代码的文件，测试调用来引发一个事件并记录它的辅助函数就是这样，只在测试中编译或加载。一个包含一个或多个路径的列表，从根目录算起，用 `/` 书写，每个都是绑定文件夹中或 `files` 之中的一个文件。跟随链接后通到项目之外的路径会被拒绝：`probes: '<path>' leads out of the project`。与 `tests` 同时出现，或者省略（见[探针](#探针)） |
 | `tests` | 在探针开启的情况下运行项目测试的命令，写法与 `commands` 的一项相同。与 `probes` 同时出现，或者省略 |
@@ -749,7 +749,7 @@ THEOREM SpexAgrees == Agrees BY AgreementProved
 取得这些陈述无需证明文件或证明系统，也无需运行 `spex verify`。
 
 可以按任意顺序编写证明。Spex 按名字顺序检查，遇到第一个失败就停止。
-不带 `--full` 的运行，如果代码破坏了规则、与模型不同或有用例失败，就不检查任何证明。例外是这样的 `--revise` 运行：代理的命令为这个守卫运行过，或改动了它的代码或检查记录，而检查记录原本就含有这个模型。
+不带 `--full` 的运行，如果代码破坏了规则、与模型不同或有用例失败，就不检查任何证明。
 文件包的文件夹里没有检查留下的文件。运行 `spex verify --output <output> <guard>` 会把这些文件留在 `<output>/<guard>/` 下。
 如果 TLC 的解析器已运行，`<output>/<guard>/proofs-<n>/parse/` 中有 `SpexStatements_<n>.tla`、`Declaration.tla`、每份转译和这个证明文件。
 如果证明系统已在该文件上运行过，`<output>/<guard>/proofs-<n>/prove/` 中还有 `SpexProved_<n>.tla`，以及证明系统的输出 `<n>_proofs.tlapm`。
@@ -1297,7 +1297,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 - 每个部分都可以缺失。记录中没有时间、机器或修订，只在它的字节改变时才写入。
 
 如果可读记录的 `model` 部分与当前模型的摘要相符，`spex verify` 就不再运行模型检查和证明，并写出 `Not run again: the model check and the proofs, as the check record holds them.`
-如果它与模型相符而与代码不符，那就是代码改变了而模型没有：守卫需要跟上变更（[SKILL.zh-CN.md](../SKILL.zh-CN.md#让守卫跟上变更)）。
+如果它与模型相符而与代码不符，那就是代码改变了而模型没有：如果检查因此达不到要求，守卫可能需要跟上变更（[SKILL.zh-CN.md](../SKILL.zh-CN.md#让守卫跟上变更)）。
 如果模型、代码、绑定文件夹、探针和留存缺陷都与 `faults` 部分所记的相符，它就不试验任何留存缺陷，从记录中认定每个缺陷都被抓住，并写出 `Not run again: the kept faults, as the check record holds them.`
 改动检查记录各项摘要之外的测试或辅助文件后，运行 `spex verify --full <guard>`，重新试验留存缺陷。
 `spex verify --full` 不从任何记录中取用什么。

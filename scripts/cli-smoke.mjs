@@ -176,7 +176,7 @@ try {
 
   begin("guard-compatibility");
   const help = exec("spex", ["verify", "--help"], { cwd: scratch }).stdout;
-  for (const flag of ["--full", "--revise", "--output"]) {
+  for (const flag of ["--full", "--output"]) {
     assert(help.includes(flag), `installed spex verify lacks ${flag} required by the guard skill`);
   }
   assert(

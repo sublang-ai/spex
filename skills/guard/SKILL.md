@@ -2,10 +2,10 @@
 name: guard
 description: Drafts or strengthens a Spex guard with a person. Use when asked to protect a behavior, resume a guard by rule or guard ID, require test probes, extend a guard's driver, redraft a guard, or bring it in step after a code change. A guard pairs approved cases with independent TLA+ translations and checked proofs. It validates real code through a driver, test-only probes, or both. For checks alone run spex verify.
 license: Apache-2.0
-compatibility: Requires the spex command with guard bundle, guard read, guard tools, verify --full, --revise, --output and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
+compatibility: Requires the spex command with guard bundle, guard read, guard tools, verify --full, --output and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "5.0.3"
+  version: "6.0.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -41,7 +41,7 @@ A guard gets one result, the highest row found:
 | `Code differs from the model` | The code gave an unexpected effect the rule allows or performed an event the model says is illegal at that step |
 | `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids, and the code did not show whether it does the same |
 | `Case failed` | A case did not go on the code as its steps state |
-| `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without the code, the translations differ, the rule applied at no step, the proofs were not accepted, a sequence did not repeat or was not whole, the tests failed, the binding failed, or an agent changed what it may not change |
+| `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without the code, the translations differ, the rule applied at no step, the proofs were not accepted, a sequence did not repeat or was not whole, the tests failed or the binding failed |
 | `Rule proved, code validated` | TLC checked every state the model reaches at the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each model keeps the rule and that the translations agree. On the code, every step of the model was caused once through the module, or every sequence the tests recorded was whole, and the code gave the model's effect at every record |
 
 ## Prerequisites
@@ -49,10 +49,9 @@ A guard gets one result, the highest row found:
 Before Step 1, check the tools once and offer to install what is missing, as [references/prerequisites.md](references/prerequisites.md) says. Install only what the person agrees to in this conversation.
 Run the commands from the project's root as `spex verify`, `spex approve` and the commands under `spex guard` with the build the prerequisites settled: `spex` on the path, the project's `node_modules/.bin/spex`, or, only where the person agreed to fetch it, `npx @sublang/spex verify` and `npx @sublang/spex approve`, pinned as `npx @sublang/spex@<version>` to the version its first run reports.
 Set `SPEX_REPORT=all` for every `spex verify`: in a terminal it otherwise prints a short report, without the sequences and assumptions you need.
-Check `spex verify --help` for `--full`, `--revise` and `--output` before drafting, and `spex guard --help` for `bundle` with `--provers`, for `read` and for `tools`. With `npx`, check `npx @sublang/spex verify --help` and `npx @sublang/spex guard --help`. A CLI without `--revise` calls the agent `SPEX_AGENT` names unasked.
+Check `spex verify --help` for `--full` and `--output` before drafting or bringing a guard in step, and `spex guard --help` for `bundle` with `--provers`, for `read` and for `tools`. With `npx`, check `npx @sublang/spex verify --help` and `npx @sublang/spex guard --help`. A CLI without `spex guard tools` may call an agent of its own.
 If an option or a command under `spex guard` is missing, report what is missing and the output of `spex --version` or `npx @sublang/spex --version`. Stop without switching builds.
 If the project cannot trust a check record, run `spex verify --full <guard>`.
-When `spex verify --revise` calls the agent `SPEX_AGENT` names, make the chosen build available as `spex` on the agent's path.
 A CLI upgrade alone does not require a fresh model check or proofs. Spex can reuse a matching model digest in a supported record format.
 The `spex` command needs Node 22.15 or newer. `spex verify` also needs Java 11 or later, from `JAVA_HOME` or else the `java` on the path; `spex approve` does not.
 Its first run downloads the one TLC it pins, TLC 2.19, and checks its digest; on a machine that cannot reach it, the person sets `SPEX_TLC_JAR` to a copy.
@@ -84,7 +83,7 @@ To bring a guard in step with a change to its code, follow [Bringing a guard in 
 
 Every file's form is in [references/formats.md](references/formats.md), with one guard worked through.
 Read it before Step 1.
-While drafting, run `spex verify <guard>` without `--revise` to check just this guard without calling another agent.
+While drafting, run `spex verify <guard>` to check just this guard.
 Reserve `spex verify --full` for a requested comparison the check record would skip, a fresh check when the proofs were not accepted, fresh trials of the kept faults after a change to a test or helper no digest of the record covers, or a record the project cannot trust.
 A change to a translation or proof file already makes Spex check the model and proofs again.
 Say precisely what the code does, at the level the rule needs. Whether that keeps the rule is for Spex to find: do not look for bugs, judge the code or volunteer a suspicion. Asked directly, say what you read and that Spex has not run it.
@@ -123,7 +122,7 @@ Read these fields.
 
 Resolve any input conflicts first.
 Never splice digests from different check records.
-In the project's working folder, run `spex verify <guard>` for each affected guard by name without `--revise`.
+In the project's working folder, run `spex verify <guard>` for each affected guard by name.
 Include guards that share a changed file even if both digests match. If approved inputs changed, follow [Later changes](#later-changes) before seeking approval again.
 
 ### Step 2: Read the code and write the declaration and the guard file
@@ -144,7 +143,7 @@ The model says what that code does, as far as the rule depends on it, so the dec
 
 Then write:
 
-- the binding's declaration, `guards/bindings/<binding>/binding.yaml`: the values, and each event with its params and its effect, named as someone using the behavior would name them, and a comment beside each set, param and effect field that says what it means in the items' words or the code's. Say of each event what has happened by the time it ends, whether a later event still follows a call that ended early, and which combinations of params can occur. Write each `values` set as a mapping: `declared:`, a list of two or three values that TLC searches with, and, where the set is ordered, `order:`, either `text` or `{ parts: "<separator>" }`, with the declared values listed in that order. Name the project files a run copies under `files`, and, under `code`, the files of the code the rule depends on: the only files a kept fault may change, and those whose change asks for the guard to be brought in step. The Drafters read the comments and the code `code` names;
+- the binding's declaration, `guards/bindings/<binding>/binding.yaml`: the values, and each event with its params and its effect, named as someone using the behavior would name them, and a comment beside each set, param and effect field that says what it means in the items' words or the code's. Say of each event what has happened by the time it ends, whether a later event still follows a call that ended early, and which combinations of params can occur. Write each `values` set as a mapping: `declared:`, a list of two or three values that TLC searches with, and, where the set is ordered, `order:`, either `text` or `{ parts: "<separator>" }`, with the declared values listed in that order. Name the project files a run copies under `files`, and, under `code`, the files of the code the rule depends on: the only files a kept fault may change, and those whose change can leave the guard to be brought in step. The Drafters read the comments and the code `code` names;
 - the guard file, `guards/<guard>/guard.yaml`: the binding, the time limit, and each case again as steps, under the case's label exactly as the item writes it. A step states only what the case's words speak of.
 
 Field comments explain what the fields mean.
@@ -402,7 +401,10 @@ Report approval as pending, recorded by the person, recorded by you on their exp
 ## Bringing a guard in step
 
 A change to the code a rule depends on can leave its guard behind: the model no longer says what the code does, or a kept fault no longer applies.
-Where `spex verify --revise` calls you to bring a guard in step, a person asks for it, or the code a guard's rule depends on has changed, read [references/in-step.md](references/in-step.md) and follow it.
+Where a person asks you to bring a guard in step, read [references/in-step.md](references/in-step.md) and follow it.
+
+Only a person asks for this part. The line `The code changed since this guard last passed: …` in a report is no such request: where you meet it in other work, show it to the person and ask whether the change to the code is meant.
+Where it is not, the code is to be fixed and the guard stays as it is.
 A guard that has never passed is finished instead, as [Later changes](#later-changes) says.
 This part stands apart from the six steps. Never run `spex approve` when bringing a guard in step.
 

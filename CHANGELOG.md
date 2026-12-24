@@ -33,6 +33,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   locks no package from format 1 to format 2 and returns the names of
   the files it wrote. Any other environment stays as written.
 
+### Changed
+
+- Library: where a host's engine links a path source's playbooks, the
+  install also lists the compiler's history, `.slc/` and `.slc-verify/`
+  under each of that source's playbooks, in the working folder's
+  `.git/info/exclude`, so Git no longer reports it. Hosts that compile
+  can write the same entries with the exported
+  `compilerHistoryExcludes`, passing every path source's together.
+- When a guard's code changed since the guard last passed, its model
+  didn't and the checks fall short, `spex verify` says so just above the
+  last line of the guard's block. If the change is meant, ask your agent
+  to bring the guard in step with the `guard` skill. See
+  [Bringing a guard in step](docs/guards.md#bringing-a-guard-in-step).
+- The `guard` skill is 6.0.0. It needs a CLI with the three
+  `spex guard` commands and stops before drafting on one without them,
+  CLI 9.0.0 included: upgrade the CLI when you run `npx skills update`.
+  Copies from 3.12.0 to 5.0.3 look for `--revise` and stop on this CLI.
+- `guard-history` 2.0.1 looks for the new line about changed code in a
+  replay's report, and for the earlier one from an older CLI.
+- The `guard` skill brings a guard in step in a commit of its own. It
+  compares every path it changed with what it may change, and puts back
+  the rest.
+- The `guard` skill takes the drafters' and provers' inputs from
+  `spex guard bundle` instead of assembling them by hand or from a
+  `spex verify --output` run.
+- The `guard` skill reads the guards a change touches with
+  `spex guard read`, wherever the CLI runs, instead of importing the
+  library or inspecting each guard's files by hand.
+- The `guard` skill asks `spex guard tools` about Java and the proof
+  system before it drafts, instead of restating how `spex verify`
+  finds and accepts them.
+- The `guard` skill's results reference no longer repeats, cause by
+  cause, what a `Cannot be checked` line already says: it keeps the six
+  things the line does not say.
+- The `guard` skill 5.0.1's results reference no longer repeats, cause
+  by cause, what a line under `Result: Inconclusive` and the skill's
+  own steps already say: it keeps the nine things they do not say.
+  Its formats reference now says that on Linux a run also stops a
+  process that started a session of its own, while its environment
+  holds the path of the copy's folder.
+- The `guard` skill 5.0.2 keeps the instructions for having proofs
+  written in `references/proofs.md`, and reads them only when it has a
+  proof to write, correct or check again.
+- The `guard` skill 5.0.3 keeps in references what to do where Spex
+  finds a rule broken, how to bring a guard in step and what a later
+  change calls for, and reads each only when it comes to that.
+
+### Removed
+
+- **Breaking:** `spex verify --revise` and the `SPEX_AGENT` variable.
+  `spex verify` calls no agent and never exits 3. Drop both from your
+  scripts and CI, and ask your agent to bring a guard in step instead.
+  See [upgrading](docs/upgrading.md#from-900).
+
 ### Fixed
 
 - `spex update` brings a project with no packages from format 1 to
@@ -65,42 +119,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A working folder below its repository's top whose path holds `[`,
   `*`, `?` or `\` now has its entries in `.git/info/exclude` match
   that folder alone.
-
-### Changed
-
-- Library: where a host's engine links a path source's playbooks, the
-  install also lists the compiler's history, `.slc/` and `.slc-verify/`
-  under each of that source's playbooks, in the working folder's
-  `.git/info/exclude`, so Git no longer reports it. Hosts that compile
-  can write the same entries with the exported
-  `compilerHistoryExcludes`, passing every path source's together.
-- The `guard` skill is 5.0.0. It needs a CLI with the three
-  `spex guard` commands and stops before drafting on one without them,
-  CLI 9.0.0 included: upgrade the CLI when you run `npx skills update`.
-- The `guard` skill takes the drafters' and provers' inputs from
-  `spex guard bundle` instead of assembling them by hand or from a
-  `spex verify --output` run.
-- The `guard` skill reads the guards a change touches with
-  `spex guard read`, wherever the CLI runs, instead of importing the
-  library or inspecting each guard's files by hand.
-- The `guard` skill asks `spex guard tools` about Java and the proof
-  system before it drafts, instead of restating how `spex verify`
-  finds and accepts them.
-- The `guard` skill's results reference no longer repeats, cause by
-  cause, what a `Cannot be checked` line already says: it keeps the six
-  things the line does not say.
-- The `guard` skill 5.0.1's results reference no longer repeats, cause
-  by cause, what a line under `Result: Inconclusive` and the skill's
-  own steps already say: it keeps the nine things they do not say.
-  Its formats reference now says that on Linux a run also stops a
-  process that started a session of its own, while its environment
-  holds the path of the copy's folder.
-- The `guard` skill 5.0.2 keeps the instructions for having proofs
-  written in `references/proofs.md`, and reads them only when it has a
-  proof to write, correct or check again.
-- The `guard` skill 5.0.3 keeps in references what to do where Spex
-  finds a rule broken, how to bring a guard in step and what a later
-  change calls for, and reads each only when it comes to that.
 
 ## [9.0.0] - 2026-12-23
 

@@ -2,11 +2,11 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-66), DR-260, DR-265: `spex verify`, without
- * `--revise` and with `SPEX_AGENT` unset, on the fixture committed to a
- * Git repository with the check record a first run wrote, where what was done since touches the
- * guard's model files or its items, or the record itself; `--full`;
- * and `--since`, an option the command no longer takes.
+ * Guards package (guards-66), DR-260, DR-265: `spex verify` on the
+ * fixture committed to a Git repository with the check record a first
+ * run wrote, where what was done since touches the guard's model files
+ * or its items, or the record itself; `--full`; and `--since` and
+ * `--revise`, options the command does not take.
  */
 
 import { describe, it } from "node:test";
@@ -32,7 +32,6 @@ import {
   TRANSLATION_B,
   lineOf,
   read,
-  spex,
   swap,
   useFixture,
   write,
@@ -48,17 +47,17 @@ import {
   fourLines,
   mapDigest,
   modelMap,
+  noCodeChanged,
   recordOf,
   recordStat,
   recordText,
   recorded,
   rerun,
-  saysThenFour,
 } from "./guards-record-fixture.test.js";
 
 useFixture();
 
-const USAGE = "Usage: spex verify [--full | --revise] [--output <folder>] [<guard>…]";
+const USAGE = "Usage: spex verify [--full] [--output <folder>] [<guard>…]";
 
 /** A comment line added after a TLA+ file's `EXTENDS` line. */
 function commented(text: string, extends_: string): string {
@@ -75,7 +74,7 @@ describe("spex verify: what a change to the model since the check record touches
     const dir = await recorded();
     const before = recordStat(dir);
     const ran = await rerun(dir, ["--full"]);
-    saysThenFour(ran.lines, null, PROVED);
+    fourLines(ran.lines, PROVED);
     if (PROVED) {
       noRecordLine(ran.lines);
       assert.ok(recordStat(dir)?.bytes.equals(before?.bytes ?? Buffer.alloc(0)), "the record's bytes as they were");
@@ -93,7 +92,7 @@ describe("spex verify: what a change to the model since the check record touches
       const dir = await recorded();
       for (const [path, text] of Object.entries(change)) write(dir, path, text);
       const ran = await rerun(dir);
-      saysThenFour(ran.lines, null, PROVED);
+      fourLines(ran.lines, PROVED);
       faultTried(ran.lines);
       if (PROVED) {
         assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
@@ -106,7 +105,7 @@ describe("spex verify: what a change to the model since the check record touches
   it("a third translation, untracked and named in a committed .gitignore, touches the model", async () => {
     const dir = await recorded({ ".gitignore": "guards/lock-9/translations/c.tla\n" });
     write(dir, "guards/lock-9/translations/c.tla", TRANSLATION_B.replace("---- MODULE b ----", "---- MODULE c ----"));
-    saysThenFour((await rerun(dir)).lines, null, false);
+    fourLines((await rerun(dir)).lines, false);
   });
 
   it("a word of the item the rule cites changed touches the model and is not approved, the record's code part kept and no faults part", async () => {
@@ -114,7 +113,7 @@ describe("spex verify: what a change to the model since the check record touches
     const code = recordOf(dir)?.code;
     write(dir, SPEC_FILE, swap(SPEC, "who comes first", "who stands first"));
     const ran = await rerun(dir);
-    saysThenFour(ran.lines, null, PROVED);
+    fourLines(ran.lines, PROVED);
     assert.equal(ran.lines[3], "  Approval: not approved — changed: item lock-4", ran.stdout);
     if (PROVED) assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
     assert.deepEqual(recordOf(dir)?.code, code, "the code part as it was");
@@ -149,7 +148,7 @@ describe("spex verify: what a change to the model since the check record touches
     write(dir, RECORD, recordText({ ...record, format: 1 }));
     const ran = await rerun(dir);
     assert.ok(ran.lines.includes(`  Check record: cannot be read — ${RECORD}: format must be 2`), ran.stdout);
-    saysThenFour(ran.lines, null, PROVED);
+    fourLines(ran.lines, PROVED);
     if (PROVED) assert.deepEqual(recordOf(dir), record);
   });
 
@@ -168,7 +167,7 @@ describe("spex verify: what a change to the model since the check record touches
     const record = recordOf(dir);
     write(dir, RECORD, recordText({ code: record?.code, faults: record?.faults, format: RECORD_FORMAT }));
     const ran = await rerun(dir);
-    saysThenFour(ran.lines, null, PROVED);
+    fourLines(ran.lines, PROVED);
     faultTried(ran.lines);
     if (PROVED) {
       assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
@@ -181,7 +180,7 @@ describe("spex verify: what a change to the model since the check record touches
     const record = recordOf(dir);
     write(dir, RECORD, recordText({ model: record?.model, faults: record?.faults, format: RECORD_FORMAT }));
     const ran = await rerun(dir);
-    assert.ok(!ran.lines.some((line) => line.startsWith("  Not brought")), ran.stdout);
+    noCodeChanged(ran.lines);
     assert.ok(ran.lines.includes(NOT_RUN_AGAIN), ran.stdout);
     assert.ok(ran.lines.includes(FAULTS_NOT_RUN_AGAIN), ran.stdout);
     assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
@@ -203,7 +202,7 @@ describe("spex verify: what a change to the model since the check record touches
       else assert.match(ran.lines[cannot], /when/);
       assert.ok(ran.lines[cannot - 1].startsWith("  Approval: ") || ran.lines[cannot - 1].startsWith("    "), ran.stdout);
       if (PROVED) assert.equal(ran.lines[cannot + 1], RECORD_WRITTEN, ran.stdout);
-      saysThenFour(ran.lines, null, PROVED);
+      fourLines(ran.lines, PROVED);
     }
   });
 
@@ -230,11 +229,15 @@ describe("spex verify: what a change to the model since the check record touches
     assert.equal(read(dir, RECORD), before);
   });
 
-  it("--since is an option the command does not take", async () => {
+  it("--since and --revise are options the command does not take", async () => {
     const dir = await recorded();
-    const ran = await spex(dir, ["verify", "--since", "HEAD"], { env: { SPEX_AGENT: null } });
-    assert.equal(ran.code, 1);
-    assert.equal(ran.stdout, "");
-    assert.equal(ran.stderr, `spex verify: unknown option --since\n${USAGE}\n`);
+    const before = recordStat(dir);
+    for (const args of [["--since", "HEAD"], ["--revise"]]) {
+      const ran = await rerun(dir, args);
+      assert.equal(ran.code, 1, args[0]);
+      assert.equal(ran.stdout, "", args[0]);
+      assert.equal(ran.stderr, `spex verify: unknown option ${args[0]}\n${USAGE}\n`);
+    }
+    assert.deepEqual(recordStat(dir), before, "the record as it was");
   });
 });

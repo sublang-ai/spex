@@ -8,7 +8,7 @@ Check the tools once, before Step 1, from the project's root. Change and fetch n
 | Tool | Check | Needed by |
 | --- | --- | --- |
 | Node 22.15 or newer | `node --version` | the `spex` command |
-| `spex` | `spex` on the path, else the project's `node_modules/.bin/spex`: its `--version`, `verify --help` listing `--full`, `--revise` and `--output`, and `guard --help` listing `bundle` with `--provers`, `read` and `tools` | every step |
+| `spex` | `spex` on the path, else the project's `node_modules/.bin/spex`: its `--version`, `verify --help` listing `--full` and `--output`, and `guard --help` listing `bundle` with `--provers`, `read` and `tools` | every step |
 | Java 11 or later | The `Java:` line of `spex guard tools` | `spex verify` |
 | The proof system | The `Proof system:` line of `spex guard tools` | a fresh proof check |
 
@@ -25,7 +25,7 @@ In one message, tell the person what you found, with each version, and what is m
 For each missing tool, say what you would install, from where and to where, and ask.
 Install only what the person agrees to in this conversation.
 A request to guard a behavior or draft a guard is no such agreement; a request that asks you to install the prerequisites is.
-Where no person answers, as when `spex verify --revise` calls you through `SPEX_AGENT`, install nothing and say in your output what is missing.
+Where no person answers, install nothing and say in your output what is missing.
 
 ## Install
 

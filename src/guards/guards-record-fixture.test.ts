@@ -5,12 +5,12 @@
  * Guards package (guards-66, guards-67, guards-77, guards-84), DR-260,
  * DR-265: what the suites of a guard's check record share. The fixture project of
  * `guards-fixture.test.ts` is committed to a Git repository the suite
- * makes, with the check record a first run wrote, and verified again
- * with `SPEX_AGENT` unset; every run leaves the project's files but
- * the check record, `git status --porcelain` but that record, `HEAD`
- * and the index as they were. The suite works out the record's
- * digests itself, as guards-75 says. This file holds no test: it is
- * named as one so that it stays out of the published package.
+ * makes, with the check record a first run wrote, and verified again;
+ * every run leaves the project's files but the check record,
+ * `git status --porcelain` but that record, `HEAD` and the index as they
+ * were. The suite works out the record's digests itself, as guards-75
+ * says. This file holds no test: it is named as one so that it stays out
+ * of the published package.
  */
 
 import assert from "node:assert/strict";
@@ -36,7 +36,6 @@ import {
   SPEX_VERSION,
   TRANSLATION_B,
   block,
-  commitAll,
   filesOf,
   git,
   project,
@@ -64,10 +63,10 @@ export const FAULTS_NOT_RUN_AGAIN = "  Not run again: the kept faults, as the ch
  * check record (guards-23). */
 export const FAULTS_ASSUMED = "             the check record is true of these kept faults: not checked";
 
-/** The line of a guard whose code changed and model did not, in a run
- * without `--revise` (guards-70). */
-export const NO_AGENT = "  Not brought in step: --revise is not given.";
-export const AGAIN = "  Not brought in step again: the change already revises the guard.";
+/** The line before the last of a guard whose code changed and model did
+ * not, where the checks fell short for it (guards-70). */
+export const CODE_CHANGED =
+  "  The code changed since this guard last passed: if the change is meant, ask your agent to bring this guard in step with the guard skill.";
 
 /** The line of a run that removed the guard's check record. */
 export const RECORD_REMOVED = `  Check record: removed, commit the removal of ${RECORD}`;
@@ -194,9 +193,8 @@ export function recordText(record: Recorded): string {
 }
 
 /**
- * The fixture with `change` made, approved, verified once with
- * `SPEX_AGENT` unset, and with the check record that run wrote
- * committed to a Git repository of its own. Where the run of the
+ * The fixture with `change` made, approved, verified once, and with the
+ * check record that run wrote committed to a Git repository of its own. Where the run of the
  * suite has no proof system, the first run writes no record, and the
  * suite writes the one a run with one would, by its own digests, with
  * versions it makes up: the versions of TLC and the proof system are
@@ -208,7 +206,7 @@ export async function recorded(
 ): Promise<string> {
   const dir = await project(change, options);
   options.before?.(dir);
-  const first = await spex(dir, ["verify"], { env: { SPEX_AGENT: null } });
+  const first = await spex(dir, ["verify"]);
   assert.equal(first.stderr, "", first.stdout);
   if (PROVED) assert.ok(block(first.stdout).includes(RECORD_WRITTEN), `the first run writes the check record:\n${first.stdout}`);
   else {
@@ -239,8 +237,7 @@ export function recordStat(dir: string): { bytes: Buffer; mtime: number } | null
   return statSync(file).isFile() ? { bytes: readFileSync(file), mtime: statSync(file).mtimeMs } : null;
 }
 
-/** Run `spex verify` with `args` in `dir`, `SPEX_AGENT` unset, and
- * check that the run left the project's files but the check record,
+/** Run `spex verify` with `args` in `dir`, and check that the run left the project's files but the check record,
  * and in a Git repository `HEAD` and the index, as they were
  * (guards-28). */
 export async function rerun(
@@ -261,7 +258,7 @@ export async function rerun(
   const index = join(dir, ".git", "index");
   const indexBefore = inGit ? { bytes: readFileSync(index), mtime: statSync(index).mtimeMs } : null;
   const files = filesOf(dir, { records: false });
-  const ran = await spex(dir, ["verify", ...args], { env: { SPEX_AGENT: null, ...options.env } });
+  const ran = await spex(dir, ["verify", ...args], { env: options.env });
   if (indexBefore !== null) {
     assert.ok(readFileSync(index).equals(indexBefore.bytes), "the run leaves .git/index as it was");
     assert.equal(statSync(index).mtimeMs, indexBefore.mtime, "and its time");
@@ -272,8 +269,14 @@ export async function rerun(
   return { ...ran, lines };
 }
 
+/** The block does not say that the code changed (guards-70). */
+export function noCodeChanged(lines: string[]): void {
+  assert.ok(!lines.some((line) => line.startsWith("  The code changed")), `no line that the code changed:\n${lines.join("\n")}`);
+}
+
 /** The block holds the four lines from `Cases, without the code:` to
- * `Proofs:`, in order, and no line on what was not run again. */
+ * `Proofs:`, in order, no line on what was not run again and none that
+ * the code changed. */
 export function fourLines(lines: string[], exact = true): void {
   const at = (opening: string): number => {
     const found = lines.findIndex((line) => line.startsWith(opening));
@@ -291,10 +294,10 @@ export function fourLines(lines: string[], exact = true): void {
     assert.equal(lines[proofs], PROOFS_OK);
   }
   assert.ok(!lines.some((line) => line.startsWith("  Not run again")), lines.join("\n"));
+  noCodeChanged(lines);
 }
 
-/** The block is as with nothing done: no line on the agent, `Approval:
- * approved`, then the line in place of the four, no `Check record:`
+/** The block is as with nothing done: `Approval: approved`, then the line in place of the four, no `Check record:`
  * line, the line in place of the kept faults' and no kept fault tried,
  * and `Passes`. */
 export function asUnchanged(lines: string[]): void {
@@ -305,13 +308,13 @@ export function asUnchanged(lines: string[]): void {
     "  Translations against each other:",
     "  On the model:",
     "  Proofs:",
-    "  Not brought",
     "  Check record:",
     "  Kept fault",
     "  Forbidden case",
   ]) {
     assert.ok(!lines.some((line) => line.startsWith(opening)), `no ${JSON.stringify(opening)} line:\n${lines.join("\n")}`);
   }
+  noCodeChanged(lines);
   assert.deepEqual(lines.slice(-2), [FAULTS_NOT_RUN_AGAIN, "  Passes"], lines.join("\n"));
 }
 
@@ -329,26 +332,31 @@ export function faultTried(lines: string[]): void {
   assert.ok(!lines.includes(FAULTS_NOT_RUN_AGAIN), lines.join("\n"));
 }
 
-/** The block says `line` after the sentence, or no line on the agent
- * where it is null, then holds the four lines. */
-export function saysThenFour(lines: string[], line: string | null, exact = true): void {
-  if (line === null) assert.ok(!lines.some((one) => one.startsWith("  Not brought")), `no line on the agent:\n${lines.join("\n")}`);
-  else assert.equal(lines[3], line, lines.join("\n"));
-  fourLines(lines, exact);
-}
-
-/** The block says `line` after the sentence, then the line in place of
- * the four. */
-export function saysThenNotRun(lines: string[], line: string): void {
-  assert.equal(lines[3], line, lines.join("\n"));
-  assert.ok(lines.includes(NOT_RUN_AGAIN), lines.join("\n"));
+/** The block is that of a guard whose code changed and still passes:
+ * the line in place of the four, the kept fault tried and no line that
+ * the code changed. The record holds the digests of the code and of the
+ * kept faults' inputs as they then stand, the code's another than
+ * `before`. */
+export function passesOnNewCode(dir: string, lines: string[], before: Recorded | null): void {
+  assert.deepEqual(lines.slice(3, 6), ["  Approval: approved", RECORD_WRITTEN, NOT_RUN_AGAIN], lines.join("\n"));
   assert.ok(!lines.some((one) => one.startsWith("  Cases, without the code:")), lines.join("\n"));
+  faultTried(lines);
+  noCodeChanged(lines);
+  assert.equal(lines.at(-1), "  Passes", lines.join("\n"));
+  const after = recordOf(dir);
+  assert.equal(after?.code?.sha256, mapDigest(codeMap(dir, declaredCode(dir))), "the code digest is that of the changed code");
+  assert.notEqual(after?.code?.sha256, before?.code?.sha256, "taken anew");
+  assert.equal(after?.faults?.sha256, faultsOf(dir), "the faults digest taken anew");
+  assert.deepEqual(after?.model, before?.model, "the model part as it was");
 }
 
-/** Commit the check record where a run left it changed. */
-export function commitRecord(dir: string): void {
-  commitAll(dir, "the check record");
+/** A comment added to a JavaScript file's text. */
+export function commentedJs(text: string): string {
+  return `${text}// A comment.\n`;
 }
+
+/** Translation b with a comment line added. */
+export const COMMENTED_B = swap(TRANSLATION_B, "EXTENDS Declaration\n", "EXTENDS Declaration\n\\* A comment.\n");
 
 /** Translation b refusing a take by a user who waits, as the code and
  * translation a do not: the translations differ. */
@@ -394,7 +402,7 @@ fs.readFileSync = function (file, ...args) {
 require("node:module").syncBuiltinESMExports();
 `);
   const before = filesOf(dir, { records: false });
-  const ran = await spex(dir, ["verify", ...args], { node: ["--require", preload], env: { SPEX_AGENT: null } });
+  const ran = await spex(dir, ["verify", ...args], { node: ["--require", preload] });
   assert.equal(ran.stderr, "", ran.stdout);
   assert.equal(read(dir, path), replacement, "the edit ran");
   const after = filesOf(dir, { records: false });

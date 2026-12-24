@@ -140,9 +140,7 @@ function metWords(found: Finding): string {
 
 function approvalLines(name: string, approval: Checked["approval"]): string[] {
   if (approval.approved) return ["  Approval: approved"];
-  const said = approval.wrote
-    ? "the agent wrote the approval record"
-    : approval.unreadable ?? (approval.recorded ? changes(approval).join("; ") : "no approval record");
+  const said = approval.unreadable ?? (approval.recorded ? changes(approval).join("; ") : "no approval record");
   return [`  Approval: not approved — ${said}`, `    The person reviewing the rule and cases can run spex approve ${name} if they agree.`];
 }
 
@@ -160,22 +158,6 @@ function recordLines(name: string, record: Checked["record"]): string[] {
   else if (wrote?.kind === "removed") lines.push(`  Check record: removed, commit the removal of ${path}`);
   else if (wrote?.kind === "not written") lines.push(`  Check record: not written — ${wrote.cause}`);
   return lines;
-}
-
-/** What the block says of bringing the guard in step,
- * after the sentence (guards-63, guards-70). */
-function agentLines(agent: Checked["agent"]): string[] {
-  if (agent === null) return [];
-  switch (agent.kind) {
-    case "not revised":
-      return ["  Not brought in step: --revise is not given."];
-    case "again":
-      return ["  Not brought in step again: the change already revises the guard."];
-    case "command":
-      return agent.brought.revised.length === 0
-        ? ["  Brought in step: nothing revised."]
-        : ["  Revised by the agent:", ...agent.brought.revised.map((path) => `    ${path}`)];
-  }
 }
 
 /** The checks without the code: the four lines on the cases, the
@@ -550,19 +532,14 @@ function cannotLines(cannot: readonly Cannot[]): string[] {
  * whole block that say what was found and what a person may have to do,
  * each as it stands there. A block no check settled is whole. */
 function shortLines(report: GuardReport): string[] {
-  if ("cannot" in report || "inconclusive" in report) return blockLines(report);
+  if ("cannot" in report) return blockLines(report);
   const proved = report.result === "Rule proved, code validated";
-  const passes = report.reasons.length === 0;
-  const tried = report.faults.some((fault) => fault.tried);
-  const caught = report.faults.every((fault) => fault.caught !== null);
   // A forbidden case that no kept fault reproduced, though some were
   // tried: how each was caught, and what it reproduced, tells why.
-  const missing = tried && report.forbidden.some((entry) => entry.onCode === null && entry.by.length === 0);
-  const inStep = report.agent?.kind === "command" ? !passes : !proved || (tried && !caught) || missing;
+  const { tried, missing } = trials(report);
   return [
     `${report.name} — checks the rule ${report.behavior}:`,
     ...(proved ? [] : wrap(report.statement, "  ")),
-    ...(inStep ? agentLines(report.agent) : []),
     ...(report.approval.approved ? [] : approvalLines(report.name, report.approval)),
     ...recordLines(report.name, report.record),
     ...(proved && !report.notRunAgain ? [] : withoutCodeLines(report)),
@@ -580,8 +557,32 @@ function shortLines(report: GuardReport): string[] {
       if (entry.onCode !== null) return lines;
       return missing ? lines.slice(0, 1) : [];
     }),
+    ...inStepLines(report),
     lastLine(report),
   ];
+}
+
+/** How the trials of the kept faults went as a whole: whether any was
+ * tried, and then whether one was not caught and whether a forbidden
+ * case the code does not do is reproduced by none. */
+function trials(report: Checked): { tried: boolean; uncaught: boolean; missing: boolean } {
+  const tried = report.faults.some((fault) => fault.tried);
+  return {
+    tried,
+    uncaught: tried && report.faults.some((fault) => fault.caught === null),
+    missing: tried && report.forbidden.some((entry) => entry.onCode === null && entry.by.length === 0),
+  };
+}
+
+/** Where the code changed and the model did not, and the checks fell
+ * short in a way a guard behind its code can, whom to ask for what
+ * (guards-70). Of a violation the code is the first thing to look
+ * at. */
+function inStepLines(report: Checked): string[] {
+  if (!report.codeChanged || report.result === "Violated on the code") return [];
+  const { uncaught, missing } = trials(report);
+  if (report.result === "Rule proved, code validated" && !uncaught && !missing) return [];
+  return ["  The code changed since this guard last passed: if the change is meant, ask your agent to bring this guard in step with the guard skill."];
 }
 
 function lastLine(report: Checked): string {
@@ -590,27 +591,12 @@ function lastLine(report: Checked): string {
 
 /** One guard's block. */
 function blockLines(report: GuardReport): string[] {
-  // A guard that cannot be checked: its name, the agent's lines where
-  // an agent's command ran for it, and its causes alone (guards-18,
-  // guards-26).
-  if ("cannot" in report) return [report.name, ...agentLines(report.agent ?? null), ...cannotLines(report.cannot)];
-  // A guard an agent's command left not checked further: no line
-  // between the agent's lines and the result, and no other reason
-  // (guards-65).
-  if ("inconclusive" in report) {
-    return [
-      `${report.name} — checks the rule ${report.behavior}:`,
-      ...wrap(report.statement, "  "),
-      ...agentLines(report.agent),
-      "  Result: Inconclusive",
-      `    ${report.inconclusive}`,
-      "  Does not pass — the result is Inconclusive",
-    ];
-  }
+  // A guard that cannot be checked: its name and its causes alone
+  // (guards-18, guards-26).
+  if ("cannot" in report) return [report.name, ...cannotLines(report.cannot)];
   return [
     `${report.name} — checks the rule ${report.behavior}:`,
     ...wrap(report.statement, "  "),
-    ...agentLines(report.agent),
     ...approvalLines(report.name, report.approval),
     ...recordLines(report.name, report.record),
     ...withoutCodeLines(report),
@@ -619,6 +605,7 @@ function blockLines(report: GuardReport): string[] {
     ...restsOnLines(report),
     ...faultLines(report),
     ...forbiddenLines(report),
+    ...inStepLines(report),
     lastLine(report),
   ];
 }
@@ -674,18 +661,6 @@ export function sayCount(passing: number, checked: number): void {
     ...(checked > 1 && failing.length > 0 ? [`Do not pass: ${failing.join(", ")}`] : []),
     `${passing} of ${checked} guards pass.`,
   ]);
-}
-
-/** The last of a run in which an agent's command revised a file
- * (guards-26): where it is fit to publish, the line that says to run
- * again on the committed revision; else each `Not fit to publish:`
- * line, then the line that says not to publish. */
-export function sayBroughtInStep(notFit: readonly string[] | null): void {
-  out(
-    notFit === null
-      ? ["Guards were brought in step: run again on the committed revision."]
-      : [...notFit, "Guards were brought in step, not fit to publish: do not publish the agent's commits."],
-  );
 }
 
 // ---------------------------------------------------------------
