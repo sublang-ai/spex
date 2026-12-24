@@ -190,7 +190,7 @@ describe("spex guard bundle", { concurrency: 3 }, () => {
       `  - ${SRC}`,
       "",
     ].join("\n");
-    const { dir, folder } = await drafted({ [DECLARATION]: declaration, "src/other.mjs": "export const other = 1;\n" });
+    const { dir, folder, facts } = await drafted({ [DECLARATION]: declaration, "src/other.mjs": "export const other = 1;\n" });
     // Each section runs from the comment lines directly above its key
     // to the line before the next key's, without the blank lines at
     // its end.
@@ -199,6 +199,12 @@ describe("spex guard bundle", { concurrency: 3 }, () => {
       `${declaration.slice(declaration.indexOf("# Who can hold"), declaration.indexOf("\n\n# What happens"))}\n${declaration.slice(declaration.indexOf("# What happens"), declaration.indexOf("\n\n# What a run copies."))}\n`,
     );
     assert.deepEqual(listed(folder).filter((path) => path.startsWith("code/")), [`code/${SRC}`], "a file outside code is no part of it");
+
+    // A key with white space before its colon is a key at the start of
+    // its line all the same, and its section is taken as written.
+    const spaced = await drafted({ [DECLARATION]: swap(declaration, "\nevents:\n", "\nevents :\n"), "src/other.mjs": "export const other = 1;\n" });
+    assert.equal(read(spaced.folder, "declaration.yaml"), swap(read(folder, "declaration.yaml"), "\nevents:\n", "\nevents :\n"));
+    assert.equal(spaced.facts, facts, "how a key is written is no fact");
 
     // The digest of these files is the digest of the code the rule
     // depends on (guards-75), as a passing run records it.

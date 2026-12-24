@@ -98,14 +98,15 @@ function folderFault(root: string, folder: string): string | null {
  * The `values` and `events` of a declaration as its file writes them
  * (guards-100): each from the comment lines that stand directly above
  * its key to the line before the next top-level key's. A key that is
- * not written plainly at the start of a line cannot be told from what
- * surrounds it, and is refused.
+ * not written plainly at the start of a line, with or without white
+ * space before its colon, cannot be told from what surrounds it, and
+ * is refused.
  */
 export function declaredSections(text: string): string {
   const lines = text.split("\n");
   const keys: { name: string; from: number }[] = [];
   lines.forEach((line, at) => {
-    const name = /^([A-Za-z][A-Za-z0-9_-]*):(?:\s|$)/.exec(line)?.[1];
+    const name = /^([A-Za-z][A-Za-z0-9_-]*)[ \t]*:(?:\s|$)/.exec(line)?.[1];
     if (name === undefined) return;
     let from = at;
     while (from > 0 && lines[from - 1]!.startsWith("#")) from -= 1;
