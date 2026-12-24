@@ -292,8 +292,6 @@ export function inputRefusal(error: unknown, root?: string): Refusal {
     if (error.issues.every(({ rule }) => guided.includes(rule))) return new Refusal(error.message);
     return new Refusal(`${error.message} — fix the file, then retry`);
   }
-  const problem = root ? pathProblem(root, error) : null;
-  if (problem) return new Refusal(`${problem.cause} — ${problem.action}, then retry`);
   if (root && error instanceof Error && "code" in error) {
     // A directory read can fail without a path.
     for (const name of ["spex.yaml", "spex.lock"] as const) {
@@ -301,6 +299,8 @@ export function inputRefusal(error: unknown, root?: string): Refusal {
       if (("path" in error && error.path === file) || (error.code === "EISDIR" && isDirectory(file))) return unreadable(name);
     }
   }
+  const problem = root ? pathProblem(root, error) : null;
+  if (problem) return new Refusal(`${problem.cause} — ${problem.action}, then retry`);
   throw error;
 }
 

@@ -761,6 +761,26 @@ test("cli-18: denied writes name the destination and a failed add restores both 
   } finally {
     chmodSync(fresh, 0o755);
   }
+  const home = project();
+  mkdirSync(join(home, "store"));
+  try {
+    chmodSync(join(home, "store"), 0o555);
+    const ran = await runPackedCli(CLI, fresh, home, ["install"]);
+    assert.equal(ran.stderr, "spex install: cannot write the Spex home — make the folder writable, then retry\n", "[cli-13] no path of the home");
+  } finally {
+    chmodSync(join(home, "store"), 0o755);
+  }
+  const git = join(dir, ".git");
+  rmSync(git, { recursive: true });
+  writeFileSync(git, "gitdir: elsewhere\n");
+  try {
+    chmodSync(git, 0o000);
+    await denied(".git", "add", "demo/base");
+    await denied(".git", "remove", "demo/tool");
+  } finally {
+    rmSync(git);
+    mkdirSync(git);
+  }
   await ok(dir, "add", "demo/base");
   assert.ok(existsSync(join(specs, "base.md")), "[cli-13] the suggested retry places the spec");
   const placed = inputs();
@@ -943,6 +963,7 @@ test("cli-18: a folder, link or special entry in the place of a file Spex keeps 
         assert.equal(readFileSync(join(folder, "theirs"), "utf8"), "keep me\n", `[cli-13] ${args.join(" ")}: what stands there kept`);
         assert.deepEqual(stands(), stood, `[cli-13] ${args.join(" ")}: what stands there kept`);
       }
+      if (file.endsWith(".spex-exports.json")) assert.match(await ok(dir, "list"), /^ {2}demo\/tool /m, "[cli-6] list still answers");
       renameSync(join(dir, file), join(dir, "aside"));
       const retried = await ok(dir, ...commands[0]!);
       if (file.endsWith(".spex-exports.json")) assert.match(retried, /^ {2}other {2}\.agents\/skills, \.claude\/skills$/m, "[cli-2] the retry places the skill the failed add left nothing of");

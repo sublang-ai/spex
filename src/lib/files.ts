@@ -305,8 +305,14 @@ export function withFileLock<T>(file: string, step: (assertHeld: () => void) => 
   }
 }
 
-/** A file's bytes with their version; null bytes where it is absent. */
+/** A file's bytes with their version; null bytes where it is absent. An
+ * entry that is neither a file nor a folder is refused before the read:
+ * a pipe would keep it waiting. */
 export function readVersioned(file: string): { bytes: Buffer | null; version: FileVersion } {
+  const entry = statSync(file, { throwIfNoEntry: false });
+  if (entry && !entry.isFile() && !entry.isDirectory()) {
+    throw wrongEntry(file, "file") ?? new VersionConflictError(file);
+  }
   let bytes: Buffer;
   try { bytes = readFileSync(file); }
   catch (error) {

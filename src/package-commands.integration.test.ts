@@ -1427,6 +1427,19 @@ test("environments-100: records and links a clone carries lead an install to not
       symlinkSync("../../../outside/notes.md", join(dir, ".claude", "skills", ".spex-exports.json"));
     }, after: (dir: string): void => {
       for (const path of [".spex/.gitignore", ".claude/skills/.spex-exports.json"]) assert.ok(lstatSync(join(dir, ...path.split("/"))).isFile(), `[environments-99] ${path} stands as Spex's own file`);
+    } }, { what: "links to a pipe where Spex writes its own, and a pipe at the install record", carry: (dir: string): void => {
+      mkdirSync(join(dir, ".spex", "packages"), { recursive: true });
+      execFileSync("mkfifo", [join(dir, "pipe"), join(dir, ".spex", "packages", ".spex-install.json")]);
+      symlinkSync(join(dir, "pipe"), join(dir, ".spex", ".gitignore"));
+      symlinkSync(join(dir, "pipe"), join(dir, ".claude", "skills", ".spex-exports.json"));
+    }, after: (dir: string): void => {
+      for (const path of [".spex/.gitignore", ".claude/skills/.spex-exports.json"]) assert.ok(lstatSync(join(dir, ...path.split("/"))).isFile(), `[environments-99] ${path} stands as Spex's own file`);
+    } }, { what: "links to nothing at files Spex reads through one", carry: (dir: string): void => {
+      mkdirSync(join(dir, ".spex"));
+      symlinkSync("nothing", join(dir, ".spex", "placed.json"));
+      symlinkSync("attributes", join(dir, ".gitattributes"));
+    }, after: (dir: string): void => {
+      assert.match(readFileSync(join(dir, "attributes"), "utf8"), /^spex\.lock text eol=lf$/m, "[environments-99] a link leading below the root is followed");
     } }]),
   ];
   for (const [index, { what, carry, code = 0, says, after }] of cases.entries()) {

@@ -9,7 +9,7 @@
 // from an edited one, and the linter a placed spec from the project's
 // own. An install writes it whole, atomically, as compact JSON.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { writeWorkingBytes } from "../files.js";
@@ -90,7 +90,9 @@ export function parsePlacedRecord(text: string): PlacedRecord | null {
 export function readPlacedRecord(root: string): PlacedRecord | null {
   let text: string;
   try {
-    text = readFileSync(placedRecordPath(root), "utf8");
+    const file = placedRecordPath(root);
+    if (!statSync(file).isFile()) return null;
+    text = readFileSync(file, "utf8");
   } catch {
     return null;
   }

@@ -367,7 +367,8 @@ export function writeFailure(root: string, error: unknown): WriteProblem | null 
   try { real = realpathSync.native(root); } catch { /* the root as given */ }
   const outside = (file: string): boolean => isAbsolute(file) || file === ".." || file.startsWith("../");
   // The work tree's Git folder, above a project below the tree's top.
-  const exclude = gitExclude(root)?.file;
+  let exclude: string | undefined;
+  try { exclude = gitExclude(root)?.file; } catch { /* a Git file that cannot be read names no folder */ }
   const inGit = (path: string): boolean => exclude !== undefined && (path === dirname(exclude) || path.startsWith(join(dirname(exclude), "/")));
   for (const path of [cause.dest, cause.path]) {
     if (!path) continue;
