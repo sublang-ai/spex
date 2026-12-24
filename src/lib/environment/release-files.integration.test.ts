@@ -16,6 +16,7 @@ import { promisify } from "node:util";
 
 import { fileVersion } from "../files.js";
 import { makeRelease, startStandinRegistry, type StandinRegistry } from "../../testing/index.js";
+import { readReleaseFolderData } from "./release.js";
 import { ContentStore, gitSource, install, packFiles, parseRequests, publishRelease, readReleaseFolder, RegistryClient, resolve, sha256Hex, unpackRelease, writeLock, type Lock } from "./index.js";
 
 const scratches: string[] = [];
@@ -62,6 +63,30 @@ const compilerSupport = {
   [`${BASE}ship.playbook/.slc/latest`]: "0001\n",
   [`${BASE}ship.playbook/.slc-verify/verify.js`]: "export {};\n",
 };
+const MACHINE_RECORDS = [`${BASE}ship.playbook/build-manifest.json`, `${BASE}ship.playbook/package.json`];
+/** What a compile leaves naming its own machine, as the compiler and
+ * the playbook engine write it: the build record, the engine's
+ * environment manifest and a line of history, each holding the
+ * absolute path of the folder compiled in. */
+function machineFiles(folder: string): Record<string, string> {
+  const source = join(folder, BASE, "ship.md");
+  const engine = join(folder, "node_modules", "@sublang", "playbook");
+  return {
+    [MACHINE_RECORDS[0]!]: `${JSON.stringify({ schema: "sublang.slc.build.v1", runtime: { playbook: { root: engine } }, inputs: [{ path: source }] }, null, 2)}\n`,
+    [MACHINE_RECORDS[1]!]: `${JSON.stringify({ private: true, type: "module", sublangArtifactEnvironment: 1, sublangRuntimeRoots: { playbook: engine, xstate: join(folder, "node_modules", "xstate") } }, null, 2)}\n`,
+    [`${BASE}ship.playbook/.slc/attempts/0001/events.jsonl`]: `${JSON.stringify({ event: "input", path: source })}\n`,
+  };
+}
+/** Fails where a file of `files` holds the compiling folder's path,
+ * as JSON escapes it or as it stands. */
+function assertNoMachinePath(files: Iterable<[string, string | Uint8Array]>, folder: string, where: string): void {
+  for (const [path, bytes] of files) {
+    const text = typeof bytes === "string" ? bytes : Buffer.from(bytes).toString("utf8");
+    for (const needle of [folder, JSON.stringify(folder).slice(1, -1)]) {
+      assert.ok(!text.includes(needle), `[environments-1] ${where}: ${path} holds the compiling machine's path ${folder}`);
+    }
+  }
+}
 const expected = ["meta.yaml", ...Object.keys(kept)].sort();
 let registry: StandinRegistry;
 let client: RegistryClient;
@@ -80,7 +105,7 @@ async function fixture(dir: string): Promise<string> {
     format: 3, org: "acme", name: "ship-kit", version: "1.0.0",
     description: "Ship kit", license: "Apache-2.0",
     main: ["playbooks/ship", "skills/help", "applets/view"],
-  }, { ...kept, ...generated, ...compilerSupport });
+  }, { ...kept, ...generated, ...compilerSupport, ...machineFiles(dir) });
 }
 
 function filesUnder(dir: string): Record<string, string> {
@@ -114,8 +139,10 @@ test("environments-19/24: folder reads, CLI previews and registry installs omit 
   const root = scratch();
   const folder = await fixture(join(root, "spex-packages/acme/ship-kit"));
   const before = filesUnder(folder);
-  const release = await readReleaseFolder(folder);
+  for (const path of Object.keys(machineFiles(folder))) assert.ok(before[path]!.includes(JSON.stringify(folder).slice(1, -1)), `the fixture's ${path} names the compiling folder`);
+  const release = await readReleaseFolderData(folder);
   assert.deepEqual(release.files.map((file) => file.path), expected, "[environments-1] exact release file set");
+  assertNoMachinePath(release.data, folder, "a folder read");
 
   // The path source is read in place, with no compiler outputs deleted.
   const text = `format: 2\nregistry: ${registry.url}\npackages:\n  ${NAME}: { path: spex-packages/acme/ship-kit }\n`;
@@ -134,6 +161,7 @@ test("environments-19/24: folder reads, CLI previews and registry installs omit 
   const sizes = expected.map((file) => readFileSync(join(folder, file)).length);
   assert.deepEqual(preview.stdout.split("\n").filter((line) => line.startsWith("  ")), expected.map((file, index) =>
     `  ${file}  ${sizes[index]} ${sizes[index] === 1 ? "byte" : "bytes"}`), "only captured files contribute rows, including empty, single-byte and UTF-8 files");
+  assert.ok(!preview.stdout.includes("build-manifest.json") && !preview.stdout.includes("package.json"), "the preview lists neither record of the machine");
   assert.ok(preview.stdout.includes(`\nTotal: ${expected.length} files, ${sizes.reduce((total, size) => total + size, 0)} bytes before packaging\n`), "excluded compiler outputs contribute neither files nor bytes to the total");
   assert.deepEqual(registry.script.requests.filter((request) => request.startsWith("PUT ")), [], "[environments-59] the preview uploads nothing");
 
@@ -141,15 +169,17 @@ test("environments-19/24: folder reads, CLI previews and registry installs omit 
   const archive = unpackRelease(await client.archive(NAME, "1.0.0"), "ship-kit");
   assert.deepEqual(archive.issues, []);
   assert.deepEqual(archive.files.map((file) => file.path), expected);
+  assertNoMachinePath(archive.data, folder, "the published archive");
   const second = await installed(`format: 2\npackages:\n  ${NAME}: { version: 1.0.0 }\n`);
   assert.deepEqual(Object.keys(filesUnder(second.root)).sort(), expected);
+  assertNoMachinePath(Object.entries(filesUnder(second.root)), folder, "the installed release");
   assert.deepEqual(filesUnder(folder), before, "publishing leaves the author's files intact");
 });
 
 test("environments-21: new Git resolutions exclude compiler-owned paths while existing locks and archives retain their files", async (t) => {
   const folder = await fixture(scratch());
   const raw = filesUnder(folder);
-  const legacyPaths = [...expected, ...Object.keys(generated)].sort();
+  const legacyPaths = [...expected, ...Object.keys(generated), ...MACHINE_RECORDS].sort();
   const legacyFiles = legacyPaths.map((path) => ({ path, executable: false, data: Buffer.from(raw[path]!) }));
   const archive = packFiles("ship-kit", legacyFiles);
   const unpacked = unpackRelease(archive, "ship-kit");
@@ -165,6 +195,7 @@ test("environments-21: new Git resolutions exclude compiler-owned paths while ex
     const fresh = await installed(text);
     assert.deepEqual(fresh.lock.packages[NAME]!.files.map((file) => file.path), expected);
     assert.deepEqual(Object.keys(filesUnder(fresh.root)).sort(), expected);
+    assertNoMachinePath(Object.entries(filesUnder(fresh.root)), folder, "a release installed from Git");
   });
   await t.test("a Git lock cannot silently omit a supporting file", async () => {
     await assert.rejects(installed(text, (lock) => {

@@ -83,8 +83,9 @@ export const PLACED_MARK = ".spex-placed";
 const PLACED_MARK_TEXT = "Placed by Spex: each install writes this skill folder again. A folder you put here in its place is yours, and Spex leaves it as it is.\n";
 
 /** A managed block of a working folder's `info/exclude`: the exports,
- * or the engine links a compile provisions. */
-export type ExcludeBlock = "exports" | "engine links";
+ * the engine links a compile provisions, or the history a compile
+ * leaves (environments-104). */
+export type ExcludeBlock = "exports" | "engine links" | "compiler history";
 
 const EXCLUDE_BEGIN = "# >>> spex ";
 const excludeBegin = (block: string): string => `${EXCLUDE_BEGIN}${block} (managed by Spex; do not edit)`;

@@ -115,7 +115,7 @@ test("cli-19: the scaffold's files and the library's modules resolve by name fro
   assert.equal(out.migrate, "function");
   for (const name of [
     "ENGINE_LINKS_EXCLUDE", "INSTALL_RECORD", "InstallError", "LockMismatchError",
-    "install", "installedPackages", "missingPathSources", "prepareEnvironment", "recordedPackages",
+    "compilerHistoryExcludes", "install", "installedPackages", "missingPathSources", "prepareEnvironment", "recordedPackages",
     "InstalledTreeBusyError", "MissingDependencyError",
   ]) {
     assert.ok(out.environmentNames.includes(name), `[cli-14] ${name} is public`);

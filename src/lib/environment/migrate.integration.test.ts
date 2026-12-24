@@ -215,12 +215,14 @@ test("environments-85: folder exclusions apply before the catalog check and keep
     "skills/en/help/.DS_Store": "ignored", "skills/en/help/node_modules/unused.txt": "ignored",
     [`${base}.slc/history.md`]: "ignored", [`${base}support/.slc-verify/check.js`]: "ignored",
     [`${base}ship.fsm.bundle.mjs`]: "ignored",
+    [`${base}ship.playbook/build-manifest.json`]: "ignored", [`${base}ship.playbook/package.json`]: '{"type":"module","sublangArtifactEnvironment":1}\n',
     ...Object.fromEntries(["fsm.coverage", "fsm.introspect", "gears-fsm", "prompt-contract"].map((check) => [`${base}ship.playbook/ship.${check}.test.ts`, "ignored"])),
   };
   const kept: Files = {
     [`${base}ship.ts`]: "export default {};\n", [`${base}ship.playbook/ship.fsm.ts`]: "export {};\n",
     [`${base}ship.playbook/ship.gears.raw.md`]: "# Editable\n", [`${base}ship.playbook/custom.test.ts`]: "export {};\n",
     [`${base}support/ship.fsm.bundle.mjs`]: "export {};\n", [`${base}other.fsm.bundle.mjs`]: "export {};\n",
+    [`${base}package.json`]: '{"type":"module","sublangArtifactEnvironment":1}\n', [`${base}support/build-manifest.json`]: "{}\n",
     "skills/en/help/vendor/kept.js": "export {};\n", "applets/viewer/vendor/kept.js": "export {};\n",
   };
   put(source, { ...omitted, ...kept });

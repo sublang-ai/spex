@@ -27,13 +27,13 @@ index 8d996efa..b5f6019f 100644
    const meta = captured.find((file) => file.path === "meta.yaml")!;
    const source = release.manifest;
 diff --git a/src/lib/environment/capture.ts b/src/lib/environment/capture.ts
-index be15c645..08154b4e 100644
+index 5db3226b..c4025c98 100644
 --- a/src/lib/environment/capture.ts
 +++ b/src/lib/environment/capture.ts
-@@ -52,6 +52,8 @@ export async function captureFolder(dir: string, layout: LegacyLayout | 3, retai
-   const directories = new Set<string>();
+@@ -86,6 +86,8 @@ export async function captureFolder(dir: string, layout: LegacyLayout | 3, retai
    async function captureFile(path: string, mode: number): Promise<void> {
      const bytes = await readFile(join(dir, path), { flag: constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) });
+     if (!pinned.has(path) && machineRecord(path, bytes, layout === 3 ? 3 : layout.version)) return;
 +    // Compared at once, before the next file is read.
 +    if (!bytes.equals(await readFile(join(dir, path)))) issues.push({ path, rule: "changed", message: "changed while preparing publication; retry" });
      if (retain) data.set(path, bytes);

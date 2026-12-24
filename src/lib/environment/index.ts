@@ -32,7 +32,7 @@ export * from "./store.js";
 export * from "./layout.js";
 export {
   ENGINE_LINKS_EXCLUDE, INSTALL_RECORD, InstallError, LockMismatchError,
-  install, installedPackages, missingPathSources, prepareEnvironment, recordedPackages,
+  compilerHistoryExcludes, install, installedPackages, missingPathSources, prepareEnvironment, recordedPackages,
   type InstallEngine, type InstallOptions, type InstallReport, type PrepareOptions,
 } from "./install.js";
 export { InstalledTreeBusyError } from "./install-record.js";

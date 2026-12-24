@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import { stringify } from "yaml";
 
 import { readReleaseFolder, FormatError, gunzip, packFiles, readTar } from "./index.js";
+import { captureFolderSync } from "./capture.js";
 import { validateRelease } from "./release.js";
 
 const scratches: string[] = [];
@@ -135,6 +136,52 @@ test("environments-19: playbook capture omits compiler output and preserves edit
   const release = await readReleaseFolder(dir);
   assert.deepEqual(release.files.map((file) => file.path).sort(), ["meta.yaml", ...kept].sort());
   for (const path of omitted) assert.equal(readFileSync(join(dir, path), "utf8"), "fixture bytes\n");
+});
+
+test("environments-19: playbook capture omits the compiler's records of its machine and keeps every other file of those names", async () => {
+  // As the playbook engine writes its environment manifest, and with
+  // what the compiler's build record holds of the machine.
+  const engine = `${JSON.stringify({ private: true, type: "module", sublangArtifactEnvironment: 1, sublangRuntimeRoots: { playbook: "/home/ada/app/node_modules/@sublang/playbook", xstate: "/home/ada/app/node_modules/xstate" } }, null, 2)}\n`;
+  const build = `${JSON.stringify({ schema: "sublang.slc.build.v1", runtime: { playbook: { root: "/home/ada/app/node_modules/@sublang/playbook" } }, inputs: [{ path: "/home/ada/kit/playbooks/ship/ship.md" }] })}\n`;
+  const root = "playbooks/ship/";
+  const omitted = {
+    [`${root}ship.playbook/package.json`]: engine, [`${root}ship.playbook/build-manifest.json`]: build,
+    // Either record as an interrupted write left it, whole or cut short.
+    [`${root}ship.playbook/package.json.6f1c2a34-0000-4000-8000-000000000001.tmp`]: engine.slice(0, 120),
+    [`${root}ship.playbook/build-manifest.json.6f1c2a34-0000-4000-8000-000000000002.tmp`]: build,
+  };
+  const kept = {
+    [`${root}ship.md`]: "# Ship\n",
+    // The same names anywhere but directly in the playbook's own artifact folder.
+    [`${root}package.json`]: engine, [`${root}build-manifest.json`]: build,
+    [`${root}other.playbook/package.json`]: engine, [`${root}other.playbook/build-manifest.json`]: build,
+    [`${root}ship.playbook/support/package.json`]: engine, [`${root}ship.playbook/support/build-manifest.json`]: build,
+    [`${root}ship.playbook/package.json.md`]: engine, [`${root}ship.playbook/notes.tmp`]: build, [`${root}package.json.1.tmp`]: engine,
+    "skills/help/SKILL.md": skill, "skills/help/help.playbook/package.json": engine, "skills/help/help.playbook/build-manifest.json": build,
+  };
+  const dir = fixture({ main: ["playbooks/ship"] }, { ...kept, ...omitted });
+  const release = await readReleaseFolder(dir);
+  assert.deepEqual(release.files.map((file) => file.path).sort(), ["meta.yaml", ...Object.keys(kept)].sort());
+  assert.deepEqual(captureFolderSync(dir, 3).files.map((file) => file.path), release.files.map((file) => file.path), "the synchronous reader omits the same files");
+  for (const [path, text] of Object.entries(omitted)) assert.equal(readFileSync(join(dir, path), "utf8"), text, "the author's folder is left as it is");
+
+  // The engine's mark omits the file whatever its value.
+  for (const marked of ['{"sublangArtifactEnvironment":2,"sublangRuntimeRoots":{"playbook":"/home/ada/engine"}}', '{"sublangArtifactEnvironment":"1"}', '{"sublangArtifactEnvironment":null}']) {
+    const path = `${root}ship.playbook/package.json`;
+    const later = fixture({ main: ["playbooks/ship"] }, { [`${root}ship.md`]: "# Ship\n", [path]: marked });
+    assert.deepEqual((await readReleaseFolder(later)).files.map((file) => file.path), ["meta.yaml", `${root}ship.md`], `omitted: ${marked}`);
+    assert.deepEqual(captureFolderSync(later, 3).files.map((file) => file.path), ["meta.yaml", `${root}ship.md`], `omitted by the synchronous reader: ${marked}`);
+  }
+
+  // A `package.json` there without the engine's mark is the author's.
+  for (const own of [
+    '{ "type": "module" }\n', '{"sublangRuntimeRoots":{}}',
+    '[{"sublangArtifactEnvironment":1}]', '{"nested":{"sublangArtifactEnvironment":1}}', "null", '{"sublangArtifactEnvironment":1', "",
+  ]) {
+    const path = `${root}ship.playbook/package.json`;
+    const authored = await readReleaseFolder(fixture({ main: ["playbooks/ship"] }, { [`${root}ship.md`]: "# Ship\n", [path]: own }));
+    assert.deepEqual(authored.files.map((file) => file.path), ["meta.yaml", `${root}ship.md`, path], `kept: ${own}`);
+  }
 });
 
 test("environments-19: folder capture skips real engine directories and regular worktree metadata", async () => {

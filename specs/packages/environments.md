@@ -44,7 +44,7 @@ When reading a release from a folder, Git, the registry or a built-in seed, the 
 - For an invalid `main` path, list the four allowed forms. For a dependency carrying the retired `mode` field, name the field and show the direct version requirement, retaining the supplied version requirement when valid [[environments-4](#environments-4)].
 - Each id is one portable folder name, unique within its kind. Skill and playbook ids are Agent Skills names [[1]]. The folder name gives the playbook id. Read no id from executable code. No skill shares a playbook id. An applet may share either id.
 - Keep each file's relative path, bytes and owner-execute bit. Refuse links, special files and paths colliding after NFC and case folding. Each component has at most 255 bytes, no control characters or `/ \ : * ? " < > |`, no trailing dot or space, no Windows device name [[4]] and is neither `.` nor `..`.
-- For folder capture, including a Git tree at resolution, skip real `.git/` and `node_modules/` directories at any depth without inspecting their contents, regular `.git` and `.DS_Store` files, and the compiler output below under each playbook root. An excluded directory name matches only a real directory and an excluded file name only a regular file. Reject any link or special file encountered, including at an excluded name.
+- For folder capture, including a Git tree at resolution, skip real `.git/` and `node_modules/` directories at any depth without inspecting their contents, regular `.git` and `.DS_Store` files, and the compiler output below under each playbook root ([DR-269](../decisions/269-a-release-holds-nothing-of-the-compiling-machine.md)). An excluded directory name matches only a real directory and an excluded file name only a regular file. Reject any link or special file encountered, including at an excluded name.
 - Apply no capture exclusions to a published archive or to files already listed in a lock.
 
 | Omitted path | Purpose |
@@ -52,6 +52,9 @@ When reading a release from a folder, Git, the registry or a built-in seed, the 
 | `.slc/` and `.slc-verify/` at any depth | build history and verifier support |
 | `<id>.fsm.bundle.mjs` at the playbook root | compile-time machine introspection |
 | `<id>.playbook/<id>.<check>.test.ts`, where `<check>` is `fsm.coverage`, `fsm.introspect`, `gears-fsm` or `prompt-contract` | generated verification tests |
+| `<id>.playbook/build-manifest.json` | the compiler's record of its build, with the absolute paths of its inputs and engine |
+| `<id>.playbook/package.json` holding a JSON object with a `sublangArtifactEnvironment` member, any other `package.json` there being kept | the playbook engine's record of its installation on the compiling machine, by absolute path |
+| `<id>.playbook/build-manifest.json.<suffix>.tmp` and `<id>.playbook/package.json.<suffix>.tmp` | either record as an interrupted write left it |
 
 #### environments-79
 
@@ -276,6 +279,14 @@ When the package manager writes or removes the entries it keeps in a working fol
 
 - its own entries stand between an opening and a closing marker line, both also its own, with nothing of the reader's between them;
 - where the closing marker is missing, only these lines after the opening one are its own: an entry it is about to write, and, up to the last line naming an agent folder's `.spex-exports.json` or a staging folder, a line naming that file, a staging folder or a folder directly in an agent folder [[environments-16](#environments-16)].
+
+#### environments-104
+
+When an install, or a preparation of an environment for a host's engine, is about to have that engine link the playbook folders of path sources, the package manager shall list the compiler's history under those sources in the `.git/info/exclude` of the working folder holding them [[environments-103](#environments-103)], so that Git ignores exactly what a release omits of it [[environments-1](#environments-1)] ([DR-269](../decisions/269-a-release-holds-nothing-of-the-compiling-machine.md)):
+
+- for each such path source, at `<source>` below the working folder, the entries, anchored at that folder, are `/<source>/playbooks/*/**/.slc/` and `/<source>/playbooks/*/**/.slc-verify/`, with `\`, `*`, `?` and `[` in `<source>` escaped by a backslash;
+- the entries stand in a block of their own, apart from the engine links' entry `**/playbooks/*/node_modules/`, so that a write of either block leaves the other;
+- a failure to write them is logged, and the folders are linked all the same.
 
 #### environments-41
 
@@ -554,7 +565,8 @@ When an integration suite reads release folders, it shall verify the following f
 - Replace an item ID in one translation and check the refusal lists the old ID as missing and the replacement as extra [[environments-1](#environments-1)].
 - Check distinct causes for absent `meta.yaml`, missing or null `format`, quoted `"3"`, formats 1, 2 and 4, and missing or numeric `version: 1.0`. Check the spelling of the number and distinguish malformed, original and repeated translation tags, including case-only differences in an inventory [[environments-1](#environments-1)].
 - Supply a spec filename in `main` and a dependency with `version` and `mode`. Check the allowed entry forms and the dependency's requirement without the wrapper [[environments-1](#environments-1)].
-- Accept a tool-only release, a playbook with only its matching source, one with only a recognized registry module and a release with all kinds, a translated spec, supporting entries omitted from `main`, native skill metadata and an applet sharing a skill id. Omit the listed compiler output while retaining source, module, rebuild inputs, editable intermediates and unrelated test and bundle files.
+- Accept a tool-only release, a playbook with only its matching source, one with only a recognized registry module and a release with all kinds, a translated spec, supporting entries omitted from `main`, native skill metadata and an applet sharing a skill id. Omit the listed compiler output while retaining source, module, rebuild inputs, editable intermediates and unrelated test and bundle files, among them a `package.json` in `<id>.playbook/` without the engine's mark, with it under another playbook's id, and both records' names anywhere else. The engine's mark omits the file whatever its value, an interrupted write of either record is omitted, and the synchronous reader omits the same files.
+- A folder whose compiler output names the folder's own absolute path, as a real compile's does, reads, previews, publishes, resolves from Git and installs with no file holding that path [[environments-1](#environments-1)].
 - An `x-` manifest extension leaves the interpreted release unchanged. Refuse a manifest `name` differing from the requested package basename, a spec named for another package, `language` without a spec, and a translation tagged with the original language, including a case-only variant. Identify each offending field or path [[environments-1](#environments-1)].
 - In working folders and Git sources, omit nested `.git/`, `node_modules/` containing engine links, a worktree’s `.git` file and `.DS_Store`. Keep a skill's and an applet's bundled dependencies outside the skipped directories. Reject a link standing in for a skipped directory or a special file at a skipped name. Retain files at excluded paths in immutable release inventories [[environments-1](#environments-1)].
 - Refuse a wrong format, unknown non-extension field, stray file or legacy language folder, missing, empty, scalar, duplicate or nonexistent `main` entry, bare id, missing `SKILL.md`, mismatched skill name, shared skill and playbook id, a playbook with neither its named source nor a recognized module, orphan translation, translation with different item ids or duplicate tag, applet without its root `index.html`, non-portable path and link, each by cause.
@@ -610,7 +622,7 @@ When an integration suite installs locked environments on a scratch home, it sha
 When the integration suite migrates format 2 folders and installs the resulting packages, it shall verify the conversion matrix [[environments-79](#environments-79)]:
 
 - A playbook-only release needs no generated spec. Check absent, empty and explicitly mapped dependencies and ordinary destination permissions. A spec, its translation, a supporting skill, mutually requiring playbooks and an applet move with file contents and modes intact. Check the preserved package fields and extensions, original language, flattened paths and sorted `main` with and without `provides`, `from` and cross-kind `requires` [[environments-79](#environments-79)].
-- A folder with `.git/`, `.DS_Store`, linked engines inside a real `node_modules/` directory and compiler history converts without copying those entries or touching link targets. A link in place of `node_modules/` is refused [[environments-79](#environments-79)].
+- A folder with `.git/`, `.DS_Store`, linked engines inside a real `node_modules/` directory, compiler history and the compiler's two records of its machine converts without copying those entries or touching link targets. A link in place of `node_modules/` is refused [[environments-79](#environments-79)].
 - The report names the package, destination, exact public entries, discarded metadata and each path change, warns to review embedded paths and requires a fresh version to republish [[environments-79](#environments-79)]. A literal old path in playbook text survives with a review warning.
 - Migrate a localized translation with headings outside the linter's catalog and dangling same-file citations in either language, preserving every spec byte [[environments-79](#environments-79)].
 - Check the comment warning for leading, inline, nested and trailing manifest comments. A `#` inside a quoted or block scalar remains part of the value and alone triggers no warning [[environments-79](#environments-79)].
@@ -657,6 +669,15 @@ When the integration suite installs the same multilingual release with and witho
 - A playbook alias leads to the native id and first available module in lookup order, testing each candidate and several together. A source-only playbook installs, but lookup reports its package and native id with no runnable location. Neither operation compiles or imports release code [[environments-84](#environments-84)].
 - With the same release in the global environment, remove a project's installed tree, then a live source. Launching the playbook runs nothing and names the project's environment, the package and the native id. A playbook the project's lock does not provide comes from the global environment [[environments-84](#environments-84)].
 - Two packages' same-id applets lead to their own folders and root pages. Support entries and suffixed companions have no public lookup [[environments-84](#environments-84)] [[environments-82](#environments-82)]. Each installation exposes the same public entries [[environments-6](#environments-6)].
+
+#### environments-105
+
+When the integration suite installs, with and without a host engine, a Git working folder's environment whose path source holds a playbook and what a compile leaves there, it shall verify the Git exclude entries for the compiler's history [[environments-104](#environments-104)]:
+
+- Without an engine nothing is listed and Git reports the history with the folder's other files.
+- With an engine the entries stand in their own block, anchored to the path source, with a glob character in its path escaped. Git then reports nothing under a playbook's `.slc/` or `.slc-verify/` at either depth, and still reports the folder's other files, a `.slc/` elsewhere in the path source and one under a `playbooks/` folder outside it.
+- A write and a removal of the engine links' block leave the history's entries, and a preparation writes them again once removed.
+- Where `.git/info` is a file, the install logs the failure and links the folder.
 
 #### environments-54
 
