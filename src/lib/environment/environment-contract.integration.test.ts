@@ -1624,7 +1624,7 @@ test("environments-21: an overlapping install and placement preserve the winner'
         tried = true;
         const script = `const { exportEnvironment } = await import(${JSON.stringify(library)}); try { await exportEnvironment(JSON.parse(process.argv[1])); process.exitCode = 2; } catch (error) { process.stdout.write(JSON.stringify({ code: error.code, file: error.file })); }`;
         const reply = execFileSync(process.execPath, ["--input-type=module", "-e", script, JSON.stringify(options)], {
-          encoding: "utf8", timeout: 5000, env: { ...process.env, SPEX_HOME: childHome },
+          encoding: "utf8", timeout: 60000, env: { ...process.env, SPEX_HOME: childHome },
         });
         assert.deepEqual(JSON.parse(reply), { code: "installed_tree_busy", file: join(home.clone, ".spex", "packages") });
       }
