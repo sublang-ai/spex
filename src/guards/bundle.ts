@@ -149,12 +149,13 @@ function walk(root: string, base: string, guards: string, path: string, found: S
 
 /**
  * The files of the code the rule depends on, each by its path from the
- * root with its bytes, in path order: the files the code digest counts
- * (guards-75). The digest of what was read is held to that digest, so
- * that a bundle never holds another set of files than a run would
- * digest.
+ * root with its bytes, in path order, with their digest: the files the
+ * code digest counts (guards-75). The digest of what was read is held
+ * to that digest, so that a bundle never holds another set of files
+ * than a run would digest, and is the one the facts count, so that
+ * they speak of the bytes the bundle holds.
  */
-function codeFiles(root: string, binding: Binding): Map<string, Buffer> {
+function codeFiles(root: string, binding: Binding): { files: Map<string, Buffer>; digest: string } {
   const base = realpathSync.native(root);
   const guards = realpathSync.native(join(root, "guards"));
   const found = new Set<string>();
@@ -167,10 +168,11 @@ function codeFiles(root: string, binding: Binding): Map<string, Buffer> {
     files.set(path, bytes);
     digests.set(path, sha256(bytes));
   }
-  if (mapDigest(digests) !== codeDigest(root, binding)) {
+  const digest = mapDigest(digests);
+  if (digest !== codeDigest(root, binding)) {
     throw new GuardError("the code the rule depends on changed while it was read \u2014 run again");
   }
-  return files;
+  return { files, digest };
 }
 
 /** The items as files: the rule, the guard item and each item either
@@ -307,7 +309,7 @@ export async function bundle(words: string[]): Promise<number> {
       for (const [path, bytes] of itemFiles(items)) files.set(path, bytes);
       files.set("declaration.yaml", Buffer.from(sections, "utf8"));
       files.set("Declaration.tla", Buffer.from(inTla, "utf8"));
-      for (const [path, bytes] of code) files.set(`code/${path}`, bytes);
+      for (const [path, bytes] of code.files) files.set(`code/${path}`, bytes);
 
       // The facts the drafters read (DR-257): the items, the
       // declaration in TLA+, which holds no declared value, the
@@ -317,13 +319,13 @@ export async function bundle(words: string[]): Promise<number> {
       for (const item of [items.guard, items.behavior, ...items.cited]) facts.set(itemLabel(item.id), digest(item.text));
       facts.set("Declaration.tla", sha256(Buffer.from(inTla, "utf8")));
       facts.set("comments", sha256(Buffer.from(commentsOf(sections).map((comment) => `${comment}\n`).join(""), "utf8")));
-      facts.set("code", codeDigest(root, binding) as string);
+      facts.set("code", code.digest);
       said.push(
         `Drafters' bundle of ${name}: ${resolve(folder)}`,
         `Rule: ${items.behavior.id}`,
         `Guard item: ${items.guard.id}`,
         `Cited items: ${items.cited.length === 0 ? "none" : items.cited.map((item) => item.id).join(", ")}`,
-        `Code: ${code.size} file${code.size === 1 ? "" : "s"}`,
+        `Code: ${code.files.size} file${code.files.size === 1 ? "" : "s"}`,
         `Facts: ${mapDigest(facts)}`,
       );
     }
