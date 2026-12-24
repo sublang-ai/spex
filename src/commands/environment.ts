@@ -275,7 +275,7 @@ export function inputRefusal(error: unknown, root?: string): Refusal {
     return new Refusal(`${error.message} — spex update rewrites it`);
   }
   if (error instanceof RequestsError) {
-    const guided = ["format", "packages", "language", "space", "registry", "version", "request", "managed-path"];
+    const guided = ["format", "packages", "language", "registry", "version", "request", "managed-path"];
     if (error.issues.every(({ rule }) => guided.includes(rule))) return new Refusal(error.message);
     return new Refusal(`${error.message} — fix the file, then retry`);
   }

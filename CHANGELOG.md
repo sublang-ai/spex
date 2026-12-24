@@ -78,14 +78,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and never written. A file that has it is read and edited as before,
   and its `spex.lock` stays current.
 - **Breaking:** `@sublang/spex/git-host` is a registry's account client
-  alone. `fileCredentialStore(home, url)`, `GitHostClient` and
-  `createClient` take no scope; `startDeviceSignIn()` takes no
-  arguments and `startBrowserSignIn()` no `admit`. Gone are `describe`,
-  `repositories`, `repository`, `create`, `prepareBranch`,
+  alone. `fileCredentialStore(home, url)` and `GitHostClient` take no
+  scope. Leaving it out used to mean a Space: the same call now reads
+  and writes the registry sign-in of that address. `startDeviceSignIn()`
+  takes no arguments and `startBrowserSignIn()` no `admit`. Gone are
+  `describe`, `repositories`, `repository`, `create`, `prepareBranch`,
   `credential`, `onHold`, their types, `AuthScope`, `AdmitAccount`,
-  `anotherAccountError`,
-  the error kinds `pending` and `name_taken` and the sign-in cause
-  `account`.
+  `anotherAccountError`, the error kinds `pending` and `name_taken` and
+  the sign-in cause `account`.
 - **Breaking:** `@sublang/spex/home-file` no longer changes a home's
   instances: `withSignIn`, `withSignOut`, `withDisplayName`,
   `withoutInstance`, `originOf`, `isSpaceGitOrigin` and
