@@ -100,6 +100,15 @@ needs to read an existing lock before it can replace it.
 | `.gitattributes` | the lines keeping `spex.yaml`, `spex.lock` and placed specs at LF on every checkout | commit it |
 | `.claude/skills/`, `.agents/skills/` | the skills placed for your agents | ignored through `.git/info/exclude` |
 
+Commit the files marked "commit it" to share the project's packages.
+Until you do, those packages are set up on this computer only.
+
+When you open a project in the Spex app and its folder has no `spex.yaml`,
+the app writes one with `packages: {}`. If you don't plan to use packages
+in that project, you can leave it uncommitted, or delete it with its
+`spex.lock`, `.spex/` and the three lines Spex added to `.gitattributes`.
+`spex add` creates them again when you need them.
+
 Both environment files use `format: 2`. Leave the number unquoted.
 For an empty `spex.yaml`, put `format: 2` and `packages: {}` on separate lines.
 This example assumes `my-org/toolkit` provides `skills/check` in its `main` list.
