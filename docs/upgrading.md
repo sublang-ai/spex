@@ -75,6 +75,18 @@ Format 3 installs every package and dependency whole and exposes each one's `mai
 An old per-entry selection could therefore add commands or adopt a spec as project law if discarded without review.
 Commands that use the package requests refuse format 1 and any remaining `select` until you review them.
 
+**No packages yet?** A project whose `spex.yaml` says `packages: {}` and whose `spex.lock` is missing or lists no package has nothing to review.
+With a Spex later than 9.0.0, run `spex update` once. With 9.0.0 or earlier, first set `format: 2` in `spex.yaml` by hand, then run it.
+The later release changes the format number in `spex.yaml`, keeps the rest of the file as you wrote it and writes a format 2 `spex.lock`:
+
+```text
+Brought spex.yaml and spex.lock to format 2
+Up to date
+```
+
+Commit both files and skip the steps below. The other package commands change nothing and tell you to run `spex update`.
+This shortcut needs an ordinary UTF-8 `spex.yaml` with no other error. If either file is a link, or `spex.yaml` has an invalid field, set `format: 2` yourself and correct what Spex reports.
+
 You can run `spex login`, `spex whoami`, `spex logout` and `spex search <query>` before editing `spex.yaml`.
 They use its `registry` setting or the public registry if you omit it, leaving requests and the lock untouched.
 Search lists compatible versions of public packages. For a private package, sign in and check the versions with its publisher.

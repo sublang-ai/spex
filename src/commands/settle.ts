@@ -339,7 +339,7 @@ export function placementBlocker(root: string, folder: string, createsLinkTarget
 }
 
 /** Name the destination, never the temporary file or internal staging tree. */
-function writeFailure(root: string, error: unknown): WriteProblem | null {
+export function writeFailure(root: string, error: unknown): WriteProblem | null {
   if (error instanceof InstalledTreeBusyError || error instanceof FileBusyError) {
     return { cause: `${shown(root, error.file)} is busy`, action: "wait for the other writer to finish" };
   }

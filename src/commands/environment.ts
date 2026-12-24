@@ -49,6 +49,7 @@ import {
   type Requests,
 } from "../lib/environment/index.js";
 import { skillFrontmatter } from "../lib/environment/format.js";
+import { emptyReformat } from "../lib/environment/reformat.js";
 import { actualPath, within } from "../lib/environment/source-path.js";
 import { readVersioned, type FileVersion } from "../lib/files.js";
 import { CredentialChanged, type AuthScope, type GitHostClient } from "../lib/git-host.js";
@@ -248,8 +249,19 @@ export function registrySettings(file: string): Pick<Requests, "registry"> | nul
   }
 }
 
+/** Whether an explicit update converts the environment as it stands
+ * (environments-109). A failed read keeps the refusal at hand. */
+function convertible(root: string | undefined): boolean {
+  try { return root !== undefined && emptyReformat(root) !== null; } catch { return false; }
+}
+
 /** Use the same recovery for read-only inspection and changes. */
 export function inputRefusal(error: unknown, root?: string): Refusal {
+  if ((error instanceof LegacyRequestsError || error instanceof LegacyLockError) && convertible(root)) {
+    return new Refusal(error instanceof LegacyLockError
+      ? "spex.lock uses format 1 and holds no package — run spex update"
+      : "spex.yaml uses format 1 and requests no package — run spex update");
+  }
   if (error instanceof LegacyRequestsError) return requestGuidance(error);
   if (error instanceof RequestsError && error.newerFormat !== undefined) return new Refusal("spex.yaml is from a newer Spex — update Spex");
   if (error instanceof LegacyLockError) return new Refusal("spex.lock uses format 1 — review spex.yaml for format 2, then spex update");
@@ -342,7 +354,7 @@ export class Environment {
   /** Refuse malformed lock contents outside an explicit update. */
   readLock(): ReadLock | null {
     const read = this.readLockForUpdate();
-    if (read && !read.lock) throw inputRefusal(read.error);
+    if (read && !read.lock) throw inputRefusal(read.error, this.root);
     return read;
   }
 

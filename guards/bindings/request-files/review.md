@@ -32,7 +32,7 @@ Every request passes through the global `fetch`, where the driver holds the answ
 The rule speaks of what a file holds when a command writes it, so the driver stages the edits that part it from what the command last read or wrote, and reads the files afterwards.
 
 [`settle()`](../../../src/commands/settle.ts) compares both files with the versions read once the index has arrived, whether resolution succeeded or not, and again before each write. Each write is also refused by [`publish()`](../../../src/lib/files.ts) under the version given.
-After both writes, [`install()`](../../../src/lib/environment/install.ts) fetches the archive. `assertCurrent()` then ends the command as a conflict if either file changed, before anything is placed. Only a failed write, such as a denied placement, leads an add to its undo in `failedWrite()`. An update has no undo.
+After both writes, [`install()`](../../../src/lib/environment/install.ts) fetches the archive. `assertCurrent()` then ends the command as a conflict if either file changed, before anything is placed. Only a failed write, such as a denied placement, leads an add to its undo in `failedWrite()`. An update has no such undo.
 
 The model therefore needs an edit at the write, which only the write's own comparison finds, and two moments for an edit after both writes:
 
@@ -44,6 +44,7 @@ Untested paths:
 - an edit between a write's own comparison and its rename, between its two writes, between the archive's arrival and the first placed write, or between two steps of the undo, as between its comparison and its write;
 - a second command after the first, which reads both files anew;
 - an update of a project with no `spex.yaml`, which ends at once;
+- an update that first brings a project with no package from format 1 to format 2, which writes `spex.yaml` too and puts it back where the lock cannot be written. Every text here holds a package, so the driver never meets it. The [conversion tests](../../../src/lib/environment/reformat.integration.test.ts) try edits between its writes;
 - one of the two files absent and the other present as the command begins;
 - an early edit, one at a write or a late one that removes a file or gives it another text than `second`;
 - an edit between two answers of one resolution;
@@ -61,10 +62,11 @@ Paths the observation cannot see: a write undone within one event, an edit that 
 | --- | --- |
 | [`commands/settle.ts`](../../../src/commands/settle.ts) | `settle()` keeps the versions read, checks them and writes both files. `failedWrite()` undoes an add. |
 | [`commands/add.ts`](../../../src/commands/add.ts) | `add` reads `spex.yaml` and hands `settle()` that reading, its bytes and version. |
-| [`commands/update.ts`](../../../src/commands/update.ts) | `update` settles with no request to change. |
+| [`commands/update.ts`](../../../src/commands/update.ts) | `update` settles with no request to change, after `reformatEmpty()` has brought a project with no package to format 2. |
 | [`commands/environment.ts`](../../../src/commands/environment.ts) | `readRequests()` and `readLockForUpdate()` give each file's bytes with the version of those same bytes. |
 | [`lib/files.ts`](../../../src/lib/files.ts) | `readVersioned()`, `writeVersionedBytes()` and `removeVersioned()` compare the file with the version given and replace or remove it under its lock. |
 | [`lib/environment/lock.ts`](../../../src/lib/environment/lock.ts) | `writeLock()` passes that version on, and writes under none where none is given. |
+| [`lib/environment/reformat.ts`](../../../src/lib/environment/reformat.ts) | `emptyReformat()` writes both files, each under the version read, where neither holds a package, and restores `spex.yaml` under the version it wrote. |
 | [`lib/environment/install.ts`](../../../src/lib/environment/install.ts) | `assertCurrent()` ends the command where a file was edited while the archive was awaited, before anything is placed. |
 
 The model takes as given the texts written, from [`requests.ts`](../../../src/lib/environment/requests.ts) and [`resolve.ts`](../../../src/lib/environment/resolve.ts), and the placement in [`exports.ts`](../../../src/lib/environment/exports.ts). None of them writes either file for these commands. A change there brings no agent to the guard, but every run still tests the code.
@@ -72,7 +74,7 @@ The model takes as given the texts written, from [`requests.ts`](../../../src/li
 ## Sinks
 
 `sinks` names the calls that write `spex.yaml` and `spex.lock` in a command, `writeVersionedBytes(requestsFile` and `writeLock(lockFile`, and the one that removes either, `removeVersioned(file, written`. Its other caller, in `append-agent-specs.ts`, removes an agent's instruction file.
-The undo's own write, `writeVersionedBytes(file`, is spelled as many other writes are and is no sink. Nor is a writer that names its file otherwise, as `editRequests()` in `requests.ts` does for a host of the library.
+The undo's own write, `writeVersionedBytes(file`, is spelled as many other writes are and is no sink. Nor is a writer that names its file otherwise, as `editRequests()` in `requests.ts` does for a host of the library and `emptyReformat()` in `reformat.ts` for a host and `spex update`.
 Three tests are held apart: `file-locks.integration.test.ts` tests the removal itself, and `placement.integration.test.ts` and `resolve.integration.test.ts` each write a lock of their own to install from.
 
 ## Kept faults
