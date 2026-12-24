@@ -35,7 +35,8 @@ Judgment stays with the skill and the person: settling a difference, choosing th
 
 - A command that gives an agent what Spex derives stands under `spex guard`, apart from `spex verify` and `spex approve`, the two that establish and record.
 - A command under `spex guard` checks no guard, calls no language model and writes nothing in the project.
-- Only `spex guard tools` runs a program: it asks Java and the proof system what they are, as a run does before it uses them.
+- `spex guard bundle` and `spex guard read` work on the guards of the project's root, found as `spex verify` finds it [[guards-1](../packages/guards.md#guards-1)], so the three read the same guards from every folder of the project.
+- Finding the root asks Git for it. Beyond that, only `spex guard tools` runs a program: it asks Java and the proof system what they are, as a run does before it uses them.
 
 ### The drafters' bundle
 
@@ -58,7 +59,7 @@ Judgment stays with the skill and the person: settling a difference, choosing th
 
 ### The guards as other tools read them
 
-- `spex guard read` prints, for the current folder, what `readGuards` returns, as JSON [[guards-104](../packages/guards.md#guards-104)].
+- `spex guard read` prints what `readGuards` returns for the project's root, as JSON [[guards-104](../packages/guards.md#guards-104)].
 - It is the one reader of [DR-259](259-guard-relationships-are-read-not-marked.md) reached from the command line, so the skill, a host and `spex verify` never read a guard differently, and the skill imports no library.
 - It prints every entry whole and takes no word that narrows them.
 - It exits `0` whatever the entries hold: a guard's problems are fields of its entry, and the command judges nothing.
@@ -92,6 +93,9 @@ Judgment stays with the skill and the person: settling a difference, choosing th
 - **A shorter listing from `spex guard read`.**
   The entries are the contract of [DR-259](259-guard-relationships-are-read-not-marked.md), and a second form would be a second contract to keep in step with it.
   An agent keeps the output in a file and reads the fields it needs.
+- **Reading the current folder.**
+  In a folder below the root the command would print no guard where `spex verify` checks them all, and an agent would take a change to touch none.
+  Finding the root without Git would be a second rule for it, beside the one `spex verify` and `spex lint` follow.
 - **A status that tells a missing tool.**
   The command would have to decide which tools the caller needs, and the skill reads the lines either way.
 

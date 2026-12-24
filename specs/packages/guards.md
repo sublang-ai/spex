@@ -2528,15 +2528,16 @@ When a consumer calls `readGuards(<root>)` of the published `@sublang/spex/guard
 
 #### guards-104
 
-When `spex guard read` runs, the CLI shall print on standard output the entries `readGuards` returns for the current folder [[guards-73](#guards-73)] as one JSON array, with an indent of two spaces and a line feed at its end, starting no process and writing no file, and exit with the status of its case ([DR-270](../decisions/270-spex-gives-the-agents-what-it-derives.md)):
+When `spex guard read` runs, the CLI shall print on standard output the entries `readGuards` returns for the project's root [[guards-1](#guards-1)] [[guards-73](#guards-73)] as one JSON array, with an indent of two spaces and a line feed at its end, starting no program but the Git that tells that root and writing no file, and exit with the status of its case ([DR-270](../decisions/270-spex-gives-the-agents-what-it-derives.md)):
 
 | Case | Status | Printed |
 | --- | --- | --- |
-| the entries read, whatever problems they hold | `0` | the JSON, `[]` for a folder with no guard |
+| the entries read, whatever problems they hold | `0` | the JSON, `[]` for a project with no guard |
 | an option or another word after the command | `1` | `spex guard read: unknown option <option>` or `unexpected argument <word>`, and the usage line |
 | an error that is no entry's problem, as of a `guards/` folder that cannot be listed | `1` | `spex guard read: <what the system said>` |
 
 - the usage line is `Usage: spex guard read`;
+- the root is the one `spex verify` reads the guards of, so the command prints the same entries from every folder of the project;
 - the JSON goes to standard output and a refusal's cause to standard error, a refusal printing nothing on standard output;
 - the same files give the same bytes, so two readings are compared as text;
 - the command judges no guard: an entry with a problem, an approval that is not `approved` or a part of the check record that is not `same` changes neither the status nor what else is printed.
@@ -2610,6 +2611,7 @@ When `spex guard bundle` runs, the CLI shall check no guard, run neither TLC, TL
 - a bundle replaces nothing: a folder that holds an entry is refused whatever the entry is, so no mark decides here [[guards-88](#guards-88)];
 - a folder in the project is refused for the reason `--output` refuses one [[guards-41](#guards-41)];
 - a refusal is found before anything is written and prints nothing on standard output, and where a file cannot be written, as where another program wrote it first, the command removes the files it wrote and each folder it made that then holds nothing, and no other entry;
+- the guard is the one of that name under the project's root [[guards-1](#guards-1)], from every folder of the project, and the command starts no program but the Git that tells that root;
 - the command needs neither Java, TLC nor the proof system [[guards-9](#guards-9)] [[guards-47](#guards-47)], and searches no file for a sink [[guards-83](#guards-83)].
 
 ## Verification
@@ -3268,6 +3270,7 @@ When the built CLI runs `spex guard bundle` in the fixture project of [[guards-2
 - the digest of the facts stays as it was with a step and the limit of the guard file changed, a declared value added, a set's order changed for another, a translation changed, the translations, proof files and kept faults removed, a file that is no code changed, a comment added outside the two sections and an item added that no input cites, and differs, each time from every other, with the rule's words, a case's words, the cited item, an effect field, a set's being ordered, a comment of the two sections and the code changed [[guards-100](#guards-100)];
 - the provers' bundle holds the three items and a `statements/` whose files are those of the `statements/` that `spex verify --full --output` leaves, byte for byte, and prints the translations and the first in name order, and with a third translation and a proof file removed it names three, the third's statements naming the first and the first's naming none [[guards-101](#guards-101)];
 - each of a missing guard, a missing folder, a word too many, an unknown option, a name that is no guard, a folder in the project, one reached through a link into it, a folder that holds a file, a folder that is a file and one below a file is refused on standard error in the words of [[guards-102](#guards-102)], with and without `--provers`, with status `1`, nothing on standard output, no folder made and the held folder's file as it was, and an empty folder that is there is taken [[guards-102](#guards-102)];
+- in a folder below the root of a Git repository, with Git on `PATH`, the command writes the files and prints the lines it gives at the root [[guards-102](#guards-102)];
 - with a note and a file of the bundle put in the folder just before the command writes that file, as another program would put them, the command is refused with what the system said and status `1`, the folder holds the two as they were put and nothing else, whether the file is the bundle's first or a later one and whether the folder was there or the command made it [[guards-102](#guards-102)];
 - the provers' bundle of a guard with no translation, either bundle of a guard whose guard file names a binding that is not there, and the drafters' bundle of a guard whose declaration writes a top-level key in quotes are each refused as a guard that cannot be read, with the cause, and write nothing [[guards-102](#guards-102)] [[guards-100](#guards-100)] [[guards-101](#guards-101)].
 
@@ -3278,6 +3281,7 @@ When the built CLI runs `spex guard read` in the fixture project of [[guards-29]
 - with the guard approved, the command exits `0` with nothing on standard error and prints what the built package's `readGuards` returns for that folder as JSON with an indent of two spaces and a line feed at its end, byte for byte, the one entry's approval `approved`, a second run prints the same bytes, and the project's files are as they were [[guards-104](#guards-104)];
 - with a cited item edited after approval, and with the guard file naming a binding that is not there, the command still exits `0` and prints the library's entries, the first with the approval `changed` and the second with the problem [[guards-104](#guards-104)];
 - in a folder with no `guards/`, it prints `[]` and exits `0` [[guards-104](#guards-104)];
+- in a folder below the root of a Git repository, with Git on `PATH`, it prints the entries the library returns for the root, where the library returns none for that folder [[guards-104](#guards-104)];
 - each of a word after the command and an unknown option is refused on standard error in the words of [[guards-104](#guards-104)] with the usage line, status `1` and nothing on standard output [[guards-104](#guards-104)];
 - on macOS and Linux, with a `guards/` folder the user may not list, the command exits `1` with what the system said on standard error and nothing on standard output [[guards-104](#guards-104)].
 

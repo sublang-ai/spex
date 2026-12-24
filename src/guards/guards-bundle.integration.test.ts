@@ -37,6 +37,7 @@ import {
   filesOf,
   project,
   read,
+  repository,
   scratch,
   spex,
   swap,
@@ -355,6 +356,18 @@ describe("spex guard bundle", { concurrency: 3 }, () => {
       assert.equal(ran.code, 1);
       assert.ok(!existsSync(to), "nothing is written");
     }
+  });
+
+  it("writes the root's guard in a folder below it, with Git there to tell the root", async () => {
+    const { dir, folder, stdout } = await drafted();
+    repository(dir);
+    const out = fresh();
+    // The machine's path, so that Git is found as a person's shell finds it.
+    const ran = await spex(join(dir, "src"), ["guard", "bundle", GUARD, out], { env: { JAVA_HOME: null, SPEX_TLAPM: null } });
+    assert.equal(ran.stderr, "");
+    assert.equal(ran.code, 0, ran.stdout);
+    assert.equal(ran.stdout, stdout.replace(folder, out));
+    assert.deepEqual(filesOf(out), filesOf(folder));
   });
 
   it("removes only what it wrote where another program writes a file of the bundle first", async () => {

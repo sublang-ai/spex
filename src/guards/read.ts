@@ -2,12 +2,15 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-104), DR-270: `spex guard read` prints, for the
- * current folder, the entries `readGuards` returns (guards-73), as
+ * Guards package (guards-104), DR-270: `spex guard read` prints the
+ * entries `readGuards` returns (guards-73) for the project's root, as
  * JSON. It is the library's reader reached from the command line, so
- * an agent and a host read a guard alike: it reads files alone, starts
- * no process and writes nothing. It judges no guard, so it exits 0
- * whatever the entries hold.
+ * an agent and a host read a guard alike, and the root is the one
+ * `spex verify` reads (guards-1), so both find the same guards from
+ * every folder of the project. Git is asked for that root; beyond
+ * that the command reads files alone, starts no program and writes
+ * nothing. It judges no guard, so it exits 0 whatever the entries
+ * hold.
  */
 
 import { misuse } from "../commands/run.js";

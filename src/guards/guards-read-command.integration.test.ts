@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { chmodSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { readGuards, type GuardEntry } from "@sublang/spex/guards";
-import { GUARD, GUARD_FILE, GUARD_YAML, SPEC, SPEC_FILE, filesOf, project, scratch, spex, swap, useFixture, write } from "./guards-fixture.test.js";
+import { GUARD, GUARD_FILE, GUARD_YAML, SPEC, SPEC_FILE, filesOf, project, repository, scratch, spex, swap, useFixture, write } from "./guards-fixture.test.js";
 
 useFixture();
 
@@ -79,6 +79,20 @@ describe("spex guard read", { concurrency: 3 }, () => {
     mkdirSync(dir, { recursive: true });
     const read = await reads(dir);
     assert.equal(read.stdout, "[]\n");
+  });
+
+  it("prints the root's guards in a folder below it, with Git there to tell the root", async () => {
+    const dir = await project();
+    repository(dir);
+    const below = join(dir, "src");
+    // The machine's path, so that Git is found as a person's shell finds it.
+    const ran = await spex(below, ["guard", "read"], { env: { JAVA_HOME: null, SPEX_TLAPM: null } });
+    assert.equal(ran.stderr, "");
+    assert.equal(ran.code, 0, ran.stdout);
+    const entries = readGuards(dir);
+    assert.deepEqual(entries.map((entry) => entry.name), [GUARD]);
+    assert.equal(ran.stdout, printed(entries));
+    assert.deepEqual(readGuards(below), [], "the library reads the folder it is given");
   });
 
   it("refuses a word after the command and an unknown option with the usage line", async () => {

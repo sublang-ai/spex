@@ -1302,6 +1302,7 @@ Options
 
 `spex guard read` prints one entry for every guard under `guards/` as JSON, for an agent or a script that needs to know what your guards protect and how they stand.
 It reads a guard the way `spex verify` loads one, so the two never disagree on which items a guard has.
+It finds `guards/` where `spex verify` does, at the top level of the Git work tree or else in the current folder, so it prints the same entries from any folder of your project.
 It reads files alone: it checks nothing, runs neither Java nor your code, and writes nothing.
 
 ```console

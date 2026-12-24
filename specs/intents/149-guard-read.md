@@ -15,7 +15,7 @@ This is the second of three commands under `spex guard`, after `spex guard bundl
 
 ## Deliverables
 
-- [x] `spex guard read` prints what `readGuards` returns for the current folder, as JSON, and exits `0` whatever the entries hold [[guards-104](../packages/guards.md#guards-104)].
+- [x] `spex guard read` prints what `readGuards` returns for the project's root, as JSON, and exits `0` whatever the entries hold [[guards-104](../packages/guards.md#guards-104)].
 - [x] The usage and the help of `spex guard` name it [[cli-21](../packages/cli.md#cli-21)].
 - [x] The `guard` skill inspects the guards with the command in both languages [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
 - [x] The installed smoke checks the command [[release-61](../packages/release.md#release-61)].

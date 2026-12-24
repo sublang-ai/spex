@@ -22,7 +22,7 @@ One rule may have several guards.
 Export one public reader, `readGuards` from `@sublang/spex/guards`, sharing the loading code with `spex verify` so the two never interpret a guard differently [[guards-73](../packages/guards.md#guards-73)].
 `readGuards` reads files alone, runs no checks, starts no process, writes nothing and retains nothing between calls.
 A host calls it at each use.
-The command line prints its result for the current folder as `spex guard read` ([DR-270](270-spex-gives-the-agents-what-it-derives.md)).
+The command line prints its result for the project's root as `spex guard read` ([DR-270](270-spex-gives-the-agents-what-it-derives.md)).
 Return one entry per guard in plain JSON a host can transmit unchanged.
 Include the guard item and rule by ID, path and line, the items directly cited, each current case's kind, label, words and steps, and paths to translations, proofs, bindings and faults.
 Give the approval state and changed inputs, compare the check record's digests with the current model files, code and kept faults' inputs and include recorded versions where available.
