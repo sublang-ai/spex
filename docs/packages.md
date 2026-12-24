@@ -527,10 +527,11 @@ Spex suggests a close match when it finds only one. For example,
   it only if you no longer need it. If other packages require it, review
   those requests in `spex.yaml` first.
 
-  If `.claude` is a file, move it aside so Spex can create
-  `.claude/skills/`. If `specs/packages` is a broken link, repair it
-  or move the link aside. Then retry the failed command. If `add`
-  restored your previous requests, repeat the `add` to save the new one.
+  If `.spex` or `.claude` is a file, move it aside so Spex can create
+  its folder there. If `.spex` is a link, remove it or replace it with
+  a folder. If `specs/packages` is a broken link, repair it or move the
+  link aside. Then retry the failed command. If `add` restored your
+  previous requests, repeat the `add` to save the new one.
 
   If a project file blocks placement, including a regular file at
   `specs/packages`, the command succeeds with `spec not placed`.

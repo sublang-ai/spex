@@ -92,6 +92,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   number changes. Other package commands now point such a project to
   `spex update`. A project that requests or locks a package still needs
   its [review](docs/upgrading.md#review-requests-and-replace-the-old-lock).
+- Where `.spex` is a file, `spex add`, `remove`, `install` and `update`
+  now say so and what to do, instead of showing a system error. A failed
+  `add` or `remove` there no longer leaves its change in `spex.yaml` and
+  `spex.lock`. The same holds where `.spex` is a link to a file or to
+  itself, and the library's `install` now names such a link as well.
 - A release read from a folder or a Git revision no longer includes the
   two files a playbook compiler writes about the machine it ran on:
   `<id>.playbook/build-manifest.json` and the playbook engine's

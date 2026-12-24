@@ -10,7 +10,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
@@ -25,6 +25,7 @@ import {
   ENGINE_LINKS_EXCLUDE,
   install,
   InstallError,
+  LinkedSpexDirError,
   LockError,
   readLock,
   parseRequests,
@@ -139,6 +140,25 @@ test("environments-70: an exact install never asks an unrelated default even if 
   await writeLock(file, env.base.lock);
   assert.deepEqual((await installAsOnDisk(env)).installed, ["acme/ship-kit"]);
   assert.equal(registry.script.requests[0], "GET /api/v1/packages/acme/ship-kit/1.0.0");
+});
+
+test("environments-100: a host's install names a link at .spex, whatever it leads to", { skip: process.platform === "win32" }, async () => {
+  const env = await environment();
+  await installAsOnDisk(env);
+  const own = join(env.workingFolder, ".spex");
+  const theirs = join(env.workingFolder, "theirs");
+  // The folder holds the very tree the lock asks for.
+  renameSync(own, theirs);
+  const tree = filesUnder(theirs);
+  for (const to of ["theirs", "theirs/.gitignore", ".spex", "nothing"]) {
+    symlinkSync(to, own);
+    await assert.rejects(installAsOnDisk(env), (error) => error instanceof InstallError && error.cause instanceof LinkedSpexDirError
+      && error.cause.path === own && error.message.includes("replace the link with a folder, or remove it"), `[environments-99] a link to ${to}`);
+    assert.equal(readlinkSync(own), to, "[environments-99] the link stays");
+    assert.deepEqual(filesUnder(theirs), tree, "[environments-99] what it leads to stays");
+    assert.equal(existsSync(join(env.workingFolder, "nothing")), false);
+    rmSync(own);
+  }
 });
 
 test("cli-14: an install with no engine places the release's files and prepares or links nothing", async (t) => {
