@@ -7,6 +7,7 @@
 // migration also audits reads and writes below its unused Spex home.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { after, before, test } from "node:test";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -635,6 +636,70 @@ for (const format of [1, 2]) {
     }
   });
 }
+
+test("cli-28: an explicit update brings a project with no package to format 2 without a review, and other commands point to it", async () => {
+  const root = folder("empty-earlier");
+  const earlier = `\uFEFF# ours\r\nformat: 1 # why\r\nregistry: ${registry.url}\r\npackages: {}\r\n`;
+  const later = earlier.replace("format: 1", "format: 2");
+  const earlierLock = `format: 1\nrequests: ${"a".repeat(64)}\npackages: {}\n`;
+  const laterLock = `format: 2\nrequests: ${createHash("sha256").update(later).digest("hex")}\npackages: {}\n`;
+  const pair = (): string[] => ["spex.yaml", "spex.lock"].map((name) => readFileSync(join(root, name), "utf8"));
+  for (const [requests, line, files] of [
+    [earlier, "spex.yaml uses format 1 and requests no package — run spex update", "spex.yaml and spex.lock"],
+    [later, "spex.lock uses format 1 and holds no package — run spex update", "spex.lock"],
+  ] as const) {
+    put(root, { "spex.yaml": requests, "spex.lock": earlierLock });
+    registry.script.clearRequests();
+    for (const args of commands.filter(([name]) => name !== "update")) {
+      // Export and publication read requests but no lock.
+      if (requests === later && (args[0] === "export" || args[0] === "publish")) continue;
+      const ran = await refused(root, args, []);
+      assert.equal(ran.stderr, `spex ${args[0]}: ${line}\n`, `[cli-25] ${args.join(" ")}`);
+    }
+    await refused(root, ["update", "acme/current"], [/takes no package name/]);
+    mkdirSync(join(root, "below"), { recursive: true });
+    const updated = await run(join(root, "below"), ["update"], { offline: true });
+    assert.equal(updated.code, 0, updated.stderr);
+    assert.equal(updated.stdout, `Brought ${files} to format 2\nUp to date\n`, "[cli-5] the files written");
+    assert.deepEqual(pair(), [later, laterLock], "[cli-5] only the format's value changed");
+    assert.equal((await run(root, ["update"], { offline: true })).stdout, "Up to date\n", "[cli-5] nothing left to convert");
+    assert.deepEqual(pair(), [later, laterLock]);
+    assert.deepEqual(registry.script.requests, [], "no package needs a lookup");
+  }
+  const added = await run(root, ["add", "acme/current"]);
+  assert.equal(added.code, 0, added.stderr);
+  assert.match(added.stdout, /acme\/current 1\.0\.0/);
+
+  const stopped = folder("empty-earlier-stopped");
+  put(stopped, { "spex.yaml": earlier, "spex.lock": earlierLock, ".spex": "a file in the folder's place\n" });
+  const failed = await run(stopped, ["update"], { offline: true });
+  assert.equal(failed.code, 1, failed.stdout);
+  assert.equal(failed.stderr, "spex update: cannot write .spex/ because .spex is a file — move it aside, then retry\n", "[cli-13] the obstacle and the repair");
+  assert.equal(failed.stdout, "Brought spex.yaml and spex.lock to format 2\n", "[cli-5] a failed update still names the files written");
+  assert.deepEqual(["spex.yaml", "spex.lock"].map((name) => readFileSync(join(stopped, name), "utf8")), [later, laterLock]);
+
+  const locked = "format: 1\npackages:\n  acme/current: {}\n";
+  const unlocked = folder("empty-earlier-kept");
+  for (const files of [
+    { "spex.yaml": earlier, "spex.lock": locked },
+    { "spex.yaml": earlier.replace("packages: {}", "packages: {acme/current: {version: ^1.0.0}}"), "spex.lock": earlierLock },
+    { "spex.yaml": earlier.replace(`${registry.url}\r`, `${registry.url}/\r`), "spex.lock": earlierLock },
+  ]) {
+    put(unlocked, files);
+    for (const command of ["update", "list"]) await refused(unlocked, [command], [/spex\.yaml uses format 1\n/, /After review, set format: 2/]);
+  }
+  if (process.platform === "win32") return;
+  const linked = folder("empty-earlier-linked");
+  put(linked, { "shared.yaml": earlier, "spex.lock": earlierLock });
+  symlinkSync("shared.yaml", join(linked, "spex.yaml"));
+  for (const command of ["update", "list"]) await refused(linked, [command], [/After review, set format: 2/]);
+  if (process.getuid?.() === 0) return;
+  const denied = folder("empty-earlier-denied");
+  put(denied, { "spex.yaml": earlier, "spex.lock": earlierLock });
+  chmodSync(denied, 0o555);
+  try { await refused(denied, ["update"], [/cannot write spex\.yaml — make the folder writable, then retry/]); }
+  finally { chmodSync(denied, 0o755); }
+});
 
 test("cli-28: changing only the request format identifies the package with the old alias key", async () => {
   const root = folder("old-alias");

@@ -4,7 +4,7 @@
 // Requests: an environment's `spex.yaml` (environments-2, DR-104,
 // DR-165, DR-168). Exactly `{format: 2, language?, registry?, packages}`
 // — a `space` an earlier version wrote is ignored and left where it
-// stands (DR-271) — each package named
+// stands (DR-272) — each package named
 // `<org>/<pkg>` and requested from one source — a registry version
 // requirement, a path inside the working folder, or a Git repository at
 // a revision — with an optional path-based `alias`. Edits go through

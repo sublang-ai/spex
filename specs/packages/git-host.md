@@ -30,7 +30,7 @@ When a caller starts a device sign-in, the shared client shall send the device l
 
 #### git-host-31
 
-The shared sign-in client shall name the `registry` scope in each authorization, device, token, refresh and revoke request and keep each credential in the registry slot of its canonical origin [[storage-19](storage.md#storage-19)] ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-271](../decisions/271-accounts-are-registry-accounts.md)):
+The shared sign-in client shall name the `registry` scope in each authorization, device, token, refresh and revoke request and keep each credential in the registry slot of its canonical origin [[storage-19](storage.md#storage-19)] ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-272](../decisions/272-accounts-are-registry-accounts.md)):
 
 - sign-in reads its account through the registry account API and changes no entry of `home.yaml`;
 - an unexpected or malformed device, token or account reply retains its HTTP status for diagnosis and does not invalidate a stored credential;

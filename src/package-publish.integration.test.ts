@@ -9,7 +9,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -812,6 +812,49 @@ test("cli-18: a placement blocker names the obstacle, restores add inputs and gi
         assert.ok(existsSync(join(dir, placed)), "[cli-13] moving the blocker aside makes the suggested retry work");
       });
     }
+  }
+});
+
+test("cli-18: a file or link at .spex stops a command, which names it and restores the inputs", async (t) => {
+  for (const kind of ["file", "link to a file", "link to a folder", "link to itself", "broken link"] as const) {
+    await t.test(kind, { skip: kind !== "file" && process.platform === "win32" }, async () => {
+      const cause = kind === "file" ? "cannot write .spex/ because .spex is a file — move it aside, then retry"
+        : ".spex is a link — replace it with a folder or remove it, then retry";
+      const block = (dir: string): void => {
+        rmSync(join(dir, ".spex"), { recursive: true, force: true });
+        if (kind === "file") writeFileSync(join(dir, ".spex"), "keep me\n");
+        else {
+          if (kind === "link to a file") writeFileSync(join(dir, "theirs"), "keep me\n");
+          if (kind === "link to a folder") mkdirSync(join(dir, "theirs"), { recursive: true });
+          symlinkSync(kind === "link to itself" ? ".spex" : "theirs", join(dir, ".spex"));
+        }
+      };
+      const start = (requests: boolean): string => {
+        const dir = project();
+        if (requests) writeFileSync(join(dir, "spex.yaml"), `# keep this comment\nformat: 2\nregistry: ${registry.url}\npackages: {}\n`);
+        return dir;
+      };
+      const [absent, empty, added] = [start(false), start(true), start(true)];
+      await makeRelease(join(absent, "local"), manifestOf("demo/tool", "1.0.0", ["skills/tool"]), skillFiles("tool", "1.0.0"));
+      await ok(empty, "install");
+      await ok(added, "add", "demo/tool");
+      for (const [dir, args] of [
+        [empty, ["install"]], [empty, ["update"]], [empty, ["add", "demo/tool"]], [absent, ["add", "demo/tool", "--path", "local"]],
+        [added, ["install"]], [added, ["update"]], [added, ["add", "demo/base"]], [added, ["remove", "demo/tool"]],
+      ] as const) {
+        block(dir);
+        const before = snapshot(dir);
+        const ran = await spex(dir, ...args);
+        const which = `${dir === added ? "installed" : dir === empty ? "empty" : "absent"}, ${args.join(" ")}`;
+        assert.equal(ran.code, 1, `${which}: ${ran.stdout}${ran.stderr}`);
+        assert.equal(ran.stdout, "", which);
+        assert.equal(ran.stderr, `spex ${args[0]}: ${cause}\n`, `[cli-13] ${which}: the obstacle and the repair, no runtime text`);
+        assert.deepEqual(snapshot(dir), before, `[cli-2] [cli-3] ${which}: both inputs restored, the obstacle and its target kept`);
+      }
+      rmSync(join(added, ".spex"));
+      await ok(added, "remove", "demo/tool");
+      assert.ok(lstatSync(join(added, ".spex")).isDirectory(), "[cli-3] the remove succeeds once the obstacle is gone");
+    });
   }
 });
 

@@ -48,7 +48,7 @@ A guard **stops** a defect where, on a commit that had it, the guard's run finds
 | | | The rollback put the former pair over a later sign-in or refresh of another process. | `d929010c`, with the step that puts it back | `c78457de` | Stopped at its commit and before its fix, with the fix as control |
 | | | The rollback asked the Space to revoke the later sign-in. | `6cb5d403` | `c78457de` | Stopped at its commit and before its fix, with the fix as control |
 
-`cli-33` and its rule are no longer in the repository: Spex signs in to no Space ([DR-271](../../specs/decisions/271-accounts-are-registry-accounts.md)). Its rows record what it stopped while it stood.
+`cli-33` and its rule are no longer in the repository: Spex signs in to no Space ([DR-272](../../specs/decisions/272-accounts-are-registry-accounts.md)). Its rows record what it stopped while it stood.
 
 Not every introducing commit can be driven by today's bindings.
 Those of the first three defects of `environments-77`, `4554d488` and `1b2372bb`, name no `.agents/skills` in their table of agent folders, so an earlier effect of the same sequence already differs from the model and the loss after it is never judged.

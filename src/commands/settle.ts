@@ -337,7 +337,7 @@ export function placementBlocker(root: string, folder: string, createsLinkTarget
 }
 
 /** Name the destination, never the temporary file or internal staging tree. */
-function writeFailure(root: string, error: unknown): WriteProblem | null {
+export function writeFailure(root: string, error: unknown): WriteProblem | null {
   if (error instanceof InstalledTreeBusyError || error instanceof FileBusyError) {
     return { cause: `${shown(root, error.file)} is busy`, action: "wait for the other writer to finish" };
   }
@@ -359,9 +359,10 @@ function writeFailure(root: string, error: unknown): WriteProblem | null {
     let file = shown(root, path);
     if (outside(file) && real !== root) file = shown(real, path);
     if (outside(file)) continue;
-    const target = file === ".spex" || file.startsWith(".spex/") ? ".spex/"
+    const own = file === ".spex" || file.startsWith(".spex/");
+    const target = own ? ".spex/"
       : file.replace(/\.[0-9a-f-]{36}\.tmp$/i, "").replace(/\/\.spex-staging-.*$/, "/");
-    const problem = placementBlocker(root, cause.syscall === "mkdir" ? target : dirname(target));
+    const problem = placementBlocker(root, own || cause.syscall === "mkdir" ? target : dirname(target));
     if (problem) return { cause: `cannot write ${target} because ${problem.cause}`, action: problem.action };
     if (denied) return { cause: `cannot write ${target}`, action };
   }

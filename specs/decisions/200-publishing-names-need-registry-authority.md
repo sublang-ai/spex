@@ -7,7 +7,7 @@
 
 Accepted (2026-11-02); revised (2026-12-24).
 Amends [DR-168](168-independent-package-registry.md), [DR-174](174-what-a-package-provides-is-placed.md).
-Amended by [DR-216](216-registry-and-space-accounts-stay-apart.md), [DR-271](271-accounts-are-registry-accounts.md).
+Amended by [DR-216](216-registry-and-space-accounts-stay-apart.md), [DR-272](272-accounts-are-registry-accounts.md).
 
 ## Context
 

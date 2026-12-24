@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
 
-# DR-271: Accounts Are Registry Accounts
+# DR-272: Accounts Are Registry Accounts
 
 ## Status
 

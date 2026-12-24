@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// `spex whoami [--registry <url>]` (cli-12, DR-271): the account at this
+// `spex whoami [--registry <url>]` (cli-12, DR-272): the account at this
 // folder's registry, or at the registry named: its name as cli-22 names
 // it, and `@<login>` as its account API answers or `signed out`. No
 // secret is printed.

@@ -212,6 +212,8 @@ from the current working tree. It updates `spex.lock` first only where the
 format 2 lock is missing or stale because `spex.yaml` changed or a
 folder package's `meta.yaml` no longer matches it. A format 1 lock needs
 [review and an explicit update](upgrading.md#spec-package-format-3).
+In a project with no packages yet, `spex update` alone brings both files
+to format 2.
 `spex update` moves to the newest versions `spex.yaml` allows, on purpose. Downloaded files are
 checked against the digests in `spex.lock` and kept once in the home's
 `store/`, then copied into `.spex/packages/`, as npm copies from its
@@ -453,7 +455,9 @@ Spex suggests a close match when it finds only one. For example,
   as a dependency, Spex lists who still needs it. The built-in playbooks
   are removable like any other requested package.
 - `spex update` updates every package at once and prints each version
-  change. It leaves `spex.yaml` alone. A line such as
+  change. It leaves `spex.yaml` alone, except to bring a project with no
+  packages [from format 1 to format 2](upgrading.md#review-requests-and-replace-the-old-lock).
+  A line such as
   `Locked my-org/tool 1.2.0` means the package gained an entry in
   `spex.lock`, including when update creates the first lock.
   When a Git branch moves, Spex shows the old and new commit
@@ -522,10 +526,11 @@ Spex suggests a close match when it finds only one. For example,
   it only if you no longer need it. If other packages require it, review
   those requests in `spex.yaml` first.
 
-  If `.claude` is a file, move it aside so Spex can create
-  `.claude/skills/`. If `specs/packages` is a broken link, repair it
-  or move the link aside. Then retry the failed command. If `add`
-  restored your previous requests, repeat the `add` to save the new one.
+  If `.spex` or `.claude` is a file, move it aside so Spex can create
+  its folder there. If `.spex` is a link, remove it or replace it with
+  a folder. If `specs/packages` is a broken link, repair it or move the
+  link aside. Then retry the failed command. If `add` restored your
+  previous requests, repeat the `add` to save the new one.
 
   If a project file blocks placement, including a regular file at
   `specs/packages`, the command succeeds with `spec not placed`.

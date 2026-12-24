@@ -6,7 +6,7 @@
 ## Intent
 
 This package defines the package commands of the published `spex` executable under [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md).
-It covers the environment of the current folder read and changed with `add`, `remove`, `install`, `update`, `list` and `search`, packages built from project files with `export`, migrated with `migrate` or published with `publish`, and a device signed in to a package registry with `login`, `logout` and `whoami` ([DR-271](../decisions/271-accounts-are-registry-accounts.md)).
+It covers the environment of the current folder read and changed with `add`, `remove`, `install`, `update`, `list` and `search`, packages built from project files with `export`, migrated with `migrate` or published with `publish`, and a device signed in to a package registry with `login`, `logout` and `whoami` ([DR-272](../decisions/272-accounts-are-registry-accounts.md)).
 The CLI runs the same library as the IDE without needing a running app.
 Its home is the one `SPEX_HOME` names or `~/.spex` [[storage-63](storage.md#storage-63)].
 Release migration follows [DR-266](../decisions/266-spec-package-format-3.md).
@@ -95,7 +95,7 @@ When `spex add <org>/<pkg>[@<version>]` or `spex add <org>/<pkg> --path <folder>
 - An incompatible request, source or lock receives the guidance in [[cli-25](#cli-25)] before the request file changes. A name that is not `<org>/<pkg>`, a malformed version requirement, a version and a path together, a path leading out of the root, a folder holding no `meta.yaml` of that package, and a package the registry does not list to this device each refuse the command before any write, naming the rule and what to do, the last as [[cli-13](#cli-13)] words it.
 - For a leading `@`, quote the whole argument and explain how to omit the prefix. When `--path` resolves to the project root itself [[cli-1](#cli-1)], distinguish it from a path outside the project and ask for a package in a subfolder.
 - Before reading a candidate manifest or suggesting a corrected name, refuse a folder in or resolving into the managed `.spex/` tree [[environments-2](environments.md#environments-2)]. Direct the reader to a project folder outside it.
-- If a write is denied, a file prevents creating an agent's skills folder, a broken link prevents creating `specs/packages` [[environments-97](environments.md#environments-97)], the installed tree is busy or another process keeps a file's lock [[storage-69](storage.md#storage-69)], restore each of `spex.yaml` and `spex.lock` that this add wrote to its prior bytes or absence [[cli-31](#cli-31)]. Report any intervening edit or failed restoration by file name [[cli-13](#cli-13)]. An install already committed stays in place [[environments-7](environments.md#environments-7)].
+- If a write is denied, a file or a link stands at `.spex`, a file prevents creating an agent's skills folder, a broken link prevents creating `specs/packages` [[environments-97](environments.md#environments-97)], the installed tree is busy or another process keeps a file's lock [[storage-69](storage.md#storage-69)], restore each of `spex.yaml` and `spex.lock` that this add wrote to its prior bytes or absence [[cli-31](#cli-31)]. Report any intervening edit or failed restoration by file name [[cli-13](#cli-13)]. An install already committed stays in place [[environments-7](environments.md#environments-7)].
 
 #### cli-31
 
@@ -131,9 +131,10 @@ When `spex install` or its alias `spex i` runs, the CLI shall install the lock [
 
 #### cli-5
 
-When `spex update` runs, the CLI shall resolve again from format 2 `spex.yaml` [[environments-2](environments.md#environments-2)] [[environments-5](environments.md#environments-5)], replacing a format 1 lock only after successful resolution into format 2 without using its entries [[environments-3](environments.md#environments-3)] [[environments-80](environments.md#environments-80)], install and place [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and report the changes.
+When `spex update` runs, the CLI shall resolve again from format 2 `spex.yaml` [[environments-2](environments.md#environments-2)] [[environments-5](environments.md#environments-5)], replacing a format 1 lock, other than in the conversion below, only after successful resolution into format 2 without using its entries [[environments-3](environments.md#environments-3)] [[environments-80](environments.md#environments-80)], install and place [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and report the changes:
 
-- Report version moves [[cli-13](#cli-13)]. Print `Locked <org>/<pkg> <version>` for each package gained by the lock, including dependencies and the first resolution of existing requests. Leave `spex.yaml` unchanged. Show each provided spec beneath its package as in [[cli-6](#cli-6)].
+- Report version moves [[cli-13](#cli-13)]. Print `Locked <org>/<pkg> <version>` for each package gained by the lock, including dependencies and the first resolution of existing requests. Leave `spex.yaml` unchanged unless converting an environment that requests and locks no package. Show each provided spec beneath its package as in [[cli-6](#cli-6)].
+- Before resolving, convert an environment that requests and locks no package from format 1 without a review [[environments-109](environments.md#environments-109)], and print `Brought <files> to format 2` at once, even if the update then fails. `<files>` names the files written, `spex.yaml and spex.lock` where both are.
 - Refuse a package name before reading the environment. Explain that `spex update` takes no name and resolves all requests. Show `spex add <org>/<pkg>@<version>` with the supplied name to set a direct registry request [[cli-2](#cli-2)].
 - When a Git commit moves, print both abbreviated commits even at the same version. Use the previous version only from a manifest matching the old lock. If unavailable, show the new version alone.
 - Name each skill placed, refreshed or removed and the agent folders where that happened [[environments-92](environments.md#environments-92)].
@@ -245,7 +246,7 @@ When `spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]` runs, the CLI s
 
 #### cli-10
 
-When `spex login [--registry <url>] [--force]` runs, the CLI shall sign this device in by the device flow at the registry named [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin [[environments-38](environments.md#environments-38)], printing the verification URL and code and waiting for confirmation, denial or expiry [[git-host-40](git-host.md#git-host-40)] ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-271](../decisions/271-accounts-are-registry-accounts.md)):
+When `spex login [--registry <url>] [--force]` runs, the CLI shall sign this device in by the device flow at the registry named [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin [[environments-38](environments.md#environments-38)], printing the verification URL and code and waiting for confirmation, denial or expiry [[git-host-40](git-host.md#git-host-40)] ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-272](../decisions/272-accounts-are-registry-accounts.md)):
 
 - it reads the public descriptor [[environments-39](environments.md#environments-39)] and stores only the registry's credential;
 - an existing credential for that registry is reported without replacement unless `--force`, and a replaced credential is revoked after successful replacement;
@@ -254,7 +255,7 @@ When `spex login [--registry <url>] [--force]` runs, the CLI shall sign this dev
 
 #### cli-11
 
-When `spex logout [--registry <url>]` runs, the CLI shall revoke and remove the credential of the registry named [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin [[environments-38](environments.md#environments-38)], and leave `home.yaml` and every other credential as they stand ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-271](../decisions/271-accounts-are-registry-accounts.md)):
+When `spex logout [--registry <url>]` runs, the CLI shall revoke and remove the credential of the registry named [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin [[environments-38](environments.md#environments-38)], and leave `home.yaml` and every other credential as they stand ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-272](../decisions/272-accounts-are-registry-accounts.md)):
 
 - A malformed entry in that registry's credential slot is signed out as a pair is [[storage-19](storage.md#storage-19)].
 - Without a credential there, succeed with `Already signed out at <name>.` using the registry's name [[cli-22](#cli-22)].
@@ -262,7 +263,7 @@ When `spex logout [--registry <url>]` runs, the CLI shall revoke and remove the 
 
 #### cli-12
 
-When `spex whoami [--registry <url>]` runs, the CLI shall print, without secrets, one line for the account at the registry named, defaulting to the environment's package origin [[environments-38](environments.md#environments-38)]: `Registry`, its name as [[cli-22](#cli-22)] names it and `@<login>` as its account API answers, or `signed out` ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-271](../decisions/271-accounts-are-registry-accounts.md)):
+When `spex whoami [--registry <url>]` runs, the CLI shall print, without secrets, one line for the account at the registry named, defaulting to the environment's package origin [[environments-38](environments.md#environments-38)]: `Registry`, its name as [[cli-22](#cli-22)] names it and `@<login>` as its account API answers, or `signed out` ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-272](../decisions/272-accounts-are-registry-accounts.md)):
 
 ```text
 $ spex whoami
@@ -273,13 +274,14 @@ Registry  Spex Space  @me
 
 #### cli-25
 
-When a command other than offline migration [[cli-24](#cli-24)] requires an input of an incompatible format, the CLI shall refuse before changing the environment and give recovery guidance for each offending file or requested package [[environments-80](environments.md#environments-80)] ([DR-266](../decisions/266-spec-package-format-3.md)):
+When a command requires an input of an incompatible format, other than for offline migration [[cli-24](#cli-24)] or the conversion an explicit update makes [[cli-5](#cli-5)], the CLI shall refuse before changing the environment and give recovery guidance for each offending file or requested package [[environments-80](environments.md#environments-80)] ([DR-266](../decisions/266-spec-package-format-3.md)):
 
 | Encountered | Recovery guidance |
 | --- | --- |
 | format 1 `spex.yaml` | review `main` in the chosen format 3 release of each package, make the applicable edits [[cli-13](#cli-13)], set request `format: 2` and run `spex update` |
+| format 1 in either file of an environment that an explicit `update` converts | run `spex update`, with no review [[cli-5](#cli-5)] |
 | `select` remaining in format 2 requests | review just the packages with `select`, make the applicable edits [[cli-13](#cli-13)] and run `spex update` |
-| format 1 `spex.lock` encountered by a command other than explicit `update`, including with format 2 requests | review and upgrade `spex.yaml`, then explicitly run `spex update`, preserving the old lock until resolution succeeds [[cli-5](#cli-5)] |
+| format 1 `spex.lock` of any other environment, encountered by a command other than explicit `update`, including with format 2 requests | review and upgrade `spex.yaml`, then explicitly run `spex update`, preserving the old lock until resolution succeeds [[cli-5](#cli-5)] |
 | format 2 folder used by a path request, `export` or `publish` (including preview) | name the folder, convert to a new destination with `spex migrate` [[cli-24](#cli-24)], review the copy, then replace the old folder with it or change a path request to the new folder. Use a new version before republishing. |
 | format 2 Git source | switch to a revision containing a format 3 release |
 | incompatible exact registry version or only incompatible matches for a range or default | name the package, versions and formats and require a compatible published release. Include this guidance alongside any version conflicts from other branches [[environments-5](environments.md#environments-5)] |
@@ -328,6 +330,7 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | --- | --- |
 | a write denied while changing, installing or placing packages | `cannot write <file or folder> — make the folder writable, then retry`, naming the destination, omitting temporary paths and calling for review of any input left unrestored. For `EPERM` advise closing programs using the destination and checking write access before retrying |
 | a file prevents creating an agent's skills folder or a broken link prevents creating `specs/packages` [[environments-97](environments.md#environments-97)] | name the destination and the blocking file or broken link relative to the project. Advise moving the file or repairing the link before retrying and identify any input left unrestored |
+| a file or a link stands at `.spex`, where the installed tree goes [[environments-26](environments.md#environments-26)] [[environments-99](environments.md#environments-99)] | for a file, `cannot write .spex/ because .spex is a file — move it aside, then retry`; for a link, `.spex is a link — replace it with a folder or remove it, then retry`, each identifying any input left unrestored |
 | a busy installed tree [[environments-7](environments.md#environments-7)] | `.spex/packages is busy — wait for the other writer to finish, then retry`, calling for review of any input left unrestored |
 | a file whose lock another process keeps [[storage-69](storage.md#storage-69)] | `<file> is busy — wait for the other writer to finish, then retry`, calling for review of any input left unrestored |
 | an install overtaken during replacement or placement [[environments-7](environments.md#environments-7)] | `<file or folder> changed meanwhile — retry`, naming the affected destination, never a staging path |
@@ -350,6 +353,8 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | the registry cannot be reached | `<registry> could not be reached — check the connection, then retry` |
 | format 1 `spex.yaml` | `spex.yaml uses format 1`, the review steps below, then set `format: 2` and run `spex update` [[cli-25](#cli-25)] |
 | format 1 `spex.lock` outside explicit update | `spex.lock uses format 1 — review spex.yaml for format 2, then spex update` [[cli-25](#cli-25)] |
+| format 1 `spex.yaml` that `spex update` converts [[cli-5](#cli-5)] | `spex.yaml uses format 1 and requests no package — run spex update` [[cli-25](#cli-25)] |
+| format 1 `spex.lock` that `spex update` converts [[cli-5](#cli-5)], beside format 2 requests | `spex.lock uses format 1 and holds no package — run spex update` [[cli-25](#cli-25)] |
 | `select` in format 2 requests | `spex.yaml still uses select`, the review steps below, then run `spex update` [[cli-25](#cli-25)] |
 | path, export or publication folder in format 2 | `<folder> uses format 2 — spex migrate <folder> <new-folder>, review the copy, then replace the old folder or change its request path. Republish at a new version.` [[cli-25](#cli-25)] |
 | Git release in format 2 | `<org>/<pkg> at <rev> uses format 2 — choose a Git revision with a format 3 release` [[cli-25](#cli-25)] |
@@ -490,6 +495,7 @@ When the packed CLI runs the outcome matrix against the stand-in registry, the i
 - Trigger skill collisions with and without aliases, including a playbook launcher colliding with its own package's skill, and an alias outside `main`. Check that each refusal explains the placement error and its remedy [[cli-13](#cli-13)], points to an existing colliding alias first and preserves the project. Correct the aliases and verify the resulting skill names.
 - Try adding an installed package folder by its own and another name and through a link. Check refusal without a suggested add into `.spex/` or any project change [[cli-2](#cli-2)].
 - Test a file at `.claude` and a broken link at `specs/packages` separately. Check that add and install exit `1` naming the obstacle and repair [[cli-13](#cli-13)], list gives the repair without writing [[cli-6](#cli-6)], add restores earlier inputs or absence without losing concurrent edits [[cli-2](#cli-2)], and retry succeeds after moving the obstacle [[cli-4](#cli-4)]. A link to an agent folder that install can create gives no false warning [[cli-6](#cli-6)]. With a link leading out of the project at `.claude`, `.claude/skills` or `specs`, check that install succeeds naming the link and the repair [[cli-4](#cli-4)] and list names them too [[cli-6](#cli-6)].
+- Put a file at `.spex`, then a link to a file, to a folder, to itself and to nothing. With and without an installed package, check that add, install, update and remove as applicable exit `1` with the cause and repair alone [[cli-13](#cli-13)], leave both inputs, the obstacle and what a link leads to as they were [[cli-2](#cli-2)] [[cli-3](#cli-3)], and that the remove succeeds once the obstacle is gone [[cli-3](#cli-3)].
 - Deny project writes during add, install and remove and deny a spec placement during add and remove. Check the named destination and remedy [[cli-13](#cli-13)], the previous request and lock bytes or absence after failed adds, and preservation of a concurrent edit to either file [[cli-2](#cli-2)].
 - With a busy writer or denied spec removal, check that the request and lock are restored and removal can be retried [[cli-3](#cli-3)] [[cli-13](#cli-13)].
 - With another process's lock on `spex.lock`, check that an add names the busy file on one line, restores the request and can be retried [[cli-2](#cli-2)] [[cli-13](#cli-13)].
@@ -553,7 +559,8 @@ When the packed CLI runs `spex migrate <source> <destination>` in a scratch invo
 
 When the packed CLI runs against old and current inputs in scratch environments, the integration suite shall verify the following recovery cases [[cli-25](#cli-25)]:
 
-- Format 1 requests at `add`, `remove`, `install`, `update`, `list`, `export` and `publish` leave requests, lock, installed files and placements unchanged and print guidance to review each package's `main`, set request format 2 and run `spex update` [[cli-25](#cli-25)].
+- Format 1 requests that name a package at `add`, `remove`, `install`, `update`, `list`, `export` and `publish` leave requests, lock, installed files and placements unchanged and print guidance to review each package's `main`, set request format 2 and run `spex update` [[cli-25](#cli-25)].
+- With an empty format 1 pair, every command but `update` leaves the project unchanged, asks no registry and prints only the `spex update` line, for either file [[cli-25](#cli-25)] [[cli-13](#cli-13)]. `spex update` converts it, naming the files written, and changes nothing when run again, and `add` then works [[cli-5](#cli-5)]. An update that fails after converting still names the files written [[cli-5](#cli-5)]. A package in the lock alone or in the requests alone, a link and an invalid field keep the review guidance and both files [[cli-25](#cli-25)]. Where permissions allow, a denied write names the file, the remedy and leaves both files unchanged [[cli-5](#cli-5)] [[cli-13](#cli-13)].
 - With format 1 requests or a remaining `select`, search lists compatible versions at the configured registry without changing the project [[cli-7](#cli-7)]. Search and default account commands refuse invalid registry settings, unreadable YAML and unknown formats before any lookup [[cli-1](#cli-1)] [[cli-13](#cli-13)].
 - Format 2 requests beside a format 1 lock make `add`, `remove`, `install` and `list` refuse with explicit-update guidance, and a failed `spex update` preserves that lock, while successful explicit update replaces it with format 2 and prints newly locked versions and skill placements without using old lock entries [[cli-25](#cli-25)] [[cli-5](#cli-5)].
 - Check both request formats for the guide link, registry package page without a placeholder, conditional migration of a local folder and review of a Git revision with a subfolder without suggesting local migration. Check that no index, manifest or update is requested [[cli-13](#cli-13)].

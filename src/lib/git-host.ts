@@ -182,7 +182,7 @@ export class SignInBusyError extends Error {
 // The credential file (storage-19)
 
 /** The purpose every authorization request names. A service may read an
- * omitted one as something else (git-host-31, DR-271). */
+ * omitted one as something else (git-host-31, DR-272). */
 const AUTH_SCOPE = "registry";
 
 export interface StoredCredential { access: string; accessExpiresAt: number; refresh: string }
@@ -304,7 +304,7 @@ export function credentialsPath(homeDir: string): string {
  * `{format: 1, hosts: {<slot>: {access, accessExpiresAt, refresh}}}`,
  * its slot `registry:<origin>` (DR-216). A slot keyed by an origin alone
  * is one an earlier version stored for a Space: it is kept, and never
- * read as this registry's (DR-271). The file is written atomically with owner-only permissions under a `local/` made
+ * read as this registry's (DR-272). The file is written atomically with owner-only permissions under a `local/` made
  * owner-only (storage-19). A file of another format is refused, never
  * guessed at or overwritten, and no refusal or warning repeats the file's
  * content, a secret among it: the format is named only where it is a

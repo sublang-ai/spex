@@ -56,7 +56,8 @@ events:
       # The file someone else gives the text `second` just before the
       # command writes that file, once it has come to that write and
       # before it has made anything for it; missing where nobody does, and
-      # never spex.yaml for an update, which does not write it. A command
+      # never spex.yaml for an update, which does not write it where that
+      # file or spex.lock holds a package, as every text here does. A command
       # that ends before that write meets no such edit.
       atWrite: file?
     effect:
@@ -95,12 +96,13 @@ code:
   - src/commands/environment.ts
   - src/lib/files.ts
   - src/lib/environment/lock.ts
+  - src/lib/environment/reformat.ts
   - src/lib/environment/install.ts
 commands:
   # The library's TypeScript build, into dist of the copy.
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
-# The calls that write spex.yaml and spex.lock and the one that removes
-# either (review.md).
+# The calls that write spex.yaml and spex.lock in a command and the one
+# that removes either (review.md).
 sinks: ["writeVersionedBytes(requestsFile", "writeLock(lockFile", "removeVersioned(file, written"]
 # Tests of the lock's reading and of the versioned removal (review.md).
 apart:

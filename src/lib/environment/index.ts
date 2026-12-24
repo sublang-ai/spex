@@ -24,6 +24,7 @@ export {
 } from "./semver.js";
 export * from "./requests.js";
 export * from "./lock.js";
+export { reformatEmptyEnvironment } from "./reformat.js";
 export * from "./registry.js";
 export * from "./registries.js";
 export * from "./git-source.js";

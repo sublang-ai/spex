@@ -7,7 +7,7 @@
 
 Accepted (2026-12-05); revised (2026-12-24).
 Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-220](220-tags-own-release-versions.md), [DR-253](253-a-test-file-that-outlives-its-tests-fails-by-name.md).
-Amended by [DR-271](271-accounts-are-registry-accounts.md).
+Amended by [DR-272](272-accounts-are-registry-accounts.md).
 
 ## Context
 

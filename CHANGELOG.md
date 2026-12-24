@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the proof system: the version of each, or the cause a run would
   give. It downloads nothing and checks no guard. See
   [What `spex verify` needs](docs/guards.md#what-spex-verify-needs).
+- Library: `reformatEmptyEnvironment(root)` in
+  `@sublang/spex/environment` brings an environment that requests and
+  locks no package from format 1 to format 2 and returns the names of
+  the files it wrote. Any other environment stays as written.
 
 ### Changed
 
@@ -58,6 +62,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Its formats reference now says that on Linux a run also stops a
   process that started a session of its own, while its environment
   holds the path of the copy's folder.
+- The `guard` skill 5.0.2 keeps the instructions for having proofs
+  written in `references/proofs.md`, and reads them only when it has a
+  proof to write, correct or check again.
 
 ### Removed
 
@@ -93,6 +100,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `spex update` brings a project with no packages from format 1 to
+  format 2. It used to refuse until you edited `spex.yaml` by hand,
+  although there was nothing to review. In `spex.yaml` only the format's
+  number changes. Other package commands now point such a project to
+  `spex update`. A project that requests or locks a package still needs
+  its [review](docs/upgrading.md#review-requests-and-replace-the-old-lock).
+- Where `.spex` is a file, `spex add`, `remove`, `install` and `update`
+  now say so and what to do, instead of showing a system error. A failed
+  `add` or `remove` there no longer leaves its change in `spex.yaml` and
+  `spex.lock`. The same holds where `.spex` is a link to a file or to
+  itself, and the library's `install` now names such a link as well.
 - A release read from a folder or a Git revision no longer includes the
   two files a playbook compiler writes about the machine it ran on:
   `<id>.playbook/build-manifest.json` and the playbook engine's
