@@ -59,9 +59,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.git/info/exclude`, so Git no longer reports it. Hosts that compile
   can write the same entries with the exported
   `compilerHistoryExcludes`, passing every path source's together.
+- The `guard` skill is 5.0.0. It needs a CLI with the three
+  `spex guard` commands and stops before drafting on one without them,
+  CLI 9.0.0 included: upgrade the CLI when you run `npx skills update`.
 - The `guard` skill takes the drafters' and provers' inputs from
   `spex guard bundle` instead of assembling them by hand or from a
-  `spex verify --output` run. It needs a CLI with that command.
+  `spex verify --output` run.
 - The `guard` skill reads the guards a change touches with
   `spex guard read`, wherever the CLI runs, instead of importing the
   library or inspecting each guard's files by hand.

@@ -26,7 +26,7 @@ This is the first of three commands under `spex guard`; reading guards as JSON a
 
 1. [x] Record [DR-270](../decisions/270-spex-gives-the-agents-what-it-derives.md), specify and implement the command with its integration tests, and document it in `docs/guards.md` and the changelog.
    Change no file a guard of this repository binds, and no item one approves.
-2. [x] Have the `guard` skill use the command in `SKILL.md`, its prompts and references, in both languages, at version 4.1.0, with the atlas test and the quickstart's note.
+2. [x] Have the `guard` skill use the command in `SKILL.md`, its prompts and references, in both languages, at version 5.0.0, with the atlas test and the quickstart's note.
 3. [x] Check the command in the installed smoke and its guide.
 
 ## Verification
