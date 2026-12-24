@@ -212,6 +212,17 @@ describe("spex guard bundle", { concurrency: 3 }, () => {
     assert.equal(read(spaced.folder, "declaration.yaml"), swap(read(folder, "declaration.yaml"), "\nevents:\n", "\nevents :\n"));
     assert.equal(spaced.facts, facts, "how a key is written is no fact");
 
+    // A byte order mark at the file's start is no part of its first
+    // line, be that a key or the comment above the first section.
+    const plain = await drafted();
+    const marked = await drafted({ [DECLARATION]: `\uFEFF${BINDING_YAML}` });
+    assert.equal(read(marked.folder, "declaration.yaml"), read(plain.folder, "declaration.yaml"));
+    assert.equal(marked.facts, plain.facts, "nor is the mark a fact");
+    const sectionsFirst = `${swap(declaration, "# About the binding.\nformat: 1\n", "")}format: 1\n`;
+    const markedComment = await drafted({ [DECLARATION]: `\uFEFF${sectionsFirst}`, "src/other.mjs": "export const other = 1;\n" });
+    assert.equal(read(markedComment.folder, "declaration.yaml"), read(folder, "declaration.yaml"));
+    assert.equal(markedComment.facts, facts);
+
     // The digest of these files is the digest of the code the rule
     // depends on (guards-75), as a passing run records it.
     const code = Object.fromEntries(

@@ -103,7 +103,9 @@ function folderFault(root: string, folder: string): string | null {
  * is refused.
  */
 export function declaredSections(text: string): string {
-  const lines = text.split("\n");
+  // A byte order mark says how the file is encoded and is no part of
+  // its first line.
+  const lines = text.replace(/^\uFEFF/, "").split("\n");
   const keys: { name: string; from: number }[] = [];
   lines.forEach((line, at) => {
     const name = /^([A-Za-z][A-Za-z0-9_-]*)[ \t]*:(?:\s|$)/.exec(line)?.[1];
