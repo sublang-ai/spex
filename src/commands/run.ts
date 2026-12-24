@@ -53,6 +53,9 @@ Specs
 Guards
   verify [--full | --revise] [--output <folder>] [<guard>…]  Check that each guard's protected behavior still holds
   approve [--full] <guard>                              Record your approval of a guard's rule and cases
+  guard bundle [--provers] <guard> <folder>             Write what a guard's drafters or provers are given
+  guard read                                            Print each guard's items, cases, files and state as JSON
+  guard tools                                           Say how spex verify would find Java, TLC and the proof system
 
 spex --version · spex <command> --help · Home: $SPEX_HOME or ~/.spex`;
 
@@ -159,6 +162,26 @@ const HELP: Readonly<Record<string, Help>> = {
       ["--full", "Show the rule and every case with its steps, not only what changed since the last approval"],
     ],
   },
+  guard: {
+    usage: "spex guard <command> [options]",
+    options: [],
+  },
+  "guard bundle": {
+    usage: "spex guard bundle [--provers] <guard> <folder>",
+    options: [
+      ["<guard>", "The guard, by name"],
+      ["<folder>", "A new or empty folder outside the project to write the bundle in"],
+      ["--provers", "Write the provers' bundle, the translations with the statements to prove, not the drafters'"],
+    ],
+  },
+  "guard read": {
+    usage: "spex guard read",
+    options: [],
+  },
+  "guard tools": {
+    usage: "spex guard tools",
+    options: [],
+  },
 };
 
 /** The aliases the usage names beside a command. */
@@ -172,12 +195,19 @@ export function commandNamed(word: string): string | undefined {
 }
 
 /** Suggest only full command names. A short alias is too easy to match
- * by accident, and a correction must never affect dispatch. */
-export function unknownHint(word: string): string {
-  if (word === "version" || word === "-v") return "spex --version";
-  if (word.startsWith("-")) return "spex --help";
+ * by accident, and a correction must never affect dispatch. With
+ * `group`, the word is one after that command, and the names are the
+ * commands under it. */
+export function unknownHint(word: string, group?: string): string {
+  const help = group === undefined ? "spex --help" : `spex ${group} --help`;
+  if (group === undefined && (word === "version" || word === "-v")) return "spex --version";
+  if (word.startsWith("-")) return help;
   const typed = word.toLowerCase();
-  const matches = Object.hasOwn(HELP, typed) ? [typed] : Object.keys(HELP).filter((name) => {
+  const names = Object.keys(HELP).flatMap((name) => {
+    if (group === undefined) return name.includes(" ") ? [] : [name];
+    return name.startsWith(`${group} `) ? [name.slice(group.length + 1)] : [];
+  });
+  const matches = names.includes(typed) ? [typed] : names.filter((name) => {
     if (Math.abs(typed.length - name.length) > 1) return false;
     // At the first difference, try skipping one letter or swapping two.
     let i = 0;
@@ -187,16 +217,20 @@ export function unknownHint(word: string): string {
     return typed.slice(i + 1) === name.slice(i + 1)
       || (typed[i] === name[i + 1] && typed[i + 1] === name[i] && typed.slice(i + 2) === name.slice(i + 2));
   });
-  return matches.length === 1 ? `did you mean ${matches[0]}?` : "spex --help";
+  return matches.length === 1 ? `did you mean ${group === undefined ? "" : `${group} `}${matches[0]}?` : help;
 }
 
-/** The commands a usage line names: its leading words, up to its first
- * argument. */
+/** The commands a usage line names, up to its first argument: a
+ * command with each alias after a comma, or a command under a group
+ * by its two words. */
 function namesOf(line: string): string[] {
+  const words = line.trim().split(/\s{2,}/)[0]!.split(" ");
   const names: string[] = [];
-  for (const word of line.trim().split(/\s{2,}/)[0]!.split(" ")) {
-    if (!/^[a-z]+,?$/.test(word)) break;
-    names.push(word.replace(",", ""));
+  let at = 0;
+  while (at < words.length && /^[a-z]+,$/.test(words[at]!)) names.push(words[at++]!.slice(0, -1));
+  if (at < words.length && /^[a-z]+$/.test(words[at]!)) {
+    const grouped = names.length === 0 && /^[a-z]+$/.test(words[at + 1] ?? "");
+    names.push(grouped ? `${words[at]} ${words[at + 1]}` : words[at]!);
   }
   return names;
 }
@@ -209,7 +243,7 @@ function usageLinesOf(name: string): string[] {
   for (const line of lines) {
     if (line === "") continue;
     if (!line.startsWith(" ")) heading = line;
-    else if (namesOf(line).includes(name)) {
+    else if (namesOf(line).some((named) => named === name || named.startsWith(`${name} `))) {
       if (found.length === 0) found.push(heading);
       found.push(line);
     }

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=d37063ae2f92e346ae958a1d74a7ea24d486500f6a056bb51f66fa1482ffe1b2 own=d82454df174e4ceb7c4d1145eccdb1eca717ee6381b4fbbb3bbf3506e20a18b9 -->
+<!-- skill-atlas:source sha256=de744bf51bc564c69912e1d9e2552ab3daed20190bc12492f2ff01651c00b9d2 own=97035106ab02d5a4e4211d8aa8dc7b7d024686e5afa23c9b08d39c89be06dcd0 -->
 > 本文件是 `drafter-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Drafter 提示词
@@ -19,12 +19,13 @@
 | 占位符 | 内容 |
 | --- | --- |
 | `<name>` | 这份转译的名字，也是它的文件的名字和它的起始行 `---- MODULE <name> ----` 给出的名字：`a`、`b`、`c` 等，每个 Drafter 各不相同 |
-| `<rule-item>` | 规则的全文，从其标题开始 |
-| `<guard-item>` | 守卫条目的全文，从其标题开始，连同每个用例 |
-| `<cited-items>` | 这两个条目引用的其他每个条目的全文，或 `none` |
-| `<declaration>` | `binding.yaml` 的 `values` 和 `events`，连同其中的注释，不含该文件的其他内容 |
-| `<code>` | **声明的代码**。把 `code` 指名的文件及所列文件夹中的每个文件的全文放在各自路径下。`code` 省略或为空时，改用 `files`。始终排除探针，即使它在所列文件夹中 |
-| `<declaration-in-tla>` | TLA+ 形式的声明：`spex verify --output` 留下的整个 `Declaration.tla` 文件，见 [formats.md](formats.zh-CN.md) |
+| `<bundle>` | 步骤 3 中 `spex guard bundle <guard> <bundle>` 写出的文件夹，其中有下列除 `<format>` 之外的每项输入 |
+| `<rule-item>` | `rule.md`：规则的全文，从其标题开始 |
+| `<guard-item>` | `guard-item.md`：守卫条目的全文，从其标题开始，连同每个用例 |
+| `<cited-items>` | `cited/` 中的每个文件：这两个条目引用的其他每个条目的全文；文件包中没有这个文件夹时为 `none` |
+| `<declaration>` | `declaration.yaml`：`binding.yaml` 的 `values` 和 `events`，连同其中的注释，不含该文件的其他内容 |
+| `<code>` | **声明的代码**：文件包的 `code/` 中每个文件的全文，各在自己的路径下。Spex 在其中放入声明的 `code` 指名的文件，`code` 省略或为空时放入 `files` 指名的文件，不含探针 |
+| `<declaration-in-tla>` | `Declaration.tla`：TLA+ 形式的声明，见 [formats.md](formats.zh-CN.md) |
 | `<format>` | [formats.md](formats.zh-CN.md) 的*转译*一节，一字不差 |
 | `<translation>` | 该 Drafter 的转译，与保存时一致 |
 | `<cause>` | `spex verify` 打印的、指名这份转译的每一行 `Cannot be checked`，各自连同打印在它下面的行 |
@@ -34,7 +35,7 @@ Drafter 是一个独立的代理：它仅依据条目、声明、TLA+ 形式的�
 
 ## 起草一份转译
 
-如果宿主支持，在项目外准备一个只读文件包，只放入下列输入。给每个 Drafter 同一个文件包的路径。否则，在提示词中直接给出全部输入。
+如果宿主支持，就用项目外的只读文件包给出输入：向每个 Drafter 指出同一个文件包中每个文件的路径，以代替其全文，并直接给出格式。否则，在提示词中直接给出全部输入，文件包中的每个文件都给出全文。
 绝不用摘要或节选代替，也不为适应篇幅而缩小 `code` 的范围。
 
 > Rule: <rule-item>

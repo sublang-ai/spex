@@ -23,7 +23,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writ
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { quoted, seconds, type Shop } from "./checks.js";
 import { AGREEMENT_PROVED, RULE_PROVED, declarationModule } from "./declaration.js";
-import type { Proof } from "./files.js";
+import type { Guard, Proof } from "./files.js";
 import { runProcess, type Ran } from "./processes.js";
 import { progress } from "./progress.js";
 import { javaEnv, javaWords, parserFaults } from "./tlc.js";
@@ -354,8 +354,7 @@ async function runIn(
 
 /** All the statements for drafting, or just one translation's for
  * the tools, with the declaration and every translation in either case. */
-function statementFiles(shop: Shop, first: string, translations: readonly Translation[]): Record<string, string> {
-  const { guard } = shop;
+export function statementFiles(guard: Pick<Guard, "binding" | "translations">, first: string, translations: readonly Translation[]): Record<string, string> {
   const files: Record<string, string> = { "Declaration.tla": declarationModule(guard.binding, guard.binding.name) };
   for (const one of guard.translations) files[`${one.name}.tla`] = one.text;
   for (const { name } of translations) files[`${statementsName(name)}.tla`] = statementsModule(name, first);
@@ -364,7 +363,7 @@ function statementFiles(shop: Shop, first: string, translations: readonly Transl
 
 /** Each proof file is checked with its own statements alone. */
 function givenFiles(shop: Shop, translation: Translation, proof: Proof, first: string): Record<string, string> {
-  const files = statementFiles(shop, first, [translation]);
+  const files = statementFiles(shop.guard, first, [translation]);
   files[`${proofsName(translation.name)}.tla`] = proof.text;
   return files;
 }
@@ -548,7 +547,7 @@ export async function checkProofs(shop: Shop): Promise<ProofCheck> {
   const { guard, tools } = shop;
   const first = guard.translations[0].name;
   // A drafter can start every proof even if the first check stops here.
-  if (shop.keep !== null) freshFolder(join(shop.keep, "statements"), statementFiles(shop, first, guard.translations), []);
+  if (shop.keep !== null) freshFolder(join(shop.keep, "statements"), statementFiles(guard, first, guard.translations), []);
   const system = tools.proof;
   if (system.kind === "none") return { kind: "not accepted", reason: system.cause };
   for (const [index, translation] of guard.translations.entries()) {

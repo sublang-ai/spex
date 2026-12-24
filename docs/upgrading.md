@@ -160,6 +160,12 @@ It checks the available specs, guards and project evidence before recommending r
 - A playbook engine that checks the compiler's build record refuses an
   installed playbook's `<id>.mjs` until it is compiled again. Load its
   registry module instead.
+- Upgrade Spex before the `guard` skill, or with it. `guard` 5.0.0 needs
+  the `spex guard` commands, which Spex 9.0.0 does not have, and stops
+  before it drafts without them. Check `spex guard --help` before you
+  run `npx skills update`. If it fails, keep `guard` 4.0.0, which works
+  with Spex 9.0.0, or
+  [use the CLI and skill from one checkout](guard-quickstart.md#use-a-source-checkout).
 
 ## From 8.x
 
@@ -168,7 +174,8 @@ It checks the available specs, guards and project evidence before recommending r
   [`report.json`](guards.md#keeping-a-runs-files) there instead.
 - Run `npx skills update` if you installed the `guard` or `guard-history`
   skill. `guard` 4.0.0 and `guard-history` 2.0.0 need Spex 9.0.0 or later,
-  and earlier versions of them use `--keep`.
+  and earlier versions of them use `--keep`. The update takes the newest
+  `guard`: read [From 9.0.0](#from-900) before you run it.
 - Update every Spex that uses the same Spex home. Processes sharing it no
   longer sign you out by refreshing the same sign-in at once, but only
   where each has this fix.

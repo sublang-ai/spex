@@ -192,6 +192,9 @@ Where two forbidden cases end the same steps in different effects, they need a f
 
 ## Commands
 
+The three `spex guard` commands are newer than CLI 9.0.0.
+If `spex guard --help` fails, [build the CLI from a source checkout](guard-quickstart.md#use-a-source-checkout).
+
 ```sh
 spex verify                     # check every guard under guards/
 spex verify lock-9              # check the guards you name
@@ -200,6 +203,10 @@ spex verify --revise            # have the agent SPEX_AGENT names bring guards i
 spex verify --output ../kept    # also leave each guard's report as data and every file TLC ran on
 spex approve lock-9             # record your approval of the rule and its cases
 spex approve --full lock-9      # the same, printing the whole review even where little changed
+spex guard bundle lock-9 ../in  # write what the agents drafting the guard's translations read
+spex guard bundle --provers lock-9 ../pf  # write what the agents writing its proofs read
+spex guard read                 # print every guard's items, cases, files and state as JSON
+spex guard tools                # say how a run would find Java, TLC and the proof system
 ```
 
 With guard names on the command line, Spex checks each guard once, in the order you first name it.
@@ -249,7 +256,29 @@ If the proof check runs with `SPEX_TLAPM` unset, the report reads `Proofs: not a
 Spex still tests your code.
 The result is `Inconclusive` unless the code reveals a higher-priority result.
 
-The `guard` skill checks Node, `spex`, Java and the proof system before it drafts, and offers to install what is missing: Java through your package manager and the build above outside your project.
+To see what a run would find, without checking a guard, ask Spex:
+
+```console
+$ spex guard tools
+Java: 21.0.13.1, from JAVA_HOME
+TLC: 2.19, the pinned copy, in the Spex home
+Proof system: 451dd89, from SPEX_TLAPM
+  its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+```
+
+It finds each tool the way `spex verify` does, with the same code, and downloads nothing.
+A tool that is not there reads `none` with the cause a run would give, and a TLC not downloaded yet says so:
+
+```text
+Java: none — Java was not found: spex verify runs TLC, which needs Java 11 or later — install one, or set JAVA_HOME to one
+TLC: 2.19, not downloaded yet — spex verify downloads it where it first needs TLC
+Proof system: none — no proof system: set SPEX_TLAPM to a tlapm executable
+```
+
+The command exits `0` whatever it finds, since which tool you need depends on what you run.
+To try a Java or a `tlapm` before you adopt it, set `JAVA_HOME` or `SPEX_TLAPM` for that one run, as in `SPEX_TLAPM=~/tlapm/bin/tlapm spex guard tools`.
+
+The `guard` skill checks Node and `spex` before it drafts, asks `spex guard tools` about Java and the proof system, and offers to install what is missing: Java through your package manager and the build above outside your project.
 It installs only what you agree to in the conversation, and Spex itself still downloads no proof system.
 
 If discovery fails, run the executable named by `SPEX_TLAPM` with `--version` and `--where` in the same environment.
@@ -1141,6 +1170,8 @@ Fresh drafters draft all translations again without seeing earlier drafts, how t
 After the first draft or a draft from changed inputs, the skill allows at most one redraft per guard while the inputs stay the same, whatever the reason.
 If another redraft would be needed, the agent keeps the drafts, reports the finding, any sequence and its reading of the code or item to you and stops.
 
+The agent tells changed inputs from unchanged ones by the `Facts:` digest [`spex guard bundle`](#bundles-for-the-drafting-agents) prints.
+
 For example, suppose a difference reveals a missing event.
 Adding it to the declaration gives the drafters new information.
 If the new drafts misread the code, fresh drafters can try once more on those inputs.
@@ -1148,6 +1179,7 @@ Calling a later finding a misreading of the item gives no further attempt.
 A change to the declared code itself gives the drafters new information even if the declaration stays the same.
 So does a change to the items or the words of a case.
 The drafters never see the case steps in `guard.yaml`.
+Adding a declared value changes nothing a translation may rest on, so it renews no redraft.
 
 ## Keeping a run's files
 
@@ -1190,20 +1222,162 @@ A check the run took from [the check record](#the-check-record) is `null`.
 With the other files, anyone can run each step again with the standard TLA+ tools, without Spex.
 Where the binding has probes, it also leaves each file of lines your tests wrote, and `sequences.txt`, which lists each sequence and whether it is whole.
 The folder must lie outside your project: a run copies the folders its binding names as they stand, and would test kept output as code.
-For a guard that has no translation yet, the run needs no Java, and leaves `report.json`, `spex-verify.txt` and the declaration in TLA+, `Declaration.tla`, for the drafters.
+For a guard that has no translation yet, the run needs no Java, and leaves `report.json`, `spex-verify.txt` and the declaration in TLA+, `Declaration.tla`.
 
 Once the run reaches the proof check, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each.
-You can draft all missing proofs in any order from that one run, even with no proof files or TLAPM installed.
 Spex needs TLAPM to check the proofs and stops at the first failure in name order.
-Use `spex verify --full --output <folder> <guard>` if a check record would skip the proof check.
+To hand an agent the declaration in TLA+ or the statements, [write a bundle](#bundles-for-the-drafting-agents) instead: it needs no run.
 Where the kept faults were taken from the record, no fault's copy ran and none of its files are left: add `--full` to keep them.
+
+## Bundles for the drafting agents
+
+The agents that draft a guard read the same few things every time, and Spex works each of them out by rule.
+`spex guard bundle` writes them into a folder for the `guard` skill to hand over, so the agent that leads the draft assembles nothing by hand.
+It checks no guard, runs neither TLC, the proof system nor your code, and needs no Java.
+
+```console
+$ spex guard bundle lock-9 ../bundles/lock-9
+Drafters' bundle of lock-9: /…/bundles/lock-9
+Rule: lock-3
+Guard item: lock-9
+Cited items: lock-4
+Code: 1 file
+Facts: feff4416f622d2ea1bf1b979ef42fa6b251e6f681ec449a788bdabdbbd574487
+```
+
+```text
+../bundles/lock-9/
+  rule.md            the rule, lock-3
+  guard-item.md      the guard item with its cases, lock-9
+  cited/lock-4.md    each other item those two cite
+  declaration.yaml   the values and events of binding.yaml, with their comments
+  Declaration.tla    the declaration in TLA+
+  code/src/lock.mjs  each file of the code the rule depends on
+```
+
+The first line gives the folder's full path, shortened here.
+This is all a drafter is given but the form of a translation, which the skill adds.
+The command works with or without translations, so a redraft needs no special run.
+
+`Facts:` is one digest of what a translation may rest on: the items, the declaration in TLA+, the comments of `values` and `events`, and the code.
+The case steps in `guard.yaml`, the declared values, the translations, the proofs and the kept faults are no part of it.
+Equal digests mean the drafters would read the same facts, which is how the skill applies its [redraft limit](#when-to-redraft).
+
+With `--provers` it writes what the agents that write the proofs read:
+
+```console
+$ spex guard bundle --provers lock-9 ../bundles/lock-9-proofs
+Provers' bundle of lock-9: /…/bundles/lock-9-proofs
+Translations: a, b
+First in name order: a
+```
+
+```text
+../bundles/lock-9-proofs/
+  rule.md, guard-item.md, cited/lock-4.md
+  statements/
+    Declaration.tla
+    a.tla, b.tla              every translation
+    SpexStatements_a.tla      what the proofs of a must show
+    SpexStatements_b.tla      what the proofs of b must show
+```
+
+The statements are the files a [kept run](#keeping-a-runs-files) leaves once it reaches the proof check, byte for byte, without the run.
+
+The folder must be new or empty and lie outside your project.
+A bundle replaces nothing, and its files are read-only so that every agent of one draft reads the same bytes.
+Keep the folder to this command until it exits.
+Where a file cannot be written, as on a full disk, the command removes the files it made, by their paths, and the folders it made that are then empty, so a file another program put in the place of one of them is removed with them.
+The command writes nothing in your project.
+
+```text
+Usage: spex guard bundle [--provers] <guard> <folder>
+
+Guards
+  guard bundle [--provers] <guard> <folder>             Write what a guard's drafters or provers are given
+
+Options
+  <guard>     The guard, by name
+  <folder>    A new or empty folder outside the project to write the bundle in
+  --provers   Write the provers' bundle, the translations with the statements to prove, not the drafters'
+  -h, --help  Show this help
+```
+
+## Reading guards from other tools
+
+`spex guard read` prints one entry for every guard under `guards/` as JSON, for an agent or a script that needs to know what your guards protect and how they stand.
+It reads a guard the way `spex verify` loads one, so the two never disagree on which items a guard has.
+It finds `guards/` where `spex verify` does, at the top level of the Git work tree, so in a Git repository it prints the same entries from any folder.
+Outside one it reads the current folder alone: run it from the folder that holds `guards/`, since a folder below prints `[]`.
+It reads files alone: it checks nothing, runs neither Java nor your code, and writes nothing.
+
+```console
+$ spex guard read
+[
+  {
+    "name": "lock-9",
+    "item": { "id": "lock-9", "path": "specs/packages/lock.md", "line": 22 },
+    "rule": { "id": "lock-3", "path": "specs/packages/lock.md", "line": 12 },
+    "cited": [{ "id": "lock-4", "path": "specs/packages/lock.md", "line": 16 }],
+    "cases": [
+      {
+        "kind": "permitted",
+        "label": "a second taker waits",
+        "words": "ann takes the free lock and gets it, and bob takes it; the lock is refused, stays with ann, and bob waits",
+        "steps": [
+          { "event": "take", "params": { "who": "ann" }, "effect": { "granted": true } },
+          { "event": "take", "params": { "who": "bob" }, "effect": { "granted": false, "holder": "ann", "waiting": ["bob"] } }
+        ]
+      },
+      …
+    ],
+    "binding": { "name": "lock", "path": "guards/bindings/lock" },
+    "translations": [
+      { "name": "a", "path": "guards/lock-9/translations/a.tla", "proof": "guards/lock-9/proofs/a_proofs.tla" },
+      { "name": "b", "path": "guards/lock-9/translations/b.tla", "proof": "guards/lock-9/proofs/b_proofs.tla" }
+    ],
+    "faults": [{ "name": "grants-twice", "path": "guards/lock-9/faults/grants-twice.patch" }],
+    "approval": { "state": "approved", "changed": [], "added": [], "gone": [] },
+    "checked": {
+      "model": "same",
+      "code": "same",
+      "faults": "same",
+      "versions": { "spex": "5.0.0", "tlc": "2.19", "proofs": "451dd89" },
+      "unreadable": null
+    },
+    "problems": []
+  }
+]
+```
+
+The entry is shortened and folded here: the command prints every case, one value to a line.
+
+| Field | Says |
+| --- | --- |
+| `item`, `rule`, `cited` | the guard item, the rule it cites and the items those two cite, each by ID, file and heading line |
+| `cases` | each case with its kind, label and plain words, and its steps from `guard.yaml` |
+| `binding`, `translations`, `faults` | where the guard's files are |
+| `approval` | `approved`, `changed` or `none`, with the inputs that changed, were added or are gone since [the approval](#approving-a-guard) |
+| `checked` | for the model, the code and the kept faults, whether [the check record](#the-check-record) holds the digest the guard has now: `same`, `changed` or `none` |
+| `problems` | each error that kept a part of the guard from being read, in the words `spex verify` gives it |
+
+A guard that cannot be read whole still gives what could be read, with `unknown` for its approval and check states.
+The command exits `0` whatever the entries hold, since it judges no guard: only `spex verify` tells whether a guard passes, and `same` means the record matches, not that the guard passed.
+The same files print the same bytes, so two readings compare as text.
+Save one before a change to the specs or a shared file and one after, and the difference shows each guard whose items moved or whose approval or check state the change altered.
+The difference can miss a guard: an entry holds the words of the cases and of no other item, so a guard with neither an approval record nor a check record yet reads the same after its rule or an item it cites is reworded in place.
+To find every guard a change touches, also look for the ID of each item you edit under `item`, `rule` and `cited`.
+For a shared file, read the declaration of each entry's `binding` for the paths it names.
+An entry with `problems` may hold no `binding`: read that guard's `guard.yaml` for the binding it names before you rule the guard out.
+
+Tools written in JavaScript can call the same reader as `readGuards(root)` from `@sublang/spex/guards`.
 
 ## Drafting a guard
 
 [Set up the CLI and the `guard` skill together](guard-quickstart.md), then ask your agent to guard a behavior.
 
-With you, it writes the rule and the cases.
-It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently.
+With you, it writes the rule and the cases, after [reading your guards](#reading-guards-from-other-tools) to see which of them a change to an item or a shared file would touch.
+It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently, each from the same [bundle](#bundles-for-the-drafting-agents).
 It models what the code does and leaves it to Spex to find whether that keeps the rule.
 Once the cases pass, [the translations agree](#where-translations-differ) and the model passes its check, the agent writes the binding, its review note and a fault for every forbidden case, and has the proofs written only once your code matches the model.
 At a failed proof step it checks for overlapping `CASE` arms with different results.

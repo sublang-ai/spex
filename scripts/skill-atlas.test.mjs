@@ -3716,21 +3716,17 @@ describe('the repository\'s skills', () => {
     assert.ok(finish.length > 100 && finish.length < proofs.length, 'the sixth step ends with the finish');
     const check = `${binding}\n${finish}`;
     assert.match(binding, /Run the code before any proof is written\./);
-    assert.match(binding, /every translation needs its proofs`[^\n]*That is expected: go on to Step 6[^\n]*Give these runs `--output <folder>`, with one folder outside the project[^\n]*Step 6 takes the statements from it/);
-    assert.match(proofs, /Take the statements from the kept run that ended Step 5\. Where there is none, run `spex verify --output <folder> <guard>` once/);
+    assert.match(binding, /every translation needs its proofs`[^\n]*That is expected: go on to Step 6/);
+    assert.doesNotMatch(binding, /--output/, 'the fifth step keeps no run for the statements, which the sixth takes from the bundle');
     assert.match(proofs, /Start once Step 5 shows that the code matches the model\. While the rule is broken, on the model or on the code, or a case fails, have no proofs written/);
     assert.match(items, /Reuse an existing requirement or write a supporting behavior item only if leaving it out would make the outcome ambiguous/);
     assert.match(items, /Cite it directly in the rule[^\n]*guard item focused on one rule/);
-    assert.match(items, /Before splitting or editing an item or changing a shared file, call `readGuards\(root\)` from `@sublang\/spex\/guards`/);
-    assert.match(items, /from the project root\.\s+```sh\s+node --input-type=module -e [^\n]*from "@sublang\/spex\/guards"[^\n]*readGuards\(process\.cwd\(\)\)/);
-    assert.match(items, /If the import is unavailable[^\n]*`npx`[^\n]*inspect by hand before and after edits/);
-    assert.match(items, /`guards\/<guard>\/guard\.yaml`[^\n]*binding and declaration[^\n]*guard item, its rule[^\n]*direct citations[^\n]*approval and check records/);
-    assert.match(items, /Report the manual inspection, possible dependencies and any approval or digest comparisons you cannot establish/);
+    assert.match(items, /Before splitting or editing an item or changing a shared file, inspect the guards: run `spex guard read` from the project root and keep what it prints in a file outside the project\.\s+It prints one entry for every guard as JSON, read as `spex verify` loads a guard, and it checks nothing\./);
     assert.match(items, /`item\?\.id`, `rule\?\.id` and each `id` in `cited`/);
     assert.match(items, /Never trim citations to preserve approval/);
     assert.match(items, /Before changing shared files[^\n]*each `binding` and its declaration/);
     assert.match(items, /After editing items or shared files at any step, repeat the inspection before `spex verify` can rewrite check records/);
-    assert.match(items, /Compare all guards[^\n]*Tell the person which guards need attention and why/);
+    assert.match(items, /Compare all guards with the earlier reading\. The same files print the same bytes, so the two outputs compare as text\.[^\n]*Tell the person which guards need attention and why/);
     for (const field of ['approval.state', 'approval.changed', 'approval.added', 'approval.gone', 'checked.model', 'checked.code', 'checked.versions', 'checked.unreadable', 'problems']) {
       assert.ok(items.includes('`' + field + '`'), `inspect ${field} before verification`);
     }
@@ -3768,14 +3764,23 @@ describe('the repository\'s skills', () => {
     assert.match(translations, /\bis given the items, the declaration, the declaration in TLA\+, the form of a translation and the declared code, and nothing else, and sees no other Drafter's work\b/, 'a drafter is given the items, the declaration, the declaration in TLA+, the form and the declared code, none seeing another\'s');
     assert.match(translations, /\bthe translations were not independent\b/, 'the third step says when the report names the translations as not independent');
     const text = fs.readFileSync(guard.file, 'utf8');
+    assert.match(guardZh, /在拆分或编辑条目、改动共用文件之前，先检查各个守卫：在项目根目录运行 `spex guard read`，把它打印的内容保存到项目之外的一个文件里。\s+它以 JSON 为每个守卫打印一个条目，读取方式与 `spex verify` 加载守卫时相同，不做任何检查。/);
+    for (const instructions of [text, guardZh]) {
+      assert.doesNotMatch(instructions, /readGuards|@sublang\/spex\/guards|inspect by hand|manual inspection|手动检查/, 'no import of the library and no inspection by hand');
+    }
+    assert.match(guardZh, /逐个守卫与先前的读取结果比较。文件相同时打印的字节也相同，所以两次输出可以按文本比较。/);
     const reference = (name) => fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8');
     assert.match(translations, /Use fresh Drafters for every redraft/);
-    assert.match(translations, /Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project\.\s+Keep that folder[^\n]*out of the Drafters' inputs[\s\S]*Run `spex verify --output <folder> <guard>`/);
+    assert.match(translations, /Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project\.\s+Keep that folder[^\n]*out of the Drafters' inputs[\s\S]*Run `spex guard bundle <guard> <folder>`/);
+    assert.doesNotMatch(translations, /--output/, 'the third step takes the declaration in TLA+ from the bundle, with no run of spex verify');
     assert.match(translations, /one translation left[^\n]*change to approved inputs[^\n]*declaration's sets or events change/);
     assert.match(translations, /Adding declared values alone or working on proofs alone needs no redraft/);
     const beforeMove = translations.split('Before a full redraft, move')[0];
-    assert.match(beforeMove, /Before any redraft, compare[^\n]*for this guard/);
-    assert.match(beforeMove, /declared code itself[^\n]*declaration[^\n]*items with the words of the cases\.\s+The steps in `guard\.yaml` are outside their inputs/);
+    assert.match(beforeMove, /Before any redraft, compare the `Facts:` digest `spex guard bundle` prints now[^\n]*for this guard/);
+    assert.match(beforeMove, /Equal digests mean unchanged inputs\.[^\n]*declared code itself[^\n]*declaration[^\n]*items with the words of the cases\.\s+The steps in `guard\.yaml` and the declared values are outside the digest/);
+    assert.match(beforeMove, /Note the digest with each draft\. Where the last one is not known, count the inputs as unchanged/);
+    assert.match(guardZh, /把 `spex guard bundle` 现在打印的 `Facts:` 摘要与上一次[^\n]*比较。\s+摘要相同即输入不变[^\n]*\s+`guard\.yaml` 中的步骤和已声明的值不计入摘要/);
+    assert.match(guardZh, /每次起草都记下这个摘要。不知道上一次的摘要时，按输入不变处理。/, 'an unknown last digest counts as unchanged inputs, in Chinese too');
     assert.match(beforeMove, /first draft or a draft from changed inputs[^\n]*at most one redraft of all translations on unchanged inputs, whatever the reason/);
     assert.match(beforeMove, /different result, question or citation gives no further attempt/);
     for (const guidance of [beforeMove, reference('results.md')]) {
@@ -3783,10 +3788,14 @@ describe('the repository\'s skills', () => {
     }
     assert.match(translations, /form correction[^\n]*proof work or a rerun neither uses nor renews/);
     const drafter = reference('drafter-prompt.md');
-    assert.match(translations, /same complete inputs in a read-only bundle outside the project[^\n]*inline/);
+    assert.match(translations, /Run `spex guard bundle <guard> <folder>`, with a new or empty folder outside the project\.\s+It writes the items, the declaration's `values` and `events`, the declaration in TLA\+[^\n]*`code\/`, all read-only, and prints the `Facts:` digest\. It runs no tool, needs no Java and reads no translation/);
+    assert.match(guardZh, /运行 `spex guard bundle <guard> <folder>`，用一个项目之外的新文件夹或空文件夹。\s+它写出条目、声明的 `values` 和 `events`、TLA\+ 形式的声明[^\n]*全部只读，同时打印 `Facts:` 摘要/);
+    assert.match(translations, /same complete inputs in that read-only bundle outside the project[^\n]*inline/);
     assert.match(translations, /every declared code file under its path/);
     assert.match(drafter, /read-only bundle outside the project[^\n]*same bundle[^\n]*inline/);
-    assert.match(drafter, /every file at or under a `code` path in full, each under its path[^\n]*omitted or empty, use `files`[^\n]*exclude probes/);
+    assert.match(drafter, /`<bundle>` \| The folder `spex guard bundle <guard> <bundle>` wrote in Step 3, which holds every input below but `<format>`/);
+    assert.match(drafter, /every file under the bundle's `code\/`, in full, each under its path[^\n]*`files` where `code` is omitted or empty, without the probes/);
+    assert.doesNotMatch(drafter, /--output/);
     for (const input of [translations, drafter]) {
       assert.match(input, /Never substitute summaries or excerpts or narrow `code` to fit/);
     }
@@ -3847,7 +3856,7 @@ describe('the repository\'s skills', () => {
     assert.doesNotMatch(text, HUNTS, 'SKILL.md the same');
     assert.doesNotMatch(guardZh, HUNTS_ZH, 'SKILL.zh-CN.md the same');
     assert.match(text, /While drafting, run `spex verify <guard>` without `--revise` to check just this guard without calling another agent/);
-    assert.match(text, /Reserve `spex verify --full` for a requested comparison or proof statements the check record would skip, a fresh check when the proofs were not accepted, fresh trials of the kept faults after a change to a test or helper no digest of the record covers, or a record the project cannot trust/);
+    assert.match(text, /Reserve `spex verify --full` for a requested comparison the check record would skip, a fresh check when the proofs were not accepted, fresh trials of the kept faults after a change to a test or helper no digest of the record covers, or a record the project cannot trust/);
     assert.match(guardZh, /起草时，不加 `--revise`，运行 `spex verify <guard>`/);
     assert.match(guardZh, /`spex verify --full` 只留给以下情形[^\n]*证明未被接受后的重新检查[^\n]*重新试验留存缺陷[^\n]*项目无法信任的记录/);
     assert.match(text, /A change to a translation or proof file already makes Spex check the model and proofs again/);
@@ -3878,7 +3887,7 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /Adjust the case steps if needed without changing what the cases mean/);
     assert.match(sequence, /After either settlement, return to Step 3/);
     assert.match(sequence, /One translation is left[^\n]*Return to Step 3 to check whether you can redraft/);
-    assert.match(sequence, /If you can redraft, regenerate `Declaration.tla` and have fresh Drafters draft every translation again/);
+    assert.match(sequence, /If you can redraft, write a new bundle and have fresh Drafters draft every translation again/);
     assert.match(sequence, /Keep the disagreement and review note out of their inputs\.\s+Give them no answer of your own, no earlier translations and no account of how those translations answered/);
     for (const guidance of [declaration, reference('formats.md')]) {
       assert.match(guidance, /Never use (them|a field comment) to say what the code does in a disputed case or which answer is right/);
@@ -3941,15 +3950,15 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /Never change the rule or a case to settle it/, 'never by changing the rule or a case');
     assert.match(proofs, /`guards\/<guard>\/proofs\/<name>_proofs\.tla`/, 'the fifth step has the proof files written as <name>_proofs.tla');
     assert.match(proofs, /each missing proof file, [^\n]+ in any order/);
-    assert.match(proofs, /`spex verify --output <folder> <guard>` once/);
-    assert.match(proofs, /Add `--full` only if the check record would skip the proof check and you need the statements/);
-    assert.match(proofs, /If no proof changed, read the kept run's `Proofs:` line, or go on to \[the finish\]\(#the-finish\) for `Not run again:` even without TLAPM/);
+    assert.match(proofs, /`spex guard bundle --provers <guard> <folder>` once, with a new or empty folder outside the project/);
+    assert.match(proofs, /the run names the first translation in name order/);
+    assert.match(proofs, /If no proof changed, read the `Proofs:` line of Step 5's last run, or go on to \[the finish\]\(#the-finish\) for `Not run again:` even without TLAPM/);
     assert.match(proofs, /After adding or correcting proofs, run `spex verify <guard>`/);
-    assert.match(proofs, /`<folder>\/<guard>\/statements\/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each/);
-    assert.match(proofs, /without proof files or TLAPM/);
+    assert.match(proofs, /`<folder>\/statements\/` then holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each/);
+    assert.match(proofs, /without proof files, Java or TLAPM, whatever the check record holds/);
+    assert.match(guardZh, /运行一次 `spex guard bundle --provers <guard> <folder>`。之后 `<folder>\/statements\/` 中就有[^\n]*即使没有证明文件、Java 或 TLAPM，无论检查记录中有什么，都能取得这些文件/);
+    assert.match(guardZh, /`SpexStatements_<name>\.tla`，这次运行还会指出按名字顺序的第一份转译。/, 'the run names the first translation in name order, in Chinese too');
     assert.match(proofs, /Do not create placeholders or overwrite existing proofs/);
-    assert.match(proofs, /`Proofs: accepted` or `Proofs: not accepted`[^\n]*statement is missing[^\n]*report the CLI version and the missing statements\. Stop before contacting any Prover/);
-    assert.match(proofs, /does not apply to `Not run again:` or to `Proofs: not checked`/);
     assert.match(proofs, /`Expr.Anon: Recursive`[^\n]*proofs-<n>/);
     assert.match(proofs, /translation alone triggers the error[^\n]*its Drafter as a form correction[^\n]*full input domain/);
     assert.match(proofs, /Return to Step 4 for comparison, check the code again as in Step 5 and have the affected proofs written again/);
@@ -3972,7 +3981,8 @@ describe('the repository\'s skills', () => {
     assert.match(proofs, /failed obligation[^\n]*overlapping `CASE` arms with different results[^\n]*arm priority[^\n]*report[^\n]*Step 4 for evidence[^\n]*Step 3 for the redraft limit/);
     for (const file of ['prover-prompt.md', 'prover-prompt.zh-CN.md']) {
       const prompt = reference(file);
-      assert.ok(prompt.includes('`<output>/<guard>/statements/`'), 'all Provers use the same kept folder');
+      assert.ok(prompt.includes('`<bundle>/statements/`'), 'all Provers use the same bundle');
+      assert.ok(prompt.includes('`spex guard bundle --provers <guard> <bundle>`'), 'which spex guard bundle wrote');
       const [write, complete] = prompt.split('```markdown').slice(1).map((block) => block.split('```')[0]);
       const assignments = Object.fromEntries([...prompt.matchAll(/^\| `(first|later)` \| (.+) \|$/gm)].map(([, role, line]) => [role, line]));
       const fill = (name, first) => write.replace('<assignment>', assignments[name === first ? 'first' : 'later'])
@@ -4227,13 +4237,15 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /a later run, on that commit and without `--revise`, checks it/, 'for the run that follows to check');
     assert.match(text, /\bWithout subagents\b[^.]*\bthe translations were not independent\b/, 'guard names the fallback without subagents');
     assert.match(text, /\bWhen an item of the guard changes\b[^\n]*\bDraft the translations and their proofs again, from Step 3[^\n]*\bbefore you ask for approval\b/, 'a changed item has the translations and their proofs drafted again');
-    assert.match(String(guard.frontmatter.compatibility), /\bRequires the spex command\b/, 'the compatibility field says the skill needs the spex command');
+    assert.match(String(guard.frontmatter.compatibility), /\bRequires the spex command with guard bundle, guard read, guard tools, verify\b/, 'the compatibility field says the skill needs the spex command with its three guard commands');
     assert.match(String(guard.frontmatter.compatibility), /\bJava 11 or later\b/, 'and Java');
     assert.match(text, /`spex verify --help` for `--full`, `--revise` and `--output`[^\n]*`npx @sublang\/spex verify --help`/);
+    assert.match(text, /`spex guard --help` for `bundle` with `--provers`, for `read` and for `tools`[^\n]*`npx @sublang\/spex guard --help`[^\n]*\s+If an option or a command under `spex guard` is missing, report what is missing/);
+    assert.match(guardZh, /`spex guard --help` 是否列出带 `--provers` 的 `bundle`、`read` 和 `tools`[^\n]*\s+若缺少任何一个选项或 `spex guard` 下的任何一个命令，报告缺少什么/);
     assert.match(text, /A CLI without `--revise` calls the agent `SPEX_AGENT` names unasked/, 'what a CLI without --revise does');
     assert.match(guardZh, /`--full`、`--revise` 和 `--output`[^\n]*没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理/);
     assert.match(text, /`spex --version` or `npx @sublang\/spex --version`/);
-    assert.match(text, /If an option is missing, report the missing options[^\n]*Stop without switching builds/);
+    assert.match(text, /If an option or a command under `spex guard` is missing, report what is missing[^\n]*Stop without switching builds/);
     for (const instructions of [text, guardZh]) {
       assert.doesNotMatch(instructions, /@sublang\/spex@(?:latest|next)|node \/path\/to\/spex|git -C \/path\/to\/spex/);
     }
@@ -4242,7 +4254,7 @@ describe('the repository\'s skills', () => {
     assert.match(text, /CLI upgrade alone does not require.*matching model digest in a supported record format/);
     assert.match(guardZh, /仅升级 CLI 无需重新检查模型和证明.*记录格式受支持且模型摘要相符/);
     assert.match(text, /project cannot trust a check record[^\n]*`spex verify --full <guard>`/);
-    assert.match(instep, /do not switch builds[^\n]*commit what you revised[^\n]*proofs await a compatible CLI/);
+    assert.match(instep, /do not switch builds[^\n]*If it has no `spex guard bundle` or `spex guard read`, commit what you revised[^\n]*report what awaits a compatible CLI/);
     assert.match(String(guard.frontmatter.compatibility), /fresh proof check needs [^.]*\bSPEX_TLAPM\b/);
     assert.match(String(guard.frontmatter.compatibility), /reuse accepted proofs from the check record without TLAPM/);
 
@@ -4261,32 +4273,33 @@ describe('the repository\'s skills', () => {
     assert.match(prerequisites, /pinned as `npx @sublang\/spex@<version>` to the version its first run reports/, 'npx pinned to one version');
     assert.match(guardZh, /以 `npx @sublang\/spex@<version>` 固定为它第一次运行报告的版本/, 'npx pinned to one version, zh-CN');
     const [prereqEn, prereqZh] = [reference('prerequisites.md'), reference('prerequisites.zh-CN.md')];
-    for (const key of ['node --version', 'node_modules/.bin/spex', '"$JAVA_HOME/bin/java"', '<java> -XX:-UsePerfData -version', 'version "…"', 'SPEX_TLAPM', '--version', '--where',
-      '~/.local/tlapm/bin/tlapm', 'command -v tlapm', 'SPEX_TLC_JAR', 'tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz', 'tlapm-1.6.0-pre-arm64-darwin.tar.gz',
+    for (const key of ['node --version', 'node_modules/.bin/spex', 'spex guard tools', 'Java:', 'Proof system:', 'TLC:', 'SPEX_TLAPM=<file> spex guard tools', '--version',
+      'JAVA_HOME=<folder> spex guard tools', '~/.local/tlapm/bin/tlapm', 'command -v tlapm', 'SPEX_TLC_JAR', 'tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz', 'tlapm-1.6.0-pre-arm64-darwin.tar.gz',
       'spex verify --revise', 'SPEX_AGENT', '<tlapm>', 'npx @sublang/spex', 'JAVA_HOME', 'export SPEX_TLAPM="<folder>/tlapm/bin/tlapm"']) {
       for (const [name, guide] of [['en', prereqEn], ['zh-CN', prereqZh]]) assert.ok(guide.includes('`' + key + '`'), `${name} prerequisites name ${key}`);
     }
     for (const guide of [prereqEn, prereqZh]) {
       assert.ok(guide.includes('https://github.com/tlaplus/tlapm/releases/tag/1.6.0-pre'), 'the rolling build\'s release page');
       assert.ok(guide.includes('dir=$(mktemp -d ~/.local/tlapm.XXXXXX)') && guide.includes('tar -xz -C "$dir"'), 'unpacked into a new folder outside the project');
+      assert.doesNotMatch(guide, /UsePerfData|--where|version "/, 'how spex verify runs Java and accepts the proof system is not restated');
     }
     // Each rule of agent-skills-27, in English and in the zh-CN translation.
     for (const [rule, en, zh] of [
       ['checked once before Step 1, changing and fetching nothing', /Check the tools once, before Step 1, from the project's root\. Change and fetch nothing while you check, and use only what is already on the machine\./, /在步骤 1 之前，在项目根目录下检查一次这些工具。检查时不做任何改动，也不获取任何东西，只使用机器上已有的东西。/],
-      ['Java found and run as Spex does', /`"\$JAVA_HOME\/bin\/java"` where `JAVA_HOME` is set and that file exists, else `java` on the path, run as `<java> -XX:-UsePerfData -version`: it must end with status 0 and print `version "…"` of 11 or later, `1\.8…` counting as 8/, /设置了 `JAVA_HOME` 且该文件存在时用 `"\$JAVA_HOME\/bin\/java"`，否则用路径上的 `java`，以 `<java> -XX:-UsePerfData -version` 运行：它必须以状态 0 结束，并打印 11 或更高的 `version "…"`，`1\.8…` 算作 8/],
-      ['the proof system accepted as Spex does', /`SPEX_TLAPM`'s value, trimmed and taken as a path from the project's root, never looked up on the path, names a file; that file run with `--version` and with `--where` ends with status 0 and prints a nonempty line on standard output; and the first line `--where` prints names an existing folder/, /`SPEX_TLAPM` 的值去掉两端空格后，作为从项目根目录出发的路径，绝不在路径上查找，指向一个文件；该文件以 `--version` 和以 `--where` 运行时都以状态 0 结束，并在标准输出上打印一行非空内容；且 `--where` 打印的第一行指向一个已存在的文件夹/],
-      ['a tlapm already on the machine tried first, one unpacked earlier among them', /give the proof-system check to `~\/\.local\/tlapm\/bin\/tlapm`, to each `~\/\.local\/tlapm\.\*\/tlapm\/bin\/tlapm` this skill unpacked earlier and to the absolute path of `command -v tlapm`, and offer to use one that passes/, /对 `~\/\.local\/tlapm\/bin\/tlapm`、本技能先前解压的每个 `~\/\.local\/tlapm\.\*\/tlapm\/bin\/tlapm` 以及 `command -v tlapm` 的绝对路径做证明系统检查，若有通过的，提议使用它/],
-      ['spex verify decides over the early check', /These checks are your early look, and `spex verify` decides: where its report later names Java or the proof system although the check passed, follow that line in \[results\.md\]\(results\.md\)\./, /这些检查只是你事先的查看，由 `spex verify` 作最终判断：即使检查通过，若它的报告后来指出 Java 或证明系统的问题，按 \[results\.zh-CN\.md\]\(results\.zh-CN\.md\) 中的那一行处理。/],
+      ['Java and the proof system as spex guard tools finds them', /\| Java 11 or later \| The `Java:` line of `spex guard tools` \| `spex verify` \|\n\| The proof system \| The `Proof system:` line of `spex guard tools` \| a fresh proof check \|\n\n`spex guard tools` finds Java, TLC and the proof system as `spex verify` would, and fetches nothing\.\nEach line gives the version found and where it was found, or `none` with the cause `spex verify` would give\./, /\| Java 11 或更高版本 \| `spex guard tools` 的 `Java:` 行 \| `spex verify` \|\n\| 证明系统 \| `spex guard tools` 的 `Proof system:` 行 \| 实际检查证明 \|\n\n`spex guard tools` 按 `spex verify` 的方式查找 Java、TLC 和证明系统，不获取任何东西。\n每一行给出找到的版本和找到它的位置，或者给出 `none` 以及 `spex verify` 会给出的原因。/],
+      ['the two left until a spex runs', /Where no `spex` runs yet, Java and the proof system wait: say so, and run the command once the person has agreed to fetch Spex\./, /还没有可运行的 `spex` 时，Java 和证明系统暂不检查：如实说明，等用户同意获取 Spex 之后再运行这条命令。/],
+      ['a tlapm already on the machine tried by the command, one unpacked earlier among them', /Where the `Proof system:` line reads `none`, the agent's shell may lack the person's profile: run `SPEX_TLAPM=<file> spex guard tools` for `~\/\.local\/tlapm\/bin\/tlapm`, for each `~\/\.local\/tlapm\.\*\/tlapm\/bin\/tlapm` this skill unpacked earlier and for the absolute path of `command -v tlapm`, and offer to use one whose line gives a version\./, /`Proof system:` 行显示 `none` 时，代理的 shell 可能没有加载用户的配置文件：分别对 `~\/\.local\/tlapm\/bin\/tlapm`、本技能先前解压的每个 `~\/\.local\/tlapm\.\*\/tlapm\/bin\/tlapm` 以及 `command -v tlapm` 的绝对路径运行 `SPEX_TLAPM=<file> spex guard tools`，若有哪个文件的那一行给出了版本，提议使用它。/],
+      ['spex verify decides over the early look', /The tools can change after this look, and `spex verify` decides: where its report later names Java or the proof system although the command found it, follow that line in \[results\.md\]\(results\.md\)\./, /这次查看之后工具仍可能变化，由 `spex verify` 作最终判断：即使这条命令找到了 Java 或证明系统，若 `spex verify` 的报告后来指出它们的问题，按 \[results\.zh-CN\.md\]\(results\.zh-CN\.md\) 中的那一行处理。/],
       ['npx pinned to the version its first run reports', /read the version its first run reports and use that exact version, as `npx @sublang\/spex@<version>`, for every later command/, /读取它第一次运行报告的版本，之后的每条命令都以 `npx @sublang\/spex@<version>` 使用这一确切版本/],
       ['one message with versions, what, from where and to where', /In one message, tell the person what you found, with each version, and what is missing\.\nFor each missing tool, say what you would install, from where and to where, and ask\./, /用一条消息告诉用户你找到了什么（附上各自的版本），以及缺少什么。\n对每个缺少的工具，说明你要安装什么、从哪里获取、装到哪里，然后询问用户。/],
       ['installs only on agreement', /Install only what the person agrees to in this conversation\.\nA request to guard a behavior or draft a guard is no such agreement; a request that asks you to install the prerequisites is\./, /只安装用户在本次对话中同意安装的东西。\n要求守护某项行为或起草守卫并不等于这种同意；明确要求你安装前提条件的请求才是。/],
       ['nothing where no person answers', /Where no person answers, as when `spex verify --revise` calls you through `SPEX_AGENT`, install nothing and say in your output what is missing\./, /没有人应答时，例如 `spex verify --revise` 通过 `SPEX_AGENT` 调用你时，什么也不要安装，并在输出中说明缺少什么。/],
       ['npx an install, one build throughout', /`npx @sublang\/spex` fetches the package from npm, which is an install like the others\. Once the person agrees, [^\n]*Never switch the `spex` build/, /`npx @sublang\/spex` 会从 npm 获取这个包，这和其他安装一样。用户同意后，[^\n]*绝不切换 `spex` 构建/],
       ['Java through the machine\'s package manager, admin commands left to the person', /through the package manager the machine already has, or the way the person names\. Where the install needs administrator rights or a password, give the person the command instead of running it\./, /通过机器上已有的包管理器，或按用户指定的方式，安装 11 或更高版本的 JRE 或 JDK。安装需要管理员权限或密码时，把命令交给用户，不要自己运行。/],
-      ['a new folder, never over an installation, adopted after the check', /Unpack it into a new folder outside the project, never over an existing installation[^\n]*\n[\s\S]*Adopt `<folder>\/tlapm\/bin\/tlapm` only once it passes the proof-system check\./, /把它解压到项目之外的一个新文件夹，绝不覆盖已有的安装[^\n]*\n[\s\S]*只有 `<folder>\/tlapm\/bin\/tlapm` 通过证明系统检查后才采用它。/],
+      ['a new folder, never over an installation, adopted after the check', /Unpack it into a new folder outside the project, never over an existing installation[^\n]*\n[\s\S]*Adopt `<folder>\/tlapm\/bin\/tlapm` only once `SPEX_TLAPM=<folder>\/tlapm\/bin\/tlapm spex guard tools` gives its version\./, /把它解压到项目之外的一个新文件夹，绝不覆盖已有的安装[^\n]*\n[\s\S]*只有 `SPEX_TLAPM=<folder>\/tlapm\/bin\/tlapm spex guard tools` 给出它的版本后，才采用 `<folder>\/tlapm\/bin\/tlapm`。/],
       ['SPEX_TLAPM to every verify and the Prover', /Pass `SPEX_TLAPM` naming the adopted `tlapm` by its absolute path on every `spex verify` you run, and give the same path in the Prover prompt's `<tlapm>` field\./, /你运行的每一次 `spex verify` 都要带上以绝对路径指名所采用的 `tlapm` 的 `SPEX_TLAPM`，并在 Prover 提示词的 `<tlapm>` 字段中给出同一个路径。/],
       ['an installed Java\'s JAVA_HOME to every verify', /Where you installed Java, pass `JAVA_HOME` naming its folder on every `spex verify` too, since a `JAVA_HOME` already set to another Java is used before the path\./, /若你安装了 Java，每一次 `spex verify` 也要带上指名其文件夹的 `JAVA_HOME`，因为已设为另一个 Java 的 `JAVA_HOME` 会先于路径被使用。/],
-      ['the profile lines left to the person, checked again', /add them yourself only if they ask\.\nCheck again, with the same checks, and report the versions found\./, /只有在用户要求时才由你添加。\n用同样的检查再检查一次，报告找到的版本。/],
+      ['the profile lines left to the person, checked again', /add them yourself only if they ask\.\nRun `spex guard tools` again, with those variables, and report the versions found\./, /只有在用户要求时才由你添加。\n带上这些变量再运行一次 `spex guard tools`，报告找到的版本。/],
       ['declined: stop without Spex or Java; reused or unchecked proofs', /- Spex or Java: drafting cannot go on[^\n]*Say so and stop\.\n- The proof system: go on\. Where Spex takes the accepted proofs from the check record, report that\. Where a fresh proof check was needed, report the proofs as unchecked, as Step 6 says\./, /- Spex 或 Java：[^\n]*如实说明并停止。\n- 证明系统：继续进行。Spex 从检查记录中取用已被接受的证明时，如实报告这一点。需要实际检查证明时，按步骤 6 所述，报告证明尚未检查。/],
     ]) {
       assert.match(prereqEn, en, `en: ${rule}`);

@@ -5,7 +5,7 @@
 
 ## Intent
 
-This package defines guards as the `spex` command line checks them, under [DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md) as [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md) brings them to the command line and [DR-257](../decisions/257-the-model-follows-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md) and [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md) amend them: where a project keeps a guard, the items and files a guard is made of, the form of its translations and of their proofs, the approval a person records with `spex approve`, the check record in which `spex verify` keeps what the tools established of a guard, and what `spex verify` checks, validates, finds and reports, what it takes from a check record and the agent that brings a guard in step, under [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md).
+This package defines guards as the `spex` command line checks them, under [DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md) as [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md) brings them to the command line and [DR-257](../decisions/257-the-model-follows-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md) and [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md) amend them: where a project keeps a guard, the items and files a guard is made of, the form of its translations and of their proofs, the approval a person records with `spex approve`, the check record in which `spex verify` keeps what the tools established of a guard, and what `spex verify` checks, validates, finds and reports, what it takes from a check record and the agent that brings a guard in step, under [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md), and the bundles `spex guard bundle` writes for the agents that draft a guard, the guards as `spex guard read` prints them and the tools as `spex guard tools` finds them, under [DR-270](../decisions/270-spex-gives-the-agents-what-it-derives.md).
 A **guard** is a test item that `spex verify` carries out, together with the files under `guards/<its ID>/` that say how.
 The item is the **guard item**, and `guard.yaml` is the **guard file**.
 A guard checks one **behavior item**, the **rule**, on every change, has shown that it catches planted defects that do what each of its forbidden cases says, and its rule and cases change only with a person's approval.
@@ -49,12 +49,14 @@ A guard's **report file** is `report.json`, its verdict and what the checks foun
 A guard's **model files** are its inputs, its guard file, its binding's declaration, its translations and its proof files, and its **check record** holds what the tools last established of it, by the digests of its model files, of the code the rule depends on and of its kept faults' inputs.
 A guard's **kept faults' inputs** are its model files, the code the rule depends on, the files of its binding's folder, its probes and its kept faults.
 A **sink** is a text by which the project's code reaches the effect a rule guards, as the declaration names it.
+A guard's **drafters** are the agents that draft its translations and its **provers** those that write its proof files, and a **bundle** is the folder of files `spex guard bundle` writes for either.
+The **facts** are what a translation may rest on of what the drafters read: the inputs, the declaration in TLA+, the comments of the declaration's `values` and `events`, and the code the rule depends on.
 An **error** is what leaves a guard one that cannot be checked, which is no result: something wrong in its files or items, a Java or a TLC that cannot be had, a TLC's parser that Java does not run, something TLC cannot read or evaluate in a translation, or an error Spex did not expect while it checked the guard.
 What a proof file is refused for is a reason its guard's proofs are not accepted, and no error.
 Without the code, `spex verify` has TLC check the model, complete at the declared values, and the proof system prove the statements, for any values, not only the declared ones; what it does on a copy of the code is validating the code against the model.
 **Name order**, and every order this package calls sorted, is by UTF-16 code unit, so `environments-100` comes before `environments-55`.
 Approval here is a person's approval of a guard, not the live tool approvals of the `approvals` package.
-This package owns the two commands and the files they read, not the `guard` skill that drafts a guard [[agent-skills-13](agent-skills.md#agent-skills-13)], not the usage that lists the commands [[cli-21](cli.md#cli-21)], and not any guard's own items, which stand in the package of the behavior they check.
+This package owns the three commands and the files they read, not the `guard` skill that drafts a guard [[agent-skills-13](agent-skills.md#agent-skills-13)], not the usage that lists the commands [[cli-21](cli.md#cli-21)], and not any guard's own items, which stand in the package of the behavior they check.
 
 ## External Behavior
 
@@ -1796,6 +1798,29 @@ When `spex verify` finds Java and TLC for a run [[guards-9](#guards-9)], it shal
 - its solvers are read once, from what the file prints on standard output run with `--config` and stopped after 60 seconds, as `<name> (<version>)` for each line `<name> version == "<version>"`, in the order printed, leaving out the line whose `<name>` is `SMT` and a solver already read, and none where that run cannot start, ends otherwise than with status 0 or prints no such line, which is no cause;
 - the proof system, and those three runs of it, are given Spex's own environment without any variable whose name starts with `TLAPM` in any letter case, through which `tlapm` takes options, and each run on a proof file also `TMPDIR`, `TMP` and `TEMP` naming its run's `tmp` folder [[guards-40](#guards-40)], where its solvers write.
 
+#### guards-106
+
+When `spex guard tools` runs, the CLI shall print on standard output how `spex verify` would find Java, TLC and the proof system now, one line for each in that order and a line of its solvers under a proof system that is found, finding each as a run does [[guards-9](#guards-9)] [[guards-47](#guards-47)] but downloading nothing, checking no guard and writing no file, and exit `0` whatever it finds ([DR-270](../decisions/270-spex-gives-the-agents-what-it-derives.md)):
+
+| Line | Where |
+| --- | --- |
+| `Java: <version>, on the path` | Java is found as the `java` on `PATH` |
+| `Java: <version>, from JAVA_HOME` | Java is found as `$JAVA_HOME/bin/java` |
+| `Java: none — <cause>` | a run would give `<cause>` for Java [[guards-9](#guards-9)] |
+| `TLC: 2.19, the pinned copy, from SPEX_TLC_JAR` | `SPEX_TLC_JAR` names a file whose SHA-256 is the pinned one |
+| `TLC: not the pinned copy, from SPEX_TLC_JAR` | `SPEX_TLC_JAR` names a file with another SHA-256 |
+| `TLC: none — <cause>` | `SPEX_TLC_JAR` names no file, `<cause>` being a run's [[guards-9](#guards-9)] |
+| `TLC: none — <what the system said>` | the file `SPEX_TLC_JAR` names, or with it not set the jar under the Spex home, cannot be read |
+| `TLC: 2.19, the pinned copy, in the Spex home` | `SPEX_TLC_JAR` is not set and the jar under the Spex home [[guards-9](#guards-9)] holds the pinned SHA-256 |
+| `TLC: 2.19, not downloaded yet — spex verify downloads it where it first needs TLC` | `SPEX_TLC_JAR` is not set and the Spex home holds no jar with the pinned SHA-256 |
+| `Proof system: <version>, from SPEX_TLAPM`, and under it `its solvers: <solver>, <solver> …`, or `its solvers: it names none`, indented by two spaces | the proof system is found, its solvers as a result names them [[guards-47](#guards-47)] |
+| `Proof system: none — <cause>` | no proof system is found, `<cause>` being a run's [[guards-47](#guards-47)] |
+
+- an option or another word after the command is refused with status `1` and nothing on standard output: `spex guard tools: unknown option <option>` or `unexpected argument <word>`, and the usage line `Usage: spex guard tools`, on standard error;
+- the command runs Java with `-XX:-UsePerfData -version` and the proof system with `--version`, `--where` and `--config`, as a run does, and no other program;
+- it reads no guard and needs no project, giving the same lines in any folder for the same environment, but for a path in it that is not absolute, which is taken from the current folder;
+- no line changes the status: which tool is needed is not the command's to say, `spex approve` needing none, a run needing Java and TLC, and only a fresh proof check needing the proof system [[guards-46](#guards-46)].
+
 #### guards-40
 
 When `spex verify` runs TLC, TLC's parser or the proof system, it shall make each run of TLC and of the proof system in a folder of its own, and the two runs of TLC's parser on one proof file in one folder they share, under a fresh folder `spex-verify-…` in the OS temp folder, a run of TLC holding the declaration in TLA+ [[guards-8](#guards-8)], the translations the run uses, the TLA+ file Spex generates for it and its `.cfg`, and a run on a proof file what its table below says, with these command lines and the run's folder as working folder, and count a run of TLC complete only by TLC's exit status and messages, with no state left ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
@@ -2474,7 +2499,7 @@ When `spex verify` or `spex approve` ends, the CLI shall exit with the status of
 
 While `spex verify` runs, the CLI shall write nothing in the project itself but each guard's check record [[guards-76](#guards-76)] — no result, no copy, no generated file and nothing `--output` leaves, whose folder lies outside it [[guards-41](#guards-41)] — keeping each copy [[guards-12](#guards-12)] and each run of TLC, TLC's parser and the proof system [[guards-40](#guards-40)] under the OS temp folder, which lies outside the project [[guards-27](#guards-27)], until it ends and leaving nothing there, so that the approval record `spex approve` writes [[guards-16](#guards-16)] and the check records `spex verify` writes are the only files either command writes in the project itself, what the agent's command that brings a guard in step writes there being its own [[guards-64](#guards-64)], and an earlier run decides nothing in a later one but through a check record [[guards-62](#guards-62)], staging and committing nothing ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md)).
 
-### What the library reads for other tools
+### What Spex reads for other tools
 
 #### guards-73
 
@@ -2500,6 +2525,97 @@ When a consumer calls `readGuards(<root>)` of the published `@sublang/spex/guard
 - a root with no `guards/` folder, or no guard in it, gives an empty list;
 - an unexpected error taking a model digest is a problem on that guard alone, with the versions read from its check record still given;
 - `checked` says what the committed check record holds of the guard as it stands, and nothing of what a run of `spex verify` would find.
+
+#### guards-104
+
+When `spex guard read` runs, the CLI shall print on standard output the entries `readGuards` returns for the project's root [[guards-1](#guards-1)] [[guards-73](#guards-73)] as one JSON array, with an indent of two spaces and a line feed at its end, starting no program but the Git that tells that root and writing no file, and exit with the status of its case ([DR-270](../decisions/270-spex-gives-the-agents-what-it-derives.md)):
+
+| Case | Status | Printed |
+| --- | --- | --- |
+| the entries read, whatever problems they hold | `0` | the JSON, `[]` for a project with no guard |
+| an option or another word after the command | `1` | `spex guard read: unknown option <option>` or `unexpected argument <word>`, and the usage line |
+| an error that is no entry's problem, as of a `guards/` folder that cannot be listed | `1` | `spex guard read: <what the system said>` |
+
+- the usage line is `Usage: spex guard read`;
+- the root is the one `spex verify` reads the guards of, so the command prints the same entries from every folder of a Git repository, and outside one those of the current folder;
+- the JSON goes to standard output and a refusal's cause to standard error, a refusal printing nothing on standard output;
+- the same files give the same bytes, so two readings are compared as text;
+- the command judges no guard: an entry with a problem, an approval that is not `approved` or a part of the check record that is not `same` changes neither the status nor what else is printed.
+
+### What the drafting agents are given
+
+#### guards-100
+
+When `spex guard bundle <guard> <folder>` runs, the CLI shall write in `<folder>` the drafters' bundle of the guard, the files below and no other, from the guard's guard file, declaration and items as step 1 of `spex verify` loads them [[guards-18](#guards-18)], with or without a translation, and print the lines below, the last with the digest of the facts ([DR-270](../decisions/270-spex-gives-the-agents-what-it-derives.md)):
+
+| File | Holds |
+| --- | --- |
+| `rule.md`, `guard-item.md` | the rule and the guard item [[guards-2](#guards-2)], each the text its digest is taken of [[guards-14](#guards-14)], with a line feed at its end |
+| `cited/<id>.md` | each other input [[guards-14](#guards-14)] in the same form, and no such file where there is none |
+| `declaration.yaml` | the `values` and `events` of the binding's declaration [[guards-3](#guards-3)] as its file writes them and in its order, each from the comment lines directly above its key to the line before those of the next top-level key or to the file's end, without the blank lines at its end |
+| `Declaration.tla` | the declaration in TLA+ [[guards-8](#guards-8)] |
+| `code/<path>` | each file of the code the rule depends on, by its path from the root, byte for byte: the files whose digests make up the code's digest [[guards-75](#guards-75)] |
+
+```text
+Drafters' bundle of <guard>: <folder>
+Rule: <the rule's ID>
+Guard item: <the guard item's ID>
+Cited items: <ID>, <ID> …
+Code: <n> files
+Facts: <digest>
+```
+
+- `<folder>` is printed as an absolute path, the cited items in ID order or `none`, and one file as `1 file`;
+- a comment line directly above a key opens with `#` at the start of its line, with no blank line between it and the key;
+- a byte order mark at the start of the declaration's file is no part of its first line, and none of `declaration.yaml`;
+- the files read as the code are held to the digest of the code the rule depends on [[guards-75](#guards-75)], so that the bundle holds no other files than that digest counts;
+- `<digest>` is the digest of a map [[guards-75](#guards-75)] that holds `item <id>` for each input by its digest [[guards-14](#guards-14)], `Declaration.tla` by the SHA-256 of that file, `comments` by the SHA-256 of every comment of `declaration.yaml`, each from its `#` to the end of its line without the white space there and followed by a line feed, in the file's order, and `code` by the digest of the code the rule depends on;
+- the guard file, a set's declared values, which of the orders an ordered set has, a translation, a proof file, a kept fault, a comment outside the two sections and a file that is no code the rule depends on are no part of the facts, and an input, a set, an event, a param, an effect field, a comment of the two sections and the code are;
+- a declaration whose top-level keys are not each written unquoted at the start of a line of its own is an error, `<the declaration's path>: its top-level keys cannot be told apart as written — write each at the start of a line of its own`;
+- a declaration whose `values` and `events`, read as `declaration.yaml` holds them, are not those the whole file gives, as where one holds an alias to an anchor under another key, is an error, `<the declaration's path>: its values and events do not read the same without its other keys — write no alias in them to an anchor under another key`.
+
+#### guards-101
+
+When `spex guard bundle --provers <guard> <folder>` runs, the CLI shall write in `<folder>` the provers' bundle of the guard, the files below and no other, from the guard as step 1 of `spex verify` loads it [[guards-18](#guards-18)], and print the lines below ([DR-270](../decisions/270-spex-gives-the-agents-what-it-derives.md)):
+
+| File | Holds |
+| --- | --- |
+| `rule.md`, `guard-item.md`, `cited/<id>.md` | the inputs, as the drafters' bundle holds them [[guards-100](#guards-100)] |
+| `statements/` | the files `spex verify --output` leaves in the `statements/` of a run that reaches the proof check [[guards-41](#guards-41)], byte for byte: `Declaration.tla` [[guards-8](#guards-8)], every translation and each translation's `SpexStatements_<n>.tla` [[guards-44](#guards-44)] |
+
+```text
+Provers' bundle of <guard>: <folder>
+Translations: <n>, <n> …
+First in name order: <n>
+```
+
+- `<folder>` is printed as an absolute path and the translations in name order;
+- a guard with no translation is an error [[guards-18](#guards-18)], and no proof file is part of the bundle.
+
+#### guards-102
+
+When `spex guard bundle` runs, the CLI shall check no guard, run neither TLC, TLC's parser, the proof system, the code nor the project's tests, call no language model, write nothing in the project and nothing outside `<folder>`, and exit with the status of its case, the bundle's lines on standard output and a refusal's cause on standard error ([DR-270](../decisions/270-spex-gives-the-agents-what-it-derives.md)):
+
+| Case | Status | Printed |
+| --- | --- | --- |
+| the bundle written [[guards-100](#guards-100)] [[guards-101](#guards-101)] | `0` | its lines |
+| a guard with an error in what the bundle is written from | `1` | `spex guard bundle: <guard> cannot be read — <cause>`, the cause as `spex verify` gives it [[guards-18](#guards-18)] |
+| a name that is no guard under `guards/` | `1` | `spex guard bundle: <name> is no guard under guards/` |
+| a folder that, links followed, lies in the project | `1` | `spex guard bundle: <folder>: the folder lies in the project — name a folder outside it` |
+| a folder that holds an entry | `1` | `spex guard bundle: <folder>: the folder is not empty — name a new or empty folder` |
+| a folder that is a file or lies below one | `1` | `spex guard bundle: <folder>: the folder is a file or lies below one — name a new or empty folder` |
+| a folder whose path cannot be looked up, or a file that cannot be written | `1` | `spex guard bundle: <folder>: <what the system said>` |
+| an option the command does not take, a missing word or one too many | `1` | `spex guard bundle: unknown option <option>`, `missing <guard>`, `missing <folder>` or `unexpected argument <word>`, and the usage line |
+
+- the usage line is `Usage: spex guard bundle [--provers] <guard> <folder>`;
+- `--provers` is taken before or after the two words, and given several times as given once;
+- the folder is made where it is not there, with the folders above it, and every file is written without permission to write it, so that the agents of one draft read the same bytes, that permission being taken from the file the command made and from no file another program has put in its place;
+- a bundle replaces nothing: a folder that holds an entry is refused whatever the entry is, so no mark decides here [[guards-88](#guards-88)];
+- a folder in the project is refused for the reason `--output` refuses one [[guards-41](#guards-41)];
+- a refusal prints nothing on standard output and, but for that of a file that cannot be written, is found before anything is written;
+- where a file cannot be written, as where another program wrote it first or the system ends the write partway, the command removes what stands at the path of each file it made, the one written in part among them, and each folder it made that then holds nothing, and nothing at another path, so that a file another program has put in the place of one the command made goes with it;
+- the guard is the one of that name under the project's root [[guards-1](#guards-1)], the same from every folder of a Git repository and outside one the current folder, and the command starts no program but the Git that tells that root;
+- the command needs neither Java, TLC nor the proof system [[guards-9](#guards-9)] [[guards-47](#guards-47)], and searches no file for a sink [[guards-83](#guards-83)].
 
 ## Verification
 
@@ -3147,6 +3263,42 @@ When `spex verify` checks what `spex verify --output` does with what stands in t
 - forbidden — a longer first line is taken for the mark: the person's folder holds a `spex-verify.txt` whose first line is the mark followed by more, and a run removes or changes it;
 - forbidden — a linked mark is taken: the person's folder holds a `spex-verify.txt` that is a link to a file whose first line is the mark and nothing more, and a run removes or changes the folder or that file;
 - forbidden — a linked folder is taken: a link stands in the place of the folder and leads to a folder that holds a `spex-verify.txt` whose first line is the mark and nothing more, and a run removes or changes the link or that folder.
+
+#### guards-103
+
+When the built CLI runs `spex guard bundle` in the fixture project of [[guards-29](#guards-29)], with no Java on `PATH`, no `JAVA_HOME`, no `SPEX_TLAPM` and a `SPEX_TLC_JAR` that names no file, the integration suite shall assert:
+
+- the drafters' bundle holds the rule, the guard item and the cited item as the spec file writes them, the `values` and `events` of the declaration, the code file byte for byte and the `Declaration.tla` that `spex verify --output` leaves for the guard without a translation, and nothing else, every file without permission to write it on macOS and Linux, the lines printed name the folder, the three items and `1 file`, the guard without its translations gives the same files and lines, and the project's files are as they were [[guards-100](#guards-100)] [[guards-102](#guards-102)];
+- with comments above the declaration's keys and inside its sections, `declaration.yaml` runs from the comment lines directly above `values` to the last line of `events`, without the blank line between the sections and without the comments and keys around them, a key with white space before its colon gives its section as written and the same digest of the facts, a byte order mark before the file's first key or before the comment above its first section changes neither `declaration.yaml` nor that digest, an alias in `events` to an anchor in `events` is written as the file writes it and leaves `Declaration.tla` as without it, and with a file under `files` that `code` does not name, the bundle holds no such file and the digest of its code files, taken as a map, is the digest of the code the rule depends on, which a passing run records where the proof system is there [[guards-100](#guards-100)];
+- the digest of the facts stays as it was with a step and the limit of the guard file changed, a declared value added, a set's order changed for another, a translation changed, the translations, proof files and kept faults removed, a file that is no code changed, a comment added outside the two sections and an item added that no input cites, and differs, each time from every other, with the rule's words, a case's words, the cited item, an effect field, a set's being ordered, a comment of the two sections and the code changed [[guards-100](#guards-100)];
+- the provers' bundle holds the three items and a `statements/` whose files are those of the `statements/` that `spex verify --full --output` leaves, byte for byte, and prints the translations and the first in name order, and with a third translation and a proof file removed it names three, the third's statements naming the first and the first's naming none [[guards-101](#guards-101)];
+- each of a missing guard, a missing folder, a word too many, an unknown option, a name that is no guard, a folder in the project, one reached through a link into it, a folder that holds a file, a folder that is a file and one below a file is refused on standard error in the words of [[guards-102](#guards-102)], with and without `--provers`, with status `1`, nothing on standard output, no folder made and the held folder's file as it was, and an empty folder that is there is taken [[guards-102](#guards-102)];
+- in a folder below the root of a Git repository, with Git alone on `PATH`, the command writes the files and prints the lines it gives at the root [[guards-102](#guards-102)];
+- with a note and a file of the bundle put in the folder just before the command writes that file, as another program would put them, the command is refused with what the system said and status `1`, the folder holds the two as they were put and nothing else, whether the file is the bundle's first or a later one and whether the folder was there or the command made it [[guards-102](#guards-102)];
+- on macOS and Linux, with a file that may be written moved over one of the bundle's files just after the command has written it, as another program would move its own there, the command exits `0`, that file keeps its words and its mode, and every other file is without permission to write it, whether the file is the bundle's first or a later one [[guards-102](#guards-102)];
+- on macOS and Linux, with a limit on the size of a file that ends the write of one of the bundle's files partway, the command is refused with what the system said and status `1`, nothing of the bundle is left, the folder being gone where the command made it and empty where it was there, and a run without the limit then writes the bundle in that folder [[guards-102](#guards-102)];
+- the provers' bundle of a guard with no translation, either bundle of a guard whose guard file names a binding that is not there, and the drafters' bundle of a guard whose declaration writes a top-level key in quotes, or holds in `values` an alias to an anchor under another key, are each refused as a guard that cannot be read, with the cause, and write nothing [[guards-102](#guards-102)] [[guards-100](#guards-100)] [[guards-101](#guards-101)].
+
+#### guards-105
+
+When the built CLI runs `spex guard read` in the fixture project of [[guards-29](#guards-29)], with no Java on `PATH`, no `JAVA_HOME`, no `SPEX_TLAPM` and a `SPEX_TLC_JAR` that names no file, the integration suite shall assert:
+
+- with the guard approved, the command exits `0` with nothing on standard error and prints what the built package's `readGuards` returns for that folder as JSON with an indent of two spaces and a line feed at its end, byte for byte, the one entry's approval `approved`, a second run prints the same bytes, and the project's files are as they were [[guards-104](#guards-104)];
+- with a cited item edited after approval, and with the guard file naming a binding that is not there, the command still exits `0` and prints the library's entries, the first with the approval `changed` and the second with the problem [[guards-104](#guards-104)];
+- in a folder with no `guards/`, it prints `[]` and exits `0` [[guards-104](#guards-104)];
+- in a folder below the root of a Git repository, with Git alone on `PATH`, it prints the entries the library returns for the root, where the library returns none for that folder [[guards-104](#guards-104)];
+- each of a word after the command and an unknown option is refused on standard error in the words of [[guards-104](#guards-104)] with the usage line, status `1` and nothing on standard output [[guards-104](#guards-104)];
+- on macOS and Linux, with a `guards/` folder the user may not list, the command exits `1` with what the system said on standard error and nothing on standard output [[guards-104](#guards-104)].
+
+#### guards-107
+
+When the built CLI runs `spex guard tools`, in the fixture project of [[guards-29](#guards-29)] and in folders with no `guards/`, the integration suite shall assert:
+
+- with the machine's Java, the suite's jar and the proof system `SPEX_TLAPM` names for the run of the suite, where it names one, the command exits `0` with nothing on standard error and prints the Java version, the jar as the pinned copy from `SPEX_TLC_JAR` and the proof system's version with its solvers, or its cause where none is named, each as the suite's own lookup of the tools finds them, the same lines in a folder with no `guards/`, and the project's files are as they were [[guards-106](#guards-106)];
+- with a `PATH` that holds no Java and no `JAVA_HOME`, the Java line gives `none` with a run's cause, and on macOS and Linux, with a `JAVA_HOME` whose `java` names version `1.8.0_292`, it gives `none` with the cause that it is too old, and with one that names `17.0.2`, that version `from JAVA_HOME`, each with status `0` [[guards-106](#guards-106)];
+- with `SPEX_TLC_JAR` naming no file, the TLC line gives `none` with a run's cause; naming a file of other bytes, `not the pinned copy`; and not set, with an empty Spex home, `not downloaded yet`, the home being left empty; and, where the suite's jar is the pinned one, naming it, `the pinned copy, from SPEX_TLC_JAR`, with a copy of it under the Spex home, `the pinned copy, in the Spex home`, and with other bytes there, `not downloaded yet`; and on macOS and Linux, naming a file the user may not read, and not set with such a file as the jar under the Spex home, `none` with what the system said, the Java and proof-system lines and the status `0` as without it [[guards-106](#guards-106)];
+- with `SPEX_TLAPM` not set, and holding spaces alone, the proof-system line gives `none` with a run's cause, and naming no file, with that cause; and on macOS and Linux, naming a stand-in that prints a version, a folder that is there and two solvers beside `SMT`, the line gives that version `from SPEX_TLAPM` with the two solvers under it, one that prints no solver gives `it names none`, and one that ends with status 3 gives `none` with a run's cause [[guards-106](#guards-106)];
+- each of a word after the command and an unknown option is refused on standard error in the words of [[guards-106](#guards-106)] with the usage line, status `1` and nothing on standard output [[guards-106](#guards-106)].
 
 ## References
 

@@ -179,6 +179,24 @@ try {
   for (const flag of ["--full", "--revise", "--output"]) {
     assert(help.includes(flag), `installed spex verify lacks ${flag} required by the guard skill`);
   }
+  assert(
+    exec("spex", ["guard", "bundle", "--help"], { cwd: scratch }).stdout.includes("--provers"),
+    "installed spex lacks guard bundle --provers required by the guard skill",
+  );
+  const group = exec("spex", ["guard", "--help"], { cwd: scratch }).stdout;
+  for (const name of ["read", "tools"]) {
+    assert(group.includes(`\n  guard ${name} `), `installed spex lacks guard ${name} required by the guard skill`);
+  }
+  // Whatever the machine holds, the command names each tool and exits 0.
+  const found = exec("spex", ["guard", "tools"], { cwd: scratch }).stdout.split("\n");
+  assert(
+    found[0].startsWith("Java: ") && found[1].startsWith("TLC: ") && found[2].startsWith("Proof system: "),
+    `spex guard tools does not name Java, TLC and the proof system:\n${found.join("\n")}`,
+  );
+  assert(
+    !env.SPEX_TLAPM || /^Proof system: \S.*, from SPEX_TLAPM$/.test(found[2]),
+    `spex guard tools does not find the proof system SPEX_TLAPM names:\n${found[2]}`,
+  );
   // Full CI provides TLAPM. Reuse only the fixture files from the build,
   // exercising the installed CLI for every command, including approval.
   if (env.SPEX_TLAPM) {
@@ -197,10 +215,22 @@ try {
       report.passes === true && report.result === "Rule proved, code validated",
       `the report file does not say what the run printed: passes ${report.passes}, result ${report.result}`,
     );
+    const bundled = join(scratch, "bundled");
+    exec("spex", ["guard", "bundle", "--provers", GUARD, bundled], options);
     for (const name of ["a", "b"]) {
       const statement = join(kept, GUARD, "statements", `SpexStatements_${name}.tla`);
       assert(existsSync(statement), `missing ${statement}`);
+      assert(
+        readFileSync(join(bundled, "statements", `SpexStatements_${name}.tla`), "utf8") === readFileSync(statement, "utf8"),
+        `the provers' bundle and the kept run differ on SpexStatements_${name}.tla`,
+      );
     }
+    const [entry, ...others] = JSON.parse(exec("spex", ["guard", "read"], options).stdout);
+    assert(
+      others.length === 0 && entry.name === GUARD && entry.approval.state === "approved" &&
+        ["model", "code", "faults"].every((part) => entry.checked[part] === "same"),
+      `spex guard read does not give ${GUARD} as approved and unchanged since its check:\n${JSON.stringify(entry)}`,
+    );
 
     git(cwd, "apply", FAULT_FILE);
     const fail = spex(["verify", "--output", kept, GUARD], options);

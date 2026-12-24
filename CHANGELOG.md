@@ -10,6 +10,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `spex guard bundle <guard> <folder>` writes what the agents drafting
+  a guard's translations read: the items, the declaration, the
+  declaration in TLA+ and the code the rule depends on. It prints one
+  digest of those facts, so a redraft on unchanged facts is plain to
+  see. With `--provers` it writes the translations and the statements
+  to prove. It runs no tool and writes nothing in your project. See
+  [Bundles for the drafting agents](docs/guards.md#bundles-for-the-drafting-agents).
+- `spex guard read` prints every guard of the project as JSON: its
+  items, cases and files, and how it stands against its approval and
+  check records. It is what `readGuards` returns, without an import,
+  and it checks nothing. See
+  [Reading guards from other tools](docs/guards.md#reading-guards-from-other-tools).
+- `spex guard tools` says how `spex verify` would find Java, TLC and
+  the proof system: the version of each, or the cause a run would
+  give. It downloads nothing and checks no guard. See
+  [What `spex verify` needs](docs/guards.md#what-spex-verify-needs).
+
 ### Fixed
 
 - A release read from a folder or a Git revision no longer includes the
@@ -40,6 +59,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.git/info/exclude`, so Git no longer reports it. Hosts that compile
   can write the same entries with the exported
   `compilerHistoryExcludes`, passing every path source's together.
+- The `guard` skill is 5.0.0. It needs a CLI with the three
+  `spex guard` commands and stops before drafting on one without them,
+  CLI 9.0.0 included: upgrade the CLI when you run `npx skills update`.
+- The `guard` skill takes the drafters' and provers' inputs from
+  `spex guard bundle` instead of assembling them by hand or from a
+  `spex verify --output` run.
+- The `guard` skill reads the guards a change touches with
+  `spex guard read`, wherever the CLI runs, instead of importing the
+  library or inspecting each guard's files by hand.
+- The `guard` skill asks `spex guard tools` about Java and the proof
+  system before it drafts, instead of restating how `spex verify`
+  finds and accepts them.
+- The `guard` skill's results reference no longer repeats, cause by
+  cause, what a `Cannot be checked` line already says: it keeps the six
+  things the line does not say.
 
 ## [9.0.0] - 2026-12-23
 

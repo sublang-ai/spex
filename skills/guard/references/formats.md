@@ -269,9 +269,9 @@ Spex generates it on every run and keeps it nowhere in the project, and the same
 It holds no declared value: each set is a constant that holds any values, and its order a constant too, with assumptions that make it a strict and total order.
 Each run of TLC gives the sets their declared values and each order the one they are listed in.
 
-To give it to the Drafters, run `spex verify --output <folder> <guard>` before any translation is saved, with a folder outside the project.
-The run needs no Java.
-It ends `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more`, and leaves the file at `<folder>/<guard>/Declaration.tla`.
+To give it to the Drafters, run `spex guard bundle <guard> <folder>`, with a new or empty folder outside the project.
+The run needs no Java and no translation.
+It writes the file at `<folder>/Declaration.tla`, beside the Drafters' other inputs.
 Never write the file by hand.
 For the example's declaration it is:
 
@@ -742,15 +742,15 @@ THEOREM SpexAgrees == Agrees BY AgreementProved
 
 For the first translation it has no line `THEOREM SpexAgrees …`.
 
-Run `spex verify --output <folder> <guard>` once with a folder outside the project.
-When the proof check begins, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and each translation's `SpexStatements_<n>.tla`.
-No proof files or proof system are needed to get these statements.
-Add `--full` if a check record would skip the proof check.
-A run without `--full` checks no proof, and leaves no statements, where the code broke the rule, differed from the model or failed a case. The exception is a `--revise` run in which an agent's command ran for the guard, or changed its code or its check record, and the check record already held this model.
+Run `spex guard bundle --provers <guard> <folder>` once with a new or empty folder outside the project.
+`<folder>/statements/` then holds `Declaration.tla`, every translation and each translation's `SpexStatements_<n>.tla`.
+No proof files, proof system or run of `spex verify` are needed to get these statements.
 
 Write the proofs in any order. Spex checks them in name order and stops at the first failure.
-Where TLC's parser ran, `<folder>/<guard>/proofs-<n>/parse/` holds `SpexStatements_<n>.tla`, `Declaration.tla`, every translation and the proof file.
-Where the proof system has run on the file, `proofs-<n>/prove/` holds `SpexProved_<n>.tla` too, and the proof system's output in `<n>_proofs.tlapm`.
+A run without `--full` checks no proof where the code broke the rule, differed from the model or failed a case. The exception is a `--revise` run in which an agent's command ran for the guard, or changed its code or its check record, and the check record already held this model.
+The bundle's folder holds no file of a check. A run of `spex verify --output <output> <guard>` leaves those under `<output>/<guard>/`.
+Where TLC's parser ran, `<output>/<guard>/proofs-<n>/parse/` holds `SpexStatements_<n>.tla`, `Declaration.tla`, every translation and the proof file.
+Where the proof system has run on the file, `<output>/<guard>/proofs-<n>/prove/` holds `SpexProved_<n>.tla` too, and the proof system's output in `<n>_proofs.tlapm`.
 
 ### What a proof file holds
 
@@ -1312,7 +1312,7 @@ For a new binding, until Step 5:
 - the binding's folder holds `binding.yaml` alone, with `values`, `events`, `files` and, where it narrows them, `code`, and no `commands`, `probes` or `tests`;
 - the guard's folder holds `guard.yaml` and `translations/`, and no kept fault. Its `proofs/` comes in Step 6.
 
-Before the first translation is saved, the guard `Cannot be checked` for having none, and `spex verify --output` leaves the declaration in TLA+ for the Drafters ([The declaration in TLA+](#the-declaration-in-tla)).
+Before the first translation is saved, the guard `Cannot be checked` for having none, and `spex guard bundle` writes the declaration in TLA+ for the Drafters ([The declaration in TLA+](#the-declaration-in-tla)).
 
 With these the report's `Cases, without the code`, `Translations against each other`, `On the model` and `Proofs` lines are complete, and nothing of the project runs.
 Its `On the code` line reads `not validated`, with the cause where the checks before it fell short, and its result is `Inconclusive`: with `the translations differ` while they do, and with `a failing binding: no binding.mjs and no tests` once they agree and the model is checked.

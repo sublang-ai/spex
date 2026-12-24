@@ -19,9 +19,9 @@ Text in angle brackets is filled in by the lead.
 | --- | --- |
 | `<name>` | The translation's name, as `a`; the proof file is `<name>_proofs.tla` and its module `<name>_proofs` |
 | `<assignment>` | The instruction for this translation alone, selected below |
-| `<first>` | The first translation in name order, which every other translation is proved to agree with |
-| `<rule-item>`, `<guard-item>`, `<cited-items>` | The whole text of the rule, of the guard item with its cases, and of every other item those two cite, or `none` |
-| `<folder>` | The folder `<output>/<guard>/statements/` that `spex verify --output <output> <guard>` left for all Provers |
+| `<first>` | The first translation in name order, as `spex guard bundle --provers` printed it, which every other translation is proved to agree with |
+| `<rule-item>`, `<guard-item>`, `<cited-items>` | The whole text of the rule, of the guard item with its cases, and of every other item those two cite, or `none`: `rule.md`, `guard-item.md` and every file of `cited/` in `<bundle>` |
+| `<folder>` | The folder `<bundle>/statements/` that `spex guard bundle --provers <guard> <bundle>` wrote for all Provers |
 | `<statements>` | The whole file `SpexStatements_<name>.tla` from that folder |
 | `<declaration-in-tla>` | The whole file `Declaration.tla` from that folder |
 | `<translations>` | Every translation from that folder, each under its file's name |
