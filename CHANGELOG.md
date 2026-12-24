@@ -90,6 +90,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Its formats reference now says that on Linux a run also stops a
   process that started a session of its own, while its environment
   holds the path of the copy's folder.
+- The `guard` skill 5.0.2 keeps the instructions for having proofs
+  written in `references/proofs.md`, and reads them only when it has a
+  proof to write, correct or check again.
 
 ## [9.0.0] - 2026-12-23
 
