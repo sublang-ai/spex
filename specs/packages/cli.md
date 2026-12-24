@@ -132,9 +132,10 @@ When `spex install` or its alias `spex i` runs, the CLI shall install the lock [
 
 #### cli-5
 
-When `spex update` runs, the CLI shall resolve again from format 2 `spex.yaml` [[environments-2](environments.md#environments-2)] [[environments-5](environments.md#environments-5)], replacing a format 1 lock only after successful resolution into format 2 without using its entries [[environments-3](environments.md#environments-3)] [[environments-80](environments.md#environments-80)], install and place [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and report the changes.
+When `spex update` runs, the CLI shall resolve again from format 2 `spex.yaml` [[environments-2](environments.md#environments-2)] [[environments-5](environments.md#environments-5)], replacing a format 1 lock, other than in the conversion below, only after successful resolution into format 2 without using its entries [[environments-3](environments.md#environments-3)] [[environments-80](environments.md#environments-80)], install and place [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and report the changes:
 
-- Report version moves [[cli-13](#cli-13)]. Print `Locked <org>/<pkg> <version>` for each package gained by the lock, including dependencies and the first resolution of existing requests. Leave `spex.yaml` unchanged. Show each provided spec beneath its package as in [[cli-6](#cli-6)].
+- Report version moves [[cli-13](#cli-13)]. Print `Locked <org>/<pkg> <version>` for each package gained by the lock, including dependencies and the first resolution of existing requests. Leave `spex.yaml` unchanged unless converting an environment that requests and locks no package. Show each provided spec beneath its package as in [[cli-6](#cli-6)].
+- Before resolving, convert an environment that requests and locks no package from format 1 without a review [[environments-109](environments.md#environments-109)], and print `Brought <files> to format 2` at once, even if the update then fails. `<files>` names the files written, `spex.yaml and spex.lock` where both are.
 - Refuse a package name before reading the environment. Explain that `spex update` takes no name and resolves all requests. Show `spex add <org>/<pkg>@<version>` with the supplied name to set a direct registry request [[cli-2](#cli-2)].
 - When a Git commit moves, print both abbreviated commits even at the same version. Use the previous version only from a manifest matching the old lock. If unavailable, show the new version alone.
 - Name each skill placed, refreshed or removed and the agent folders where that happened [[environments-92](environments.md#environments-92)].
@@ -291,13 +292,14 @@ Space     Team Space  @me
 
 #### cli-25
 
-When a command other than offline migration [[cli-24](#cli-24)] requires an input of an incompatible format, the CLI shall refuse before changing the environment and give recovery guidance for each offending file or requested package [[environments-80](environments.md#environments-80)] ([DR-266](../decisions/266-spec-package-format-3.md)):
+When a command requires an input of an incompatible format, other than for offline migration [[cli-24](#cli-24)] or the conversion an explicit update makes [[cli-5](#cli-5)], the CLI shall refuse before changing the environment and give recovery guidance for each offending file or requested package [[environments-80](environments.md#environments-80)] ([DR-266](../decisions/266-spec-package-format-3.md)):
 
 | Encountered | Recovery guidance |
 | --- | --- |
 | format 1 `spex.yaml` | review `main` in the chosen format 3 release of each package, make the applicable edits [[cli-13](#cli-13)], set request `format: 2` and run `spex update` |
+| format 1 in either file of an environment that an explicit `update` converts | run `spex update`, with no review [[cli-5](#cli-5)] |
 | `select` remaining in format 2 requests | review just the packages with `select`, make the applicable edits [[cli-13](#cli-13)] and run `spex update` |
-| format 1 `spex.lock` encountered by a command other than explicit `update`, including with format 2 requests | review and upgrade `spex.yaml`, then explicitly run `spex update`, preserving the old lock until resolution succeeds [[cli-5](#cli-5)] |
+| format 1 `spex.lock` of any other environment, encountered by a command other than explicit `update`, including with format 2 requests | review and upgrade `spex.yaml`, then explicitly run `spex update`, preserving the old lock until resolution succeeds [[cli-5](#cli-5)] |
 | format 2 folder used by a path request, `export` or `publish` (including preview) | name the folder, convert to a new destination with `spex migrate` [[cli-24](#cli-24)], review the copy, then replace the old folder with it or change a path request to the new folder. Use a new version before republishing. |
 | format 2 Git source | switch to a revision containing a format 3 release |
 | incompatible exact registry version or only incompatible matches for a range or default | name the package, versions and formats and require a compatible published release. Include this guidance alongside any version conflicts from other branches [[environments-5](environments.md#environments-5)] |
@@ -370,6 +372,8 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | the registry cannot be reached | `<registry> could not be reached — check the connection, then retry` |
 | format 1 `spex.yaml` | `spex.yaml uses format 1`, the review steps below, then set `format: 2` and run `spex update` [[cli-25](#cli-25)] |
 | format 1 `spex.lock` outside explicit update | `spex.lock uses format 1 — review spex.yaml for format 2, then spex update` [[cli-25](#cli-25)] |
+| format 1 `spex.yaml` that `spex update` converts [[cli-5](#cli-5)] | `spex.yaml uses format 1 and requests no package — run spex update` [[cli-25](#cli-25)] |
+| format 1 `spex.lock` that `spex update` converts [[cli-5](#cli-5)], beside format 2 requests | `spex.lock uses format 1 and holds no package — run spex update` [[cli-25](#cli-25)] |
 | `select` in format 2 requests | `spex.yaml still uses select`, the review steps below, then run `spex update` [[cli-25](#cli-25)] |
 | path, export or publication folder in format 2 | `<folder> uses format 2 — spex migrate <folder> <new-folder>, review the copy, then replace the old folder or change its request path. Republish at a new version.` [[cli-25](#cli-25)] |
 | Git release in format 2 | `<org>/<pkg> at <rev> uses format 2 — choose a Git revision with a format 3 release` [[cli-25](#cli-25)] |
@@ -575,7 +579,8 @@ When the packed CLI runs `spex migrate <source> <destination>` in a scratch invo
 
 When the packed CLI runs against old and current inputs in scratch environments, the integration suite shall verify the following recovery cases [[cli-25](#cli-25)]:
 
-- Format 1 requests at `add`, `remove`, `install`, `update`, `list`, `export` and `publish` leave requests, lock, installed files and placements unchanged and print guidance to review each package's `main`, set request format 2 and run `spex update` [[cli-25](#cli-25)].
+- Format 1 requests that name a package at `add`, `remove`, `install`, `update`, `list`, `export` and `publish` leave requests, lock, installed files and placements unchanged and print guidance to review each package's `main`, set request format 2 and run `spex update` [[cli-25](#cli-25)].
+- With an empty format 1 pair, every command but `update` leaves the project unchanged, asks no registry and prints only the `spex update` line, for either file [[cli-25](#cli-25)] [[cli-13](#cli-13)]. `spex update` converts it, naming the files written, and changes nothing when run again, and `add` then works [[cli-5](#cli-5)]. An update that fails after converting still names the files written [[cli-5](#cli-5)]. A package in the lock alone or in the requests alone, a link and an invalid field keep the review guidance and both files [[cli-25](#cli-25)]. Where permissions allow, a denied write names the file, the remedy and leaves both files unchanged [[cli-5](#cli-5)] [[cli-13](#cli-13)].
 - With format 1 requests or a remaining `select`, search lists compatible versions at the configured registry without changing the project [[cli-7](#cli-7)]. Search and default account commands refuse invalid registry settings, unreadable YAML and unknown formats before any lookup [[cli-1](#cli-1)] [[cli-13](#cli-13)].
 - Format 2 requests beside a format 1 lock make `add`, `remove`, `install` and `list` refuse with explicit-update guidance, and a failed `spex update` preserves that lock, while successful explicit update replaces it with format 2 and prints newly locked versions and skill placements without using old lock entries [[cli-25](#cli-25)] [[cli-5](#cli-5)].
 - Check both request formats for the guide link, registry package page without a placeholder, conditional migration of a local folder and review of a Git revision with a subfolder without suggesting local migration. Check that no index, manifest or update is requested [[cli-13](#cli-13)].

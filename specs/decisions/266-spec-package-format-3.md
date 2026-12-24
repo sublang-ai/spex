@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-18).
+Accepted (2026-12-18); revised (2026-12-24).
 Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-174](174-what-a-package-provides-is-placed.md) and [DR-251](251-installs-copy-from-the-store.md).
 
 ## Context
@@ -55,6 +55,12 @@ Only the offline folder converter [[environments-79](../packages/environments.md
 Published bytes and checksums stay immutable.
 Publish a migrated release at a fresh version.
 Review old requests explicitly before re-resolving [[environments-80](../packages/environments.md#environments-80)] because ignoring `select` could silently add commands or adopt a spec as project law.
+An environment that requests and locks no package has nothing to review, so it can move to format 2 as it stands [[environments-109](../packages/environments.md#environments-109)].
+Hosts write such an environment into each project they set up, and refusing it would have every one of those projects edit a file by hand.
+The library offers that conversion as one function, so that every host leaves the same bytes.
+No reader or inspection in the library converts by itself, because the result changes two files the project commits and an older host refuses them.
+Each host therefore chooses when to ask for it.
+On the command line only an explicit `spex update` converts [[cli-5](../packages/cli.md#cli-5)], and other commands point to it.
 Raising the request format as well as the lock format lets an older host refuse even a project with no aliases or lock.
 The IDE applies the same review to the global environment it created and updates it through the library, since the CLI excludes roots under the Spex home [[cli-1](../packages/cli.md#cli-1)].
 

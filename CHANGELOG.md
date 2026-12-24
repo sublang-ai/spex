@@ -28,9 +28,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the proof system: the version of each, or the cause a run would
   give. It downloads nothing and checks no guard. See
   [What `spex verify` needs](docs/guards.md#what-spex-verify-needs).
+- Library: `reformatEmptyEnvironment(root)` in
+  `@sublang/spex/environment` brings an environment that requests and
+  locks no package from format 1 to format 2 and returns the names of
+  the files it wrote. Any other environment stays as written.
 
 ### Fixed
 
+- `spex update` brings a project with no packages from format 1 to
+  format 2. It used to refuse until you edited `spex.yaml` by hand,
+  although there was nothing to review. In `spex.yaml` only the format's
+  number changes. Other package commands now point such a project to
+  `spex update`. A project that requests or locks a package still needs
+  its [review](docs/upgrading.md#review-requests-and-replace-the-old-lock).
 - A release read from a folder or a Git revision no longer includes the
   two files a playbook compiler writes about the machine it ran on:
   `<id>.playbook/build-manifest.json` and the playbook engine's
