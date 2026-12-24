@@ -138,6 +138,29 @@ You can upgrade the skill independently of the Spex CLI.
 Ask your agent to [find rules to guard](../README.md#find-rules-to-guard).
 It checks the available specs, guards and project evidence before recommending rules.
 
+## From 9.0.0
+
+- If a Git source in your `spex.lock` holds a compiled playbook's
+  `<id>.playbook/build-manifest.json`, or the `package.json` the playbook
+  engine writes beside it, update every Spex that shares the lock
+  together, CI and the Spex app included. `spex install` keeps a current
+  lock as it is. `spex update`, or any change to `spex.yaml`, now locks
+  the source without those two files, which name folders of the machine
+  that compiled. Spex 9.0.0 and earlier then refuse the lock wherever
+  they must fetch the source. Or remove both files from the repository,
+  keep them out of Git and run `spex update`, moving `rev` first where
+  it names a commit or tag: every version reads that lock.
+- `spex publish` and `spex migrate` leave those two files out as well.
+  The engine's `package.json` gave the modules in `<id>.playbook/` their
+  module type. If you publish a playbook whose readers load those modules
+  directly, not the bundled `<id>.registry.mjs`, add a `package.json`
+  holding `{ "type": "module" }` at `playbooks/<id>/` in your release.
+  Without it they fail in a project whose own `package.json` says
+  `"type": "commonjs"`.
+- A playbook engine that checks the compiler's build record refuses an
+  installed playbook's `<id>.mjs` until it is compiled again. Load its
+  registry module instead.
+
 ## From 8.x
 
 - Write `spex verify --output <folder>` where you wrote `--keep <folder>`,

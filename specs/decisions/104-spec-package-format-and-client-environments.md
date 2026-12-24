@@ -6,7 +6,7 @@
 ## Status
 
 Accepted (2026-10-04); revised (2026-12-20).
-Amended by [DR-124](124-skills-reach-every-agent.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-251](251-installs-copy-from-the-store.md), [DR-266](266-spec-package-format-3.md).
+Amended by [DR-124](124-skills-reach-every-agent.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-251](251-installs-copy-from-the-store.md), [DR-266](266-spec-package-format-3.md), [DR-269](269-a-release-holds-nothing-of-the-compiling-machine.md).
 
 ## Context
 

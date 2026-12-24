@@ -766,6 +766,44 @@ test("environments-22: the reader's lines in .git/info/exclude stay where a clos
   assert.equal(readFileSync(file, "utf8"), `/.claude/skills/mine/\n${current}`);
 });
 
+test("environments-22: a working folder below its work tree's top, its path a pattern to Git, has its entries match that folder alone", async () => {
+  const top = scratchRoot(false);
+  const root = join(top, "s[u]b");
+  mkdirSync(root);
+  writeFileSync(join(root, "spex.yaml"), requestsText);
+  const file = join(top, ".git", "info", "exclude");
+  const kit = (folder: string, id: string): Record<string, Resolution> => ({
+    "acme/kit": installRelease(folder, "acme/kit", "1.0.0", [`skills/${id}`], { [`skills/${id}/SKILL.md`]: `---\nname: ${id}\ndescription: A kit\n---\n` }),
+  });
+  await place(top, kit(top, "above"));
+  const above = readFileSync(file, "utf8");
+  await place(root, kit(root, "old"));
+  const close = "# <<< spex exports /s[u]b/\n";
+  const old = readFileSync(file, "utf8").slice(above.length);
+  assert.ok(readFileSync(file, "utf8").startsWith(above), "[environments-106] the folder above keeps its block");
+  assert.ok(old.startsWith("# >>> spex exports /s[u]b/ (managed by Spex; do not edit)\n") && old.endsWith(close), old);
+  const entries = old.split("\n").filter((line) => line.startsWith("/"));
+  assert.ok(entries.length > 0 && entries.every((line) => line.startsWith("/s\\[u]b/")), `[environments-106] ${old}`);
+  // A sibling the unescaped path would match as a pattern.
+  mkdirSync(join(top, "sub", ".claude", "skills", "old"), { recursive: true });
+  writeFileSync(join(top, "sub", ".claude", "skills", "old", "SKILL.md"), "theirs\n");
+  const reported = execFileSync("git", ["-C", top, "status", "--porcelain", "--untracked-files=all", "--", ":(literal)s[u]b/.claude", ":(literal)sub/.claude"], { encoding: "utf8" })
+    .split("\n").filter(Boolean).map((line) => line.slice(3));
+  assert.deepEqual(reported, ["sub/.claude/skills/old/SKILL.md"], "[environments-106] the folder's skills are ignored, the sibling's reported");
+
+  await place(root, kit(root, "new"));
+  const current = readFileSync(file, "utf8").slice(above.length);
+  const mine = "/s[u]b/notes/\n";
+  // As an earlier version wrote the block: the folder's path unescaped.
+  const earlier = old.split("/s\\[u]b/").join("/s[u]b/");
+  assert.notEqual(earlier, old);
+  for (const left of [old.slice(0, -close.length), earlier.slice(0, -close.length), earlier]) {
+    writeFileSync(file, `${above}${left}${mine}`);
+    await place(root, kit(root, "new"));
+    assert.equal(readFileSync(file, "utf8"), `${above}${mine}${current}`, "[environments-106] the block is replaced and the reader's line kept");
+  }
+});
+
 test("environments-76: a folder the reader put where a skill was placed stays through later placements and an unpairing, while a placed folder the reader edited is written again", async () => {
   const root = scratchRoot(true);
   const skillMd = (name: string, note: string): string => `---\nname: ${name}\ndescription: The ${name} skill\n---\n\n${note}\n`;

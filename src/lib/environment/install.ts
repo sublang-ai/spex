@@ -50,7 +50,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { seedServes } from "./builtins.js";
 import { fileVersion, removeTree, VersionConflictError, writeApplicationFile, type FileVersion } from "../files.js";
 import { canonicalOrigin, instanceFolder, parseOrigin } from "../instance.js";
-import { BUILTIN_PACKAGE_NAME, writeExcludeBlock } from "./exports.js";
+import { BUILTIN_PACKAGE_NAME, excludeLiteral, writeExcludeBlock } from "./exports.js";
 import { portablePathIssues, sha256Hex, type ReleaseManifest } from "./format.js";
 import { checkRequestFolders, parseRequests } from "./requests.js";
 import { checkRequirements, localManifest } from "./requirements.js";
@@ -73,6 +73,18 @@ export { INSTALL_RECORD, installedPackages, missingPathSources, recordedPackages
  * artifact folder's engine links: a release-layout
  * `playbooks/<id>/` folder anywhere in it. */
 export const ENGINE_LINKS_EXCLUDE = "**/playbooks/*/node_modules/";
+/** The Git exclude entries for the compiler's build history and
+ * verifier support, at any depth under the playbook roots of the path
+ * source at `source` — its `/`-separated path below the working folder,
+ * empty for the folder itself (environments-104): exactly what that
+ * source's release omits of them (environments-1), so none of its files
+ * is ignored. One block holds every source's entries, so a caller
+ * writing it passes them all. */
+export function compilerHistoryExcludes(source: string): string[] {
+  const root = source.split("/").filter((segment) => segment !== "" && segment !== ".").map(excludeLiteral).join("/");
+  const playbooks = `${root === "" ? "" : `/${root}`}/playbooks/*/**`;
+  return [`${playbooks}/.slc/`, `${playbooks}/.slc-verify/`];
+}
 
 /** A host's engine (DR-165): how an installed playbook artifact's folder
  * is prepared to run on it. */
@@ -553,7 +565,9 @@ function pathSourcePlaybooks(lock: Lock, pathRoot: string | null): string[] {
  * them before any is made, so a sync never carries one: the global records repository failing to list
  * them fails the install, which makes none; a working folder's failure
  * is logged and its folders are linked anyway, its Git being the
- * reader's alone. */
+ * reader's alone. The compiler's history under those sources is listed
+ * with them, in a block of its own; that one failing is logged in
+ * either Git, since a sync carrying history breaks nothing. */
 function excludeEngineLinks(pathRoot: string | null, folders: readonly string[], confined: boolean): void {
   if (pathRoot === null || folders.length === 0) return;
   try { writeExcludeBlock(pathRoot, [ENGINE_LINKS_EXCLUDE], "engine links"); }
@@ -561,6 +575,10 @@ function excludeEngineLinks(pathRoot: string | null, folders: readonly string[],
     if (confined) throw new InstallError(undefined, `${pathRoot}'s .git/info/exclude cannot list the engine links, so none is made: ${(error as Error).message}`, error);
     console.error(`spex: ${pathRoot}'s engine links are not excluded: ${String(error)}`);
   }
+  // Each folder is `<source>/playbooks/<id>`.
+  const sources = new Set(folders.map((folder) => relative(pathRoot, dirname(dirname(folder))).split(sep).join("/")));
+  try { writeExcludeBlock(pathRoot, [...sources].sort().flatMap(compilerHistoryExcludes), "compiler history"); }
+  catch (error) { console.error(`spex: ${pathRoot}'s compiler history is not excluded: ${String(error)}`); }
 }
 
 /** A path source's playbook folders get the engine links a compile

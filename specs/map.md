@@ -73,6 +73,7 @@ meta.md       The spec of specs
 | [DR-266](decisions/266-spec-package-format-3.md) | 266-spec-package-format-3.md | Format 3 keeps `meta.yaml`, places explicit `main` paths, installs packages whole and selects a supplied spec translation. Use format 2 requests and locks, migrate old releases into new folders and review old requests before updating. |
 | [DR-267](decisions/267-a-guard-is-checked-against-past-defects.md) | 267-a-guard-is-checked-against-past-defects.md | One `guard-history` skill replays a guard with `spex verify` on the exported tree of the commit that introduced a repaired defect and of a commit without it, reporting defects stopped at their commit, before their fix or when restored. `guard-candidates` ranks a rule that past defects prove before one of comparable loss with none found |
 | [DR-268](decisions/268-a-program-reads-a-guards-report-as-data.md) | 268-a-program-reads-a-guards-report-as-data.md | `spex verify --output <folder>` leaves each guard's report as data in `report.json`, a numbered form that grows by adding keys, and no program reads the wording of the printed report |
+| [DR-269](decisions/269-a-release-holds-nothing-of-the-compiling-machine.md) | 269-a-release-holds-nothing-of-the-compiling-machine.md | Folder capture omits the compiler's build record and the engine's marked environment manifest whole, keeps an author's own `package.json`, and where a host links a path source's playbooks lists the compiler's history under that source in local Git excludes |
 
 ## Packages
 

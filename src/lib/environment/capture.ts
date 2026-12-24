@@ -22,17 +22,50 @@ const CHECKS = ["fsm.coverage", "fsm.introspect", "gears-fsm", "prompt-contract"
 // A skill captured on its own has no release-root playbooks directory.
 type CaptureRoot = 2 | 3 | "skill";
 
-export function excluded(path: string, name: string, directory: boolean, layout: CaptureRoot): boolean {
-  if (directory ? name === ".git" || name === "node_modules" : name === ".git" || name === ".DS_Store") return true;
-  if (layout === "skill" || !path.startsWith("playbooks/")) return false;
+/** A path below a playbook root, split: the playbook's id, the names
+ * after the root and, for a file directly in `<id>.playbook/`, its name. */
+function belowPlaybook(path: string, layout: CaptureRoot): { id: string; rest: string[]; artifact: string | null } | null {
+  if (layout === "skill" || !path.startsWith("playbooks/")) return null;
   const parts = path.split("/");
   const root = layout === 2 ? 3 : 2;
-  if (parts.length <= root) return false;
+  if (parts.length <= root) return null;
+  const id = parts[root - 1]!;
+  const rest = parts.slice(root);
+  return { id, rest, artifact: rest.length === 2 && rest[0] === `${id}.playbook` ? rest[1]! : null };
+}
+
+/** The compiler's records of its machine in `<id>.playbook/`
+ * (environments-1), each written as `<name>.<suffix>.tmp` and renamed:
+ * an interrupted write leaves that file behind. */
+const BUILD_RECORD = "build-manifest.json";
+const ENGINE_RECORD = "package.json";
+const ENGINE_MARK = "sublangArtifactEnvironment";
+const unfinished = (name: string, record: string): boolean => name.startsWith(`${record}.`) && name.endsWith(".tmp") && name.length > record.length + 5;
+
+export function excluded(path: string, name: string, directory: boolean, layout: CaptureRoot): boolean {
+  if (directory ? name === ".git" || name === "node_modules" : name === ".git" || name === ".DS_Store") return true;
+  const below = belowPlaybook(path, layout);
+  if (below === null) return false;
   if (directory) return name === ".slc" || name === ".slc-verify";
-  const id = parts[root - 1];
-  return (parts.length === root + 1 && name === `${id}.fsm.bundle.mjs`)
-    || (parts.length === root + 2 && parts[root] === `${id}.playbook`
-      && CHECKS.some((check) => name === `${id}.${check}.test.ts`));
+  const { id, rest, artifact } = below;
+  if (rest.length === 1) return name === `${id}.fsm.bundle.mjs`;
+  if (artifact === null) return false;
+  return artifact === BUILD_RECORD || unfinished(artifact, BUILD_RECORD) || unfinished(artifact, ENGINE_RECORD)
+    || CHECKS.some((check) => artifact === `${id}.${check}.test.ts`);
+}
+
+/** Whether a file's bytes are the playbook engine's environment
+ * manifest, which records the engine's installation on the compiling
+ * machine by absolute path (environments-1): `<id>.playbook/package.json`
+ * holding a JSON object with the engine's mark, whatever its value, so
+ * a later form of the manifest is left out as well. Any other
+ * `package.json` there is the author's and is captured. */
+export function machineRecord(path: string, bytes: Uint8Array, layout: CaptureRoot): boolean {
+  if (belowPlaybook(path, layout)?.artifact !== ENGINE_RECORD) return false;
+  try {
+    const value: unknown = JSON.parse(Buffer.from(bytes).toString("utf8"));
+    return typeof value === "object" && value !== null && !Array.isArray(value) && Object.hasOwn(value, ENGINE_MARK);
+  } catch { return false; }
 }
 
 type LegacyLayout = { version: 2; checkManifest: (bytes: Buffer | undefined, issue?: Issue) => void };
@@ -52,6 +85,7 @@ export async function captureFolder(dir: string, layout: LegacyLayout | 3, retai
   const directories = new Set<string>();
   async function captureFile(path: string, mode: number): Promise<void> {
     const bytes = await readFile(join(dir, path), { flag: constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) });
+    if (!pinned.has(path) && machineRecord(path, bytes, layout === 3 ? 3 : layout.version)) return;
     if (retain) data.set(path, bytes);
     files.push({ path, size: bytes.length, sha256: sha256Hex(bytes), executable: (mode & 0o100) !== 0 });
   }
@@ -119,6 +153,7 @@ export function captureFolderSync(dir: string, layout: CaptureRoot) {
       if (excluded(path, name, stat.isDirectory(), layout)) continue;
       if (stat.isDirectory()) { directories.add(path); walk(path); continue; }
       const bytes = readFileSync(absolute);
+      if (machineRecord(path, bytes, layout)) continue;
       data.set(path, bytes);
       files.push({ path, size: bytes.length, sha256: sha256Hex(bytes), executable: (stat.mode & 0o100) !== 0 });
     }

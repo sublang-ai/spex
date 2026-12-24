@@ -10,6 +10,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A release read from a folder or a Git revision no longer includes the
+  two files a playbook compiler writes about the machine it ran on:
+  `<id>.playbook/build-manifest.json` and the playbook engine's
+  `<id>.playbook/package.json`. Both hold absolute paths, so
+  `spex publish` would have uploaded the author's folder names. A
+  `package.json` of your own in that folder is still included, and a
+  lock or archive that already lists either file installs as before.
+  A Git source whose revision holds either file locks without it from
+  now on, and an earlier Spex refuses that new lock: update every
+  reader of the lock, or remove the two files from the revision.
+  The engine's file also gave the modules in `<id>.playbook/` their
+  module type. A compile writes it again; a release read without one
+  can state the type in a `package.json` at the playbook root. The
+  compiler's entry `<id>.mjs` names the build record, so an engine
+  that checks it now asks for a compile everywhere, as it already did
+  wherever the same engine did not stand at the recorded path.
+- A working folder below its repository's top whose path holds `[`,
+  `*`, `?` or `\` now has its entries in `.git/info/exclude` match
+  that folder alone.
+
+### Changed
+
+- Library: where a host's engine links a path source's playbooks, the
+  install also lists the compiler's history, `.slc/` and `.slc-verify/`
+  under each of that source's playbooks, in the working folder's
+  `.git/info/exclude`, so Git no longer reports it. Hosts that compile
+  can write the same entries with the exported
+  `compilerHistoryExcludes`, passing every path source's together.
+
 ## [9.0.0] - 2026-12-23
 
 ### Added

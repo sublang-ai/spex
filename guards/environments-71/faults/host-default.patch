@@ -1,7 +1,7 @@
 Restores the behavior before 0e24062e: an install handed no registries asks its default registry about every registry package, whatever registry the lock records.
 
 diff --git a/src/lib/environment/install.ts b/src/lib/environment/install.ts
-index f3c7e2b..3450236 100644
+index b367a35..22d53a8 100644
 --- a/src/lib/environment/install.ts
 +++ b/src/lib/environment/install.ts
 @@ -49,7 +49,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
@@ -10,10 +10,10 @@ index f3c7e2b..3450236 100644
  import { fileVersion, removeTree, VersionConflictError, writeApplicationFile, type FileVersion } from "../files.js";
 -import { canonicalOrigin, instanceFolder, parseOrigin } from "../instance.js";
 +import { instanceFolder, parseOrigin } from "../instance.js";
- import { BUILTIN_PACKAGE_NAME, writeExcludeBlock } from "./exports.js";
+ import { BUILTIN_PACKAGE_NAME, excludeLiteral, writeExcludeBlock } from "./exports.js";
  import { portablePathIssues, sha256Hex, type ReleaseManifest } from "./format.js";
  import { checkRequestFolders, parseRequests } from "./requests.js";
-@@ -96,13 +96,10 @@ export interface InstallOptions {
+@@ -109,13 +109,10 @@ export interface InstallOptions {
    store: ContentStore;
    /** The home's `cache/` folder. */
    cache: string;
@@ -30,7 +30,7 @@ index f3c7e2b..3450236 100644
    registries?: (source: RegistrySourceLock) => readonly RegistrySource[];
    /** This device's seed of the built-in spec package,
     * asked first for its locked release: it serves where it holds the
-@@ -335,9 +332,7 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
+@@ -348,9 +345,7 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
      const reasons: string[] = [];
      // The first registry's refusal, for a host to phrase by its kind.
      let refusal: RegistryError | undefined;
@@ -41,7 +41,7 @@ index f3c7e2b..3450236 100644
        const left = missing.filter((file) => !store.has(file.sha256));
        if (left.length === 0) return true;
        try {
-@@ -393,17 +388,6 @@ async function fetchSeeded(seed: RegistrySource, store: ContentStore, name: stri
+@@ -406,17 +401,6 @@ async function fetchSeeded(seed: RegistrySource, store: ContentStore, name: stri
    return true;
  }
  
