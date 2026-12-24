@@ -3814,8 +3814,8 @@ describe('the repository\'s skills', () => {
     keeps(laterZh, "- 同一接口上的第二个守卫复用该绑定：从步骤 1 开始写一条新的规则，并在它的守卫文件中写上同一个绑定。");
     // A guard taken up again after its fix may show no finding to have a reference read, so the
     // route of a later change ends at the steps SKILL.md itself keeps, asserted above.
-    assert.match(reference('later-changes.md'), /resume it at Step 2 as \[When Spex finds the rule broken\]\(\.\.\/SKILL\.md#when-spex-finds-the-rule-broken\) says/);
-    assert.match(reference('later-changes.zh-CN.md'), /按\[Spex 发现规则被破坏时\]\(\.\.\/SKILL\.zh-CN\.md#spex-发现规则被破坏时\)所述从步骤 2 继续/);
+    keeps(reference('later-changes.md'), '- When the code the rule depends on changes, bring the guard in step, as [Bringing a guard in step](../SKILL.md#bringing-a-guard-in-step) says. A guard that has never passed because Spex found the rule broken is finished instead: resume it at Step 2 as [When Spex finds the rule broken](../SKILL.md#when-spex-finds-the-rule-broken) says, and correct its binding and kept faults as Step 5 says, since no run may have tried them.');
+    keeps(reference('later-changes.zh-CN.md'), '- 当规则所依赖的代码改变时，按[让守卫跟上变更](../SKILL.zh-CN.md#让守卫跟上变更)所述让守卫跟上变更。如果守卫因 Spex 发现规则被破坏而从未通过，则应完成它：按[Spex 发现规则被破坏时](../SKILL.zh-CN.md#spex-发现规则被破坏时)所述从步骤 2 继续，并按步骤 5 修正绑定和留存缺陷，因为可能还没有任何运行试验过它们。');
     assert.match(guardZh, /在拆分或编辑条目、改动共用文件之前，先检查各个守卫：在项目根目录运行 `spex guard read`，把它打印的内容保存到项目之外的一个文件里。\s+它以 JSON 为每个守卫打印一个条目，读取方式与 `spex verify` 加载守卫时相同，不做任何检查。/);
     for (const instructions of [text, guardZh]) {
       assert.doesNotMatch(instructions, /readGuards|@sublang\/spex\/guards|inspect by hand|manual inspection|手动检查/, 'no import of the library and no inspection by hand');
