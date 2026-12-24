@@ -201,6 +201,20 @@ It checks the available specs, guards and project evidence before recommending r
   `spex guard --help` fails, keep `guard` 4.0.0, which works with Spex
   9.0.0, or
   [use the CLI and skill from one checkout](guard-quickstart.md#use-a-source-checkout).
+- **Breaking:** `spex login`, `logout` and `whoami` act on a registry
+  account alone, and `--space` is refused as an unknown option. Remove
+  it from scripts. No command replaces it: the CLI has no Space account.
+  Registry sign-ins, `spex.yaml` and `spex.lock` stay as they are, so
+  you needn't sign in or resolve again.
+- `space` in `spex.yaml` is ignored, and `spex` no longer writes it.
+  Leave it or remove it. Removing it changes the file, so run
+  `spex install` afterwards.
+- A Space sign-in stored in your Spex home stays there unused, because a
+  Spex app sharing the home may still use it. To end it, sign out in
+  that app, or run `spex logout --space <url>` with Spex 9 before you
+  upgrade.
+- If you import `@sublang/spex/git-host`, `home-file` or `environment`,
+  the [changelog](../CHANGELOG.md) lists the exports that are gone.
 
 ## From 8.x
 
@@ -313,8 +327,8 @@ top-level commands that need no app:
 | `spex package search <query>` | `spex search <query>` |
 | `spex package status` | `spex list` |
 | `spex package publish <folder> [--dry-run]` | `spex publish <org>/<pkg> [--dry-run]` |
-| `spex auth login --instance <origin>` | `spex login --space <url>` |
-| `spex auth status` | `spex whoami --space <url>` |
+| `spex auth login --instance <origin>` | `spex login --registry <url>`, for a registry account |
+| `spex auth status` | `spex whoami --registry <url>` |
 | none | `spex logout` |
 | `spex project add <folder>`, `spex project list` | none: no project needs adding |
 | `--server`, `SPEX_SERVER_URL`, `--project`, `--timeout` | none: no app is needed |
@@ -328,13 +342,11 @@ into its project folder at the app's next start.
 - A `spex.yaml` without `registry` uses the public registry for search,
   resolution and publishing. Name another package service in `registry`
   or use `spex publish --registry <url>` for one publication.
-- `spex whoami` shows the registry account. Use
-  `spex whoami --space <url>` for a Space account.
+- `spex whoami` shows the registry account.
 - `spex.lock` keeps each package's registry, version and checksum as
   recorded. An install downloads only from the registry it records,
-  never from another Space you signed in to.
-- A sign-in an earlier release saved stays a Space sign-in and never
-  counts at a registry: run `spex login --registry <url>` once for
+  never from another registry you signed in to.
+- A sign-in 4.x saved never counts at a registry: run `spex login --registry <url>` once for
   private packages and publishing.
 
 A folder `spex package init` made at `spex-packages/<name>/` needs

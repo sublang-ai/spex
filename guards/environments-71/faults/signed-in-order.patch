@@ -9,7 +9,7 @@ index 437e2adb..af13ba8b 100644
     * the library's order (environments-7). */
    installRegistries(instance: string, source: RegistrySourceLock): RegistrySource[] {
 -    return installRegistryOrder(instance, source.registry, [])
-+    return installRegistryOrder(instance, source.registry, this.signedIn())
++    return installRegistryOrder(instance, source.registry, (this.home?.instances ?? []).filter((entry) => entry.account && !entry.signedOut).map((entry) => entry.origin))
        .map((entry) => ("origin" in entry ? this.registryAt(entry.origin) : compositeRegistry(this.seed(), unaskedRegistry(entry.unasked))));
    }
  }

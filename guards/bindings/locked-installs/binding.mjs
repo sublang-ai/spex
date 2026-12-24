@@ -7,8 +7,9 @@
 // origin, run by `spex install`, the command line's own command as built
 // in the copy, by a host of the library that trusts one origin in the
 // lock's registry's place, or by a host of the library that hands the
-// install no registries, while the person signs in at either origin to
-// its registry, its Space or both. Each origin is the library's stand-in registry on 127.0.0.1,
+// install no registries, while the person signs in to the registry at
+// either origin, an earlier version signed in to the Space there, or
+// both. Each origin is the library's stand-in registry on 127.0.0.1,
 // which answers for that origin's registry and its Space, holds the
 // same private release of `team/kit` 1.0.0 as the other and records
 // every request it receives, whatever it asks for. An install reports
@@ -16,9 +17,10 @@
 // server received, and whether the package then stands installed as the
 // lock records it; it holds no expected outcome.
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { parse, stringify } from 'yaml';
 
 import { credentialsOf } from '../../../dist/commands/home.js';
 import { Environment } from '../../../dist/commands/environment.js';
@@ -32,7 +34,8 @@ import { installRegistryOrder, unaskedRegistry } from '../../../dist/lib/environ
 import { RegistryClient, RegistryError } from '../../../dist/lib/environment/registry.js';
 import { parseRequests, requestsDigest } from '../../../dist/lib/environment/requests.js';
 import { resolve } from '../../../dist/lib/environment/resolve.js';
-import { homeFilePath, updateHomeFile, withSignIn } from '../../../dist/lib/home-file.js';
+import { credentialsPath } from '../../../dist/lib/git-host.js';
+import { updateHomeFile } from '../../../dist/lib/home-file.js';
 import { makeRelease, startStandinRegistry } from '../../../dist/testing/standin-registry.js';
 
 // The declared origins, each served by a stand-in registry of this module.
@@ -151,12 +154,9 @@ export async function start() {
   return state;
 }
 
-// A sign-in stores the pair it was issued in the home's credentials
-// file through the store `spex login` stores it through.
-async function signIn(state, at, purpose) {
-  const store = credentialsOf(state.home, state.urls[at], purpose);
-  const pair = { access: secret(at, purpose, 'access'), accessExpiresAt: EXPIRES, refresh: secret(at, purpose, 'refresh') };
-  if (!store.replace(await store.read(), pair)) throw new Error(`the ${purpose} sign-in at ${at} changed while it was stored`);
+// The pair a sign-in at `at` for `purpose` is issued.
+function pairOf(at, purpose) {
+  return { access: secret(at, purpose, 'access'), accessExpiresAt: EXPIRES, refresh: secret(at, purpose, 'refresh') };
 }
 
 // A host of the library that trusts `trusted` in the place of each
@@ -242,15 +242,23 @@ async function observeInstall(state, locked, project, run) {
 
 export const events = {
   async signin_registry(state, { at }) {
-    await signIn(state, at, 'registry');
+    // Through the store `spex login` stores the pair through.
+    const store = credentialsOf(state.home, state.urls[at]);
+    if (!store.replace(await store.read(), pairOf(at, 'registry'))) throw new Error(`the sign-in at ${at} changed while it was stored`);
   },
 
-  // A Space's sign-in also lists the Space in home.yaml, signed in, as
-  // `spex login --space` does once its pair is stored.
+  // An earlier version signed in to a Space: its pair stands under the
+  // bare origin in the credentials file, and home.yaml lists the Space,
+  // signed in. This version writes neither, so the driver does.
   async signin_space(state, { at }) {
-    await signIn(state, at, 'space');
+    const origin = state.urls[at];
+    const file = credentialsPath(state.home);
+    const hosts = existsSync(file) ? parse(readFileSync(file, 'utf8')).hosts : {};
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+    writeFileSync(file, stringify({ format: 1, hosts: { ...hosts, [origin]: pairOf(at, 'space') } }), { mode: 0o600 });
     const account = { id: `${at}-account`, login: 'reader', displayName: null };
-    updateHomeFile(state.home, (current) => withSignIn(current, state.urls[at], account, homeFilePath(state.home)), { env: {} });
+    updateHomeFile(state.home, (current) => ({ ...current,
+      instances: [...current.instances.filter((instance) => instance.origin !== origin), { origin, clientId: 'spex', account }] }), { env: {} });
   },
 
   // Where no origin is trusted, `spex install` runs in the project, as

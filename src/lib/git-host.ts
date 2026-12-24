@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// Sign-in, credential storage and personal records requests for a Space.
+// Sign-in at a package registry, its account and the stored credential.
 // Browser sign-in uses PKCE; device sign-in also works without a local
 // browser. The client keeps the grant current under local/credentials.yaml.
-// A rate limit holds opted-in calls until the Space's retry time.
+// A rate limit holds opted-in calls until the registry's retry time.
 // It composes no reader-facing prose: a failure is a `HostError` carrying
-// its kind and the host's own words, which the core phrases where it
+// its kind and the registry's own words, which the caller phrases where it
 // speaks. No secret ever enters an error message or a log
 // line.
 
@@ -37,6 +37,8 @@ export const BROWSER_SIGN_IN_TIMEOUT_MS = 10 * 60_000;
 /** The longest a rate limit holds the calls to the host. */
 export const RATE_LIMIT_HOLD_MAX_MS = 120_000;
 
+/** The registry's account API, which names the signed-in person. */
+const ACCOUNT_PATH = "/api/v1/whoami?scope=registry";
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 const SLOW_DOWN_STEP_MS = 5_000;
 const LABEL_MAX = 80;
@@ -90,33 +92,7 @@ function trimUrl(url: string): string {
 
 export interface HostAccount { id: string; login: string; displayName: string | null }
 
-export interface HostDescription { displayName: string; gitOrigin: string }
-
-/** Namespace identity as reported by the Space. */
-export interface HostNamespace { fullPath: string; kind: "user" | "group" }
-
-export interface HostRepository {
-  id: string;
-  name: string;
-  path: string;
-  group: HostNamespace;
-  /** Git remote for transport and matching a clone within this Space (DR-127). */
-  remoteUrl: string;
-  archived: boolean;
-  empty: boolean;
-  lfs: boolean;
-  spexBranch: boolean;
-  project: Record<string, unknown> | null;
-}
-
-export interface HostRepositoryDetail extends HostRepository {
-  readOnly: null | { reason: "archived" | "access"; message: string };
-  branch: { present: boolean; canPush: boolean | null; protected: boolean | null; blocked: boolean };
-}
-
 export type HostErrorKind =
-  | "pending"
-  | "name_taken"
   | "host_refused"
   | "not_found"
   | "rate_limited"
@@ -124,9 +100,8 @@ export type HostErrorKind =
   | "unreachable"
   | "bad_request";
 
-/** Why a sign-in ended without an account (git-host-40):
- * `account` a person other than the account listed for that Space. */
-export type SignInCause = "denied" | "expired" | "stopped" | "refused" | "state" | "unreachable" | "account";
+/** Why a sign-in ended without an account (git-host-40). */
+export type SignInCause = "denied" | "expired" | "stopped" | "refused" | "state" | "unreachable";
 
 /**
  * A host answer other than success. `words` is the host's
@@ -150,7 +125,7 @@ export class HostError extends Error {
     const words = options.words ?? null;
     const code = options.code ?? null;
     const what = options.cause ? `sign-in ${options.cause}` : code ?? kind;
-    super(`Git host: ${what}${words ? `: ${words}` : ""}`, options.cause ? { cause: options.cause } : undefined);
+    super(`Registry: ${what}${words ? `: ${words}` : ""}`, options.cause ? { cause: options.cause } : undefined);
     this.name = "HostError";
     this.kind = kind;
     this.words = words;
@@ -165,32 +140,21 @@ export class HostError extends Error {
 export class HostWaitStopped extends Error {
   readonly code = "stopped";
   constructor() {
-    super("Stopped while waiting for the Git host");
+    super("Stopped while waiting for the registry");
     this.name = "HostWaitStopped";
   }
 }
 
 /**
  * How a call meets the host's rate limit: one carrying
- * `signal` — a sync step's, whose Stop aborts it and so ends the wait
- * unsent — or `wait` — the host read's — waits the hold out; any other
+ * `signal`, whose abort ends the wait unsent, or `wait` waits the hold
+ * out; any other
  * call made while the hold stands is refused at once as `rate_limited`
  * with the seconds that remain.
  */
 export interface HostCallOptions {
   signal?: AbortSignal;
   wait?: boolean;
-  /** Full-view essentials alone opt into deadline-bounded 429 GET recovery. */
-  retryRead?: boolean;
-}
-
-/** Only this request's recovery deadline expired, not its ordinary timeout. */
-class ReadRecoveryExpired extends Error {}
-
-interface ReadRecovery {
-  until: number;
-  signal: AbortSignal;
-  latest: Answer;
 }
 
 /** The pair a step used was no longer the stored one when its answer
@@ -217,7 +181,9 @@ export class SignInBusyError extends Error {
 // ---------------------------------------------------------------------------
 // The credential file (storage-19)
 
-export type AuthScope = "registry" | "space";
+/** The purpose every authorization request names. A service may read an
+ * omitted one as something else (git-host-31, DR-273). */
+const AUTH_SCOPE = "registry";
 
 export interface StoredCredential { access: string; accessExpiresAt: number; refresh: string }
 
@@ -334,24 +300,23 @@ export function credentialsPath(homeDir: string): string {
 }
 
 /**
- * The app token of one instance in `local/credentials.yaml`, exactly
- * `{format: 1, hosts: {<origin>: {access, accessExpiresAt, refresh}}}`
- * Space entries keyed by canonical origin; registry entries keyed by
- * `registry:<origin>` (DR-216), with no implicit scope upgrade,
- * written atomically with owner-only permissions under a `local/` made
+ * The app token of one registry in `local/credentials.yaml`, exactly
+ * `{format: 1, hosts: {<slot>: {access, accessExpiresAt, refresh}}}`,
+ * its slot `registry:<origin>` (DR-216). A slot keyed by an origin alone
+ * is one an earlier version stored for a Space: it is kept, and never
+ * read as this registry's (DR-273). The file is written atomically with owner-only permissions under a `local/` made
  * owner-only (storage-19). A file of another format is refused, never
  * guessed at or overwritten, and no refusal or warning repeats the file's
  * content, a secret among it: the format is named only where it is a
- * number. Other instances' entries are kept; removing
+ * number. Every other entry is kept; removing
  * the last one removes the file. Writers in every process take the same
  * lock for the comparison and publication (storage-69), never across a
  * network call; a refresh holds its pair's own lock instead (storage-71).
  */
-export function fileCredentialStore(homeDir: string, hostUrl: string, scope: AuthScope = "space"): CredentialStore {
+export function fileCredentialStore(homeDir: string, hostUrl: string): CredentialStore {
   const dir = join(homeDir, "local");
   const file = credentialsPath(homeDir);
-  const origin = canonicalOrigin(hostUrl);
-  const key = scope === "space" ? origin : `registry:${origin}`;
+  const key = `registry:${canonicalOrigin(hostUrl)}`;
   /** The check that the change under way still holds the file's lock. */
   let assertHeld = (): void => {};
 
@@ -467,8 +432,8 @@ export function fileCredentialStore(homeDir: string, hostUrl: string, scope: Aut
 // The client
 
 export interface GitHostClientOptions {
+  /** The registry's origin. */
   url: string;
-  scope?: AuthScope;
   /** The public client id; `spex`. */
   clientId?: string;
   /** This device and app, e.g. "Spex on <hostname>", shown on the host's
@@ -483,22 +448,8 @@ export interface GitHostClientOptions {
   /** Bound on each host request; a request past it is unreachable. A
    * refresh ends after 30 s even where this is longer. */
   requestTimeoutMs?: number;
-  /** Called when an answer of 429 sets the instant the calls are held
-   * until, with that instant in Unix milliseconds. */
-  onHold?: (until: number) => void;
-  /** Test seam: the hold and per-request recovery bounds;
-   * 120 s by default. */
+  /** Test seam: the hold's bound; 120 s by default. */
   holdMaxMs?: number;
-}
-
-/** Whether a sign-in may store its token for the person it read: null admits them; a refusal ends the sign-in `failed`
- * with it, storing nothing. Called in the turn that would store it. */
-export type AdmitAccount = (account: HostAccount) => HostError | null;
-
-/** The refusal of a sign-in at a listed instance as another person than
- * its entry's account: `words` carries the entry's login. */
-export function anotherAccountError(login: string): HostError {
-  return signInError("account", { words: login });
 }
 
 /** A running browser sign-in. */
@@ -548,13 +499,11 @@ interface Issued { credential: StoredCredential; account: HostAccount }
 const REAUTH_CODES = new Set(["invalid_token", "token_revoked", "reauth_required", "unauthenticated", "token_expired"]);
 
 /**
- * The client of one Git host. Every call to a host route presents the
- * stored access secret and keeps the app token current;
- * `describe()` alone needs no token.
+ * The account client of one registry. Every call presents the stored
+ * access secret and keeps the app token current.
  */
 export class GitHostClient {
   readonly url: string;
-  readonly scope: AuthScope;
   private readonly clientId: string;
   private readonly label: string;
   private readonly credentials: CredentialStore;
@@ -562,7 +511,6 @@ export class GitHostClient {
   private readonly now: () => number;
   private readonly onSignedOut?: (cause: HostErrorKind) => void;
   private readonly requestTimeoutMs: number;
-  private readonly onHold?: (until: number) => void;
   private readonly holdMaxMs: number;
   private refreshing: Promise<StoredCredential> | null = null;
   private signIn: object | null = null;
@@ -572,7 +520,6 @@ export class GitHostClient {
 
   constructor(options: GitHostClientOptions) {
     this.url = trimUrl(options.url);
-    this.scope = options.scope ?? "space";
     this.clientId = options.clientId ?? CLIENT_ID;
     const label = options.label.trim();
     this.label = (label.length > 0 ? label : "Spex").slice(0, LABEL_MAX);
@@ -581,22 +528,7 @@ export class GitHostClient {
     this.now = options.now ?? Date.now;
     this.onSignedOut = options.onSignedOut;
     this.requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
-    this.onHold = options.onHold;
     this.holdMaxMs = options.holdMaxMs ?? RATE_LIMIT_HOLD_MAX_MS;
-  }
-
-  /** Whether the host's rate limit holds the calls now. */
-  holding(): boolean {
-    return this.holdUntil > this.now();
-  }
-
-  /** `GET /api/v1/host`: the host's display name, the Git origin its
-   * credentials are valid for. */
-  async describe(options: HostCallOptions = {}): Promise<HostDescription> {
-    const answer = await this.send("GET", "/api/v1/host", options);
-    if (answer.status !== 200) throw answerError(answer);
-    const body = record(answer.json);
-    return { displayName: text(body.display_name), gitOrigin: text(body.git_origin) };
   }
 
   /** Whether this device holds an app token for the host. */
@@ -614,7 +546,7 @@ export class GitHostClient {
    * `127.0.0.1` at an OS-assigned port for one callback, an S256
    * challenge, and the host's `/login/app` URL to open.
    */
-  async startBrowserSignIn(options: { timeoutMs?: number; pages?: CallbackPages; admit?: AdmitAccount } = {}): Promise<BrowserSignIn> {
+  async startBrowserSignIn(options: { timeoutMs?: number; pages?: CallbackPages } = {}): Promise<BrowserSignIn> {
     const { slot, expected } = await this.beginSignIn();
     const pages = options.pages ?? DEFAULT_PAGES;
     const server = createServer();
@@ -637,7 +569,7 @@ export class GitHostClient {
     const state = base64url(randomBytes(32));
     const query = new URLSearchParams({
       client_id: this.clientId,
-      scope: this.scope,
+      scope: AUTH_SCOPE,
       label: this.label,
       redirect_uri: redirectUri,
       code_challenge: challenge,
@@ -687,7 +619,7 @@ export class GitHostClient {
           return;
         }
         // Stored and ended in one turn: no cancel falls between them.
-        const outcome = "issued" in answered ? this.publish(expected, answered.issued, options.admit) : answered;
+        const outcome = "issued" in answered ? this.publish(expected, answered.issued) : answered;
         // The page goes out before the listener closes, so the browser
         // always sees how the sign-in ended.
         end(outcome, true);
@@ -716,7 +648,7 @@ export class GitHostClient {
       const code = params.get("code");
       if (!code) return { error: signInError("refused") };
       const answer = await this.send("POST", "/api/v1/auth/token", {
-        body: { scope: this.scope, grant_type: "authorization_code", code, code_verifier: flow.verifier, redirect_uri: flow.redirectUri, client_id: this.clientId },
+        body: { scope: AUTH_SCOPE, grant_type: "authorization_code", code, code_verifier: flow.verifier, redirect_uri: flow.redirectUri, client_id: this.clientId },
       });
       if (flow.isSettled()) return { error: signInError("stopped") };
       if (answer.status !== 200) return { error: exchangeError(answer) };
@@ -731,11 +663,11 @@ export class GitHostClient {
    * URL, completed with the code where the host gives it, then polling the token endpoint at its interval, five seconds
    * slower on each `slow_down`, until the token, a denial or the expiry.
    */
-  async startDeviceSignIn(options: { admit?: AdmitAccount } = {}): Promise<DeviceSignIn> {
+  async startDeviceSignIn(): Promise<DeviceSignIn> {
     const { slot, expected } = await this.beginSignIn();
     let start: { deviceCode: string; userCode: string; verificationUri: string; expiresIn: number; interval: number };
     try {
-      const answer = await this.send("POST", "/api/v1/auth/device", { body: { scope: this.scope, client_id: this.clientId, label: this.label } });
+      const answer = await this.send("POST", "/api/v1/auth/device", { body: { scope: AUTH_SCOPE, client_id: this.clientId, label: this.label } });
       if (answer.status !== 200) throw answerError(answer);
       const body = record(answer.json, answer.status);
       start = {
@@ -789,7 +721,7 @@ export class GitHostClient {
         let answer: Answer;
         try {
           answer = await this.send("POST", "/api/v1/auth/token", {
-            body: { scope: this.scope, grant_type: "urn:ietf:params:oauth:grant-type:device_code", device_code: start.deviceCode, client_id: this.clientId },
+            body: { scope: AUTH_SCOPE, grant_type: "urn:ietf:params:oauth:grant-type:device_code", device_code: start.deviceCode, client_id: this.clientId },
           });
         } catch (error) {
           if (error instanceof HostError && error.code === "malformed_answer") {
@@ -808,7 +740,7 @@ export class GitHostClient {
           }
           if (settled) return;
           // Stored and ended in one turn: no cancel falls between them.
-          end("issued" in answered ? this.publish(expected, answered.issued, options.admit) : answered);
+          end("issued" in answered ? this.publish(expected, answered.issued) : answered);
           return;
         }
         if (answer.status >= 500 || answer.status === 429) continue;
@@ -895,9 +827,9 @@ export class GitHostClient {
         };
         const refreshed = stored.accessExpiresAt - this.now() < REFRESH_MARGIN_MS;
         if (refreshed) await refresh();
-        let answer = await this.send("POST", "/api/v1/auth/revoke", { bearer: access, body: { scope: this.scope } });
+        let answer = await this.send("POST", "/api/v1/auth/revoke", { bearer: access, body: { scope: AUTH_SCOPE } });
         if (!refreshed && answer.status === 401 && codeOf(answer) === "token_expired" && await refresh()) {
-          answer = await this.send("POST", "/api/v1/auth/revoke", { bearer: access, body: { scope: this.scope } });
+          answer = await this.send("POST", "/api/v1/auth/revoke", { bearer: access, body: { scope: AUTH_SCOPE } });
         }
         revoked = answer.status === 204;
       } catch {
@@ -914,68 +846,9 @@ export class GitHostClient {
     return this.credentials.replace(null, null);
   }
 
-  private get accountPath(): string {
-    return this.scope === "registry" ? "/api/v1/whoami?scope=registry" : "/api/v1/host/me";
-  }
-
-  /** The selected purpose's account; registry identity needs no host API. */
+  /** The signed-in account, as the registry's account API gives it. */
   async me(options: HostCallOptions = {}): Promise<HostAccount> {
-    return accountFrom(await this.call("GET", this.accountPath, undefined, options));
-  }
-
-  /** `GET /api/v1/host/repositories`, every page. */
-  async repositories(options: HostCallOptions = {}): Promise<HostRepository[]> {
-    const all: HostRepository[] = [];
-    let cursor: string | null = null;
-    const seen = new Set<string>();
-    do {
-      const path: string = cursor === null ? "/api/v1/host/repositories" : `/api/v1/host/repositories?cursor=${encodeURIComponent(cursor)}`;
-      const body = record((await this.call("GET", path, undefined, options)).json);
-      all.push(...list(body.repositories).map(repositoryFrom));
-      const next: unknown = body.next_cursor;
-      cursor = typeof next === "string" && next.length > 0 ? next : null;
-      if (cursor !== null) {
-        if (seen.has(cursor)) throw new HostError("unreachable", { code: "malformed_answer", words: null });
-        seen.add(cursor);
-      }
-    } while (cursor !== null);
-    return all;
-  }
-
-  /** `GET /api/v1/host/repositories/:id`, with its read-only state and
-   * the `spex` branch's. */
-  async repository(id: string, options: HostCallOptions = {}): Promise<HostRepositoryDetail> {
-    const body = record((await this.call("GET", `/api/v1/host/repositories/${encodeURIComponent(id)}`, undefined, options)).json);
-    return detailFrom(body);
-  }
-
-  /**
-   * `POST /api/v1/host/repositories`: `name` is the whole
-   * repository name, `<name>-spex`; creation uses the authenticated account’s namespace. A taken name throws `name_taken`.
-   */
-  async create(input: { name: string; description: string }): Promise<{ status: "created"; repository: HostRepository } | { status: "pending"; message: string }> {
-    const answer = await this.call("POST", "/api/v1/host/repositories", { group_id: null, name: input.name, description: input.description });
-    const body = record(answer.json);
-    if (answer.status === 202) return { status: "pending", message: pendingWords(body) };
-    if (body.status !== "created") throw new HostError("unreachable", { code: "malformed_answer", status: answer.status });
-    return { status: "created", repository: repositoryFrom(body.repository) };
-  }
-
-  /** `POST /api/v1/host/repositories/:id/spex-branch`. */
-  async prepareBranch(id: string, options: HostCallOptions = {}): Promise<{ status: "ready" } | { status: "pending"; message: string }> {
-    const answer = await this.call("POST", `/api/v1/host/repositories/${encodeURIComponent(id)}/spex-branch`, {}, options);
-    const body = record(answer.json);
-    if (answer.status === 202) return { status: "pending", message: pendingWords(body) };
-    if (body.status !== "ready") throw new HostError("unreachable", { code: "malformed_answer", status: answer.status });
-    return { status: "ready" };
-  }
-
-  /** `POST /api/v1/host/credential` (git-host-41): the Git credential for
-   * the host's Git origin, with its expiry in Unix milliseconds. */
-  async credential(origin: string, options: HostCallOptions = {}): Promise<{ username: string; secret: string; expiresAt: number }> {
-    const body = record((await this.call("POST", "/api/v1/host/credential", { origin }, options)).json);
-    const expiresAt = Date.parse(text(body.expires_at));
-    return { username: text(body.username), secret: text(body.secret), expiresAt: Number.isFinite(expiresAt) ? expiresAt : 0 };
+    return accountFrom(await this.call("GET", ACCOUNT_PATH, options));
   }
 
   /**
@@ -1044,83 +917,45 @@ export class GitHostClient {
    * yet; a person the host does not return throws. */
   private async issued(answer: Answer): Promise<Issued> {
     const credential = tokenFrom(answer, this.now());
-    const me = await this.send("GET", this.accountPath, { bearer: credential.access });
+    const me = await this.send("GET", ACCOUNT_PATH, { bearer: credential.access });
     if (me.status !== 200) throw answerError(me);
     return { credential, account: accountFrom(me) };
   }
 
   /** Store an issued token in place of the pair its sign-in began over;
-   * the caller ends the sign-in in the same turn. A person `admit` refuses
-   * ends it with that refusal; and another pair stored meanwhile ends it
-   * `stopped`, that pair kept: each stores nothing. */
-  private publish(expected: StoredCredential | null, issued: Issued, admit?: AdmitAccount): { account: HostAccount } | { error: HostError } {
+   * the caller ends the sign-in in the same turn. Another pair stored
+   * meanwhile ends it `stopped`, that pair kept. */
+  private publish(expected: StoredCredential | null, issued: Issued): { account: HostAccount } | { error: HostError } {
     try {
-      const refused = admit?.(issued.account);
-      if (refused) return { error: refused };
       return this.credentials.replace(expected, issued.credential) ? { account: issued.account } : { error: signInError("stopped") };
     } catch (error) {
       return { error: asSignInError(error) };
     }
   }
 
-  /** A host route with the bearer kept current. Only a
-   * success, `202` included, comes back; everything else throws.
-   * `signal` ends the call's wait for the host's rate limit. */
-  private async call(method: string, path: string, body?: unknown, options: HostCallOptions = {}): Promise<Answer> {
+  /** A request with the bearer kept current. Only a success comes back;
+   * everything else throws. `signal` ends the call's wait for the
+   * registry's rate limit. */
+  private async call(method: string, path: string, options: HostCallOptions = {}): Promise<Answer> {
     // A call that does not wait is refused while the hold stands before
     // anything is sent for it, a refresh among them.
     const waits = options.signal !== undefined || options.wait === true;
     if (!waits) this.refuseWhileHeld();
     let credential = await this.current(waits);
     let refreshed = false;
-    let recovery: ReadRecovery | undefined;
-    const retryableRead = options.retryRead === true && waits && method === "GET"
-      && /^\/api\/v1\/host\/(?:me|repositories(?:\?[^/]*|\/[^/?]+)?)$/.test(path);
-    const unchanged = (): void => {
-      if (options.signal?.aborted) throw new HostWaitStopped();
-      if (!this.credentials.replace(credential, credential)) throw new CredentialChanged();
-    };
-    try {
-      for (;;) {
-        const answer = await this.send(method, path, {
-          body, bearer: credential.access, ...options,
-          ...(recovery ? { beforeSend: unchanged, recovery } : {}),
-        });
-        if (!refreshed && answer.status === 401 && codeOf(answer) === "token_expired") {
-          if (recovery) {
-            unchanged();
-            if (recovery.signal.aborted || this.now() >= recovery.until) throw new ReadRecoveryExpired();
-            const signal = options.signal ? AbortSignal.any([recovery.signal, options.signal]) : recovery.signal;
-            let expired!: () => void;
-            try {
-              // A shared refresh keeps its own authority; this caller's wait is bounded.
-              credential = await Promise.race([this.refresh(credential, waits), new Promise<never>((_resolve, reject) => {
-                expired = () => reject(options.signal?.aborted ? new HostWaitStopped() : new ReadRecoveryExpired());
-                signal.addEventListener("abort", expired, { once: true });
-                if (signal.aborted) expired();
-              })]);
-            } finally { signal.removeEventListener("abort", expired); }
-          } else credential = await this.refresh(credential, waits);
-          refreshed = true;
-          continue;
-        }
-        const seconds = answer.status === 429 ? retryAfterSeconds(answer.retryAfter, this.now()) : null;
-        if (answer.status === 429 && retryableRead) {
-          recovery ??= { until: this.now() + this.holdMaxMs, signal: AbortSignal.timeout(this.holdMaxMs), latest: answer };
-          recovery.latest = answer;
-          if (seconds !== null && seconds > 0 && seconds * 1000 <= recovery.until - this.now()) continue;
-        }
-        if (answer.status >= 500 || answer.status === 429) throw answerError(answer);
-        if (answer.status === 401 || REAUTH_CODES.has(codeOf(answer) ?? "")) {
-          throw await this.signOutUnderLock(credential, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
-        }
-        if (answer.status < 200 || answer.status >= 300) throw answerError(answer);
-        return answer;
+    for (;;) {
+      const answer = await this.send(method, path, { bearer: credential.access, ...options });
+      if (!refreshed && answer.status === 401 && codeOf(answer) === "token_expired") {
+        credential = await this.refresh(credential, waits);
+        refreshed = true;
+        continue;
       }
-    } catch (error) {
-      if (!(error instanceof ReadRecoveryExpired) || !recovery) throw error;
-      unchanged();
-      throw answerError(recovery.latest);
+      if (answer.status >= 500 || answer.status === 429) throw answerError(answer);
+      if (answer.status === 401 || REAUTH_CODES.has(codeOf(answer) ?? "")) {
+        throw await this.signOutUnderLock(credential, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
+      }
+      if (answer.status < 200 || answer.status >= 300) throw answerError(answer);
+      return answer;
     }
   }
 
@@ -1202,7 +1037,7 @@ export class GitHostClient {
    * caller holds: the answer, with the pair it yields, not yet stored. */
   private async exchange(held: StoredCredential): Promise<{ answer: Answer; next: StoredCredential | null }> {
     const answer = await this.send("POST", "/api/v1/auth/token", {
-      body: { scope: this.scope, grant_type: "refresh_token", refresh_token: held.refresh, client_id: this.clientId },
+      body: { scope: AUTH_SCOPE, grant_type: "refresh_token", refresh_token: held.refresh, client_id: this.clientId },
       timeoutMs: REFRESH_REQUEST_TIMEOUT_MS,
     });
     return { answer, next: answer.status === 200 ? tokenFrom(answer, this.now()) : null };
@@ -1233,17 +1068,14 @@ export class GitHostClient {
   /** Wait out the host's rate limit: until the instant it
    * holds, again where a later answer moves it on meanwhile; `signal`
    * ends the wait. The timer keeps no process alive. */
-  private async waitOut(signal?: AbortSignal, recovery?: ReadRecovery): Promise<void> {
+  private async waitOut(signal?: AbortSignal): Promise<void> {
     for (;;) {
       if (signal?.aborted) throw new HostWaitStopped();
-      if (recovery && (recovery.signal.aborted || this.now() >= recovery.until)) throw new ReadRecoveryExpired();
       const ms = this.holdUntil - this.now();
       if (ms <= 0) return;
       try {
-        const waiting = recovery ? AbortSignal.any([recovery.signal, ...(signal ? [signal] : [])]) : signal;
-        await sleep(ms, undefined, { ref: false, ...(waiting ? { signal: waiting } : {}) });
+        await sleep(ms, undefined, { ref: false, ...(signal ? { signal } : {}) });
       } catch {
-        if (!signal?.aborted && recovery?.signal.aborted) throw new ReadRecoveryExpired();
         throw new HostWaitStopped();
       }
     }
@@ -1256,13 +1088,7 @@ export class GitHostClient {
     const seconds = retryAfterSeconds(retryAfter, answeredAt);
     if (seconds === null || seconds <= 0) return;
     const until = answeredAt + Math.min(seconds * 1000, this.holdMaxMs);
-    if (until <= this.holdUntil) return;
-    this.holdUntil = until;
-    try {
-      this.onHold?.(until);
-    } catch {
-      // The listener's failure is its own.
-    }
+    if (until > this.holdUntil) this.holdUntil = until;
   }
 
   /** A call that does not wait, made while the hold stands, is refused
@@ -1275,28 +1101,24 @@ export class GitHostClient {
   /** One request to the host. A call carrying a signal, or asked to
    * wait, waits out the host's rate limit first; any other is refused
    * while it holds. `timeoutMs` bounds it further than the client does. */
-  private async send(method: string, path: string, init: { body?: unknown; bearer?: string; timeoutMs?: number; beforeSend?: () => void; recovery?: ReadRecovery } & HostCallOptions): Promise<Answer> {
-    if (init.signal !== undefined || init.wait === true) await this.waitOut(init.signal, init.recovery);
+  private async send(method: string, path: string, init: { body?: unknown; bearer?: string; timeoutMs?: number } & HostCallOptions): Promise<Answer> {
+    if (init.signal !== undefined || init.wait === true) await this.waitOut(init.signal);
     else this.refuseWhileHeld();
-    init.beforeSend?.();
     const headers: Record<string, string> = { accept: "application/json" };
     if (init.body !== undefined) headers["content-type"] = "application/json";
     if (init.bearer !== undefined) headers.authorization = `Bearer ${init.bearer}`;
     let response: Response | undefined;
     let raw: string;
-    const timeout = AbortSignal.timeout(Math.min(this.requestTimeoutMs, init.timeoutMs ?? this.requestTimeoutMs));
-    const transport = init.recovery ? AbortSignal.any([timeout, init.recovery.signal]) : timeout;
     try {
       response = await this.fetchImpl(`${this.url}${path}`, {
         method,
         headers,
         body: init.body === undefined ? undefined : JSON.stringify(init.body),
         redirect: "manual",
-        signal: transport,
+        signal: AbortSignal.timeout(Math.min(this.requestTimeoutMs, init.timeoutMs ?? this.requestTimeoutMs)),
       });
       raw = await response.text();
     } catch {
-      if (init.recovery?.signal.aborted && transport.reason === init.recovery.signal.reason) throw new ReadRecoveryExpired();
       if (response) throw new HostError("unreachable", { code: "malformed_answer", status: response.status });
       throw new HostError("unreachable", { code: null, words: null });
     }
@@ -1310,7 +1132,7 @@ export class GitHostClient {
       }
     }
     const answer = { status: response.status, json, retryAfter };
-    if (path === this.accountPath || path === "/api/v1/auth/device" || path === "/api/v1/auth/token") {
+    if (path === ACCOUNT_PATH || path === "/api/v1/auth/device" || path === "/api/v1/auth/token") {
       checkAccountReply(answer, path);
     }
     if (response.status === 429) this.hold(retryAfter, this.now());
@@ -1330,11 +1152,6 @@ function record(value: unknown, status?: number): Record<string, unknown> {
   return value;
 }
 
-function list(value: unknown): unknown[] {
-  if (!Array.isArray(value)) throw new HostError("unreachable", { code: "malformed_answer" });
-  return value;
-}
-
 function text(value: unknown, status?: number): string {
   if (typeof value === "string") return value;
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
@@ -1343,14 +1160,6 @@ function text(value: unknown, status?: number): string {
 
 function optionalText(value: unknown): string | null {
   return typeof value === "string" ? value : typeof value === "number" && Number.isFinite(value) ? String(value) : null;
-}
-
-function flag(value: unknown): boolean {
-  return value === true;
-}
-
-function optionalFlag(value: unknown): boolean | null {
-  return typeof value === "boolean" ? value : null;
 }
 
 function positive(value: unknown, fallback: number): number {
@@ -1362,40 +1171,6 @@ function accountFrom(answer: Answer): HostAccount {
   return { id: text(body.id, answer.status), login: text(body.login, answer.status), displayName: optionalText(body.display_name) };
 }
 
-function repositoryFrom(value: unknown): HostRepository {
-  const body = record(value);
-  const namespace = record(body.group);
-  return {
-    id: text(body.id),
-    name: text(body.name),
-    path: text(body.path),
-    group: { fullPath: text(namespace.full_path), kind: namespace.kind === "user" ? "user" : "group" },
-    remoteUrl: text(body.remote_url),
-    archived: flag(body.archived),
-    empty: flag(body.empty),
-    lfs: flag(body.lfs),
-    spexBranch: flag(body.spex_branch),
-    project: isRecord(body.project) ? body.project : null,
-  };
-}
-
-function detailFrom(body: Record<string, unknown>): HostRepositoryDetail {
-  const readOnly = isRecord(body.read_only)
-    ? { reason: body.read_only.reason === "archived" ? "archived" as const : "access" as const, message: optionalText(body.read_only.message) ?? "" }
-    : null;
-  const branch = isRecord(body.branch) ? body.branch : {};
-  return {
-    ...repositoryFrom(body),
-    readOnly,
-    branch: {
-      present: flag(branch.present),
-      canPush: optionalFlag(branch.can_push),
-      protected: optionalFlag(branch.protected),
-      blocked: flag(branch.blocked),
-    },
-  };
-}
-
 function tokenFrom(answer: Answer, now: number): StoredCredential {
   const body = record(answer.json, answer.status);
   return {
@@ -1403,10 +1178,6 @@ function tokenFrom(answer: Answer, now: number): StoredCredential {
     accessExpiresAt: now + positive(body.expires_in, 3600) * 1000,
     refresh: text(body.refresh_token, answer.status),
   };
-}
-
-function pendingWords(body: Record<string, unknown>): string {
-  return optionalText(body.message) ?? "";
 }
 
 /** The envelope `{error: {code, message}}`, or OAuth's flat `{error,
@@ -1463,7 +1234,6 @@ function answerError(answer: Answer): HostError {
   const base = { code, words: message, status: answer.status };
   if (answer.status === 429 || code === "rate_limited") return new HostError("rate_limited", { ...base, retryAfter: answer.retryAfter });
   if (code === "provider_unavailable" || answer.status >= 500) return new HostError("unreachable", base);
-  if (code === "name_taken" || answer.status === 409) return new HostError("name_taken", base);
   if (code === "not_found" || answer.status === 404) return new HostError("not_found", base);
   if (code === "host_refused") return new HostError("host_refused", base);
   if (code !== null && REAUTH_CODES.has(code)) return new HostError("reauth", base);

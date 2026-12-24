@@ -17,15 +17,16 @@ events:
     params:
       # The receiving origin of the actual request URL.
       to: origin
-      # Origins with a registry grant and origins with a Space grant in
-      # the home for this call. Each grant has its own distinct secrets.
+      # Origins with a registry grant and origins with a Space grant, one
+      # an earlier version stored there, in the home for this call. Each
+      # grant has its own distinct secrets.
       # The fixture supplies well-formed pairs, current or refreshed by
       # their issuer. A refusal removes the refused registry grant.
       registries: set of origin
       spaces: set of origin
-      # A public descriptor or Space directory lookup through discovery.
-      # Other calls use the environment's registry client or its scoped
-      # account client (including a refresh with a held grant).
+      # A public descriptor lookup through discovery. Other calls use the
+      # environment's registry client or its account client (including a
+      # refresh with a held grant).
       discovery: bool
     effect:
       # Issuers of all registry credentials and of all Space credentials
@@ -38,7 +39,7 @@ files:
   - src
   - tsconfig.json
   - package.json
-# Registry and client selection, scoped credential store and refresh,
+# Registry and client selection, credential store and refresh,
 # origin identity, locked source selection and HTTP requests.
 code:
   - src/commands/environment.ts

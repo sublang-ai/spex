@@ -19,7 +19,7 @@ export const search: Command = async (args) => {
   try {
     found = await env.registryAt(target.origin).search(query);
   } catch (error) {
-    throw await env.registryRefusal(error, { origin: target.origin, scope: target.scope });
+    throw await env.registryRefusal(error, target);
   }
   if (found.length === 0) {
     console.log(`No package at ${await env.registryName(target.origin)} matches "${query}"`);

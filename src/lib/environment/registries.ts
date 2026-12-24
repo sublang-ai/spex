@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 // Registry installs retain the exact source in the lock (DR-168).
-// Package trust never follows the list of signed-in Spaces.
+// Package trust never follows the instances a home lists.
 
 import { canonicalOrigin } from "../instance.js";
 import { RegistryError, type RegistrySource } from "./registry.js";

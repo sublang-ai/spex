@@ -87,9 +87,10 @@ When the package manager writes an environment's `spex.yaml`, `spex.lock` or pla
 
 #### environments-2
 
-The package manager shall read `spex.yaml` at the environment root [[environments-26](#environments-26)] as `{format: 2, language?, space?, registry?, packages}`, rejecting unknown fields and invalid values ([DR-266](../decisions/266-spec-package-format-3.md)):
+The package manager shall read `spex.yaml` at the environment root [[environments-26](#environments-26)] as `{format: 2, language?, space?, registry?, packages}`, rejecting unknown fields and invalid values ([DR-266](../decisions/266-spec-package-format-3.md), [DR-273](../decisions/273-accounts-are-registry-accounts.md)):
 
-- `language` is the preferred BCP 47 tag [[3]] for spec text. `space` is the environment's instance origin [[storage-2](storage.md#storage-2)] and `registry` its independent package origin [[environments-38](#environments-38)]. Both origins must be canonical.
+- `language` is the preferred BCP 47 tag [[3]] for spec text. `registry` is the package origin [[environments-38](#environments-38)] and must be canonical.
+- `space` may hold any value, as earlier versions wrote a Space's origin there. It is ignored, never written or required, and an edit of the file leaves it where it stands.
 - `packages` maps each requested `<org>/<pkg>` to exactly one source from the table and an optional `alias` map. Each key of `alias` is a public `spec`, `skills/<id>` or `playbooks/<id>` path [[environments-1](#environments-1)] and its value an Agent Skills name [[1]] for placement [[environments-6](#environments-6)]. No request selects a subset of the release.
 - A direct request fixes the source for all dependents. Other packages come from the registry. To alias a transitive dependency, request it directly with its source and alias. The environment root is the path root, including for development folders [[environments-59](#environments-59)].
 - Identify the package and accepted forms for an invalid version or alias key. For a scalar request show a mapping with a `version` field, retaining the given requirement if valid [[environments-4](#environments-4)].
@@ -419,7 +420,7 @@ When a publication or its preview is requested, the package manager shall establ
 
 #### environments-27
 
-While the home holds the selected registry credential, when the package manager asks the registry for the orgs its account may publish to, it shall send one `GET /api/v1/account/orgs` to that registry presenting its registry-purpose app token [[environments-68](#environments-68)], and take a `200` whose `orgs` lists each org's `name`, its provider namespace `path`, the account's `role` and optional identity `provider`, independent of Space affiliation, sorted by name, as the answer ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-200](../decisions/200-publishing-names-need-registry-authority.md)):
+While the home holds the selected registry credential, when the package manager asks the registry for the orgs its account may publish to, it shall send one `GET /api/v1/account/orgs` to that registry presenting its registry-purpose app token [[environments-68](#environments-68)], and take a `200` whose `orgs` lists each org's `name`, its provider namespace `path`, the account's `role` and optional identity `provider`, sorted by name, as the answer ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-200](../decisions/200-publishing-names-need-registry-authority.md)):
 
 - the library’s org lookup defaults to a two-second timeout, accepts a caller-supplied timeout, and returns no answer on failure or timeout, distinct from an empty list returned by the registry;
 - publishing-rights checks [[environments-47](#environments-47)] wait up to thirty seconds and refuse with a readable error when the registry grant is missing or the registry gives no valid answer, preserving a valid empty `orgs` list as a successful empty answer.
@@ -516,19 +517,19 @@ When adding or removing a package request, the package manager shall edit the en
 
 #### environments-38
 
-The package manager shall select the package service independently from Space, using the canonical `registry` origin in `spex.yaml`, else `https://spex.sublang.ai`, for resolution, search, default publishing and account context, with credentials scoped to that registry [[environments-68](#environments-68)] for private reads, publishing and authorized namespaces ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)):
+The package manager shall select the package service by the canonical `registry` origin in `spex.yaml`, else `https://spex.sublang.ai`, using it for resolution, search, default publishing and account context, with credentials scoped to that registry [[environments-68](#environments-68)] for private reads, publishing and authorized namespaces ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)):
 
 - new manifests explicitly name the public registry as `registry`; existing manifests without that field select it without being rewritten by a read;
 - for search and account selection, accept a `spex.yaml` mapping in format 1 or 2 and validate only its `registry` setting. Refuse unreadable YAML, unknown formats and invalid registry addresses before contacting a service [[environments-80](#environments-80)];
-- `space`, the home's default or signed-in instances, account names, project keys and placement changes select no registry or publishing namespace;
+- `space`, the instances `home.yaml` lists, account names and project keys select no registry or publishing namespace;
 - exact installs ask only the lock's recorded registry, or one trusted in its place [[environments-70](#environments-70)], verifying the locked version, checksum and file digests without rewriting source origins;
-- an explicit registry choice remains unchanged across Space placement and execution-place changes; changing that choice preserves existing lock provenance, and package resolution retains exact source identity as [[environments-5](#environments-5)] states;
-- existing credentials remain assigned to their original purpose, never promoted or copied between purposes, and a registry refusal signs out no Space [[git-host-31](git-host.md#git-host-31)];
+- changing the registry choice preserves existing lock provenance, and package resolution retains exact source identity as [[environments-5](#environments-5)] states;
+- a credential an earlier version stored for a Space is never promoted or copied to a registry [[git-host-31](git-host.md#git-host-31)];
 - selecting a registry does not change the credential used to fetch a Git source: the package manager uses the credential its caller supplies for that repository or falls back to this device’s Git [[environments-13](#environments-13)].
 
 #### environments-39
 
-When a host discovers package services, the shared registry client shall read the public registry descriptor from `GET /api/v1/registry` as `{origin, display_name, providers}` and its public Space directory from `GET /api/v1/spaces` as `{spaces: [{origin, display_name, sign_in}]}`, validating canonical origins and string lists, presenting no credential and conferring no credential trust from a directory entry ([DR-168](../decisions/168-independent-package-registry.md)).
+When a host discovers package services, the shared registry client shall read the public registry descriptor from `GET /api/v1/registry` as `{origin, display_name, providers}`, validating the canonical origin and the string list and presenting no credential ([DR-168](../decisions/168-independent-package-registry.md)).
 
 ## Internal Behavior
 
@@ -593,6 +594,7 @@ When an integration suite reads release folders, it shall verify the following f
 When an integration suite resolves fixture requests against the stand-in registry [[environments-18](#environments-18)], it shall assert:
 
 - Reject unknown request fields, an invalid language or noncanonical origin, malformed package names or version requirements, missing or conflicting sources, a Git source without a revision, an absolute or escaping path in a folder or Git source, `select`, a non-map alias, a bare alias key or an invalid placement name [[environments-2](#environments-2)]. Preserve the previous lock in every case. Check that an invalid version and a scalar request name the package and show a valid form, retaining a valid scalar version in the suggested mapping [[environments-2](#environments-2)].
+- Accept a canonical, an invalid, an empty and a non-text `space` alike, with the same requests as without it and a fresh lock, and keep it in place through an edit [[environments-2](#environments-2)].
 - Check the boundaries for exact, caret and tilde requirements, including prereleases admitted only for the named version [[environments-4](#environments-4)].
 - A two-level graph resolves to the highest solution from indexes alone. An exact request can take a yanked version, caret and tilde skip it, and no request takes a suppressed version. A cycle resolves. Check each conflicting requirement against the release stating it and check the requiring release and registry answer for an absent or forbidden dependency before installation [[environments-5](#environments-5)].
 - Give a request two dependencies that independently exclude a directly requested version. Check both requiring releases and the path from the request even when the first exclusion ends the search. Check the same path information for a missing transitive dependency [[environments-5](#environments-5)].
@@ -746,7 +748,7 @@ When the CLI integration suite requests authorized orgs from the stand-in regist
 
 #### environments-40
 
-When a real package-library integration uses an HTTP fixture with separate grants, it shall verify explicit and missing-registry manifests selecting the independent registry, public reads without a grant, private reads with a registry grant alone [[environments-68](#environments-68)], no package request to an unrelated default registry or signed-in Space during an exact install [[environments-70](#environments-70)], preservation of the exact registry origin of an existing current-format lock, and no credential fallback to signed-in Spaces or source rehoming on placement [[environments-38](#environments-38)], and unauthenticated descriptor and directory reads [[environments-39](#environments-39)].
+When a real package-library integration uses an HTTP fixture with separate grants, it shall verify explicit and missing-registry manifests selecting the independent registry, public reads without a grant, private reads with a registry grant alone [[environments-68](#environments-68)], no package request to an unrelated default registry or a Space the home lists during an exact install [[environments-70](#environments-70)], preservation of the exact registry origin of an existing current-format lock, no fallback to a credential stored for a Space [[environments-38](#environments-38)], and an unauthenticated descriptor read [[environments-39](#environments-39)].
 
 #### environments-43
 

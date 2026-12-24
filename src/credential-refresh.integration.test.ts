@@ -17,19 +17,21 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { test, type TestContext } from "node:test";
 
-import { fileCredentialStore, type AuthScope, type CredentialStore, type StoredCredential } from "./lib/git-host.js";
+import { fileCredentialStore, type CredentialStore, type StoredCredential } from "./lib/git-host.js";
+import { spaceSignIn, storeSpaceSignIn } from "./testing/earlier-home.test.js";
 import { makeRelease } from "./testing/index.js";
 
 const CLI = fileURLToPath(new URL("./cli.js", import.meta.url));
-const SCOPES: AuthScope[] = ["registry", "space"];
+/** What an earlier version stored for a Space at the same origin. */
+const SPACE: StoredCredential = { access: "space-access", refresh: "space-refresh", accessExpiresAt: 0 };
 const TOKEN = "/api/v1/auth/token";
 const REVOKE = "/api/v1/auth/revoke";
 const HOUR = 3_600_000;
 
 interface Gate { arrived: Promise<void>; open: () => void }
 
-/** One device of one purpose, at a service of its own. */
-async function service(t: TestContext, scope: AuthScope) {
+/** One device, at a registry of its own. */
+async function service(t: TestContext) {
   let issued = 0;
   const pair = () => ({ access: `access-${issued}`, refresh: `refresh-${issued}` });
   const spent = new Set<string>();
@@ -55,7 +57,7 @@ async function service(t: TestContext, scope: AuthScope) {
     };
     const signedIn = !state.revoked && bearer === pair().access;
     if (path === TOKEN) {
-      assert.equal(body.scope, scope);
+      assert.equal(body.scope, "registry");
       if (state.unanswered) return;
       if (spent.has(body.refresh_token)) state.revoked = true;
       if (state.revoked || body.refresh_token !== pair().refresh) return answer({ error: "invalid_grant" }, 400);
@@ -81,7 +83,7 @@ async function service(t: TestContext, scope: AuthScope) {
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   t.after(() => { server.closeAllConnections(); server.close(); });
   return {
-    origin, scope, state, requests, pair,
+    origin, state, requests, pair,
     count: (path: string) => requests.filter((request) => request.path === path).length,
     /** Hold the answer to the next request of `path`: a refresh already
      * made, a revocation not yet. */
@@ -100,21 +102,26 @@ type Service = Awaited<ReturnType<typeof service>>;
 /** A home signed in at the service, its access secret expiring in `ms`. */
 function signedIn(t: TestContext, at: Service, ms: number): { home: string; store: CredentialStore; held: StoredCredential } {
   const home = mkdtempSync(join(tmpdir(), "spex-refresh-"));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
-  const store = fileCredentialStore(home, at.origin, at.scope);
+  t.after(() => {
+    const space = spaceSignIn(home, at.origin);
+    rmSync(home, { recursive: true, force: true });
+    assert.deepEqual(space, SPACE, "[git-host-31] the sign-in stored for a Space stays as it is");
+  });
+  const store = fileCredentialStore(home, at.origin);
   const held = { ...at.pair(), accessExpiresAt: Date.now() + ms };
   assert.ok(store.replace(null, held));
+  storeSpaceSignIn(home, at.origin, SPACE);
   return { home, store, held };
 }
 
 const PROCESS = `
   import { fileCredentialStore, GitHostClient } from ${JSON.stringify(new URL("./lib/git-host.js", import.meta.url).href)};
-  const { home, origin, scope, task, ahead } = JSON.parse(process.argv[1]);
+  const { home, origin, task, ahead } = JSON.parse(process.argv[1]);
   const say = (line) => console.log(JSON.stringify(line));
-  const store = fileCredentialStore(home, origin, scope);
+  const store = fileCredentialStore(home, origin);
   const credentials = { ...store, withRefreshLock: (step) => { say("asks"); return store.withRefreshLock(step); } };
   // A client that lets its requests take longer than a refresh may.
-  const client = new GitHostClient({ url: origin, label: "test", scope, credentials, requestTimeoutMs: 60_000, now: () => Date.now() + ahead });
+  const client = new GitHostClient({ url: origin, label: "test", credentials, requestTimeoutMs: 60_000, now: () => Date.now() + ahead });
   const tasks = {
     call: async () => (await client.me()).login,
     access: async () => (await client.accessCredential()).access,
@@ -148,7 +155,7 @@ function lockFile(home: string): () => void {
 /** Another process on `home`, its clock `ahead`: `said` waits for a line
  * it prints, `ended` for its outcome. */
 function start(t: TestContext, at: Service, home: string, task: string, ahead = 0) {
-  const child = spawn(process.execPath, ["--input-type=module", "-e", PROCESS, JSON.stringify({ home, origin: at.origin, scope: at.scope, task, ahead })], { stdio: ["pipe", "pipe", "inherit"] });
+  const child = spawn(process.execPath, ["--input-type=module", "-e", PROCESS, JSON.stringify({ home, origin: at.origin, task, ahead })], { stdio: ["pipe", "pipe", "inherit"] });
   t.after(() => { child.kill("SIGKILL"); });
   const lines: string[] = [];
   const waiting = new Map<string, () => void>();
@@ -182,225 +189,216 @@ async function assertSignedIn(at: Service, store: CredentialStore): Promise<void
   assert.deepEqual({ access, refresh }, at.pair());
 }
 
-for (const scope of SCOPES) {
-  test(`git-host-43: six processes at one expired ${scope} sign-in refresh it once`, async (t) => {
-    const at = await service(t, scope);
-    const { home, store } = signedIn(t, at, 0);
-    // Keep the first refresh unanswered while the other processes start.
-    const refresh = at.hold(TOKEN);
-    void refresh.arrived.then(() => delay(1500)).then(refresh.open);
-    if (scope === "registry") {
-      const work = mkdtempSync(join(tmpdir(), "spex-refresh-work-"));
-      t.after(() => rmSync(work, { recursive: true, force: true }));
-      writeFileSync(join(work, "spex.yaml"), `format: 2\nregistry: ${at.origin}\npackages: {}\n`);
-      await makeRelease(join(work, "spex-packages/acme/hello"), {
-        format: 3, org: "acme", name: "hello", version: "0.1.0", description: "Greets", license: "Apache-2.0", main: ["skills/greet"],
-      }, { "skills/greet/SKILL.md": "---\nname: greet\ndescription: Greets\n---\n\nGreet.\n" });
-      const ran = await Promise.all(Array.from({ length: 6 }, () => spex(home, work, "publish", "acme/hello", "--dry-run")));
-      for (const { code, out } of ran) {
-        assert.equal(code, 0, out);
-        assert.match(out, /publishing rights checked/);
-      }
-    } else {
-      const ran = await Promise.all(Array.from({ length: 6 }, () => start(t, at, home, "call").ended));
-      assert.deepEqual(ran.map((outcome) => outcome.value), Array(6).fill("reader"));
-    }
-    assert.equal(at.count(TOKEN), 1);
-    await assertSignedIn(at, store);
-  });
+test("git-host-43: six processes at one expired sign-in refresh it once", async (t) => {
+  const at = await service(t);
+  const { home, store } = signedIn(t, at, 0);
+  // Keep the first refresh unanswered while the other processes start.
+  const refresh = at.hold(TOKEN);
+  void refresh.arrived.then(() => delay(1500)).then(refresh.open);
+  const work = mkdtempSync(join(tmpdir(), "spex-refresh-work-"));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  writeFileSync(join(work, "spex.yaml"), `format: 2\nregistry: ${at.origin}\npackages: {}\n`);
+  await makeRelease(join(work, "spex-packages/acme/hello"), {
+    format: 3, org: "acme", name: "hello", version: "0.1.0", description: "Greets", license: "Apache-2.0", main: ["skills/greet"],
+  }, { "skills/greet/SKILL.md": "---\nname: greet\ndescription: Greets\n---\n\nGreet.\n" });
+  const ran = await Promise.all(Array.from({ length: 6 }, () => spex(home, work, "publish", "acme/hello", "--dry-run")));
+  for (const { code, out } of ran) {
+    assert.equal(code, 0, out);
+    assert.match(out, /publishing rights checked/);
+  }
+  assert.equal(at.count(TOKEN), 1);
+  await assertSignedIn(at, store);
+});
 
-  test(`git-host-43: a waiting ${scope} call refreshes another pair about to expire`, async (t) => {
-    const at = await service(t, scope);
-    const { home, store } = signedIn(t, at, 0);
-    at.state.lifetime = 30;
-    const refresh = at.hold(TOKEN);
-    const first = start(t, at, home, "access");
-    await refresh.arrived;
-    const call = start(t, at, home, "call");
-    await call.said("asks");
-    at.state.lifetime = 3600;
-    refresh.open();
-    assert.equal((await call.ended).value, "reader");
-    assert.equal((await first.ended).value, "access-1");
-    assert.equal(at.count(TOKEN), 2);
-    await assertSignedIn(at, store);
-  });
+test("git-host-43: a waiting call refreshes another pair about to expire", async (t) => {
+  const at = await service(t);
+  const { home, store } = signedIn(t, at, 0);
+  at.state.lifetime = 30;
+  const refresh = at.hold(TOKEN);
+  const first = start(t, at, home, "access");
+  await refresh.arrived;
+  const call = start(t, at, home, "call");
+  await call.said("asks");
+  at.state.lifetime = 3600;
+  refresh.open();
+  assert.equal((await call.ended).value, "reader");
+  assert.equal((await first.ended).value, "access-1");
+  assert.equal(at.count(TOKEN), 2);
+  await assertSignedIn(at, store);
+});
 
-  test(`git-host-43: a ${scope} call uses the pair a sign-out refreshed`, async (t) => {
-    const at = await service(t, scope);
-    const { home, store } = signedIn(t, at, 0);
-    const revocation = at.hold(REVOKE);
-    const signOut = start(t, at, home, "sign-out");
-    await revocation.arrived;
-    await assertSignedIn(at, store);
-    assert.equal((await start(t, at, home, "call").ended).value, "reader");
-    assert.equal(at.count(TOKEN), 1);
-    revocation.open();
-    assert.equal((await signOut.ended).value, "revoked");
-    assert.equal(await store.read(), null);
-  });
+test("git-host-43: a call uses the pair a sign-out refreshed", async (t) => {
+  const at = await service(t);
+  const { home, store } = signedIn(t, at, 0);
+  const revocation = at.hold(REVOKE);
+  const signOut = start(t, at, home, "sign-out");
+  await revocation.arrived;
+  await assertSignedIn(at, store);
+  assert.equal((await start(t, at, home, "call").ended).value, "reader");
+  assert.equal(at.count(TOKEN), 1);
+  revocation.open();
+  assert.equal((await signOut.ended).value, "revoked");
+  assert.equal(await store.read(), null);
+});
 
-  test(`git-host-43: a ${scope} sign-out leaves the pair another process refreshed`, async (t) => {
-    const at = await service(t, scope);
-    const { home, store } = signedIn(t, at, 0);
-    const refresh = at.hold(TOKEN);
-    const first = start(t, at, home, "access");
-    await refresh.arrived;
-    const signOut = start(t, at, home, "sign-out");
-    await signOut.said("asks");
-    refresh.open();
-    assert.equal((await signOut.ended).code, "changed");
-    assert.equal((await first.ended).value, "access-1");
-    assert.equal(at.count(TOKEN), 1);
-    await assertSignedIn(at, store);
-  });
+test("git-host-43: a sign-out leaves the pair another process refreshed", async (t) => {
+  const at = await service(t);
+  const { home, store } = signedIn(t, at, 0);
+  const refresh = at.hold(TOKEN);
+  const first = start(t, at, home, "access");
+  await refresh.arrived;
+  const signOut = start(t, at, home, "sign-out");
+  await signOut.said("asks");
+  refresh.open();
+  assert.equal((await signOut.ended).code, "changed");
+  assert.equal((await first.ended).value, "access-1");
+  assert.equal(at.count(TOKEN), 1);
+  await assertSignedIn(at, store);
+});
 
-  test(`git-host-43: a waiting ${scope} call sends nothing once the pair is removed`, async (t) => {
-    const at = await service(t, scope);
-    const { home, store, held } = signedIn(t, at, 0);
-    const holder = start(t, at, home, "hold");
-    await holder.said("holds");
-    const call = start(t, at, home, "call");
-    await call.said("asks");
-    assert.ok(store.replace(held, null));
-    holder.release();
-    assert.equal((await call.ended).code, "signed_out");
-    assert.equal(at.count(TOKEN), 0);
-  });
+test("git-host-43: a waiting call sends nothing once the pair is removed", async (t) => {
+  const at = await service(t);
+  const { home, store, held } = signedIn(t, at, 0);
+  const holder = start(t, at, home, "hold");
+  await holder.said("holds");
+  const call = start(t, at, home, "call");
+  await call.said("asks");
+  assert.ok(store.replace(held, null));
+  holder.release();
+  assert.equal((await call.ended).code, "signed_out");
+  assert.equal(at.count(TOKEN), 0);
+});
 
-  test(`git-host-43: a ${scope} call waiting out a rate limit leaves the lock free`, async (t) => {
-    const at = await service(t, scope);
-    const { home, store } = signedIn(t, at, HOUR);
-    at.state.limited = true;
-    const limited = start(t, at, home, "limited");
-    await limited.said("limited");
-    assert.equal((await start(t, at, home, "call").ended).value, "reader");
-    assert.ok(limited.running(), "it still waits");
-    assert.deepEqual(limited.lines, ["limited"], "it has not asked for the lock");
-    assert.equal(at.count(TOKEN), 1);
-    await assertSignedIn(at, store);
-  });
+test("git-host-43: a call waiting out a rate limit leaves the lock free", async (t) => {
+  const at = await service(t);
+  const { home, store } = signedIn(t, at, HOUR);
+  at.state.limited = true;
+  const limited = start(t, at, home, "limited");
+  await limited.said("limited");
+  assert.equal((await start(t, at, home, "call").ended).value, "reader");
+  assert.ok(limited.running(), "it still waits");
+  assert.deepEqual(limited.lines, ["limited"], "it has not asked for the lock");
+  assert.equal(at.count(TOKEN), 1);
+  await assertSignedIn(at, store);
+});
 
-  test(`git-host-44: a ${scope} refusal during a refresh keeps the refreshed pair`, async (t) => {
-    const at = await service(t, scope);
-    const { home, store } = signedIn(t, at, 10 * 60_000);
-    const refresh = at.hold(TOKEN);
-    const first = start(t, at, home, "access", HOUR);
-    await refresh.arrived;
-    const call = start(t, at, home, "call");
-    await call.said("asks");
-    refresh.open();
-    assert.equal((await call.ended).code, "changed");
-    assert.equal((await first.ended).value, "access-1");
-    await assertSignedIn(at, store);
-  });
+test("git-host-44: a refusal during a refresh keeps the refreshed pair", async (t) => {
+  const at = await service(t);
+  const { home, store } = signedIn(t, at, 10 * 60_000);
+  const refresh = at.hold(TOKEN);
+  const first = start(t, at, home, "access", HOUR);
+  await refresh.arrived;
+  const call = start(t, at, home, "call");
+  await call.said("asks");
+  refresh.open();
+  assert.equal((await call.ended).code, "changed");
+  assert.equal((await first.ended).value, "access-1");
+  await assertSignedIn(at, store);
+});
 
-  test(`git-host-43, git-host-31: a ${scope} call and sign-out send nothing while the credential file is locked`, async (t) => {
-    const at = await service(t, scope);
-    const { home, store, held } = signedIn(t, at, 0);
-    const unlock = lockFile(home);
-    for (const task of ["call", "sign-out"]) {
-      const outcome = await start(t, at, home, task).ended;
-      assert.equal(outcome.code, "credentials_busy");
-      assert.match(outcome.message!, /nothing was changed; retry$/);
-    }
-    assert.equal(at.count(TOKEN), 0);
-    assert.equal(at.count(REVOKE), 0);
-    assert.deepEqual(await store.read(), held);
-    unlock();
-    assert.equal((await start(t, at, home, "call").ended).value, "reader");
-    await assertSignedIn(at, store);
-  });
+test("git-host-43, git-host-31: a call and sign-out send nothing while the credential file is locked", async (t) => {
+  const at = await service(t);
+  const { home, store, held } = signedIn(t, at, 0);
+  const unlock = lockFile(home);
+  for (const task of ["call", "sign-out"]) {
+    const outcome = await start(t, at, home, task).ended;
+    assert.equal(outcome.code, "credentials_busy");
+    assert.match(outcome.message!, /nothing was changed; retry$/);
+  }
+  assert.equal(at.count(TOKEN), 0);
+  assert.equal(at.count(REVOKE), 0);
+  assert.deepEqual(await store.read(), held);
+  unlock();
+  assert.equal((await start(t, at, home, "call").ended).value, "reader");
+  await assertSignedIn(at, store);
+});
 
-  test(`git-host-43: a ${scope} pair renewed while the credential file is locked is stored once it is free`, async (t) => {
-    const at = await service(t, scope);
-    const { home, store } = signedIn(t, at, 0);
-    const refresh = at.hold(TOKEN);
-    const call = start(t, at, home, "call");
-    await refresh.arrived;
-    const unlock = lockFile(home);
-    refresh.open();
-    // Longer than one write waits for the lock.
-    setTimeout(unlock, 3000);
-    assert.equal((await call.ended).value, "reader");
-    assert.equal(at.count(TOKEN), 1);
-    await assertSignedIn(at, store);
-  });
-}
+test("git-host-43: a pair renewed while the credential file is locked is stored once it is free", async (t) => {
+  const at = await service(t);
+  const { home, store } = signedIn(t, at, 0);
+  const refresh = at.hold(TOKEN);
+  const call = start(t, at, home, "call");
+  await refresh.arrived;
+  const unlock = lockFile(home);
+  refresh.open();
+  // Longer than one write waits for the lock.
+  setTimeout(unlock, 3000);
+  assert.equal((await call.ended).value, "reader");
+  assert.equal(at.count(TOKEN), 1);
+  await assertSignedIn(at, store);
+});
 
 // The waits a person would sit through, run side by side.
 test("git-host-43, git-host-44: an unanswered refresh ends, and a lock another process keeps ends every wait", async (t) => {
-  await Promise.all(SCOPES.flatMap((scope) => {
-    const busy = async (task: string, ms: number, refused = false) => {
-      const at = await service(t, scope);
-      if (refused) at.state.revoked = true;
-      const { home, store, held } = signedIn(t, at, ms);
-      const holder = start(t, at, home, "hold");
-      await holder.said("holds");
-      const outcome = await start(t, at, home, task).ended;
-      assert.ok(outcome.ms >= 45_000, `${task} waited ${outcome.ms} ms`);
-      assert.equal(at.count(TOKEN), 0);
-      return { at, outcome, held, stored: await store.read() };
-    };
-    /** The file locked once the service has the request of `path`, and kept. */
-    const kept = async (task: string, path: string) => {
-      const at = await service(t, scope);
-      const { home } = signedIn(t, at, task === "call" ? 0 : HOUR);
-      const request = at.hold(path);
-      const process = start(t, at, home, task);
-      await request.arrived;
-      lockFile(home);
-      request.open();
-      const outcome = await process.ended;
+  const busy = async (task: string, ms: number, refused = false) => {
+    const at = await service(t);
+    if (refused) at.state.revoked = true;
+    const { home, store, held } = signedIn(t, at, ms);
+    const holder = start(t, at, home, "hold");
+    await holder.said("holds");
+    const outcome = await start(t, at, home, task).ended;
+    assert.ok(outcome.ms >= 45_000, `${task} waited ${outcome.ms} ms`);
+    assert.equal(at.count(TOKEN), 0);
+    return { at, outcome, held, stored: await store.read() };
+  };
+  /** The file locked once the service has the request of `path`, and kept. */
+  const kept = async (task: string, path: string) => {
+    const at = await service(t);
+    const { home } = signedIn(t, at, task === "call" ? 0 : HOUR);
+    const request = at.hold(path);
+    const process = start(t, at, home, task);
+    await request.arrived;
+    lockFile(home);
+    request.open();
+    const outcome = await process.ended;
+    assert.equal(outcome.code, "credentials_busy");
+    assert.ok(outcome.ms >= 20_000 && outcome.ms < 45_000, `${task} ended after ${outcome.ms} ms`);
+    return outcome.message!;
+  };
+  await Promise.all([
+    kept("call", TOKEN).then((message) => assert.match(message, /renewed this sign-in, but it could not be saved; sign in again$/)),
+    (async () => {
+      const at = await service(t);
+      const { home, store } = signedIn(t, at, 0);
+      const refresh = at.hold(TOKEN);
+      const signOut = start(t, at, home, "sign-out");
+      await refresh.arrived;
+      const unlock = lockFile(home);
+      const revocation = at.hold(REVOKE);
+      refresh.open();
+      // The sign-out gives up on the pair its refresh got and revokes with it.
+      await revocation.arrived;
+      unlock();
+      revocation.open();
+      assert.equal((await signOut.ended).value, "revoked");
+      assert.deepEqual(at.requests.filter((request) => request.path === REVOKE), [{ path: REVOKE, bearer: "access-1" }]);
+      assert.equal(await store.read(), null);
+    })(),
+    kept("sign-out", REVOKE).then((message) => assert.match(message, /could not be removed from this computer; sign out again$/)),
+    (async () => {
+      const at = await service(t);
+      const { home, store, held } = signedIn(t, at, 0);
+      at.state.unanswered = true;
+      const outcome = await start(t, at, home, "call").ended;
+      assert.equal(outcome.kind, "unreachable");
+      assert.ok(outcome.ms >= 30_000 && outcome.ms < 45_000, `the refresh ended after ${outcome.ms} ms`);
+      assert.deepEqual(await store.read(), held);
+      at.state.unanswered = false;
+      assert.equal((await start(t, at, home, "call").ended).value, "reader");
+      await assertSignedIn(at, store);
+    })(),
+    busy("call", 0).then(({ outcome, held, stored }) => {
       assert.equal(outcome.code, "credentials_busy");
-      assert.ok(outcome.ms >= 20_000 && outcome.ms < 45_000, `${task} ended after ${outcome.ms} ms`);
-      return outcome.message!;
-    };
-    return [
-      kept("call", TOKEN).then((message) => assert.match(message, /renewed this sign-in, but it could not be saved; sign in again$/)),
-      (async () => {
-        const at = await service(t, scope);
-        const { home, store } = signedIn(t, at, 0);
-        const refresh = at.hold(TOKEN);
-        const signOut = start(t, at, home, "sign-out");
-        await refresh.arrived;
-        const unlock = lockFile(home);
-        const revocation = at.hold(REVOKE);
-        refresh.open();
-        // The sign-out gives up on the pair its refresh got and revokes with it.
-        await revocation.arrived;
-        unlock();
-        revocation.open();
-        assert.equal((await signOut.ended).value, "revoked");
-        assert.deepEqual(at.requests.filter((request) => request.path === REVOKE), [{ path: REVOKE, bearer: "access-1" }]);
-        assert.equal(await store.read(), null);
-      })(),
-      kept("sign-out", REVOKE).then((message) => assert.match(message, /could not be removed from this computer; sign out again$/)),
-      (async () => {
-        const at = await service(t, scope);
-        const { home, store, held } = signedIn(t, at, 0);
-        at.state.unanswered = true;
-        const outcome = await start(t, at, home, "call").ended;
-        assert.equal(outcome.kind, "unreachable");
-        assert.ok(outcome.ms >= 30_000 && outcome.ms < 45_000, `the refresh ended after ${outcome.ms} ms`);
-        assert.deepEqual(await store.read(), held);
-        at.state.unanswered = false;
-        assert.equal((await start(t, at, home, "call").ended).value, "reader");
-        await assertSignedIn(at, store);
-      })(),
-      busy("call", 0).then(({ outcome, held, stored }) => {
-        assert.equal(outcome.code, "credentials_busy");
-        assert.deepEqual(stored, held);
-      }),
-      busy("call", HOUR, true).then(({ outcome, held, stored }) => {
-        assert.equal(outcome.code, "credentials_busy");
-        assert.deepEqual(stored, held);
-      }),
-      busy("sign-out", 0).then(({ at, outcome, held, stored }) => {
-        assert.equal(outcome.value, "revoked");
-        assert.deepEqual(at.requests.filter((request) => request.path === REVOKE), [{ path: REVOKE, bearer: held.access }]);
-        assert.equal(stored, null);
-      }),
-    ];
-  }));
+      assert.deepEqual(stored, held);
+    }),
+    busy("call", HOUR, true).then(({ outcome, held, stored }) => {
+      assert.equal(outcome.code, "credentials_busy");
+      assert.deepEqual(stored, held);
+    }),
+    busy("sign-out", 0).then(({ at, outcome, held, stored }) => {
+      assert.equal(outcome.value, "revoked");
+      assert.deepEqual(at.requests.filter((request) => request.path === REVOKE), [{ path: REVOKE, bearer: held.access }]);
+      assert.equal(stored, null);
+    }),
+  ]);
 });

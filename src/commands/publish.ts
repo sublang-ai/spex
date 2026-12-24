@@ -189,7 +189,7 @@ export const publish: Command = async (args) => {
   if (missing.length > 0) throw new Refusal(`${path} cannot be published: ${issuesText(missing)} — add it to its meta.yaml`);
 
   const registryName = await env.registryName(instance);
-  const publication = { origin: instance, scope: "registry", operation: "publish", path: shown(env.root, folder) } as const;
+  const publication = { origin: instance, operation: "publish", path: shown(env.root, folder) } as const;
   const signedIn = (await env.tokenAt(instance).catch(() => "")) !== null;
   if (!dryRun && !signedIn) {
     throw new Refusal(`not signed in at ${registryName} to publish — ${login}, then retry`);

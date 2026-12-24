@@ -102,6 +102,29 @@ test("format 2 filesystem edits preserve comments and qualified aliases, and ref
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test("environments-20: any `space` is ignored, stays where it stands on an edit and leaves the lock fresh", async () => {
+  const root = scratch();
+  try {
+    const file = join(root, "spex.yaml");
+    const without = parseRequests(requestsText);
+    for (const space of [" https://team.example", " https://EXAMPLE.com/", " 7", "", " { a: b }"]) {
+      const text = requestsText.replace("packages:", `space:${space} # an earlier version's\npackages:`);
+      writeFileSync(file, text);
+      const read = readRequestsFile(file)!;
+      assert.deepEqual(read.requests, without, `space:${space} is no part of the requests`);
+      assert.equal(lockStaleness({ format: 2, requests: requestsDigest(text), packages: {} }, text, () => null).stale, false);
+      await setRequest(file, "acme/tool", null);
+      assert.equal(readFileSync(file, "utf8"), text.replace(/packages:\n[^]*$/, "packages: {}\n"));
+      writeFileSync(file, text);
+      await writeRequests(file, { ...without, language: "en" });
+      assert.ok(readFileSync(file, "utf8").includes(`space:${space} # an earlier version's\n`));
+    }
+    await writeRequests(file, without);
+    await writeRequests(join(root, "new.yaml"), without);
+    assert.ok(!readFileSync(join(root, "new.yaml"), "utf8").includes("space"), "none is written");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test("legacy inputs reject before edit callbacks, preserve both files and explain how to choose a version", async () => {
   const root = scratch();
   try {

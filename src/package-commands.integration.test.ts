@@ -5,7 +5,7 @@
 // `@sublang/spex`,
 // packed with `npm pack` and installed into a scratch prefix, runs as a
 // child process on a scratch home whose `home.yaml` names the library's
-// stand-in as a Space, while each package fixture explicitly selects its
+// stand-in as its origin, while each package fixture explicitly selects its
 // registry, in scratch Git working
 // folders, with no core running. The stand-in runs in this process, so
 // every run is asynchronous. What each command prints is a project's
@@ -109,7 +109,7 @@ test("cli-15: --help prints the usage, every command its lines and options, --ve
     assert.match(help, /^ {2}-h, --help {2,}\S/m, `[cli-21] ${command}'s help lists --help`);
     const options = command === "export" ? ["--spec <file>", "--skill <folder>", "--language <tag>", "--description <text>", "--license <id>"]
       : command === "publish" ? ["--registry <url>", "--dry-run"]
-      : ["login", "logout", "whoami"].includes(command) ? ["--registry <url>", "--space <url>", ...(command === "login" ? ["--force"] : [])]
+      : ["login", "logout", "whoami"].includes(command) ? ["--registry <url>", ...(command === "login" ? ["--force"] : [])]
       : command === "verify" ? ["--full", "--output <folder>"]
       : command === "approve" ? ["--full"] : [];
     for (const option of options) assert.ok(help.split("\n").some((row) => row.startsWith(`  ${option}  `)), `[cli-21] ${command}'s help lists ${option}`);
@@ -239,7 +239,6 @@ test("cli-15: add writes the package into spex.yaml, installs under .spex/ and p
     ["a path to no folder", ["add", "demo/tool", "--path", "kits/none"], /^spex add: --path kits\/none: no folder there — give the folder holding the package's meta\.yaml$/m],
     ["a folder holding no meta.yaml", ["add", "demo/tool", "--path", "kits/empty"], /^spex add: --path kits\/empty has no meta\.yaml, so it is no package — spex export demo\/tool --spec <file> \| --skill <folder> builds one$/m],
     ["a folder holding another package", ["add", "demo/tool", "--path", "kits/wrong"], /^spex add: --path kits\/wrong holds demo\/other, not demo\/tool — spex add demo\/other --path kits\/wrong$/m],
-    // A valid Space-only credential grants no package access, even at the same origin.
     ["a package the registry does not list", ["add", "demo/missing"], new RegExp(`^spex add: demo/missing: not at ${REGISTRY}, or private — spex login, then retry$`, "m")],
   ];
   // Each refusal, where spex.yaml stands and where none does yet; the
@@ -762,7 +761,7 @@ test("cli-15, cli-1: skip an ineligible user-home manifest while resolving a pro
 
 test("cli-15: a Git source is shown with no network remote named, and a source changed at one version is an update", async () => {
   // A network remote is never printed, as a request, a source or Git's
-  // failure: it may lie under an instance's Git origin (DR-127).
+  // failure: its address may hold a credential.
   const dir = workingFolder(join(SCRATCH, "git-source"));
   const remote = "http://127.0.0.1:1/acme/kit-spex.git";
   writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n  acme/kit:\n    git: ${remote}\n    rev: main\n`);

@@ -63,7 +63,7 @@ function rivalOf(slot) {
 const signIn = `
   import { syncBuiltinESMExports } from 'node:module';
   import os from 'node:os';
-  const [library, home, origin, scope, pair] = process.argv.slice(1);
+  const [library, home, origin, pair] = process.argv.slice(1);
   const hour = 3600000;
   const { uptime } = os;
   const Real = Date;
@@ -74,7 +74,7 @@ const signIn = `
   os.uptime = () => uptime() + hour / 1000;
   syncBuiltinESMExports();
   const { fileCredentialStore } = await import(library);
-  const store = fileCredentialStore(home, origin, scope);
+  const store = fileCredentialStore(home, origin);
   const read = await store.read();
   try { process.exitCode = store.replace(read, JSON.parse(pair)) ? 0 : 3; }
   catch (error) {
@@ -82,10 +82,10 @@ const signIn = `
     process.exitCode = 3;
   }
 `;
-function rivalSignIn(home, scope, next) {
+function rivalSignIn(home, next) {
   const library = new URL('../../../dist/lib/git-host.js', import.meta.url).href;
   const child = spawnSync(process.execPath,
-    ['--input-type=module', '-e', signIn, library, home, origin, scope, JSON.stringify(pair(next))], { encoding: 'utf8' });
+    ['--input-type=module', '-e', signIn, library, home, origin, JSON.stringify(pair(next))], { encoding: 'utf8' });
   assert.ok(child.status === 0 || child.status === 3, `the rival ran to its end: ${child.error ?? child.stderr}`);
   return child.status === 0;
 }
@@ -201,7 +201,7 @@ function observe(t, file, key, line, rival) {
 // One independent writer. On client paths the service yields to the
 // competing writer only after receiving the outstanding request. With
 // `rival`, another process signs in at that moment of the writer's step.
-export async function run(t, writer, initial, changes = [], { scope = 'registry', neighbor = false, rival = null } = {}) {
+export async function run(t, writer, initial, changes = [], { neighbor = false, rival = null } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'spex-credential-writes-'));
   const home = join(root, 'home');
   const previous = process.env.SPEX_HOME;
@@ -213,26 +213,27 @@ export async function run(t, writer, initial, changes = [], { scope = 'registry'
     line('end');
   });
   process.env.SPEX_HOME = home;
-  const store = fileCredentialStore(home, origin, scope);
-  const other = fileCredentialStore(home, origin, scope);
-  const key = scope === 'registry' ? `registry:${origin}` : origin;
+  const store = fileCredentialStore(home, origin);
+  const other = fileCredentialStore(home, origin);
+  const key = `registry:${origin}`;
   const file = credentialsPath(home);
   const direct = writer === 'store' || writer === 'remove';
   // For the store matrix only, supply the outside file as fixture bytes
   // and check each input through the real reader. Client races below
   // also run the competing writer through the real store.
-  if (direct) mkdirSync(join(home, 'local'), { recursive: true, mode: 0o700 });
+  if (direct || neighbor) mkdirSync(join(home, 'local'), { recursive: true, mode: 0o700 });
   function supply(next) {
     if (!next) rmSync(file, { force: true });
     else writeFileSync(file, stringify({ format: 1, hosts: { [key]: pair(next) } }), { mode: 0o600 });
   }
-  if (neighbor) assert.ok(fileCredentialStore(home, origin, scope === 'registry' ? 'space' : 'registry').replace(null, pair(initial)));
+  // The pair an earlier version stored for a Space at the same origin.
+  if (neighbor) writeFileSync(file, stringify({ format: 1, hosts: { [origin]: pair(initial) } }), { mode: 0o600 });
   if (direct) supply(initial);
   else if (initial) assert.ok(store.replace(null, pair(initial)));
   // Any pair differs from an empty original read: take one that differs
   // from the last competing pair as well.
   const next = rivalOf(initial ?? changes.at(-1));
-  const observed = observe(t, file, key, line, rival ? { next, moment: rival, signIn: () => rivalSignIn(home, scope, next) } : null);
+  const observed = observe(t, file, key, line, rival ? { next, moment: rival, signIn: () => rivalSignIn(home, next) } : null);
   const original = observed.slot();
   line('start');
 
@@ -281,7 +282,7 @@ export async function run(t, writer, initial, changes = [], { scope = 'registry'
   };
 
   const client = new GitHostClient({
-    url: origin, label: 'guard', credentials: store, scope, fetch,
+    url: origin, label: 'guard', credentials: store, fetch,
     now: () => writer.includes('refresh') ? expiry.early : 0,
   });
   let error;

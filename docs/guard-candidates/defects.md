@@ -13,6 +13,7 @@ The repairs found in this repository's history, defects and changes of intent al
 - **Released:** whether a release tag (`cli-v*`, `app-v*`, `v*`) holds the introducing commit and not the fix, with the first such tag.
 
 A row's `Rule` is the rule as it stands at `cbe7f946`; a rule added since for a guard is named beside it, with its branch where it is only drafted.
+The rule of a failed Space sign-in, cli-29, and its guard `cli-33` have since been retired ([DR-273](../../specs/decisions/273-accounts-are-registry-accounts.md)).
 A replay in `Checked` reads `<guard> at <commit>: <outcome>, <replayed> against <control>`, the commit being the one whose guard, binding and probes were replayed, and counts only while none of them, nor a file that a link in them leads to or that the replay carried, has changed since, the guard's approval and check records, its kept faults and the binding's review note aside, which no replay judges by; a change of intent, an opposite direction or a defect out of reach is a reading that names the guard alone.
 
 | Fix | Introduced | Trigger | Old effect | Rule | Released | Checked |

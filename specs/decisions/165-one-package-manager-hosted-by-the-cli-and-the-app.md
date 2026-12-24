@@ -5,9 +5,9 @@
 
 ## Status
 
-Accepted (2026-10-29); revised (2026-12-19).
+Accepted (2026-10-29); revised (2026-12-24).
 Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-124](124-skills-reach-every-agent.md), [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md).
-Amended by [DR-168](168-independent-package-registry.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-251](251-installs-copy-from-the-store.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md), [DR-266](266-spec-package-format-3.md).
+Amended by [DR-168](168-independent-package-registry.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-251](251-installs-copy-from-the-store.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md), [DR-266](266-spec-package-format-3.md), [DR-273](273-accounts-are-registry-accounts.md).
 
 ## Context
 
@@ -63,7 +63,7 @@ These reads do not determine what is installed or change project files.
 | `export <org>/<pkg>` | build `spex-packages/<org>/<pkg>/` from the project's own files ([DR-174](174-what-a-package-provides-is-placed.md)) |
 | `migrate <source> <destination>` | copy a legacy release into the current format without overwriting, under [DR-266](266-spec-package-format-3.md) |
 | `publish [<org>/<pkg>] [--registry <url>] [--dry-run]` | publish or preview that folder at the selected registry ([DR-216](216-registry-and-space-accounts-stay-apart.md)) |
-| `login`, `logout`, `whoami` [`--registry <origin>` \| `--space <origin>`] | sign this device in at a registry or a Space by the device flow, sign it out, say who is signed in where ([DR-216](216-registry-and-space-accounts-stay-apart.md)) |
+| `login`, `logout`, `whoami` [`--registry <origin>`] | sign this device in at a registry by the device flow, sign it out, say who is signed in there ([DR-216](216-registry-and-space-accounts-stay-apart.md)) |
 
 `add` changes the request, while `install` uses the project’s existing requests.
 Develop, export and publish a package in the same folder, `spex-packages/<org>/<pkg>/` under the root.
@@ -81,9 +81,8 @@ The seed must match the locked version and every locked file’s digest.
 ### Naming the service
 
 For Git sources use the credential the caller supplies for the repository, falling back to the device’s Git credentials.
-When brokering a Git credential through a Space, prefer the one named by `space` in `spex.yaml`, or the home’s default Space if omitted.
-Package sources and publishing authority are independent of that choice ([DR-168](168-independent-package-registry.md)).
-A registry and a Space can share an origin, so name each by its own display name, from the registry descriptor or the Space’s entry in the home respectively.
+Package sources and publishing authority are independent of that credential ([DR-168](168-independent-package-registry.md)).
+Name a registry by the display name in its descriptor.
 Fall back to the origin’s host when the name is unknown.
 Describe a failure in the words of the help, naming the affected service or file and what to do next where there is a remedy.
 

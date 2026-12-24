@@ -82,6 +82,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- **Breaking:** `--space` on `spex login`, `logout` and `whoami`, and with
+  it every Space account. The three commands act on the registry alone:
+  the one `--registry` names, else the project's, else the public one. A
+  sign-in an earlier version stored for a Space is neither used nor
+  removed, and `home.yaml` stays as it is. Your registry sign-ins are
+  kept. See [Upgrading from 9.0.0](docs/upgrading.md#from-900).
+- **Breaking:** `space` in `spex.yaml` is ignored, whatever its value,
+  and never written. A file that has it is read and edited as before,
+  and its `spex.lock` stays current.
+- **Breaking:** `@sublang/spex/git-host` is a registry's account client
+  alone. `fileCredentialStore(home, url)` and `GitHostClient` take no
+  scope. Leaving it out used to mean a Space: the same call now reads
+  and writes the registry sign-in of that address. `startDeviceSignIn()`
+  takes no arguments and `startBrowserSignIn()` no `admit`. Gone are
+  `describe`, `repositories`, `repository`, `create`, `prepareBranch`,
+  `credential`, `holding`, `onHold`, their types, `AuthScope`,
+  `AdmitAccount`, `anotherAccountError`, the `retryRead` call option,
+  the error kinds `pending` and `name_taken` and the sign-in cause
+  `account`.
+- **Breaking:** `@sublang/spex/home-file` no longer changes a home's
+  instances: `withSignIn`, `withSignOut`, `withDisplayName`,
+  `withoutInstance`, `originOf`, `isSpaceGitOrigin` and
+  `InstanceRefused` are gone. It still reads formats 2 and 3 and keeps
+  the instances they list.
+- **Breaking:** `@sublang/spex/environment` no longer has
+  `Requests.space`, `environmentInstance`, `setSpaceIn`,
+  `rehomeBuiltinLock`, `RegistryClient.spaces()` or
+  `SpaceDirectoryEntry`. `environmentRegistry` takes the requests alone
+  and returns `{ origin }`, and the functions that prepare the built-in
+  package take no Space.
 - **Breaking:** `spex verify --revise` and the `SPEX_AGENT` variable.
   `spex verify` calls no agent and never exits 3. Drop both from your
   scripts and CI, and ask your agent to bring a guard in step instead.

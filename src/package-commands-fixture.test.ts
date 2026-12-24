@@ -274,8 +274,8 @@ export const RELEASED_MD = CITING_MD
 
 
 export function preparePublisher(): void {
-  // The publisher's home lists another instance first, its default, and
-  // is signed in at the stand-in, which spex.yaml names as its space.
+  // The publisher's home lists the instances an earlier version signed in
+  // to, and is signed in at the stand-in registry.
   const elsewhere = "http://127.0.0.1:9";
   mkdirSync(PUBLISHER, { recursive: true });
   writeFileSync(join(PUBLISHER, "home.yaml"), stringifyYaml({
@@ -285,7 +285,7 @@ export function preparePublisher(): void {
       { origin: registry.url, clientId: "spex", account: { id: "7", login: "pat", displayName: "Pat" }, displayName: "Stand-in Space" },
     ],
   }));
-  assert.ok(fileCredentialStore(PUBLISHER, registry.url, "registry").replace(null, { access: TOKEN, accessExpiresAt: Date.now() + 86_400_000, refresh: `refresh-${TOKEN}` }));
+  assert.ok(fileCredentialStore(PUBLISHER, registry.url).replace(null, { access: TOKEN, accessExpiresAt: Date.now() + 86_400_000, refresh: `refresh-${TOKEN}` }));
   registry.script.setPrivate("acme", [TOKEN]);
   registry.script.setOrgs(TOKEN, [{ name: "acme", path: "acme", role: "Owner" }]);
 }

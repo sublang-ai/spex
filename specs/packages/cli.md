@@ -6,7 +6,7 @@
 ## Intent
 
 This package defines the package commands of the published `spex` executable under [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md).
-It covers the environment of the current folder read and changed with `add`, `remove`, `install`, `update`, `list` and `search`, packages built from project files with `export`, migrated with `migrate` or published with `publish`, and a device independently signed in to a package registry or Space with `login`, `logout` and `whoami` ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)).
+It covers the environment of the current folder read and changed with `add`, `remove`, `install`, `update`, `list` and `search`, packages built from project files with `export`, migrated with `migrate` or published with `publish`, and a device signed in to a package registry with `login`, `logout` and `whoami` ([DR-273](../decisions/273-accounts-are-registry-accounts.md)).
 The CLI runs the same library as the IDE without needing a running app.
 Its home is the one `SPEX_HOME` names or `~/.spex` [[storage-63](storage.md#storage-63)].
 Release migration follows [DR-266](../decisions/266-spec-package-format-3.md).
@@ -46,9 +46,9 @@ Your packages
   publish [<org>/<pkg>] [--registry <url>] [--dry-run]      Publish it to the registry
 
 Sign-in
-  login [--registry <url> | --space <url>]              Sign in with a code in your browser
-  logout [--registry <url> | --space <url>]             Sign out
-  whoami [--registry <url> | --space <url>]             Who you are signed in as, and where
+  login [--registry <url>]                              Sign in with a code in your browser
+  logout [--registry <url>]                             Sign out
+  whoami [--registry <url>]                             Who you are signed in as, and where
 
 Specs
   scaffold [<path> | --update]                          Start specs/ and point your agents at it
@@ -72,7 +72,6 @@ When a package command other than offline migration [[cli-24](#cli-24)] runs, th
 
 - Search upward from the current folder for the nearest eligible folder containing `spex.yaml`, skipping manifests in ineligible folders. If none qualifies, use the Git work tree’s top level or, outside a work tree, the current folder.
 - At an eligible folder, continue upward only if `spex.yaml` is absent. Accept a link to a regular file. Stop at a directory, dangling link, other non-file or inaccessible entry and refuse before reading a parent project, contacting a service or writing files [[cli-13](#cli-13)]. Apply the same rule to default registry discovery.
-- The environment's instance is the `space` its `spex.yaml` names, else the home's default instance [[environments-2](environments.md#environments-2)], independently of its selected registry [[environments-38](environments.md#environments-38)].
 - Search [[cli-7](#cli-7)] and default registry account commands [[cli-10](#cli-10)] [[cli-11](#cli-11)] [[cli-12](#cli-12)] read the registry setting alone from either request format [[environments-38](environments.md#environments-38)]. They leave package requests, locks and placements untouched.
 - The home is created where it is missing, with nothing in it but what the command writes. No clone, lease or record of the home is read or written.
 - A root is ineligible if it is the user’s home directory itself, equals or lies beneath the Spex home, or contains the Spex home at or below its `.spex` directory. Refuse the command if its fallback root is ineligible.
@@ -243,49 +242,32 @@ When `spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]` runs, the CLI s
 - In a dry run, list each captured path with its byte size, then the file count and total bytes before packaging. State which local and rights checks passed and that the registry checks upload limits and duplicate versions on upload. Look up no individual version and leave duplicate and archive limit checks to upload.
 - Refusals before publication name the rule for no folder found, a folder whose `meta.yaml` names another package [[environments-74](environments.md#environments-74)], a folder that is no readable format 3 release [[environments-1](environments.md#environments-1)] with migration guidance for format 2 [[environments-80](environments.md#environments-80)], a `meta.yaml` without `description` or `license`, no name while `spex-packages/` holds no package or several, those listed, or the device not signed in for an upload at the selected registry.
 
-### A device at a service
+### A device at a registry
 
 #### cli-10
 
-When `spex login [--registry <url> | --space <url>] [--force]` runs, the CLI shall sign this device in by the device flow at the selected service and purpose [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin [[environments-38](environments.md#environments-38)] with registry purpose, printing the verification URL and code and waiting for confirmation, denial or expiry [[git-host-40](git-host.md#git-host-40)] ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)):
+When `spex login [--registry <url>] [--force]` runs, the CLI shall sign this device in by the device flow at the registry named [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin [[environments-38](environments.md#environments-38)], printing the verification URL and code and waiting for confirmation, denial or expiry [[git-host-40](git-host.md#git-host-40)] ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-273](../decisions/273-accounts-are-registry-accounts.md)):
 
-- both flags together are refused before any write or network request;
-- registry login reads the public descriptor [[environments-39](environments.md#environments-39)], stores only its registry credential and records no Space;
-- explicit Space login keeps the instance account/default registration and same-account admission rules and saves the Git address when the Space reports one, advancing the home to format 3 on the first such write [[storage-2](storage.md#storage-2)];
-- an existing selected credential is reported without replacement unless `--force`, and a replaced credential is revoked after successful replacement;
-- after denial or expiry, name the service [[cli-22](#cli-22)] and give the retry command, keeping the explicit `--registry` or `--space` with its canonical origin and retaining `--force` if supplied. Leave the target implicit for a default login.
-- a failed flow preserves its prior credential, a Space sign-in that could not be recorded being undone as [[cli-29](#cli-29)] states.
-
-#### cli-29
-
-While a Space login's device sign-in has stored the pair the Space issued it in that Space's credential slot [[storage-19](storage.md#storage-19)], in place of the pair the slot held or of none, when the login then cannot record the account in `home.yaml` [[storage-2](storage.md#storage-2)], the CLI shall put back the displaced pair only by a versioned write in place of the issued pair [[storage-66](storage.md#storage-66)] and ask the Space to revoke the issued pair alone only once that write is made ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)):
-
-| When the record fails | The slot afterwards | Revocation asked of the Space |
-| --- | --- | --- |
-| the slot holds the issued pair in every field and the login takes the credential file's lock | the pair the sign-in displaced, or none where it displaced none | of the issued pair alone |
-| the slot holds another pair, the issued pair refreshed by another process included, or none, written since the sign-in stored its pair | as that process left it | none |
-| the write fails, as where another process holds the credential file's lock past a writer's wait [[storage-19](storage.md#storage-19)] | as it was | none |
+- it reads the public descriptor [[environments-39](environments.md#environments-39)] and stores only the registry's credential;
+- an existing credential for that registry is reported without replacement unless `--force`, and a replaced credential is revoked after successful replacement;
+- after denial or expiry, name the registry [[cli-22](#cli-22)] and give the retry command, keeping an explicit `--registry` with its canonical origin and retaining `--force` if supplied. Leave the target implicit for a default login.
+- a failed flow preserves its prior credential.
 
 #### cli-11
 
-When `spex logout [--registry <url> | --space <url>]` runs, the CLI shall revoke and remove only the selected purpose's credential [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin with registry purpose [[environments-38](environments.md#environments-38)], marking `home.yaml` signed out only for an explicit Space logout [[storage-2](storage.md#storage-2)], and refusing both flags together before any request ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)):
+When `spex logout [--registry <url>]` runs, the CLI shall revoke and remove the credential of the registry named [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin [[environments-38](environments.md#environments-38)], and leave `home.yaml` and every other credential as they stand ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-273](../decisions/273-accounts-are-registry-accounts.md)):
 
-- What the purpose's credential slot holds decides [[storage-19](storage.md#storage-19)]: a pair or malformed entry there is signed out even where `home.yaml` lists the Space as signed out or not at all, as after a login stopped before recording its account.
-- For a registry without a credential or a listed Space already signed out and without one, succeed with `Already signed out at <name>.` using the service name [[cli-22](#cli-22)].
-- For a listed Space whose home entry is signed in but whose credential is absent, mark the entry signed out and succeed, saying sign-out is local and there was no stored sign-in to revoke.
-- Report `Signed out at <name>.` only after confirmed revocation and local removal. If revocation is unconfirmed, still remove the local sign-in, exit 1 and explain on standard error that only local sign-out is certain. Direct the person to sign out the device at `<origin>/account/devices?scope=registry` for a registry or `<origin>/account/devices` for a Space.
-- For a Space absent from this home and without a credential, refuse. Name the host [[cli-22](#cli-22)], explain that the Space is unlisted here and suggest checking the address and `SPEX_HOME`. Signing out registers no Space.
+- A malformed entry in that registry's credential slot is signed out as a pair is [[storage-19](storage.md#storage-19)].
+- Without a credential there, succeed with `Already signed out at <name>.` using the registry's name [[cli-22](#cli-22)].
+- Report `Signed out at <name>.` only after confirmed revocation and local removal. If revocation is unconfirmed, still remove the local sign-in, exit 1 and explain on standard error that only local sign-out is certain. Direct the person to sign out the device at `<origin>/account/devices?scope=registry`.
 
 #### cli-12
 
-When `spex whoami [--registry <url> | --space <url>]` runs, the CLI shall print, without secrets, one line for the selected registry account [[environments-38](environments.md#environments-38)] — the environment's registry without a flag, or the explicitly named registry — or, with `--space`, that Space account alone [[storage-2](storage.md#storage-2)], each its kind, its name as [[cli-22](#cli-22)] names it and `@<login>` or `signed out`, reading registry identity from its account API and Space identity from its home entry, and refusing both flags together ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)):
+When `spex whoami [--registry <url>]` runs, the CLI shall print, without secrets, one line for the account at the registry named, defaulting to the environment's package origin [[environments-38](environments.md#environments-38)]: `Registry`, its name as [[cli-22](#cli-22)] names it and `@<login>` as its account API answers, or `signed out` ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-273](../decisions/273-accounts-are-registry-accounts.md)):
 
 ```text
 $ spex whoami
 Registry  Spex Space  @me
-
-$ spex whoami --space https://team.example
-Space     Team Space  @me
 ```
 
 ### Compatibility
@@ -308,7 +290,7 @@ When a command requires an input of an incompatible format, other than for offli
 
 #### cli-22
 
-Where a package command names a registry or a Space in what it prints, the CLI shall name a registry by the display name its descriptor gives [[environments-39](environments.md#environments-39)], never by a Space entry of the home at its origin, and a Space by the display name its home entry holds [[storage-2](storage.md#storage-2)], each by its origin's host where no display name is known ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
+Where a package command names a registry in what it prints, the CLI shall name it by the display name its descriptor gives [[environments-39](environments.md#environments-39)], never by an instance `home.yaml` lists at its origin [[storage-2](storage.md#storage-2)], and by its origin's host where no display name is known ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md), [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
 
 #### cli-30
 
@@ -324,7 +306,7 @@ When a command name or top-level option is unknown, the CLI shall exit `1` with 
 When a package command ends, the CLI shall exit `0` only on its success, `1` on a refusal or failure with the cause on standard error, and `130` on an interrupt, printing no token or code of an app token at any time:
 
 - An interrupted install or publish leaves the last files standing [[environments-7](environments.md#environments-7)], the interrupt promising no rollback of an upload the registry already took.
-- A cause is one phrase in the usage's words, never a runtime's or a library's own text, naming the registry or Space as [[cli-22](#cli-22)] does and a file by its name, and ends in what to do where there is something to do ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
+- A cause is one phrase in the usage's words, never a runtime's or a library's own text, naming the registry as [[cli-22](#cli-22)] does and a file by its name, and ends in what to do where there is something to do ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
 - Give the specific correction for a leading `@` or project-root source [[cli-2](#cli-2)], removal of a dependency [[cli-3](#cli-3)] or a package name given to update [[cli-5](#cli-5)]. These refusals need no registry request.
 - For a YAML syntax error in `spex.yaml`, `spex.lock`, `meta.yaml` or the front matter of `SKILL.md`, report one problem with the file, line and column. Count from the first line of the file, including the opening `---` in a skill. Identify a repeated key by name where it is a simple field or package name. For an unclosed quote, `{` or `[`, name the missing closer and locate its opening, including nested collections and errors detected at a later valid field or the end of the file. For other unfinished last lines, point to the end of their content.
 - Distinguish a failure to read `spex.yaml` from invalid fields in a parsed file. Show what to write for missing fields, quoted `format: "2"`, empty `packages:`, a trailing slash on the registry address or an invalid language tag [[environments-2](environments.md#environments-2)].
@@ -350,9 +332,7 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | a file prevents creating an agent's skills folder or a broken link prevents creating `specs/packages` [[environments-97](environments.md#environments-97)] | name the destination and the blocking file or broken link relative to the project. Advise moving the file or repairing the link before retrying and identify any input left unrestored |
 | a file or a link stands at `.spex`, where the installed tree goes [[environments-26](environments.md#environments-26)] [[environments-99](environments.md#environments-99)] | for a file, `cannot write .spex/ because .spex is a file — move it aside, then retry`; for a link, `.spex is a link — replace it with a folder or remove it, then retry`, each identifying any input left unrestored |
 | a busy installed tree [[environments-7](environments.md#environments-7)] | `.spex/packages is busy — wait for the other writer to finish, then retry`, calling for review of any input left unrestored |
-| a file whose lock another process keeps [[storage-69](storage.md#storage-69)] | `<file> is busy — wait for the other writer to finish, then retry`, calling for review of any input left unrestored; for `home.yaml`, naming the command to run again |
-| a Space sign-in that could not be recorded and whose issued pair could not be taken back [[cli-29](#cli-29)] | why it could not be recorded, then that the new sign-in is still on this computer and why, with the `spex login --space <origin> --force` that replaces it and, where it displaced a sign-in, `<origin>/account/devices` to sign out that one's device |
-| a Space sign-in that could not be recorded and whose issued pair was taken back without a confirmed revocation [[cli-29](#cli-29)] | why it could not be recorded, then that `<Space>` did not confirm revoking the new sign-in and `<origin>/account/devices` to sign out its device |
+| a file whose lock another process keeps [[storage-69](storage.md#storage-69)] | `<file> is busy — wait for the other writer to finish, then retry`, calling for review of any input left unrestored |
 | an install overtaken during replacement or placement [[environments-7](environments.md#environments-7)] | `<file or folder> changed meanwhile — retry`, naming the affected destination, never a staging path |
 | an exported folder changed during its refresh [[cli-23](#cli-23)] | `<file or folder> changed meanwhile — retry`, naming the changed path in that folder |
 | the registry lists no directly requested `<org>/<pkg>` to a device signed out there | `<org>/<pkg>: not at <registry>, or private — spex login, then retry` |
@@ -369,7 +349,7 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | `422 invalid_artifact` | `<registry> refused <org>/<pkg> — fix the reported issues`, listing each issue's code, message and path when supplied [[environments-89](environments.md#environments-89)] |
 | `429 rate_limited` or any account HTTP 429 [[git-host-31](git-host.md#git-host-31)] | `too many requests to <registry> — retry later` |
 | `500 internal_error`, `502 provider_unavailable` or an account server failure [[git-host-31](git-host.md#git-host-31)] | `<registry> could not complete the request (HTTP <status>) — retry later` |
-| malformed reply, unexpected status or mismatched error code [[environments-89](environments.md#environments-89)], including during sign-in or account lookup [[git-host-31](git-host.md#git-host-31)] | `invalid response from <registry> (HTTP <status>) — check the registry and Spex versions`. For Space sign-in, name the Space and say `check the Space and Spex versions` |
+| malformed reply, unexpected status or mismatched error code [[environments-89](environments.md#environments-89)], including during sign-in or account lookup [[git-host-31](git-host.md#git-host-31)] | `invalid response from <registry> (HTTP <status>) — check the registry and Spex versions` |
 | the registry cannot be reached | `<registry> could not be reached — check the connection, then retry` |
 | format 1 `spex.yaml` | `spex.yaml uses format 1`, the review steps below, then set `format: 2` and run `spex update` [[cli-25](#cli-25)] |
 | format 1 `spex.lock` outside explicit update | `spex.lock uses format 1 — review spex.yaml for format 2, then spex update` [[cli-25](#cli-25)] |
@@ -404,7 +384,7 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 
 #### cli-14
 
-The published `@sublang/spex` package shall export the package-manager library — the format, requests and lock, resolution, the store and installs, offline release migration [[environments-79](environments.md#environments-79)], placement, the registry client and stand-in registry, publishing, the sign-in client with its credential store and the home's instance entries — as its own modules, for the executable and consumers of the published package ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
+The published `@sublang/spex` package shall export the package-manager library — the format, requests and lock, resolution, the store and installs, offline release migration [[environments-79](environments.md#environments-79)], placement, the registry client and stand-in registry, publishing, the sign-in client with its credential store and the home file — as its own modules, for the executable and consumers of the published package ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
 
 - The library depends on no agent SDK and on no Cligent, Playbook or compiler package.
 - The environment module exposes the busy error [[environments-7](environments.md#environments-7)] alongside installation and placement. The CLI's helpers for cached versions, yank notices and inventory comparisons stay internal.
@@ -452,7 +432,7 @@ When the packed CLI, installed into a scratch prefix from `npm pack`, runs with 
 
 When the packed CLI runs `publish` in a scratch environment with stand-in registry fixtures, the integration suite shall verify publication and its preflight:
 
-- A preview and upload with `--registry` use the override's registry account and origin even with a different registry in `spex.yaml`, which stays byte-identical. Without the flag, the CLI uses the configured registry or the public origin for a format 2 request file with `space` and no `registry`. An invalid override is refused before a registry request [[cli-9](#cli-9)].
+- A preview and upload with `--registry` use the override's registry account and origin even with a different registry in `spex.yaml`, which stays byte-identical. Without the flag, the CLI uses the configured registry or the public origin for a format 2 request file without `registry`. An invalid override is refused before a registry request [[cli-9](#cli-9)].
 - `--dry-run` prints the registry's own display name [[cli-22](#cli-22)], each captured file's path and size, the count and total bytes. Check both sign-in states, the upload-only checks and that a release without dependencies or build metadata prompts no package lookup or upload even when the version exists [[cli-9](#cli-9)].
 - Preview and upload a manifest or skill with a non-core YAML tag and a manifest with an overlong version. Check the file and rule, no registry request and success after correction [[cli-9](#cli-9)].
 - With publishing rights, preview and upload a second build of equal precedence. Check that the warning names the first. Contrast a missing dependency, a dependency without a matching version, a failed index check and a usable dependency. Check publication still succeeds and an unsigned preview reads no index [[cli-9](#cli-9)].
@@ -472,19 +452,17 @@ When the packed CLI runs `publish` in a scratch environment with stand-in regist
 
 #### cli-17
 
-When the packed CLI installed into a scratch prefix runs `login`, `whoami` and `logout` against a scoped service fixture at one origin, the integration suite shall verify the two accounts independently:
+When the packed CLI installed into a scratch prefix runs `login`, `whoami` and `logout` against a registry fixture, the integration suite shall verify the registry account alone changes:
 
-- Check registry login by default, explicit Space login recording the reported Git address and preserving the other grant, mutually exclusive target flags refused, an existing credential reported unless forced and no Space registration from registry login [[cli-10](#cli-10)].
-- Run all three default account commands below a format 1 project with and without package requests. Check that the nearest registry is used and the project and Space account stay unchanged [[cli-1](#cli-1)] [[cli-10](#cli-10)] [[cli-11](#cli-11)] [[cli-12](#cli-12)].
-- Deny and expire codes at an explicit registry and Space different from the project's default registry. Check the retry's purpose and origin, including a forced retry with a prior grant, and the unchanged account state [[cli-10](#cli-10)].
+- Check login at the default and at a named registry, and an existing credential reported unless forced [[cli-10](#cli-10)].
+- Check that `--space` is refused as an unknown option before any request or write [[cli-13](#cli-13)].
+- In a home where an earlier version signed in to a Space at that origin, check that `login`, `login --force`, `logout` and `whoami` neither send, change nor report that sign-in, and leave `home.yaml` in either format byte-identical [[cli-10](#cli-10)] [[cli-11](#cli-11)] [[cli-12](#cli-12)].
+- Run all three default account commands below a format 1 project with and without package requests. Check that the nearest registry is used and the project stays unchanged [[cli-1](#cli-1)] [[cli-10](#cli-10)] [[cli-11](#cli-11)] [[cli-12](#cli-12)].
+- Deny and expire codes at an explicit registry different from the project's default registry. Check the retry's origin, including a forced retry with a prior grant, and the unchanged account state [[cli-10](#cli-10)].
 - Compare a dropped connection, unexpected HTTP replies including a static server's HTML 501 and temporary server or rate limit failures with HTML or empty bodies during sign-in and account lookup. Check recovery after a temporary polling failure, the cause and remedy [[cli-13](#cli-13)], status when available and preservation of an existing sign-in [[cli-10](#cli-10)] [[cli-12](#cli-12)].
-- Compare confirmed logout with a dropped request, a refusal and an unexpected success status. Check local removal, the other account, exit status and the device link for each purpose when revocation is unconfirmed [[cli-11](#cli-11)].
-- Check `whoami` prints the registry account by default or the selected account alone with a flag, each by display name with `@<login>` or `signed out`, marking the default Space on its explicit report, without secrets [[cli-12](#cli-12)] [[cli-22](#cli-22)]. Check that registry logout preserves the Space credential and home entry [[cli-11](#cli-11)].
-- Compare logout in a fresh home and after signing out. Check the refusal and remedy only for an unlisted Space, successful repeat logout for both purposes and successful local sign-out of a listed Space whose signed-in home entry has no stored pair, without a revoke request [[cli-11](#cli-11)]. Store a pair for a Space listed as signed out and for an unlisted one, and check that logout removes it, reports whether its revocation was confirmed and leaves `home.yaml` as it was [[cli-11](#cli-11)]. Check the signed-out reports [[cli-12](#cli-12)] against the registry descriptor, unlisted host and recorded Space name [[cli-22](#cli-22)].
-
-#### cli-8
-
-When a forced Space login signs in against an HTTP fixture and then fails to record the account, the integration suite shall verify, with the issued pair left as it was, replaced or removed meanwhile, that the prior pair is restored and the issued pair's revocation asked only where it was left as it was, and that the replacement or the removal otherwise stands with no revocation asked [[cli-29](#cli-29)]; where another process keeps the credential file's lock, that the issued pair stands with no revocation asked [[cli-29](#cli-29)]; that the refusal then, and where the revocation is not confirmed, gives why the account was not recorded, what was left and what to do about it [[cli-13](#cli-13)]; and where another process keeps `home.yaml`'s lock, that login and a logout each name the busy file and the command to run again [[cli-13](#cli-13)]; and where a login records its account while a logout revokes that login's pair, that the entry is marked signed out [[cli-11](#cli-11)].
+- Compare confirmed logout with a dropped request, a refusal and an unexpected success status. Check local removal, exit status and the device link when revocation is unconfirmed [[cli-11](#cli-11)].
+- Check `whoami` prints the default or the named registry's account by display name with `@<login>` or `signed out`, without secrets [[cli-12](#cli-12)] [[cli-22](#cli-22)].
+- Check that logout succeeds in a fresh home and when repeated, without a revoke request, and removes a malformed entry [[cli-11](#cli-11)]. Check the signed-out reports [[cli-12](#cli-12)] against the registry descriptor and, where it does not answer, its host [[cli-22](#cli-22)].
 
 #### cli-18
 
@@ -531,7 +509,7 @@ When the package-build integration inspects the packed `@sublang/spex`, it shall
 
 #### cli-20
 
-When the real CLI runs against a scoped HTTP fixture, the integration suite shall verify the public registry named in a new `spex.yaml`, public registry selection for a manifest without `registry` [[cli-2](#cli-2)], exact locked-source preservation without Space fallback [[cli-4](#cli-4)], independent registry and Space login with mutually exclusive flags [[cli-10](#cli-10)], registry-only default whoami and an explicit Space account report [[cli-12](#cli-12)] and logout preserving the other purpose [[cli-11](#cli-11)].
+When the real CLI runs against a scoped HTTP fixture, the integration suite shall verify the public registry named in a new `spex.yaml`, public registry selection for a manifest without `registry` [[cli-2](#cli-2)], exact locked-source preservation without fallback to a credential stored for a Space [[cli-4](#cli-4)], and login [[cli-10](#cli-10)], whoami [[cli-12](#cli-12)] and logout [[cli-11](#cli-11)] at that registry.
 
 #### cli-26
 
@@ -589,25 +567,6 @@ When the packed CLI runs against old and current inputs in scratch environments,
 - Check a plain request, a selection including an empty one, obsolete and public alias keys and an unrelated format 2 request. Only selections prompt comparison with `main` before removal, only obsolete keys prompt conversion, and format 2 review names just the affected packages. Changing only the format still reports an obsolete key with its package and accepted forms [[cli-25](#cli-25)] [[cli-13](#cli-13)].
 - A legacy folder at path add, export, preview or upload prompts migration to a new destination, review, folder replacement or path change, and a fresh version for republication. A legacy Git revision prompts a change of revision [[cli-25](#cli-25)]. No refusal changes files or uploads a release [[cli-2](#cli-2)] [[cli-23](#cli-23)] [[cli-9](#cli-9)].
 - Exact, ranged and default registry requests with only incompatible matches identify the versions and formats and direct the reader to a compatible publication without suggesting a local migration [[cli-25](#cli-25)] [[cli-13](#cli-13)]. Check that a failed update reports both this guidance and another branch's version conflict in either search order. Search omits the same releases [[cli-7](#cli-7)].
-
-#### cli-33
-
-When `spex verify` checks a forced Space login whose account cannot be recorded, it shall find that the login undoes only its own sign-in [[cli-29](#cli-29)], reading the rule by these cases:
-
-- permitted — rolled back: another process stores a former pair, a forced Space login stores the pair the Space issued it, and recording the account fails; the former pair stands again when the Space is asked to revoke the issued pair alone;
-- permitted — a later sign-in stands: another process stores a former pair, the login stores its issued pair, another process then signs in with a new pair, and recording the account fails; the new pair stands and no revocation is asked;
-- permitted — a later sign-out stands: another process stores a former pair, the login stores its issued pair, another process then signs out, and recording the account fails; the slot stays empty and no revocation is asked;
-- permitted — a refresh of the issued pair stands: another process stores a former pair, the login stores its issued pair, another process then stores that pair with another refresh secret, and recording the account fails; the refreshed pair stands and no revocation is asked;
-- permitted — a later expiry of the issued pair stands: the same, another process storing the issued pair with a later access expiry instead; that pair stands and no revocation is asked;
-- permitted — a busy credential file keeps the sign-in: another process stores a former pair, the login stores its issued pair, and recording the account fails while another process holds the credential file's lock; the issued pair stays and no revocation is asked;
-- forbidden — the issued pair is revoked before the former pair is back: the steps of rolled back, ending with the issued pair's revocation asked while the slot still holds that pair;
-- forbidden — the former pair is lost: another process stores a former pair, the login stores its issued pair, and recording the account fails; the slot ends empty;
-- forbidden — a later sign-in is overwritten: the steps of a later sign-in stands, ending with the former pair in the slot;
-- forbidden — a later sign-in is revoked: the steps of a later sign-in stands, ending with the new pair's revocation asked;
-- forbidden — a later sign-out is undone: the steps of a later sign-out stands, ending with the former pair in the slot;
-- forbidden — a refresh of the issued pair is undone: the steps of a refresh of the issued pair stands, ending with the former pair in the slot;
-- forbidden — a later expiry of the issued pair is undone: the steps of a later expiry of the issued pair stands, ending with the former pair in the slot;
-- forbidden — a busy credential file's sign-in is revoked: the steps of a busy credential file keeps the sign-in, ending with the issued pair's revocation asked.
 
 #### cli-32
 

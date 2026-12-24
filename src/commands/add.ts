@@ -97,7 +97,7 @@ export const add: Command = async (args) => {
     try {
       versions = (await env.registryAt(target.origin).index(name)).versions;
     } catch (error) {
-      throw await env.registryRefusal(error, { origin: target.origin, scope: target.scope });
+      throw await env.registryRefusal(error, target);
     }
     const { compatible, incompatible } = matchingVersions(versions, version ? [parseRequirement(version)] : []);
     if (version !== undefined) {
