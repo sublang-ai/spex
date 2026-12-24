@@ -29,7 +29,7 @@ The declaration's `code` names three files of `src/lib/environment/` and `src/li
 The shared current-package reader in [`current.ts`](../../../src/lib/environment/current.ts) admits these releases by their installed files and the record from [`install-record.ts`](../../../src/lib/environment/install-record.ts). Release 2.0.0 retains `spec/kit.md` as installed support, with only its skill listed in `main`, so dropping public provision exercises the same leaving behavior as before.
 
 Everything else the call reaches is input the model takes as given, as the sections above say: the release files and lock the driver writes, how a manifest says what a release provides and the rewriting of citations inside a copy.
-A change there brings no agent to the guard, but every run still tests the code against the model, so a change that alters what an install does is still found.
+A change there does not count as a change to the guard's code, but every run still tests the code against the model, so a change that alters what an install does is still found.
 
 ## Sinks
 

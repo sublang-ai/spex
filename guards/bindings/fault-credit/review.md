@@ -26,7 +26,7 @@ Not driven, and so not observed:
 - cases of other lengths than three steps, and a case that states no field at its last step: the inner forbidden case is fixed;
 - broken record streams, a sequence that is not whole, and a check stopped by its time limit;
 - a third translation of the inner guard: both disagreement and agreement are seen with two;
-- runs with `--revise`, which call an agent, without `--full`, or of several guards: the credit is found by the same code.
+- runs without `--full`, or of several guards: the credit is found by the same code.
 
 The probe depends on how the copy's build is laid out, and a refactor there fails the binding rather than showing a difference:
 

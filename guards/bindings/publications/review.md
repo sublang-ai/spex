@@ -44,7 +44,7 @@ The declaration's `code` names six files; the rest of `src` is copied and built,
 | [`lib/environment/capture.ts`](../../../src/lib/environment/capture.ts) | `captureFolder()` reads the folder's files and digests, including `meta.yaml`, for the first reading and publication capture. |
 
 Everything else the publication reaches is input the model takes as given: the registry client in [`registry.ts`](../../../src/lib/environment/registry.ts), which sends the archive it is handed to the address of the name it is handed; the archive's packing in [`tar.ts`](../../../src/lib/environment/tar.ts); and the sign-in and the registry's name in [`environment.ts`](../../../src/commands/environment.ts) and [`home.ts`](../../../src/commands/home.ts).
-A change there brings no agent to the guard, but every run still tests the code against the model, so a change that lets another package's release go up is still found.
+A change there does not count as a change to the guard's code, but every run still tests the code against the model, so a change that lets another package's release go up is still found.
 
 ## Sinks
 

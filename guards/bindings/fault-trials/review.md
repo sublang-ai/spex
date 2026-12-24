@@ -73,7 +73,7 @@ No stand-in supplies a digest, a record, a decision to take the kept faults or a
 
 ## Not driven
 
-- The CLI entry in [`commands.ts`](../../../src/guards/commands.ts), several guards in one run, and runs with `--revise`.
+- The CLI entry in [`commands.ts`](../../../src/guards/commands.ts), and several guards in one run.
 - An edit between the load and the first copy, edits of two inputs in one sequence, and an edit undone before the run ends.
 - An edit of an item, a file added or removed, and a probe outside the binding's folder.
 - A guard with no kept fault or several, a binding with tests, and a real binding's `commands`.

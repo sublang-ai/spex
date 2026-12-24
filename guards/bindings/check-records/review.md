@@ -55,7 +55,6 @@ No stand-in supplies a digest, a record, a skip decision or whether the run esta
 - A guard with one translation, which has no comparison: the fixture always has two.
 - A run whose code refutes the model, where Spex may skip the proofs and must then write no `model` part of its own: the fixture has no module, so no sequence reaches it. The [CLI suite](../../../src/guards/guards-code.integration.test.ts) asserts the record of such a run.
 - Runs with no proof system, with a different Spex version in the record, or with a record that cannot be read.
-- Runs with `--revise`, which call the agent `SPEX_AGENT` names, and records an agent's command wrote.
 - Several guards in one run, and other writers of the record during a run.
 - Edits while TLC or the proof system runs, or between the end of the checks and the record write: the edit just after the load reaches the same comparison, since `keepRecord` digests the files only once, after every check.
 - Failed reads or writes of files and of the record.

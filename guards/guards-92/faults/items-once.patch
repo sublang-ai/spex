@@ -3,18 +3,17 @@ a guard checked later is compared with its approval by the words that
 stood when the first guard was loaded.
 
 diff --git a/src/guards/commands.ts b/src/guards/commands.ts
-index d654234..24f14da 100644
 --- a/src/guards/commands.ts
 +++ b/src/guards/commands.ts
-@@ -22,6 +22,7 @@ import { keptBySpex } from "./checks.js";
+@@ -22,6 +22,7 @@ import { REPORT_FILE, keptBySpex, leaveReport, prepareKeep } from "./checks.js";
  import { inside, removeCopies } from "./copy.js";
  import { listGuards, loadGuard, type Guard } from "./files.js";
  import { earlierTexts } from "./history.js";
 +import { readItems, type ItemIndex } from "./items.js";
  import { stopProcesses } from "./processes.js";
- import { readRecord } from "./record.js";
- import { agentWords, barredReasons, broughtReasons, headState, newAgentRun, notFit, settleLate } from "./agent.js";
-@@ -234,6 +235,9 @@ export async function verify(words: string[]): Promise<number> {
+ import { refuse, refuseUse, sayApproved, sayCount, sayGuard, sayHeading, sayNoGuards, sayChanges, sayReview, type Since as Approved } from "./report.js";
+ import { reportFile } from "./report-json.js";
+@@ -220,6 +221,9 @@ export async function verify(words: string[]): Promise<number> {
      return (): void => void process.off(signal, stop);
    });
    try {
@@ -24,28 +23,27 @@ index d654234..24f14da 100644
      // Java and the jar are found once, and only when a guard needs TLC.
      let found: Promise<Tools> | undefined;
      const tools = (): Promise<Tools> => (found ??= findTools());
-@@ -255,7 +259,7 @@ export async function verify(words: string[]): Promise<number> {
+@@ -257,7 +261,7 @@ export async function verify(words: string[]): Promise<number> {
        // guards after it are checked all the same (guards-17).
        let report: GuardReport;
        try {
--        report = await checkGuard(root, name, { tools, keep, full, agent });
-+        report = await checkGuard(root, name, { index, tools, keep, full, agent });
+-        report = await checkGuard(root, name, { tools, keep, full });
++        report = await checkGuard(root, name, { index, tools, keep, full });
        } catch (error) {
          report = { name, cannot: [{ cause: `${UNEXPECTED}${causeOf(error)}`, note: null, steps: [] }] };
        }
 diff --git a/src/guards/verify.ts b/src/guards/verify.ts
-index 43d71ca..0402b9f 100644
 --- a/src/guards/verify.ts
 +++ b/src/guards/verify.ts
-@@ -68,6 +68,7 @@ import {
+@@ -69,6 +69,7 @@ import {
    type Guard,
    type Limits,
  } from "./files.js";
 +import type { ItemIndex } from "./items.js";
- import { bringInStep, noteOwnWrite, type AgentRun, type Brought } from "./agent.js";
- import { ofCodePath } from "./head.js";
  import { applyPatch } from "./patch.js";
-@@ -1289,6 +1290,8 @@ export function assumptions(proof: Checked["versions"]["proof"], kind: BindingKi
+ import { lastWords, runProcess, type Ran } from "./processes.js";
+ import { progress } from "./progress.js";
+@@ -1325,6 +1326,8 @@ export function assumptions(proof: Checked["versions"]["proof"], kind: BindingKi
  
  /** What a run of `spex verify` shares between its guards. */
  export type Run = {
@@ -54,7 +52,7 @@ index 43d71ca..0402b9f 100644
    /** Java and the jar, found once; a GuardError where they are not. */
    tools: () => Promise<Tools>;
    /** The folder of `--output`, or null. */
-@@ -1365,7 +1368,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
+@@ -1376,7 +1379,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
    let core: GuardCore | null = null;
    if (!full && read.record !== null) {
      try {
@@ -63,7 +61,7 @@ index 43d71ca..0402b9f 100644
      } catch {
        // The load below reports the error.
      }
-@@ -1414,7 +1417,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
+@@ -1403,7 +1406,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
    // the same: `--output` leaves it in TLA+, for those who draft one.
    let guard: Guard;
    try {
