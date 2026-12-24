@@ -65,7 +65,7 @@ import { readReleaseManifestSync, validateRelease } from "./release.js";
 import { isVersion } from "./semver.js";
 import { DigestError, type ContentStore } from "./store.js";
 import { unpackRelease } from "./archive.js";
-import { installedDir } from "./layout.js";
+import { assertOwnSpexDir, installedDir } from "./layout.js";
 
 export { INSTALL_RECORD, installedPackages, missingPathSources, recordedPackages } from "./install-record.js";
 
@@ -632,6 +632,9 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
   // from an earlier install as Git ignores them.
   excludeEngineLinks(pathRoot, playbooks, confined);
   if (confined && pathRoot !== null) await assertConfined(lock, pathRoot);
+  // Whatever a link there leads to, nothing is looked up through it.
+  try { assertOwnSpexDir(root); }
+  catch (error) { throw new InstallError(undefined, `installing failed; the last files stay: ${(error as Error).message}`, error); }
   const target = installedDir(root);
   const tree = () => lstatSync(target, { bigint: true, throwIfNoEntry: false })?.ino;
   const prior = tree();

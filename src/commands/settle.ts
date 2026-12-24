@@ -344,8 +344,9 @@ export function writeFailure(root: string, error: unknown): WriteProblem | null 
     return { cause: `${shown(root, error.file)} is busy`, action: "wait for the other writer to finish" };
   }
   const linked = error instanceof InstallError ? error.cause : error;
-  const linkedSpex = { cause: ".spex is a link", action: "replace it with a folder or remove it" };
-  if (linked instanceof LinkedSpexDirError) return linkedSpex;
+  if (linked instanceof LinkedSpexDirError) {
+    return { cause: `${shown(root, linked.path)} is a link`, action: "replace it with a folder or remove it" };
+  }
   const cause = (error instanceof InstallError ? error.cause : error) as (NodeJS.ErrnoException & { dest?: string }) | undefined;
   const denied = cause?.code === "EACCES" || cause?.code === "EPERM" || cause?.code === "EROFS";
   if (!cause || (!denied && !["ENOTDIR", "ENOENT", "EEXIST"].includes(cause.code ?? ""))) return null;
@@ -361,9 +362,6 @@ export function writeFailure(root: string, error: unknown): WriteProblem | null 
     if (outside(file) && real !== root) file = shown(real, path);
     if (outside(file)) continue;
     const own = file === ".spex" || file.startsWith(".spex/");
-    // Spex writes through no link there, so none is worth repairing
-    // (environments-99).
-    if (own && lstatSync(join(root, ".spex"), { throwIfNoEntry: false })?.isSymbolicLink()) return linkedSpex;
     const target = own ? ".spex/"
       : file.replace(/\.[0-9a-f-]{36}\.tmp$/i, "").replace(/\/\.spex-staging-.*$/, "/");
     const problem = placementBlocker(root, own || cause.syscall === "mkdir" ? target : dirname(target));

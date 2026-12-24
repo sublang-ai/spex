@@ -815,7 +815,7 @@ test("cli-18: a placement blocker names the obstacle, restores add inputs and gi
 });
 
 test("cli-18: a file or link at .spex stops a command, which names it and restores the inputs", async (t) => {
-  for (const kind of ["file", "link to a file", "link to a folder", "broken link"] as const) {
+  for (const kind of ["file", "link to a file", "link to a folder", "link to itself", "broken link"] as const) {
     await t.test(kind, { skip: kind !== "file" && process.platform === "win32" }, async () => {
       const cause = kind === "file" ? "cannot write .spex/ because .spex is a file — move it aside, then retry"
         : ".spex is a link — replace it with a folder or remove it, then retry";
@@ -825,7 +825,7 @@ test("cli-18: a file or link at .spex stops a command, which names it and restor
         else {
           if (kind === "link to a file") writeFileSync(join(dir, "theirs"), "keep me\n");
           if (kind === "link to a folder") mkdirSync(join(dir, "theirs"), { recursive: true });
-          symlinkSync("theirs", join(dir, ".spex"));
+          symlinkSync(kind === "link to itself" ? ".spex" : "theirs", join(dir, ".spex"));
         }
       };
       const start = (requests: boolean): string => {
@@ -852,7 +852,7 @@ test("cli-18: a file or link at .spex stops a command, which names it and restor
       }
       rmSync(join(added, ".spex"));
       await ok(added, "remove", "demo/tool");
-      assert.ok(lstatSync(join(added, ".spex")).isDirectory(), "[cli-13] moving the obstacle aside makes the retry work");
+      assert.ok(lstatSync(join(added, ".spex")).isDirectory(), "[cli-3] the remove succeeds once the obstacle is gone");
     });
   }
 });
