@@ -15,13 +15,12 @@ index b17595e..03c4fd0 100644
  import { dirname, isAbsolute, join } from "node:path";
  
  import {
-@@ -70,7 +70,7 @@ import {
+@@ -70,6 +70,6 @@ import {
    type VersionResource,
  } from "../lib/environment/index.js";
  import { localManifest } from "../lib/environment/requirements.js";
 -import { FileBusyError, fileVersion, removeVersioned, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
 +import { FileBusyError, fileVersion, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
- import type { AuthScope } from "../lib/git-host.js";
  import { incompatibleReleases, legacyFolder, missingRequestedFolder, packageProblems, shown, type Environment, type ReadRequests } from "./environment.js";
  import { Refusal } from "./run.js";
 @@ -401,7 +401,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE

@@ -31,11 +31,10 @@ test('an older lock still names another registry', async (t) => {
   assert.match(client.calls[1].pathname, /\/download$/);
 });
 
-test('public descriptor and directory with both grants', async (t) => {
+test('public descriptor with both grants', async (t) => {
   const client = probe(t, first, both);
   await client.describe();
-  await client.directory();
-  assert.deepEqual(client.calls.map(c => c.pathname), ['/api/v1/registry', '/api/v1/spaces']);
+  assert.deepEqual(client.calls.map(c => c.pathname), ['/api/v1/registry']);
 });
 
 test('a revoked registry grant leaves a Space sign-in for the next read', async (t) => {

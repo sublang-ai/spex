@@ -1,12 +1,12 @@
-Planted: a missing registry grant falls back to the same origin’s default (Space) slot.
+Planted: a missing registry grant falls back to the pair an earlier version stored for a Space at the same origin.
 
-diff --git a/src/commands/environment.ts b/src/commands/environment.ts
---- a/src/commands/environment.ts
-+++ b/src/commands/environment.ts
-@@ -324,5 +324,5 @@
-    * the access secret goes to the registry (environments-12). */
-   async tokenAt(origin: string) {
--    if (!(await credentialsOf(this.homeDir, origin, "registry").read())) return null;
-+    if (!(await credentialsOf(this.homeDir, origin, "registry").read())) return (await credentialsOf(this.homeDir, origin).read())?.access ?? null;
-     try {
-       const client = this.clientAt(origin);
+diff --git a/src/lib/git-host.ts b/src/lib/git-host.ts
+--- a/src/lib/git-host.ts
++++ b/src/lib/git-host.ts
+@@ -350,5 +350,5 @@
+ 
+   function entryOf(doc: CredentialsFile | null): StoredCredential | null {
+-    const entry = doc?.hosts[key];
++    const entry = doc?.hosts[key] ?? doc?.hosts[canonicalOrigin(hostUrl)];
+     if (entry === undefined) return null;
+     if (!isRecord(entry) || typeof entry.access !== "string" || typeof entry.refresh !== "string"
