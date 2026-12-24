@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=1b7deb1ff28d864a16f637a1c434d1139bd1777a950e84068fb440a79b00a10d own=12d91cebc234aa6fd85a606aac51953ffa72e97fa72d9bae50839a63fda9fa20 -->
+<!-- skill-atlas:source sha256=081312d806f317283c14690ce3a2c9d7afb27401e49af95d2d0fdb27e613f7bf own=b3f3642e5de0d8e3384af9a1947310efcfbc091635e00f70c9fd128143feb70e -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -804,29 +804,19 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 原因打印在 `Result: Inconclusive` 之下；找到了更靠上的结果时，也打印在它之下：记录给出的违反、不同或失败的用例照样成立，原因打印在它之下。
 
-| 打印出的原因 | 含义 | 接下来做什么 |
-| --- | --- | --- |
-| `the agent changed code the rule depends on: <path>`、`the agent changed a kept fault that still applied: <path>`、`the agent changed another guard's kept fault: <path>`、`the agent changed another guard's check record: <path>`、`the agent's command …` | 让守卫跟上变更的代理做了它不能做的事，或者它的命令失败 | 见[跟上变更的守卫](#跟上变更的守卫) |
-| `the check of cases without the code failed` | `Cases, without the code` 一行之下列出了失败 | 见[用例检查为什么失败](#用例检查为什么失败) |
-| `the translations differ` | 打印出了一个区分序列，没有哪份转译来评判代码 | 见[区分序列](#区分序列) |
-| `the translations were not compared: TLC was stopped after <n> seconds` | 比较它们花的时间超过了限度 | 声明更少的值；如果这次比较确实有理由很大，就调高 `limits.seconds`。如果某份转译的模型到达的状态没有尽头，把这一点转给它的 Drafter |
-| `a timeout: TLC was stopped after <n> seconds while it evaluated the cases`、`… while it checked the model`、`… while it listed the model's steps`、`… while it judged the records` | 某次 TLC 运行超过了时间限制。如果是评判记录的那次运行，它和其后各次运行的记录都不被评判，计数把它们记为 `not judged` | 对模型而言：随每个事件增长的状态（如计数或日志）会给出一个没有尽头的模型。把它转告第一份转译的 Drafter；不要为此提高时间限制。否则，声明更少的值，或提高 `limits.seconds` |
-| `a timeout: not done after <n> seconds` | 某条命令或副本的进程在 `limits.seconds` 时被停止，它启动的、Spex 能找到的每个进程也随之停止：它进程组里的进程，以及在 Linux 上开启了自己的会话、但环境中仍带有副本文件夹的进程 | 在命令、模块或代码中找出什么很慢或永不返回。只有在代码确实有理由很慢时才调高 `seconds` |
-| `TLC ran out of memory while it judged the records` | TLC 对记录的某次运行需要的内存超过了 Java 给它的，例如一个有一百万条记录的序列 | 让测试写下更短的序列，或者与用户一起给 Java 更多内存 |
-| `the rule applied at no step of the model` | TLC 把模型检查到了尽头，而规则在任何状态下都不适用 | 声明的值或事件到达不了规则所说的东西。对照代码检查声明；改动它的集合或事件就意味着重新起草转译 |
-| `a failing binding: <cause>` | 绑定既缺少模块也缺少探针（`no binding.mjs and no tests`），或缺少 `files`（`the declaration names no files`）；副本无法制作，例如 `the project's files changed while the guard was checked[: <path>]` 或 `<path> leads out of the project`；某个命令或测试命令无法启动；某个命令以非零状态结束；模块无法加载或缺少某个导出；某个函数抛出异常；返回的值不是声明的效果；副本的进程在每个序列都被引发之前就结束了；探针写了一条被拒绝的行；记录文件夹中有一项不是 `<name>.jsonl` 文件；`the folder of records could not be read: <cause>`；或者测试没有写下任何序列。原因中指出的副本内路径相对于副本。绑定文件夹中的某个文件或某个探针在守卫加载之后被改动、新增或消失，或者复制的文件在制作某个留存缺陷的副本之前改变了，就是项目的文件改变了。路径经由一个离开项目的链接时，就是它通向项目之外。测试删除了 `SPEX_RECORDS` 所指的文件夹，或使其中某个文件无法读取，并且它们的行一条也没有被读到时，就是记录文件夹无法读取 | 步骤 5 之前，`no binding.mjs and no tests` 是预料之中的。项目的文件改变时，等没有东西在编辑项目时再次运行。路径通向项目之外时，把文件放在项目里。记录文件夹无法读取时，修好测试。否则修正模块、探针、`files`、`commands` 或 `tests`。原因指出某个值不在其声明的类型中时，声明对代码返回的东西可能太窄：改动它的集合或事件就意味着重新起草转译 |
-| `a project file loaded from outside the copy: <path>` | 模块或它加载的代码访问了 `files` 没有列出的项目文件。这只在副本进程的主线程中看得到 | 把它加进 `files` |
-| `a sequence did not repeat: caused again, its last step gave another effect` | 经由模块，从全新起点开始的同样事件给出了两个效果；两个都会打印出来，分别为 `first` 和 `again`。TLC 会评判这两条记录，所以它上面的结果往往是 `Code differs from the model` | 找出模块或代码在一个序列到下一个序列之间保存了什么，或者什么取决于时钟、随机数或某个列表的顺序。修正模块；如果那是代码自身的行为，就把它的原因做成一个事件，或者告诉用户这个行为无法这样验证 |
-| `the proofs were not accepted: <reason>` | 没有可用的证明系统，或 Spex 未接受某个证明文件 | 见[证明为什么不被接受](#证明为什么不被接受) |
-| `the tests ended with status <n>[: <cause>]`、`the tests were ended before they finished[: <cause>]` | 测试命令失败了，或者被一个信号结束，`<cause>` 是它标准错误的最后一行。它的记录照样被判定 | 项目的某个测试失败了：展示给用户。即使每条记录都匹配，结果仍是 `Inconclusive` |
-| `the tests left processes running when they ended` | 测试命令结束时（无论状态如何），它启动的某个进程仍在运行。Spex 在读取记录行之前停止了该进程，所以它还没写的内容都缺失了。Spex 只能看到测试命令进程组里的这类进程，或在 Linux 上环境中带有副本文件夹的进程；在 macOS 上开启了自己会话的进程，以及在 Windows 上的任何这类进程，都看不到 | 找出启动了进程却不等它结束的测试或测试框架，例如服务器、工作进程或监视进程，让它在测试结束前等待该进程结束或将其停止 |
-| `a timeout: the tests were not done after <n> seconds` | 测试命令在 `limits.seconds` 时被停止，它启动的一切也随之停止。到那时写下的行都被判定了 | 找出永不结束的那个测试；只有在测试套件确实有理由很慢时才调高 `seconds` |
-| `a sequence of records is not whole: <name>: <why>[, and <n> more]` | 测试写下的某个序列缺了一行或多了一行，所以缺口之后的记录没有被判定。`<why>` 是第一个成立的：`it has no start`、`its start is written twice`、`place 0 is written twice`、`its start cannot be read`、`place <k> is missing`、`place <k> is written twice`、`place <k> cannot be read`、`place <k> is a second start`、`a line stands after its end`、`it has no end` | 修补探针：每个序列的位置从开始行的 0 数起，每条记录加一，结束行比最后一条记录多一。没有结束行的序列，往往是测试在收尾之前就停了，或者进程在写入时结束了 |
-| `a permitted case was not seen on the code: "<label>"` | 只有探针时，测试中没有哪个序列以该用例的各步开头 | 指名或编写那个让代码全新开始、并以该用例开头的测试 |
-| `the rule applied at no record` | TLC 判定了每条记录，规则在任何一条上都不适用 | 测试到不了规则所说的情形：编写一个到得了的测试 |
-| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | 这次运行没有从检查记录中取用已被接受的证明，所以它评判记录时，各份转译只在声明的值下比较过，而记录中有不在其中的值。于是每份转译都评判了这些记录，并对序列 `<name>` 说法不同，每份转译的 `<answer>` 是 `every record matched`、`record <k> forbidden by the rule`、`record <k> not the model's` 或 `record <k> not legal` 之一。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。这一行之下打印该序列，直到各份转译分歧的那条记录，附上代码在那里给出的效果和每份转译的回答 | 可以声明范围外的那个值，让 TLC 在该值下进行比较。按[区分序列](#区分序列)中的做法处理 |
-| `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>` | 在每份转译都判定记录的情况下（如上一行），转译 `<name>` 的某次运行花的时间超过了限度。对于那次运行没有判定的序列，第一份转译在其中找到的东西不被采用 | 与第一份转译的运行一样：声明更少的值，或调高 `limits.seconds` |
-| `TLC ran out of memory while it judged the records under translation <name>` | 同上，只是转译 `<name>` 的某次运行需要的内存超过了 Java 给它的 | 与第一份转译的运行一样：让测试写下更短的序列，或者与用户一起给 Java 更多内存 |
+多数原因说明了什么失败了；针对绑定、它的模块、探针、测试和发现该做什么，写在[这个 skill 的步骤 4 和步骤 5](../SKILL.zh-CN.md#工作流程)里。
+有四种原因各有自己的一节：`the agent …` 见[跟上变更的守卫](#跟上变更的守卫)，`the check of cases without the code failed` 见[用例检查为什么失败](#用例检查为什么失败)，`the translations differ` 见[区分序列](#区分序列)，`the proofs were not accepted: <reason>` 见[证明为什么不被接受](#证明为什么不被接受)。
+这一行没有说的是这些：
+
+- **TLC 到了时间限制。** 如果它是在比较各份转译、检查模型或列出模型的步骤时被停止的（`the translations were not compared: TLC was stopped after <n> seconds`、`a timeout: TLC was stopped after <n> seconds while it checked the model`、`… while it listed the model's steps`），先问某个模型是不是没有尽头：随每个事件增长的状态（如计数或日志）会给出这样的模型。把这一点转告那份转译的 Drafter（被检查或被列出步骤的是模型时，是第一份转译），不要为此提高时间限制。否则，声明更少的值，或调高 `limits.seconds`。在 `… while it evaluated the cases` 或 `… while it judged the records` 时被停止的运行走的是给定的步骤，所以没有尽头的模型解释不了它：声明更少的值，或调高 `limits.seconds`。在评判记录时被停止的运行一条记录也没有评判，其后的运行也没有。
+- **TLC 内存不足。** `TLC ran out of memory while it judged the records` 是某次运行需要的内存超过了 Java 给它的，例如一个有一百万条记录的序列。让测试写下更短的序列，或者与用户一起给 Java 更多内存。
+- **另一份转译的运行。** 每份转译都评判了记录时，超时或内存不足的那一行以 `… under translation <name>` 结尾。做法与第一份转译的运行一样。对于那次运行没有评判的序列，第一份转译在其中找到的东西不被采用。
+- **各份转译对一个记录序列的评判不同。** 这次运行没有从检查记录中取用已被接受的证明，所以各份转译只在声明的值下比较过，而记录中有不在其中的值：于是每份转译都评判了这些记录。这一行指出该序列和每份转译的回答，序列打印在它之下，直到各份转译分歧的那条记录。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。按[区分序列](#区分序列)中的做法处理；可以声明范围外的那个值，让 TLC 在该值下比较各份转译。
+- **规则在模型的任何一步都不适用。** 声明的值或事件到达不了规则所说的东西。对照代码检查声明；改动它的集合或事件就意味着重新起草转译。
+- **绑定失败。** 什么算绑定失败，见 [formats.md](formats.zh-CN.md#模块bindingmjs)。有探针时，它还包括：测试命令无法启动，一条被拒绝的行，记录文件夹中有一项不是 `<name>.jsonl` 文件，记录文件夹无法读取（测试删除了它，或使其中某个文件无法读取），以及测试没有写下任何序列。记录文件夹无法读取时，探针的任何一行都不会被读取，连其中读得了的文件里的行也不读，只有模块的记录会被评判：先修好测试、让这个文件夹可以读取，再去判断某个用例是不是没有见到。`the project's files changed while the guard was checked` 表示绑定文件夹中的某个文件或某个探针在守卫加载之后被改动、新增或消失，或者复制的文件在制作某个留存缺陷的副本之前改变了：等没有东西在编辑项目时再次运行。路径经由一个离开项目的链接通向项目之外时，把文件放在项目里。
+- **序列没有重复。** 两个效果都会打印出来，分别为 `first` 和 `again`；TLC 会评判这两条记录，所以上面的结果往往是 `Code differs from the model`。如果那是代码自身的行为而不是模块的，就把它的原因做成一个事件，或者告诉用户这个行为无法这样验证。
+- **测试失败或被停止。** 在 `the tests ended with status <n>[: <cause>]` 和 `the tests were ended before they finished[: <cause>]`（被一个信号结束）中，`<cause>` 是测试命令标准错误的最后一行。它们的记录照样被判定，`a timeout: the tests were not done after <n> seconds` 之前写下的行也一样，除非记录文件夹无法读取。即使每条记录都匹配，结果仍是 `Inconclusive`。
+- **测试留下了仍在运行的进程。** Spex 在读取记录行之前停止了它们，所以它们还没写的内容都缺失了。Spex 只能看到测试命令进程组里的这类进程，或在 Linux 上环境中带有副本文件夹的进程；在 macOS 上开启了自己会话的进程，以及在 Windows 上的任何这类进程，都看不到。
 
 一个失败的绑定：
 

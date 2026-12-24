@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with guard bundle, guard read, guard tools, verify --full, --revise, --output and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "5.0.0"
+  version: "5.0.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->

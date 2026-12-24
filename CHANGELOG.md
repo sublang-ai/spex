@@ -74,6 +74,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `guard` skill's results reference no longer repeats, cause by
   cause, what a `Cannot be checked` line already says: it keeps the six
   things the line does not say.
+- The `guard` skill 5.0.1's results reference no longer repeats, cause
+  by cause, what a line under `Result: Inconclusive` and the skill's
+  own steps already say: it keeps the nine things they do not say.
+  Its formats reference now says that on Linux a run also stops a
+  process that started a session of its own, while its environment
+  holds the path of the copy's folder.
 
 ## [9.0.0] - 2026-12-23
 
