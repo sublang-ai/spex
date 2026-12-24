@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=f37af423b51ae6c619d7312f40a837561bdb1ec976a741040a73f87c4218695e own=d351b3db12b384981398d37a67831e73bdd40dfd1b8f74fcac112671e32a79f3 -->
+<!-- skill-atlas:source sha256=081312d806f317283c14690ce3a2c9d7afb27401e49af95d2d0fdb27e613f7bf own=b3f3642e5de0d8e3384af9a1947310efcfbc091635e00f70c9fd128143feb70e -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -808,7 +808,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 有四种原因各有自己的一节：`the agent …` 见[跟上变更的守卫](#跟上变更的守卫)，`the check of cases without the code failed` 见[用例检查为什么失败](#用例检查为什么失败)，`the translations differ` 见[区分序列](#区分序列)，`the proofs were not accepted: <reason>` 见[证明为什么不被接受](#证明为什么不被接受)。
 这一行没有说的是这些：
 
-- **TLC 到了时间限制。** 对于 `the translations were not compared: TLC was stopped after <n> seconds` 和 `a timeout: TLC was stopped after <n> seconds while it …`，先问某个模型是不是没有尽头：随每个事件增长的状态（如计数或日志）会给出这样的模型。把这一点转告那份转译的 Drafter（被检查的是模型时，是第一份转译），不要为此提高时间限制。否则，声明更少的值，或调高 `limits.seconds`。在评判记录时被停止的运行一条记录也没有评判，其后的运行也没有。
+- **TLC 到了时间限制。** 如果它是在比较各份转译、检查模型或列出模型的步骤时被停止的（`the translations were not compared: TLC was stopped after <n> seconds`、`a timeout: TLC was stopped after <n> seconds while it checked the model`、`… while it listed the model's steps`），先问某个模型是不是没有尽头：随每个事件增长的状态（如计数或日志）会给出这样的模型。把这一点转告那份转译的 Drafter（被检查或被列出步骤的是模型时，是第一份转译），不要为此提高时间限制。否则，声明更少的值，或调高 `limits.seconds`。在 `… while it evaluated the cases` 或 `… while it judged the records` 时被停止的运行走的是给定的步骤，所以没有尽头的模型解释不了它：声明更少的值，或调高 `limits.seconds`。在评判记录时被停止的运行一条记录也没有评判，其后的运行也没有。
 - **TLC 内存不足。** `TLC ran out of memory while it judged the records` 是某次运行需要的内存超过了 Java 给它的，例如一个有一百万条记录的序列。让测试写下更短的序列，或者与用户一起给 Java 更多内存。
 - **另一份转译的运行。** 每份转译都评判了记录时，超时或内存不足的那一行以 `… under translation <name>` 结尾。做法与第一份转译的运行一样。对于那次运行没有评判的序列，第一份转译在其中找到的东西不被采用。
 - **各份转译对一个记录序列的评判不同。** 这次运行没有从检查记录中取用已被接受的证明，所以各份转译只在声明的值下比较过，而记录中有不在其中的值：于是每份转译都评判了这些记录。这一行指出该序列和每份转译的回答，序列打印在它之下，直到各份转译分歧的那条记录。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。按[区分序列](#区分序列)中的做法处理；可以声明范围外的那个值，让 TLC 在该值下比较各份转译。
