@@ -1,4 +1,2 @@
 format: 2
-packages:
-  sublang/playbooks:
-    version: ^21.0.0
+packages: {}
