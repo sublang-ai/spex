@@ -10,9 +10,10 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { chmodSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { readGuards, type GuardEntry } from "@sublang/spex/guards";
+import { gitAlone } from "./guards-git-fixture.test.js";
 import { GUARD, GUARD_FILE, GUARD_YAML, SPEC, SPEC_FILE, filesOf, project, repository, scratch, spex, swap, useFixture, write } from "./guards-fixture.test.js";
 
 useFixture();
@@ -25,23 +26,6 @@ function noTools(): Record<string, string | null> {
   const empty = join(scratch, "read-no-tools");
   mkdirSync(empty, { recursive: true });
   return { PATH: empty, JAVA_HOME: null, SPEX_TLAPM: null, SPEX_TLC_JAR: join("no", "such.jar") };
-}
-
-/** Git and no tool of a run: the path names one folder, which holds
- * nothing but a stand-in that hands each command to the machine's Git. */
-function gitAlone(): Record<string, string | null> {
-  const bin = join(scratch, "read-git-alone");
-  mkdirSync(bin, { recursive: true });
-  const windows = process.platform === "win32";
-  const real = (process.env.PATH ?? "")
-    .split(delimiter)
-    .filter((folder) => folder !== "")
-    .map((folder) => join(folder, windows ? "git.exe" : "git"))
-    .find((file) => existsSync(file));
-  assert.ok(real, "the suite needs Git on PATH");
-  if (windows) writeFileSync(join(bin, "git.cmd"), `@"${real}" %*\r\n`);
-  else writeFileSync(join(bin, "git"), `#!/bin/sh\nexec "${real}" "$@"\n`, { mode: 0o755 });
-  return { ...noTools(), PATH: bin };
 }
 
 /** What the command prints for the entries the library returns. */
@@ -102,7 +86,7 @@ describe("spex guard read", { concurrency: 3 }, () => {
     const dir = await project();
     repository(dir);
     const below = join(dir, "src");
-    const ran = await spex(below, ["guard", "read"], { env: gitAlone() });
+    const ran = await spex(below, ["guard", "read"], { env: { ...noTools(), PATH: gitAlone("read") } });
     assert.equal(ran.stderr, "");
     assert.equal(ran.code, 0, ran.stdout);
     const entries = readGuards(dir);
