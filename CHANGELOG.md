@@ -29,28 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   give. It downloads nothing and checks no guard. See
   [What `spex verify` needs](docs/guards.md#what-spex-verify-needs).
 
-### Fixed
-
-- A release read from a folder or a Git revision no longer includes the
-  two files a playbook compiler writes about the machine it ran on:
-  `<id>.playbook/build-manifest.json` and the playbook engine's
-  `<id>.playbook/package.json`. Both hold absolute paths, so
-  `spex publish` would have uploaded the author's folder names. A
-  `package.json` of your own in that folder is still included, and a
-  lock or archive that already lists either file installs as before.
-  A Git source whose revision holds either file locks without it from
-  now on, and an earlier Spex refuses that new lock: update every
-  reader of the lock, or remove the two files from the revision.
-  The engine's file also gave the modules in `<id>.playbook/` their
-  module type. A compile writes it again; a release read without one
-  can state the type in a `package.json` at the playbook root. The
-  compiler's entry `<id>.mjs` names the build record, so an engine
-  that checks it now asks for a compile everywhere, as it already did
-  wherever the same engine did not stand at the recorded path.
-- A working folder below its repository's top whose path holds `[`,
-  `*`, `?` or `\` now has its entries in `.git/info/exclude` match
-  that folder alone.
-
 ### Changed
 
 - Library: where a host's engine links a path source's playbooks, the
@@ -80,6 +58,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Its formats reference now says that on Linux a run also stops a
   process that started a session of its own, while its environment
   holds the path of the copy's folder.
+
+### Removed
+
+- **Breaking:** `--space` on `spex login`, `logout` and `whoami`, and with
+  it every Space account. The three commands act on the registry alone:
+  the one `--registry` names, else the project's, else the public one. A
+  sign-in an earlier version stored for a Space is neither used nor
+  removed, and `home.yaml` stays as it is. Your registry sign-ins are
+  kept. See [Upgrading from 9.x](docs/upgrading.md#from-9x).
+- **Breaking:** `space` in `spex.yaml` is ignored, whatever its value,
+  and never written. A file that has it is read and edited as before,
+  and its `spex.lock` stays current.
+- **Breaking:** `@sublang/spex/git-host` is a registry's account client
+  alone. `fileCredentialStore(home, url)`, `GitHostClient` and
+  `createClient` take no scope; `startDeviceSignIn()` takes no
+  arguments and `startBrowserSignIn()` no `admit`. Gone are `describe`,
+  `repositories`, `repository`, `create`, `prepareBranch`,
+  `credential`, `onHold`, their types, `AuthScope`, `AdmitAccount`,
+  `anotherAccountError`,
+  the error kinds `pending` and `name_taken` and the sign-in cause
+  `account`.
+- **Breaking:** `@sublang/spex/home-file` no longer changes a home's
+  instances: `withSignIn`, `withSignOut`, `withDisplayName`,
+  `withoutInstance`, `originOf`, `isSpaceGitOrigin` and
+  `InstanceRefused` are gone. It still reads formats 2 and 3 and keeps
+  the instances they list.
+- **Breaking:** `@sublang/spex/environment` no longer has
+  `Requests.space`, `environmentInstance`, `setSpaceIn`,
+  `rehomeBuiltinLock`, `RegistryClient.spaces()` or
+  `SpaceDirectoryEntry`. `environmentRegistry` takes the requests alone
+  and returns `{ origin }`, and the functions that prepare the built-in
+  package take no Space.
+
+### Fixed
+
+- A release read from a folder or a Git revision no longer includes the
+  two files a playbook compiler writes about the machine it ran on:
+  `<id>.playbook/build-manifest.json` and the playbook engine's
+  `<id>.playbook/package.json`. Both hold absolute paths, so
+  `spex publish` would have uploaded the author's folder names. A
+  `package.json` of your own in that folder is still included, and a
+  lock or archive that already lists either file installs as before.
+  A Git source whose revision holds either file locks without it from
+  now on, and an earlier Spex refuses that new lock: update every
+  reader of the lock, or remove the two files from the revision.
+  The engine's file also gave the modules in `<id>.playbook/` their
+  module type. A compile writes it again; a release read without one
+  can state the type in a `package.json` at the playbook root. The
+  compiler's entry `<id>.mjs` names the build record, so an engine
+  that checks it now asks for a compile everywhere, as it already did
+  wherever the same engine did not stand at the recorded path.
+- A working folder below its repository's top whose path holds `[`,
+  `*`, `?` or `\` now has its entries in `.git/info/exclude` match
+  that folder alone.
 
 ## [9.0.0] - 2026-12-23
 

@@ -798,7 +798,7 @@ test("cli-28: a signed-in upload of a legacy folder still refuses migration befo
   const token = "spex-at-upgrade-fixture";
   legacy(join(root, "vendor/kit"));
   environment(root, { "acme/kit": { path: "vendor/kit" } });
-  assert.ok(fileCredentialStore(home, registry.url, "registry").replace(null, {
+  assert.ok(fileCredentialStore(home, registry.url).replace(null, {
     access: token, refresh: "upgrade-refresh-fixture", accessExpiresAt: Date.now() + 86_400_000,
   }));
   registry.script.setOrgs(token, [{ name: "acme", path: "acme", role: "Owner" }]);

@@ -72,7 +72,6 @@ import {
 } from "../lib/environment/index.js";
 import { localManifest } from "../lib/environment/requirements.js";
 import { FileBusyError, fileVersion, removeVersioned, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
-import type { AuthScope } from "../lib/git-host.js";
 import { incompatibleReleases, legacyFolder, missingRequestedFolder, packageProblems, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
 import { bareAddRecovery, LOCK_RECOVERY, lockedVersionFailure, requiringReleases, versionFailure, yankNotices } from "./versions.js";
@@ -120,7 +119,7 @@ export function staleReasons(root: string, lock: Lock, requestsText: string | nu
   return staleness.stale ? staleness.reasons : null;
 }
 
-// -- Git locators as a reader is shown them (DR-127) ---------
+// -- Git locators as a reader is shown them -----------------
 
 /** Whether a Git locator is a folder of this computer: a path, or a
  * file URL. */
@@ -130,9 +129,8 @@ function localGit(repo: string): boolean {
 }
 
 /** A Git locator as a reader reads it: a local path or file URL as
- * given; a network remote unnamed, since the command line reads no
- * Space's Git origin and so never tells a Space's repository from
- * another's, and never names the Git host behind a Space. */
+ * given; a network remote unnamed, since its address may hold a
+ * credential or name a host its owner keeps private. */
 export function gitShown(repo: string): string {
   return localGit(repo) ? repo : "a Git remote";
 }
@@ -162,7 +160,7 @@ export function unnamedText(text: string, locators: GitLocators): string {
 
 /** A Git fetch's failure as a reader reads it: Git's own words for a
  * local repository; for a network remote, what it answered and no raw
- * output, which may name the host behind a Space. */
+ * output, which may repeat its address. */
 function gitFailure(error: GitSourceError, locators: GitLocators): string {
   if (localGit(error.repo)) return error.message;
   const status = /returned error: (\d{3})|RPC failed; HTTP (\d{3})|HTTP (\d{3})/i.exec(error.run?.stderr ?? "");
@@ -205,7 +203,7 @@ function resolvePhrase(error: ResolveError): string | null {
 }
 
 /** A failure of a settle as one phrase ending in what to do (cli-13). */
-export async function refusalOf(env: Environment, error: unknown, context: { origin: string; scope: AuthScope }, locators: GitLocators = []): Promise<Refusal> {
+export async function refusalOf(env: Environment, error: unknown, context: { origin: string }, locators: GitLocators = []): Promise<Refusal> {
   if (error instanceof Refusal) return error;
   if (error instanceof GitSourceError) return new Refusal(gitFailure(error, locators));
   if (error instanceof InstallError && error.cause instanceof GitSourceError) return new Refusal(gitFailure(error.cause, locators));
@@ -384,7 +382,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
   // Use the registry named in `spex.yaml` or the public default
   // (environments-2, environments-38).
   const target = env.registryOf(read?.requests ?? null);
-  const context = { origin: target.origin, scope: target.scope };
+  const context = { origin: target.origin };
   const instance = target.origin;
   const registry = env.registryAt(instance);
   const locators = gitLocators(read?.requests ?? null, locked?.lock ?? null);

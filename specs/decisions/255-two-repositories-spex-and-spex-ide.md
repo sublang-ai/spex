@@ -5,8 +5,9 @@
 
 ## Status
 
-Accepted (2026-12-05); revised (2026-12-22).
+Accepted (2026-12-05); revised (2026-12-24).
 Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-220](220-tags-own-release-versions.md), [DR-253](253-a-test-file-that-outlives-its-tests-fails-by-name.md).
+Amended by [DR-271](271-accounts-are-registry-accounts.md).
 
 ## Context
 
@@ -22,7 +23,7 @@ The packaged app must identify the exact published CLI it carries, which a local
 ### The boundary
 
 - `spex` owns the executable and library in the root `@sublang/spex` package, its scaffold, guards and skills. Functions that work on specs, guards, packages or accounts with files and Git belong here.
-- `spex-ide` owns the core, interface, desktop and server shells, journeys and demo. Reading or writing a home’s records, Space sync and the spec view’s reader belong with the connected interface.
+- `spex-ide` owns the core, interface, desktop and server shells, journeys and demo. Reading, writing or syncing a home’s records and the spec view’s reader belong with the connected interface.
 - `@sublang/spex` never depends on the core. The existing CLI commands stay usable without an agent runtime or provider setup.
 - Commands that draft specs or suggest guards using agents also belong in `spex`. They may need Cligent or Playbook. Choose how to carry those dependencies when needed, resolving the cycle first if using Playbook, which itself depends on `@sublang/spex`.
 

@@ -19,9 +19,9 @@ import { packFiles } from "./archive.js";
 import { BUILTIN_PACKAGE_NAME } from "./exports.js";
 import { FormatError, parseReleaseManifest, sha256Hex, type ReleaseManifest, type ReleaseFile } from "./format.js";
 import { readReleaseFolder, readReleaseManifestSync, validateRelease } from "./release.js";
-import { isRegistrySource, parseLock, serializeLock, type Lock, type LockedFile } from "./lock.js";
+import { parseLock, serializeLock, type Lock, type LockedFile } from "./lock.js";
 import { RegistryError, type RegistrySource, type SearchResult, type VersionIndex, type VersionIndexEntry, type VersionResource } from "./registry.js";
-import { parseRequests, PUBLIC_REGISTRY_ORIGIN, setRegistryIn, requestsDigest, setSpaceIn } from "./requests.js";
+import { parseRequests, PUBLIC_REGISTRY_ORIGIN, setRegistryIn, requestsDigest } from "./requests.js";
 import { publicNameConflicts } from "./resolve.js";
 import { compareVersions, isVersion, parseRequirement, satisfies } from "./semver.js";
 import type { ContentStore } from "./store.js";
@@ -275,16 +275,15 @@ export function builtinLock(pkg: BuiltinPackage, registryUrl: string, requestsTe
 
 /**
  * A host uses this for the initial global environment (DR-165).
- * Add the built-in request if missing, including the supplied Space
- * where the manifest names none. If this is the only request and no
+ * Add the built-in request if missing. If this is the only request and no
  * lock exists, write the lock so both files can be committed together.
  * Return whether `spex.yaml` was written.
  */
-export function prepareBuiltinEnvironment(root: string, pkg: BuiltinPackage, registryUrl: string, space: string | null = null): boolean {
+export function prepareBuiltinEnvironment(root: string, pkg: BuiltinPackage, registryUrl: string): boolean {
   // Startup never edits inputs or creates requests from an incompatible seed.
   const manifest = readReleaseManifestSync(pkg.dir, BUILTIN_PACKAGE_NAME);
   if (manifest.version !== pkg.version) throw new Error(`${pkg.dir}: expected version ${pkg.version}, found ${manifest.version}`);
-  const pending = builtinRequest(root, pkg.version, space);
+  const pending = builtinRequest(root, pkg.version);
   if (!pending) return false;
   const lockFile = join(root, "spex.lock");
   if (existsSync(lockFile)) return pending.write();
@@ -310,76 +309,20 @@ export function prepareBuiltinEnvironment(root: string, pkg: BuiltinPackage, reg
 const overtaken = (error: unknown): boolean => error instanceof VersionConflictError || error instanceof FileBusyError;
 
 /**
- * Move an environment's built-in lock to `registryUrl` where it is
- * still the one a pairing prepared (DR-127): `spex.yaml`
- * requesting the built-in spec package alone, and `spex.lock` exactly
- * the built-in lock at the registry it records — another than
- * `registryUrl`, or that one while `spex.yaml` does not name `space`.
- * A lock holding anything else — another release, another package, a
- * resolution of the reader's — is left as it is. Where `space` is given
- * — the instance placed at — `spex.yaml` names it first, and the lock
- * follows its bytes (DR-165).
- * Written under the versions read, a file changed meanwhile left
- * standing (DR-111). Returns whether it wrote.
- */
-export function rehomeBuiltinLock(root: string, pkg: BuiltinPackage, registryUrl: string, space: string | null = null): boolean {
-  const target = registryUrl.replace(/\/+$/, "");
-  const lockFile = join(root, "spex.lock");
-  const requests = readVersioned(join(root, "spex.yaml"));
-  const locked = readVersioned(lockFile);
-  if (requests.bytes === null || locked.bytes === null) return false;
-  const text = requests.bytes.toString("utf8");
-  const current = locked.bytes.toString("utf8");
-  const parsed = parseRequests(text);
-  const lock = parseLock(current);
-  if (parsed.registry !== undefined) return false;
-  const requested = Object.keys(parsed.packages);
-  if (requested.length !== 1 || requested[0] !== BUILTIN_PACKAGE_NAME) return false;
-  const source = lock.packages[BUILTIN_PACKAGE_NAME]?.source;
-  if (Object.keys(lock.packages).length !== 1 || !source || !isRegistrySource(source)) return false;
-  // Nothing to move where the lock records the target already and
-  // `spex.yaml` names the instance placed at, or none is given.
-  const naming = space !== null && parseRequests(text).space !== space;
-  if (source.registry === target && !naming) return false;
-  if (current !== serializeLock(builtinLock(pkg, source.registry, text))) return false;
-  let next = text;
-  if (naming) {
-    const doc = parseDocument(text);
-    setSpaceIn(doc, space);
-    next = doc.toString({ lineWidth: 0 });
-    parseRequests(next);
-    try { writeVersionedBytes(join(root, "spex.yaml"), next, requests.version); }
-    catch (error) {
-      if (overtaken(error)) return false;
-      throw error;
-    }
-  }
-  try {
-    writeVersionedBytes(lockFile, serializeLock(builtinLock(pkg, target, next)), locked.version);
-  } catch (error) {
-    if (overtaken(error)) return false;
-    throw error;
-  }
-  return true;
-}
-
-/**
  * Request the built-in spec package at a caret requirement in an
  * environment's `spex.yaml` at its root where it is not requested: written synchronously, so a clone's
  * first commit already holds it; comments and key order of an existing
  * file are kept, and the file is written under the version read, so a
- * file changed meanwhile is refused as a conflict (DR-111). Where `space` is given and the file
- * names none, the request names it as the environment's instance
- * (environments-2, DR-165). Report incompatible inputs before writing
- * and leave a missing root alone. Returns whether it wrote.
+ * file changed meanwhile is refused as a conflict (DR-111). Report
+ * incompatible inputs before writing and leave a missing root alone. Returns whether it wrote.
  */
-export function ensureBuiltinRequest(root: string, version: string, space: string | null = null): boolean {
-  return builtinRequest(root, version, space)?.write() ?? false;
+export function ensureBuiltinRequest(root: string, version: string): boolean {
+  return builtinRequest(root, version)?.write() ?? false;
 }
 
 /** Keep a new request in memory until startup has checked the names
  * of the release it is about to lock (environments-6). */
-function builtinRequest(root: string, version: string, space: string | null) {
+function builtinRequest(root: string, version: string) {
   if (!existsSync(root)) return null;
   const file = join(root, "spex.yaml");
   const lock = readVersioned(join(root, "spex.lock"));
@@ -389,7 +332,6 @@ function builtinRequest(root: string, version: string, space: string | null) {
   if (read.bytes !== null && parseRequests(text).packages[BUILTIN_PACKAGE_NAME]) return { text, write: () => false };
   const doc = text.trim() === "" ? new Document({ format: 2, packages: {} }) : parseDocument(text);
   if (read.bytes === null) setRegistryIn(doc, PUBLIC_REGISTRY_ORIGIN);
-  if (space !== null && !doc.has("space")) setSpaceIn(doc, space);
   if (!isMap(doc.get("packages", true))) doc.set("packages", doc.createNode({}));
   doc.setIn(["packages", BUILTIN_PACKAGE_NAME], doc.createNode({ version: `^${version}` }));
   const next = doc.toString({ lineWidth: 0 });
@@ -406,12 +348,11 @@ function builtinRequest(root: string, version: string, space: string | null) {
 /**
  * Prepare a new project's environment at pairing (DR-165). Start with
  * the public registry (environments-38) and no requests. The global
- * environment supplies the built-in playbooks. Name the project's
- * Space where it has one.
+ * environment supplies the built-in playbooks.
  * Leave a missing root or an existing `spex.yaml` alone. Exclusive
  * creation preserves a concurrent write. Return whether we wrote it.
  */
-export function prepareProjectEnvironment(root: string, space: string | null = null): boolean {
+export function prepareProjectEnvironment(root: string): boolean {
   if (!existsSync(root)) return false;
   const lock = readVersioned(join(root, "spex.lock"));
   if (lock.bytes !== null) parseLock(lock.bytes.toString("utf8"));
@@ -420,7 +361,7 @@ export function prepareProjectEnvironment(root: string, space: string | null = n
     parseRequests(existing.bytes.toString("utf8"));
     return false;
   }
-  const doc = new Document({ format: 2, ...(space !== null ? { space } : {}), registry: PUBLIC_REGISTRY_ORIGIN, packages: {} });
+  const doc = new Document({ format: 2, registry: PUBLIC_REGISTRY_ORIGIN, packages: {} });
   const text = doc.toString({ lineWidth: 0 });
   parseRequests(text);
   try {

@@ -30,7 +30,7 @@ export interface LibraryWords {
   changedMeanwhile(file: string): string;
   /** `home.yaml`'s own fields are malformed. */
   invalidHome(): string;
-  /** A URL is not a Space's address written canonically. */
+  /** A URL is not a service's address written canonically. */
   notAnOrigin(url: string): string;
   /** `home.yaml` still holds the layout before the instances migration. */
   homeBeforeInstances(): string;
@@ -48,9 +48,9 @@ const ENGLISH: LibraryWords = {
   unsupportedUnnamedFormat: () => "unsupported format; preserved unchanged",
   changedMeanwhile: (file) => `${file} changed meanwhile; retry`,
   invalidHome: () => "invalid fields",
-  notAnOrigin: (url) => `${url} is not a Space's address`,
-  homeBeforeInstances: () => "format 1: the migration to several Spaces has not run; preserved unchanged",
-  instancesShareFolder: (first, second, folder) => `Spaces ${first} and ${second} share the folder ${folder}`,
+  notAnOrigin: (url) => `${url} is not a service's address`,
+  homeBeforeInstances: () => "format 1: this version does not read it; preserved unchanged",
+  instancesShareFolder: (first, second, folder) => `${first} and ${second} share the folder ${folder}`,
 };
 
 let current: LibraryWords = ENGLISH;

@@ -3,13 +3,13 @@
 
 // The home file's encoding and its instances (storage-2, DR-127,
 // DR-165): `home.yaml` names this device, the origin the home was
-// created with, every instance it has signed in to with its account,
-// the personal records folder's name, and each working folder paired with its
-// spex repository's key. This module reads and checks the file, and
-// adds, updates and removes an instance's entry; the pairings are the
-// app's, which checks them where it reads them. Either host changes the
-// file in one step — read, changed and written under the file's lock —
-// so what one wrote the other sees at its next read.
+// created with, the instances earlier versions signed in to with their
+// accounts, the personal records folder's name, and each working folder
+// paired with its spex repository's key. This module reads and checks
+// the file; it adds, changes and removes no instance (DR-271), and the
+// pairings are the app's, which checks them where it reads them. A
+// caller changes the file in one step — read, changed and written under
+// the file's lock — so what one wrote another sees at its next read.
 
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
@@ -30,8 +30,8 @@ export const HOME_FILE = "home.yaml";
 const GROUP_NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 export interface HomeAccount { id: string; login: string; displayName: string | null }
-/** An instance the home has signed in to (DR-127), by its canonical
- * origin: its client, the account it signed in as, whether it was
+/** An instance an earlier version signed in to (DR-127, DR-271), by its
+ * canonical origin: its client, the account it signed in as, whether it was
  * signed out since, and the display name and Git address last reported. */
 export interface HomeInstance { origin: string; clientId: typeof CLIENT_ID; account?: HomeAccount; signedOut?: boolean; displayName?: string; gitOrigin?: string }
 export interface HomeFolder { path: string; repository: string; aliases?: string[] }
@@ -41,23 +41,11 @@ export interface HomeFile {
   /** The origin the home was created with: the default instance while
    * no instance is listed. */
   origin: string;
-  /** Every instance the home has signed in to; the first is the
-   * default instance. */
+  /** The instances earlier versions signed in to, kept as read; the
+   * first is the default instance. */
   instances: HomeInstance[];
   own: string;
   folders: HomeFolder[];
-}
-
-/** Why an instance operation was refused (DR-127):
- * - `another-account`: a sign-in to a listed instance as another account;
- * - `signed-in`: Forget of an instance still signed in.
- * The message is the library's own; the reader's words are composed
- * where each host speaks. */
-export class InstanceRefused extends Error {
-  constructor(readonly reason: "another-account" | "signed-in", readonly origin: string) {
-    super(reason === "another-account" ? `${origin} is signed in as another account` : `${origin} is signed in`);
-    this.name = "InstanceRefused";
-  }
 }
 
 /** Lowercase kebab-case: runs of anything else become one hyphen. */
@@ -97,7 +85,7 @@ function isOrigin(value: unknown): value is string {
 }
 
 /** The reported Git endpoint can include a path but never credentials. */
-export function isSpaceGitOrigin(value: unknown): value is string {
+function isGitAddress(value: unknown): value is string {
   if (typeof value !== "string" || !/^https?:\/\/[^/?#@\s]+(?:[/?#]|$)/i.test(value) || /[\s\x00-\x1f\x7f?#]/.test(value)) return false;
   const url = URL.parse(value);
   return url !== null && !url.username && !url.password;
@@ -137,7 +125,7 @@ export function parseHomeFile(value: unknown, file: string, checkFolders?: Folde
     closed(instance, ["origin", "clientId", "account"],
       value.format === 3 ? ["signedOut", "displayName", "gitOrigin"] : ["signedOut", "displayName"], file);
     need(isText(instance.origin) && instance.clientId === CLIENT_ID &&
-      (instance.gitOrigin === undefined || isSpaceGitOrigin(instance.gitOrigin)) &&
+      (instance.gitOrigin === undefined || isGitAddress(instance.gitOrigin)) &&
       (instance.signedOut === undefined || typeof instance.signedOut === "boolean") &&
       (instance.displayName === undefined || typeof instance.displayName === "string"), file, invalidHome());
     need(isOrigin(instance.origin), file, notAnOrigin(instance.origin));
@@ -159,16 +147,6 @@ export function parseHomeText(text: string, file: string, checkFolders?: Folders
   try { value = parseYaml(text); }
   catch (error) { throw new StorageFormatError(file, (error as Error).message); }
   return parseHomeFile(value, file, checkFolders);
-}
-
-/** The canonical origin a caller names, or the refusal of one that is
- * none as a storage diagnostic of `file`. */
-function originOf(origin: string, file: string): string {
-  try { return canonicalOrigin(origin); }
-  catch (error) {
-    if (!(error instanceof OriginRefused)) throw error;
-    throw new StorageFormatError(file, notAnOrigin(origin));
-  }
 }
 
 /** A new home, not yet written: a fresh device id unless one is
@@ -231,58 +209,6 @@ export function accountAt(home: HomeFile, origin?: string): HomeAccount | null {
   const index = indexOf(home, origin ?? defaultInstanceOf(home).origin);
   const entry = index < 0 ? undefined : home.instances[index];
   return entry?.account && entry.signedOut !== true ? structuredClone(entry.account) : null;
-}
-
-/** The home after a sign-in read `account` at `origin` (storage-2): the
- * instance listed where it is not, after those that are — an origin
- * that is none refused as a diagnostic of `file` — its entry signed in
- * again, and a sign-in as another account than the one it lists refused
- * with `InstanceRefused`. The caller checks the whole next file. */
-export function withSignIn(home: HomeFile, origin: string, account: HomeAccount, file: string): HomeFile {
-  const canonical = originOf(origin, file);
-  const index = indexOf(home, canonical);
-  const prior = index < 0 ? undefined : home.instances[index];
-  if (prior?.account && prior.account.id !== account.id) throw new InstanceRefused("another-account", canonical);
-  const entry: HomeInstance = {
-    origin: canonical, clientId: CLIENT_ID,
-    account: { id: account.id, login: account.login, displayName: account.displayName },
-    ...(prior?.gitOrigin !== undefined ? { gitOrigin: prior.gitOrigin } : {}),
-    ...(prior?.displayName !== undefined ? { displayName: prior.displayName } : {}),
-  };
-  const instances = index < 0 ? [...home.instances, entry] : home.instances.map((item, at) => at === index ? entry : item);
-  return { ...home, instances };
-}
-
-/** The home after the credential at an instance went while its account
- * is kept (git-host-31): it reads signed out until its next
- * sign-in. The default instance's where no origin is named; unchanged
- * where none is listed or signed in. */
-export function withSignOut(home: HomeFile, origin?: string): HomeFile {
-  const index = indexOf(home, origin ?? defaultInstanceOf(home).origin);
-  if (index < 0 || !home.instances[index].account) return home;
-  return { ...home, instances: home.instances.map((item, at) => at === index ? { ...item, signedOut: true } : item) };
-}
-
-/** The home after an instance signed out, or never signed in, is
- * forgotten: its entry goes; one signed in is refused with
- * `InstanceRefused`. Null where none is listed at that origin. */
-export function withoutInstance(home: HomeFile, origin: string): HomeFile | null {
-  const index = indexOf(home, origin);
-  if (index < 0) return null;
-  const entry = home.instances[index];
-  if (entry.account && entry.signedOut !== true) throw new InstanceRefused("signed-in", entry.origin);
-  return { ...home, instances: home.instances.filter((_, at) => at !== index) };
-}
-
-/** The home with a listed Space's last display name and, when supplied,
- * its Git address. Null where the Space is not listed. */
-export function withDisplayName(home: HomeFile, origin: string, displayName: string | null, gitOrigin?: string): HomeFile | null {
-  const index = indexOf(home, origin);
-  if (index < 0) return null;
-  const { displayName: _, ...rest } = home.instances[index];
-  const entry: HomeInstance = { ...rest, ...(displayName === null ? {} : { displayName }), ...(gitOrigin === undefined ? {} : { gitOrigin }) };
-  return { ...home, format: gitOrigin === undefined ? home.format : 3,
-    instances: home.instances.map((item, at) => at === index ? entry : item) };
 }
 
 // -- one step ----------------------------------------------------------------

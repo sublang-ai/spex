@@ -116,7 +116,6 @@ This example assumes `my-org/toolkit` provides `skills/check` in its `main` list
 ```yaml
 format: 2
 registry: https://spex.sublang.ai
-space: https://your-space.example
 language: en
 packages:
   my-org/toolkit:
@@ -131,8 +130,8 @@ packages:
   for `spex publish`. A new `spex.yaml` names the public registry, Spex Space
   at `https://spex.sublang.ai`; that is also the default when `registry`
   is absent. Write the address without a trailing slash.
-- `space`, optional, is the Space this project's records sync with. It
-  changes nothing about where packages come from.
+- `space`, in a file an earlier version wrote, is ignored. You can leave
+  it or remove it.
 - `language`, optional, chooses spec text whose complete language tag
   matches without regard to case, falling back to the original spec.
   For example, `zh` and `zh-Hans` are different choices. When reporting
@@ -357,9 +356,9 @@ Spex suggests a close match when it finds only one. For example,
 
 | Command | What it does |
 | --- | --- |
-| `spex login [--registry <url> \| --space <url>]` | Sign in with a code in your browser |
-| `spex logout [--registry <url> \| --space <url>]` | Sign out |
-| `spex whoami [--registry <url> \| --space <url>]` | Who you are signed in as, and where |
+| `spex login [--registry <url>]` | Sign in to the registry with a code in your browser |
+| `spex logout [--registry <url>]` | Sign out |
+| `spex whoami [--registry <url>]` | Who you are signed in as, and where |
 
 `spex scaffold` and `spex lint` are described in
 [Scaffolding and linting specs](specs.md), `spex verify` and
@@ -777,29 +776,26 @@ for refusals, old requests and locks, and republication.
 
 ## Signing in
 
-A registry sign-in and a Space sign-in are separate, even at one
-address: the first reads private packages and publishes, the second
-syncs a project's records.
+You sign in to a registry, to read private packages and to publish.
+Each registry has its own sign-in.
 
 ```sh
 spex login
 spex login --registry https://spex.sublang.ai
-spex login --space https://your-space.example
 spex whoami
 spex logout --registry https://spex.sublang.ai
 ```
 
 - With no flag, `login`, `logout` and `whoami` act on the registry
   `spex.yaml` names, or the public registry when it names none.
-  `--registry <url>` or `--space <url>` picks another; the two cannot be
-  combined.
+  `--registry <url>` picks another.
 - These sign-in commands leave the project registry setting alone.
   Edit `registry` in `spex.yaml` to change it, or pass `--registry <url>`
   to `spex publish` for one invocation.
 - `spex login` signs in with a code in your browser: it prints an
   address and a code, and waits until you approve or deny there, or the
   code expires. After denial or expiry, the retry command keeps the
-  registry or Space you named and `--force` if you used it.
+  registry you named and `--force` if you used it.
   Ctrl-C stops the wait and saves nothing.
 - If `login` or `whoami` reports an invalid response with an HTTP
   status, check the service address and port, then check that the
@@ -809,43 +805,29 @@ spex logout --registry https://spex.sublang.ai
   account fails temporarily, try again later. If Spex cannot reach the
   service, check your connection and retry.
 - A sign-in you already have is reported and kept; `--force` replaces
-  it. Signing in to a registry adds no Space.
-- If Spex cannot record a Space sign-in in your home, it says why, puts
-  back the sign-in you had and asks the Space to revoke the new one. If
-  it cannot do either, it also says what is left and how to replace the
-  new sign-in or sign out its device.
+  it.
 - `spex whoami` prints only the selected registry account, with
-  `@<login>` or `signed out`. Use `spex whoami --space <url>` to inspect
-  a Space account separately. `(default)` marks the home's default Space.
-  A registry supplies its display name. A Space uses the name saved
-  in your home. Either falls back to the host, including a nondefault
-  port, so the same address can appear under two names.
+  `@<login>` or `signed out`. The registry supplies its display name,
+  which falls back to the host, including a nondefault port.
 
   ```text
   Registry  Spex Space  @me
   ```
 
-- `spex logout` signs out of the one it acts on. Signing out of a
-  registry keeps your Space sign-ins, and signing out of a Space keeps
-  your registry sign-in. A Space you signed out of stays listed as
-  `signed out`. Logout succeeds if the registry or a listed Space is
-  already signed out. A sign-in that an interrupted login left on this
-  computer is signed out too, even if `spex whoami` doesn't show it. If
-  the Space is missing from this home and no such sign-in remains, logout
-  exits with status 1. Check the Space address and `SPEX_HOME`.
+- `spex logout` signs out of the registry it acts on, and succeeds if you
+  are already signed out there.
   If the service doesn't confirm sign-out, Spex still removes the
   local sign-in and exits with status 1. Open the device link in the
   message and sign out this device there. Running `logout` again
-  can only tell you that this computer is already signed out. If no
-  credential pair remains for a listed Space, logout succeeds locally
-  without asking the service to revoke a missing pair.
+  can only tell you that this computer is already signed out.
+- A sign-in an earlier version stored for a Space counts at no registry.
+  Spex neither uses nor removes it.
 - Public packages need no sign-in. Private packages and publishing need
   a registry sign-in on the computer running the command.
 - A `<url>` is just the address, like `https://spex.sublang.ai`: the
   host, with a port where it is not the default, and no path. `http` is
   accepted only for a loopback address such as `localhost`.
-- The home is `SPEX_HOME`, else `~/.spex`. The Spaces you signed in to
-  are listed in its `home.yaml`; sign-ins are kept in
+- The home is `SPEX_HOME`, else `~/.spex`. Sign-ins are kept in its
   `local/credentials.yaml`, readable by you alone. No command prints a
   token.
 
@@ -860,7 +842,7 @@ The package commands exit with these codes. `scaffold`, `lint`,
 | `1` | a refusal or a failure, its cause on standard error |
 | `130` | interrupted, as by Ctrl-C |
 
-The CLI names the registry, Space or file and suggests how to recover.
+The CLI names the registry or file and suggests how to recover.
 When requirements conflict, Spex lists each affected package once,
 groups releases that share a requirement and shows how the request
 led to it. An inferred range comes from running `spex add` without a
@@ -905,10 +887,8 @@ already accepted.
 - The CLI acts on a project folder's packages. Global packages, available
   in every project of yours, are managed on **Playbooks** in the app.
 - No command adds a Git source. A `git` package you write in `spex.yaml`
-  by hand is installed as written. The Space `spex.yaml` names, else your
-  default Space, lends its Git access to the repositories it holds while
-  you are signed in there; other repositories use this computer's Git
-  access. A registry sign-in gives no Git access.
+  by hand is installed as written, with this computer's Git access. A
+  registry sign-in gives no Git access.
 - The built-in playbooks, `sublang/playbooks`, come with the Spex app as a
   global package, removable there like any other package.
   `spex install` uses a compatible copy the app keeps in the same home

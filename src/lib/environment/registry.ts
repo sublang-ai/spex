@@ -6,8 +6,8 @@
 // version with its dependencies, so a dependency graph
 // resolves from indexes alone; a version resource is read only for a
 // version picked; files come by raw URL or the release archive, each
-// verified by its digest elsewhere. Registry-grant refusals are reported
-// with the token refused and never affect Space grants.
+// verified by its digest elsewhere. A refused credential is reported
+// with the token refused.
 
 import { setImmediate, setTimeout as delay } from "node:timers/promises";
 import { canonicalOrigin } from "../instance.js";
@@ -230,7 +230,6 @@ export function readVersionResource(name: string, version: string, raw: unknown)
 export const SIGN_OUT_CODES: readonly string[] = ["invalid_token", "token_revoked", "reauth_required"];
 
 export interface RegistryDescriptor { origin: string; displayName: string; providers: string[] }
-export interface SpaceDirectoryEntry { origin: string; displayName: string; signIn: string[] }
 
 export interface RegistryClientOptions {
   url: string;
@@ -293,17 +292,6 @@ export class RegistryClient implements RegistrySource {
       throw new RegistryError("unreadable", undefined, "registry descriptor is unreadable");
     }
     return { origin: canonicalOrigin(raw.origin), displayName: raw.display_name, providers: raw.providers as string[] };
-  }
-
-  async spaces(): Promise<SpaceDirectoryEntry[]> {
-    const raw = await this.discovery("/api/v1/spaces");
-    if (!Array.isArray(raw.spaces)) throw new RegistryError("unreadable", undefined, "Space directory is unreadable");
-    return raw.spaces.map((entry: unknown) => {
-      if (!isPlainObject(entry) || typeof entry.origin !== "string" || typeof entry.display_name !== "string" || !Array.isArray(entry.sign_in) || !entry.sign_in.every((provider) => typeof provider === "string")) {
-        throw new RegistryError("unreadable", undefined, "Space directory is unreadable");
-      }
-      return { origin: canonicalOrigin(entry.origin), displayName: entry.display_name, signIn: entry.sign_in as string[] };
-    });
   }
 
   private async request(path: string, name: string | undefined, init: RequestInit = {}, version?: string): Promise<Response> {

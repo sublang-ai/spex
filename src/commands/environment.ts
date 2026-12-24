@@ -4,9 +4,7 @@
 // The environment a package command acts on (cli-1, environments-26,
 // DR-165): its root is the nearest folder, the current one included,
 // holding `spex.yaml`, else the top level of the Git work tree the
-// current folder lies in, else the current folder. Its instance is the
-// `space` its `spex.yaml` names, else the home's default instance
-// (environments-2). The home is `SPEX_HOME` else `~/.spex`, read with
+// current folder lies in, else the current folder. The home is `SPEX_HOME` else `~/.spex`, read with
 // no folder check; the store and the cache are the ones the app's core
 // uses under it, so both hosts share one store (environments-7). No
 // clone, lease, session or record of the home is read or written: a
@@ -21,7 +19,6 @@ import {
   builtinRegistrySource,
   compositeRegistry,
   ContentStore,
-  environmentInstance,
   environmentRegistry,
   type EnvironmentRegistry,
   FormatError,
@@ -51,10 +48,10 @@ import {
 import { skillFrontmatter } from "../lib/environment/format.js";
 import { actualPath, within } from "../lib/environment/source-path.js";
 import { readVersioned, type FileVersion } from "../lib/files.js";
-import { CredentialChanged, type AuthScope, type GitHostClient } from "../lib/git-host.js";
-import { accountAt, instanceAt, type HomeFile, type HomeInstance } from "../lib/home-file.js";
+import { CredentialChanged, type GitHostClient } from "../lib/git-host.js";
+import type { HomeFile } from "../lib/home-file.js";
 import { canonicalOrigin } from "../lib/instance.js";
-import { clientOf, credentialsOf, defaultInstance, homeDir, hostCause, invalidResponse, nameOf, readHome, registryName, serviceFailure } from "./home.js";
+import { clientOf, credentialsOf, homeDir, hostCause, invalidResponse, readHome, registryName, serviceFailure } from "./home.js";
 import { Refusal } from "./run.js";
 import { requiringReleases } from "./versions.js";
 
@@ -363,37 +360,25 @@ export class Environment {
     }
   }
 
-  /** The home's default instance (storage-2). */
-  defaultOrigin(): string {
-    return canonicalOrigin(defaultInstance(this.home).origin);
-  }
-
-  /** The environment's instance (environments-2): the `space` the
-   * requests name, else the home's default instance. */
-  instanceOf(requests: Pick<Requests, "space"> | null): string {
-    return environmentInstance(requests, { origin: defaultInstance(this.home).origin, instances: this.home?.instances ?? [] });
-  }
-
-  registryOf(requests: Pick<Requests, "space" | "registry"> | null): EnvironmentRegistry {
-    return environmentRegistry(requests, { origin: defaultInstance(this.home).origin, instances: this.home?.instances ?? [] });
+  registryOf(requests: Pick<Requests, "registry"> | null): EnvironmentRegistry {
+    return environmentRegistry(requests);
   }
 
   /** A registry as the reader knows it (cli-22): its descriptor's
-   * display name, else its host; never a Space entry's name. */
+   * display name, else its host. */
   registryName(origin: string): Promise<string> {
     return registryName(this.homeDir, origin);
   }
 
   /** The login a registry call presents at an origin, for a refusal to
-   * name (cli-13): null where this computer holds no sign-in for that
-   * purpose there; undefined where it holds one whose login cannot be
-   * read now. A Space's login is its home entry's; a registry's is read
-   * from its account API. */
+   * name (cli-13), as the registry's account API gives it: null where
+   * this computer holds no sign-in there; undefined where it holds one
+   * whose login cannot be read now. */
   async loginAt(origin: string): Promise<string | null | undefined> {
-    const credentials = credentialsOf(this.homeDir, origin, "registry");
+    const credentials = credentialsOf(this.homeDir, origin);
     try { if (!(await credentials.read())) return null; } catch { return undefined; }
     try {
-      return (await clientOf(origin, credentials, undefined, "registry").me()).login;
+      return (await clientOf(origin, credentials).me()).login;
     } catch {
       try { return (await credentials.read()) ? undefined : null; } catch { return undefined; }
     }
@@ -402,7 +387,7 @@ export class Environment {
   /** A registry's refusal or failure as one phrase ending in what to do
    * (cli-13): the registry named as cli-22 names it, a private package by
    * the sign-in state, a 403 by the operation refused. */
-  async registryRefusal(error: unknown, context: { origin: string; scope: AuthScope } & (
+  async registryRefusal(error: unknown, context: { origin: string } & (
     { operation?: "read" } | { operation: "publish"; version: string; path: string }
   )): Promise<Refusal> {
     if (error instanceof Refusal) return error;
@@ -481,28 +466,10 @@ export class Environment {
     }
   }
 
-  /** A Space as the reader knows it: its display name where the home
-   * holds one, else its host. */
-  nameOf(origin: string): string {
-    const entry: HomeInstance = (this.home && instanceAt(this.home, origin)) ?? { origin, clientId: "spex" };
-    return nameOf(entry);
-  }
-
-  /** Whether the device is signed in at an instance: the home lists it
-   * with its account, not signed out. */
-  signedInAt(origin: string): boolean {
-    return this.home !== null && accountAt(this.home, origin) !== null;
-  }
-
-  /** Every instance the home is signed in to, in its order. */
-  signedIn(): string[] {
-    return (this.home?.instances ?? []).filter((entry) => this.signedInAt(entry.origin)).map((entry) => entry.origin);
-  }
-
   /** Bind each refusal to the very pair used by this request. Only
    * the access secret goes to the registry (environments-12). */
   async tokenAt(origin: string) {
-    if (!(await credentialsOf(this.homeDir, origin, "registry").read())) return null;
+    if (!(await credentialsOf(this.homeDir, origin).read())) return null;
     try {
       const client = this.clientAt(origin);
       const used = await client.accessCredential();
@@ -518,14 +485,14 @@ export class Environment {
     }
   }
 
-  /** One registry-purpose client per origin. A refused refresh affects
-   * only its registry slot and never the Space's home entry. */
+  /** One account client per registry. A refused refresh affects only
+   * that registry's stored sign-in. */
   private clientAt(origin: string): GitHostClient {
     const at = canonicalOrigin(origin);
     const key = at;
     let client = this.clients.get(key);
     if (!client) {
-      client = clientOf(at, credentialsOf(this.homeDir, at, "registry"), undefined, "registry");
+      client = clientOf(at, credentialsOf(this.homeDir, at));
       this.clients.set(key, client);
     }
     return client;

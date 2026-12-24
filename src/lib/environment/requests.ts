@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 // Requests: an environment's `spex.yaml` (environments-2, DR-104,
-// DR-165, DR-168). Exactly `{format: 2, language?, space?, registry?, packages}` — `space`
-// the origin of the environment's instance — each package named
+// DR-165, DR-168). Exactly `{format: 2, language?, registry?, packages}`
+// — a `space` an earlier version wrote is ignored and left where it
+// stands (DR-271) — each package named
 // `<org>/<pkg>` and requested from one source — a registry version
 // requirement, a path inside the working folder, or a Git repository at
 // a revision — with an optional path-based `alias`. Edits go through
@@ -16,8 +17,6 @@ import { dirname, join, isAbsolute, posix } from "node:path";
 import { Document, isMap, isScalar, isSeq } from "yaml";
 
 import { readVersioned, writeVersionedBytes } from "../files.js";
-import type { AuthScope } from "../git-host.js";
-import { defaultInstanceOf, type HomeFile } from "../home-file.js";
 import { canonicalOrigin, OriginRefused } from "../instance.js";
 import { isLanguageTag, isPackageName, isSkillName, sha256Hex, type Issue } from "./format.js";
 import { managedSource } from "./source-path.js";
@@ -37,10 +36,7 @@ export type Request = RegistryRequest | PathRequest | GitRequest;
 export interface Requests {
   format: 2;
   language?: string;
-  /** The origin of the environment's instance, as `spex.yaml` names it
-   * (environments-2). */
-  space?: string;
-  /** Package service selected independently from Space. */
+  /** The package registry's origin (environments-38). */
   registry?: string;
   packages: Record<string, Request>;
 }
@@ -119,7 +115,7 @@ function reviewCandidates(raw: Record<string, unknown>) {
   const candidates: { name: string; location: string; folder?: string; edits?: string[] }[] = [];
   const packages = isPlainObject(raw.packages) ? raw.packages : {};
   const registry = raw.registry === undefined ? PUBLIC_REGISTRY_ORIGIN
-    : addressRefusal("registry", raw.registry) ? null : raw.registry;
+    : addressRefusal(raw.registry) ? null : raw.registry;
   for (const [name, request] of Object.entries(packages)) {
     if (!isPackageName(name) || !isPlainObject(request)) continue;
     if (raw.format === 2 && !("select" in request)) continue;
@@ -243,6 +239,7 @@ export function parseRequestsValue(raw: unknown): Requests {
   }
   const issues: Issue[] = [];
   for (const key of Object.keys(raw)) {
+    // Earlier versions wrote a Space's origin under `space`: ignored.
     if (key !== "format" && key !== "language" && key !== "space" && key !== "registry" && key !== "packages") {
       issues.push({ rule: "field", message: `unknown field "${key}"` });
     }
@@ -252,10 +249,9 @@ export function parseRequestsValue(raw: unknown): Requests {
     const remedy = isLanguageTag(tag) ? `write language: ${tag}` : "use a language tag such as zh-CN";
     issues.push({ rule: "language", message: `language ${JSON.stringify(raw.language)} is invalid — ${remedy}` });
   }
-  for (const field of ["space", "registry"] as const) {
-    if (raw[field] === undefined) continue;
-    const refusal = addressRefusal(field, raw[field]);
-    if (refusal !== null) issues.push({ rule: field, message: refusal });
+  if (raw.registry !== undefined) {
+    const refusal = addressRefusal(raw.registry);
+    if (refusal !== null) issues.push({ rule: "registry", message: refusal });
   }
   const packages: Record<string, Request> = {};
   const rawPackages = raw.packages;
@@ -275,53 +271,37 @@ export function parseRequestsValue(raw: unknown): Requests {
   return {
     format: 2,
     ...(typeof raw.language === "string" ? { language: raw.language } : {}),
-    ...(typeof raw.space === "string" ? { space: raw.space } : {}),
     ...(typeof raw.registry === "string" ? { registry: canonicalOrigin(raw.registry) } : {}),
     packages,
   };
 }
 
 /** Only suggest an address after validating it. A refused URL may contain a secret. */
-function addressRefusal(field: "space" | "registry", value: unknown): string | null {
-  const label = field === "space" ? "Space" : "registry";
-  if (typeof value !== "string") return `${field} needs an address — give the ${label} URL without a path or trailing slash`;
+function addressRefusal(value: unknown): string | null {
+  if (typeof value !== "string") return `registry needs an address — give the registry URL without a path or trailing slash`;
   try {
     const origin = canonicalOrigin(value);
     if (origin === value) return null;
     const reason = value.endsWith("/") ? "ends in a slash" : "needs the base address";
-    return `${field} ${reason} — write ${field}: ${origin}`;
+    return `registry ${reason} — write registry: ${origin}`;
   } catch (error) {
     if (!(error instanceof OriginRefused)) throw error;
-    return `${field}: ${error.message.replace(/^origin refused: /, "")} — check the ${label} address`;
+    return `registry: ${error.message.replace(/^origin refused: /, "")} — check the registry address`;
   }
-}
-
-/** The origin of an environment's instance (environments-2, DR-165): the
- * `space` its `spex.yaml` names, else the home's default instance —
- * the first it lists, or the origin it was created with while it lists
- * none (storage-2) — canonical. Registry selection and publishing
- * authority are independent of this choice (DR-216). */
-export function environmentInstance(requests: Pick<Requests, "space"> | null, home: Pick<HomeFile, "origin" | "instances">): string {
-  const space = requests?.space;
-  return canonicalOrigin(space ?? defaultInstanceOf(home as HomeFile).origin);
 }
 
 /** The public package service used explicitly by new environments. */
 export const PUBLIC_REGISTRY_ORIGIN = "https://spex.sublang.ai";
 
-export interface EnvironmentRegistry { origin: string; scope: AuthScope; legacy: boolean }
+export interface EnvironmentRegistry { origin: string }
 
-/** Package routing never inherits collaboration settings or grants.
- * Existing locked sources keep their provenance when installed. The
- * home argument remains for compatibility with published callers. */
-export function environmentRegistry(
-  requests: Pick<Requests, "space" | "registry"> | null,
-  _home: Pick<HomeFile, "origin" | "instances">,
-): EnvironmentRegistry {
-  return { origin: canonicalOrigin(requests?.registry ?? PUBLIC_REGISTRY_ORIGIN), scope: "registry", legacy: false };
+/** The registry an environment's requests select (environments-38): the
+ * one its `spex.yaml` names, else the public one. */
+export function environmentRegistry(requests: Pick<Requests, "registry"> | null): EnvironmentRegistry {
+  return { origin: canonicalOrigin(requests?.registry ?? PUBLIC_REGISTRY_ORIGIN) };
 }
 
-/** Name a package registry without changing the Space binding. */
+/** Name the package registry in a `spex.yaml` document. */
 export function setRegistryIn(doc: Document, origin: string): void {
   doc.set("registry", canonicalOrigin(origin));
 }
@@ -338,7 +318,7 @@ export function parseRegistrySettings(text: string): Pick<Requests, "registry"> 
   const { raw } = requestDocument(text);
   checkRequestFormat(raw);
   if (raw.registry === undefined) return {};
-  const message = addressRefusal("registry", raw.registry);
+  const message = addressRefusal(raw.registry);
   if (message !== null) throw new RequestsError([{ rule: "registry", message }]);
   return { registry: raw.registry as string };
 }
@@ -387,34 +367,9 @@ function requestsValue(requests: Requests): Record<string, unknown> {
   return {
     format: 2,
     ...(requests.language !== undefined ? { language: requests.language } : {}),
-    ...(requests.space !== undefined ? { space: requests.space } : {}),
     ...(requests.registry !== undefined ? { registry: requests.registry } : {}),
     packages,
   };
-}
-
-/** Name the environment's instance in a `spex.yaml` document
- * (environments-2): `space` set to `origin`, a new key placed before
- * `packages` so the file reads format, language, space, packages; null
- * removes it. Comments and the order of every other key stay. */
-export function setSpaceIn(doc: Document, origin: string | null): void {
-  if (origin === null) {
-    if (doc.has("space")) doc.delete("space");
-    return;
-  }
-  if (doc.has("space")) {
-    doc.set("space", origin);
-    return;
-  }
-  const map = doc.contents;
-  if (!isMap(map)) {
-    doc.set("space", origin);
-    return;
-  }
-  const pair = doc.createPair("space", origin);
-  const at = map.items.findIndex((item) => ((item.key as { value?: unknown })?.value ?? item.key) === "packages");
-  if (at < 0) map.items.push(pair);
-  else map.items.splice(at, 0, pair);
 }
 
 function sameValue(a: unknown, b: unknown): boolean {
@@ -491,7 +446,11 @@ function editedText(doc: Document, original: string | null, edit: (doc: Document
 /** Write requests, preserving the file's comments and key order. */
 export async function writeRequests(file: string, requests: Requests): Promise<string> {
   parseRequestsValue(requests);
-  return (await editRequests(file, (doc) => syncNode(doc, [], requestsValue(requests)))).text;
+  return (await editRequests(file, (doc) => {
+    // An ignored `space` stays where it stands (environments-2).
+    const space = doc.has("space") ? { space: (doc.toJSON() as { space: unknown }).space } : {};
+    syncNode(doc, [], { ...requestsValue(requests), ...space });
+  })).text;
 }
 
 /** Edit `spex.yaml` through the Document of the bytes read, then

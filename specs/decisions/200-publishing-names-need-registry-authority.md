@@ -5,15 +5,15 @@
 
 ## Status
 
-Accepted (2026-11-02); revised (2026-12-14).
+Accepted (2026-11-02); revised (2026-12-24).
 Amends [DR-168](168-independent-package-registry.md), [DR-174](174-what-a-package-provides-is-placed.md).
-Amended by [DR-216](216-registry-and-space-accounts-stay-apart.md).
+Amended by [DR-216](216-registry-and-space-accounts-stay-apart.md), [DR-271](271-accounts-are-registry-accounts.md).
 
 ## Context
 
 A local username says nothing about who may publish under that name.
 Using it as a default can put an unavailable name in a manifest, folder and release before the author learns of the conflict.
-Where a Space and registry share an origin, `/account/orgs` can open the Space account or send authors through package management before they reach the registry account.
+Without the registry scope, `/account/orgs` can open another account at that origin or send authors through package management before they reach the registry account.
 
 ## Decision
 

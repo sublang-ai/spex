@@ -63,7 +63,7 @@ export function caretLabel(name: string, request: RegistryRequest, versions?: Ve
 export async function lockedVersionFailure(env: Environment, name: string, version: string, origin: string, selectedOrigin = origin): Promise<string> {
   let index;
   try { index = await env.registryClientAt(origin).index(name, AbortSignal.timeout(2_000)); }
-  catch (error) { return (await env.registryRefusal(error, { origin: selectedOrigin, scope: "registry" })).message; }
+  catch (error) { return (await env.registryRefusal(error, { origin: selectedOrigin })).message; }
   const registry = await env.registryName(origin);
   if (index.versions.some((entry) => entry.version === version)) {
     return `${name} ${version}: the listed release could not be read at ${registry} — check registry access, then retry`;
