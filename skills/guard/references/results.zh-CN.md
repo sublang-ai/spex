@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=8e727886eff196f0e799fee9f592ae1746e8afb19135d17aef4367c814bc1cc4 own=a1210eb50cd1cd13b648bd94f8f72319df2bde3ad9828d5293b1160d8a910d97 -->
+<!-- skill-atlas:source sha256=f37af423b51ae6c619d7312f40a837561bdb1ec976a741040a73f87c4218695e own=d351b3db12b384981398d37a67831e73bdd40dfd1b8f74fcac112671e32a79f3 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -813,9 +813,9 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 - **另一份转译的运行。** 每份转译都评判了记录时，超时或内存不足的那一行以 `… under translation <name>` 结尾。做法与第一份转译的运行一样。对于那次运行没有评判的序列，第一份转译在其中找到的东西不被采用。
 - **各份转译对一个记录序列的评判不同。** 这次运行没有从检查记录中取用已被接受的证明，所以各份转译只在声明的值下比较过，而记录中有不在其中的值：于是每份转译都评判了这些记录。这一行指出该序列和每份转译的回答，序列打印在它之下，直到各份转译分歧的那条记录。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。按[区分序列](#区分序列)中的做法处理；可以声明范围外的那个值，让 TLC 在该值下比较各份转译。
 - **规则在模型的任何一步都不适用。** 声明的值或事件到达不了规则所说的东西。对照代码检查声明；改动它的集合或事件就意味着重新起草转译。
-- **绑定失败。** 什么算绑定失败，见 [formats.md](formats.zh-CN.md#模块bindingmjs)。有探针时，它还包括：测试命令无法启动，一条被拒绝的行，记录文件夹中有一项不是 `<name>.jsonl` 文件，记录文件夹无法读取（测试删除了它，或使其中某个文件无法读取），以及测试没有写下任何序列。`the project's files changed while the guard was checked` 表示绑定文件夹中的某个文件或某个探针在守卫加载之后被改动、新增或消失，或者复制的文件在制作某个留存缺陷的副本之前改变了：等没有东西在编辑项目时再次运行。路径经由一个离开项目的链接通向项目之外时，把文件放在项目里。
+- **绑定失败。** 什么算绑定失败，见 [formats.md](formats.zh-CN.md#模块bindingmjs)。有探针时，它还包括：测试命令无法启动，一条被拒绝的行，记录文件夹中有一项不是 `<name>.jsonl` 文件，记录文件夹无法读取（测试删除了它，或使其中某个文件无法读取），以及测试没有写下任何序列。记录文件夹无法读取时，探针的任何一行都不会被读取，连其中读得了的文件里的行也不读，只有模块的记录会被评判：先修好测试、让这个文件夹可以读取，再去判断某个用例是不是没有见到。`the project's files changed while the guard was checked` 表示绑定文件夹中的某个文件或某个探针在守卫加载之后被改动、新增或消失，或者复制的文件在制作某个留存缺陷的副本之前改变了：等没有东西在编辑项目时再次运行。路径经由一个离开项目的链接通向项目之外时，把文件放在项目里。
 - **序列没有重复。** 两个效果都会打印出来，分别为 `first` 和 `again`；TLC 会评判这两条记录，所以上面的结果往往是 `Code differs from the model`。如果那是代码自身的行为而不是模块的，就把它的原因做成一个事件，或者告诉用户这个行为无法这样验证。
-- **测试失败或被停止。** 在 `the tests ended with status <n>[: <cause>]` 和 `the tests were ended before they finished[: <cause>]`（被一个信号结束）中，`<cause>` 是测试命令标准错误的最后一行。它们的记录照样被判定，`a timeout: the tests were not done after <n> seconds` 之前写下的行也一样；即使每条记录都匹配，结果仍是 `Inconclusive`。
+- **测试失败或被停止。** 在 `the tests ended with status <n>[: <cause>]` 和 `the tests were ended before they finished[: <cause>]`（被一个信号结束）中，`<cause>` 是测试命令标准错误的最后一行。它们的记录照样被判定，`a timeout: the tests were not done after <n> seconds` 之前写下的行也一样，除非记录文件夹无法读取。即使每条记录都匹配，结果仍是 `Inconclusive`。
 - **测试留下了仍在运行的进程。** Spex 在读取记录行之前停止了它们，所以它们还没写的内容都缺失了。Spex 只能看到测试命令进程组里的这类进程，或在 Linux 上环境中带有副本文件夹的进程；在 macOS 上开启了自己会话的进程，以及在 Windows 上的任何这类进程，都看不到。
 
 一个失败的绑定：
