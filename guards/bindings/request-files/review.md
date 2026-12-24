@@ -74,7 +74,8 @@ The model takes as given the texts written, from [`requests.ts`](../../../src/li
 ## Sinks
 
 `sinks` names the calls that write `spex.yaml` and `spex.lock` in a command, `writeVersionedBytes(requestsFile` and `writeLock(lockFile`, and the one that removes either, `removeVersioned(file, written`. Its other caller, in `append-agent-specs.ts`, removes an agent's instruction file.
-The undo's own write, `writeVersionedBytes(file`, is spelled as many other writes are and is no sink. Nor is a writer that names its file otherwise, as `editRequests()` in `requests.ts` does for a host of the library and `emptyReformat()` in `reformat.ts` for a host and `spex update`.
+The undo's own write, `writeVersionedBytes(file`, is spelled as many other writes are and is no sink. Nor is a writer that names its file otherwise, as `editRequests()` in `requests.ts` does for a host of the library.
+`emptyReformat()` in `reformat.ts` holds the first sink where it writes and restores `spex.yaml`, so the file stands under `code`. Its write of the lock, `writeVersionedBytes(lockFile`, is spelled otherwise and is no sink.
 Three tests are held apart: `file-locks.integration.test.ts` tests the removal itself, and `placement.integration.test.ts` and `resolve.integration.test.ts` each write a lock of their own to install from.
 
 ## Kept faults

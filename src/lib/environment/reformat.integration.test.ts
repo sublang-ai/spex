@@ -130,15 +130,16 @@ function atReplacement(t: TestContext, act: (target: string) => void, after: (ta
 
 const denied = (path: string): Error => Object.assign(new Error(`EACCES: ${path}`), { code: "EACCES", path });
 
-test("environments-110: an edit of the lock while the requests are written stands, and the requests are restored", (t) => {
-  for (const lock of [EARLIER_LOCK, null]) {
+test("environments-110: an edit of the lock while either file is written stands, and the requests are restored", (t) => {
+  // The edit comes as the library opens a file of its own beside the one
+  // it writes: spex.yaml first, then the lock once spex.yaml is replaced.
+  for (const during of [YAML, LOCK]) for (const lock of [EARLIER_LOCK, null]) {
     const root = scratch(t, EARLIER, lock);
     const edited = "format: 1\npackages:\n  acme/tool: {}\n";
-    // The edit follows the last comparison that comes before spex.yaml.
     const open = fs.openSync;
     t.after(() => { fs.openSync = open; syncBuiltinESMExports(); });
     fs.openSync = (path, ...rest) => {
-      if (String(path).startsWith(`${join(root, LOCK)}.`)) writeFileSync(join(root, LOCK), edited);
+      if (String(path).startsWith(`${join(root, during)}.`)) writeFileSync(join(root, LOCK), edited);
       return open(path, ...rest);
     };
     syncBuiltinESMExports();

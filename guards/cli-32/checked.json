@@ -3,12 +3,12 @@
     "sha256": "49d06f61705b55d3bc68fb3ef6af83a26673de96b6a354cb3b7f77ec1a9d11df"
   },
   "faults": {
-    "sha256": "5a4e42c8a927e5dd872956e070422cf73d030f7c703898969ff87a884cfc1258"
+    "sha256": "f3d8892f78e1265fe1a63aea40cf3d583c89cb0311b9ab6e9678d6778dba6e31"
   },
   "format": 2,
   "model": {
     "proofs": "342a744",
-    "sha256": "2b80b4493af42da4939c61c4fe47138de413ff94cea1b7dc692b10b845f11070",
+    "sha256": "7f70eae566b60cbf42783499904a407c6fd4b4e1d42db7a2eb0368440a2d4554",
     "spex": "5.0.0",
     "tlc": "2.19"
   }

@@ -101,8 +101,8 @@ code:
 commands:
   # The library's TypeScript build, into dist of the copy.
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
-# The calls that write spex.yaml and spex.lock for a command that settles
-# and the one that removes either (review.md).
+# The calls that write spex.yaml and spex.lock in a command and the one
+# that removes either (review.md).
 sinks: ["writeVersionedBytes(requestsFile", "writeLock(lockFile", "removeVersioned(file, written"]
 # Tests of the lock's reading and of the versioned removal (review.md).
 apart:
