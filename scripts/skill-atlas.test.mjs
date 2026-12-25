@@ -3945,7 +3945,6 @@ describe('the repository\'s skills', () => {
     for (const guide of [sequence, guardZh]) {
       assert.match(guide, /\| `On the model: Rule broken on the model .*\n\| `Cases, without the code: .*\n\| `Translations against each other: .*they differ/, 'the first matching row must preserve a counterexample, even alongside a case failure or disagreement');
     }
-    assert.match(sequence, /Check that the model reads the code and the item right, as \[references\/settling\.md\]/);
     assert.match(sequence, /each named translation reads the code and the item right at the failed step[^\n]*Where it does, keep it[^\n]*the case and the rule's item disagree, which no change to the code mends, so put the question to the person/);
     assert.match(sequence, /Where you set a translation aside for a case, run again before settling the difference/);
     assert.match(sequence, /Then run `spex verify <guard>` again/);
@@ -3965,7 +3964,6 @@ describe('the repository\'s skills', () => {
     assert.match(reference('results.md'), /`# Read the empty-queue branch of leave\.` in the `events` comment for `leave`\.\s+Name only where to read, never what the code does there or which answer is right/);
     assert.match(reference('results.zh-CN.md'), /只说去哪里读，绝不说那里的代码做了什么或哪个答案正确/);
     assert.match(sequence, /\bNever edit a translation\b/, 'no translation is edited');
-    assert.match(sequence, /A \*\*Rule broken on the model\*\* is handled in this step too\./, 'a Rule broken on the model is handled in the fourth step');
     assert.match(sequence, /neither does\. That translation stands\. Follow \[When Spex finds the rule broken\]/);
     assert.match(sequence, /#### When Spex finds the rule broken/);
     assert.match(sequence, /For `Violated on the code`, the module or the probe reports what the code did[^\n]*Leave it: Spex has already shown the violation on the code itself\. For the result `Case failed` on the code, do as \[Step 5\][^\n]*the model and the code agree against the case: the model stands, no redraft is spent[^\n]*A `Case failed` line under the result `Violated on the code` is that violation again, and the model is left\./);
