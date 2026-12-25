@@ -468,4 +468,3 @@ Its `On the code` line reads `not validated`, with the cause where the checks be
 While a proof file is missing, the `Proofs` line reads `not accepted — guards/<guard>/proofs/<name>_proofs.tla: not found — every translation needs its proofs`.
 The block ends `Does not pass`.
 Step 5 adds the module, probes or both, the binding review note, `commands`, `probes` and `tests` where there are probes, and a kept fault for every forbidden case.
-[results.md](results.md) explains the report.

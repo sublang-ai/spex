@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=50f4c5be840d47d88b9fb6c1c9f93e8a512a70ed94775e1e28af2cdfaf78742b own=ad5effe0c1ecfbb2ea26126c3b2273906cb00766db9b51612c7c84ee8bf3ec68 -->
+<!-- skill-atlas:source sha256=21ac80a6107bb2b5d4da5cea2953495fcec4e0bc06ded3122cf376e60c4f1d0a own=cb2c636c884a1fe55d7f50f3d6633a997b519429887de3eac10636e563c336e9 -->
 > 本文件是 `prover-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Prover 提示词
@@ -112,7 +112,7 @@ Otherwise correct the file or complete the proof and reply with the whole TLA+ f
 ## 解读一个原因
 
 主导者可以用平实的话在转发的原因后面补充的内容。
-每一种原因都列在 [results.md](results.zh-CN.md) 中。
+每一种原因都列在 [results.md](results.zh-CN.md#证明为什么不被接受) 中。
 
 | 原因 | 补充 |
 | --- | --- |

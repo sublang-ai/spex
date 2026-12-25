@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=a0cb3eb1995800564aa9de86fe500746efe9a3ae8d911f1f69874a68859f76b8 own=1f1f4c61cf5703ed910e4d42441059b62ffd3fa06f449fdbb5628338179cf344 -->
+<!-- skill-atlas:source sha256=993d2425d6b47220e95ba65d3e5e59cebb05a8ef7d333a8710388392517d3fca own=4f0ec64ad3a13d568994eab853803db393a5f949d70bc965da011cf669af4b55 -->
 > 本文件是 `translation-form.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 转译
@@ -281,5 +281,5 @@ Shall(s, e, f) == ~f.granted /\ f.holder = s.holder /\ e.who \in f.waiting
 - 状态是转译自己的一个记录；同样条目和代码的另一份转译可以保存一个二元组，只要两者的回答一致，它们就一致。
 
 一个守卫需要两份或更多转译。
-`spex verify` 让 TLC 在它们之中任何一份到达的每一步上比较它们，只有它们一致时守卫才通过（见 [results.md](results.zh-CN.md)）。
+`spex verify` 让 TLC 在它们之中任何一份到达的每一步上比较它们，只有它们一致时守卫才通过（见 [results.md](results.zh-CN.md#区分序列)）。
 只有一份转译的守卫仍会被完整地检查和验证，但不通过：这份转译没有可比较的对象。

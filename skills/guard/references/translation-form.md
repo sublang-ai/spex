@@ -279,5 +279,5 @@ Shall(s, e, f) == ~f.granted /\ f.holder = s.holder /\ e.who \in f.waiting
 - The state is a record of the translation's own; another translation of the same items and code may keep a pair, and the two agree as long as their answers do.
 
 A guard needs two translations or more.
-`spex verify` has TLC compare them at every step any of them reaches, and the guard passes only where they agree ([results.md](results.md)).
+`spex verify` has TLC compare them at every step any of them reaches, and the guard passes only where they agree ([results.md](results.md#a-distinguishing-sequence)).
 A guard with one translation is still checked and validated in full, and does not pass: there is nothing to compare the translation with.

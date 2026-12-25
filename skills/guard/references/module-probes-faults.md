@@ -222,7 +222,7 @@ To add an event or param, return to Step 2 to revise the declaration and have al
 A **sequence** is the lines of one file that share a `seq`.
 It is **whole** where place 0 holds its one start, its highest place its one end, and every place between one record that is not refused.
 A sequence that is not whole is named in the report with why, as `place 2 is missing` or `it has no end`; its records before the first gap are judged, none where it has no start, and the result is `Inconclusive` unless a higher one was found.
-A line that cannot be read, or that does not match the declaration, is **refused**, named by its file and line ([results.md](results.md)); it spoils its own sequence from its place on, and no other.
+A line that cannot be read, or that does not match the declaration, is **refused**, named by its file and line ([results.md](results.md#why-a-result-is-inconclusive)); it spoils its own sequence from its place on, and no other.
 Name a sequence by its test: the report names it as `"<test>" (<file>, seq "<seq>")`.
 
 ### A probe in ten lines
@@ -400,7 +400,7 @@ A kept fault that only makes the code differ from the model, in a way the rule d
 On each copy Spex checks the sequence the module causes for the forbidden case and every test sequence that opens with its steps.
 Every step must give the values of all the fields it states, and TLC must say `"forbidden"` at the case's last step under every translation that judges the sequence.
 If the project's own code does this, the report says `the code as it stands does this` and names the first such sequence. No fault gets credit for that case.
-Otherwise the report names each fault that reproduces the case through a violation absent from the project's own code, with its first such sequence, or says `reproduced by no kept fault` (see [results.md](results.md)).
+Otherwise the report names each fault that reproduces the case through a violation absent from the project's own code, with its first such sequence, or says `reproduced by no kept fault` (see [results.md](results.md#kept-faults-and-forbidden-cases)).
 Where a rule holds throughout a call and a breach can disappear before return, choose a fault that breaks the rule during the call and restores the expected state before return. Locate the forbidden intermediate effect in the sequence that caught it.
 
 ## The binding's review note
