@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with guard bundle, guard read, guard tools, verify --full, --output and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "6.0.0"
+  version: "6.0.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -202,9 +202,9 @@ Read these lines of the report ([references/results.md](references/results.md)):
 | --- | --- |
 | `Cannot be checked — guards/<guard>/translations/<name>.tla…: <cause>` | Relay that line, with what is printed under it, to that translation's Drafter to correct its form from the cause alone, then run again. One run prints the errors of every translation |
 | `Cannot be checked — <another file, an item, Java or TLC>: <cause>` | Correct what is named, or offer to install what is missing as in [Prerequisites](#prerequisites), then run again |
-| `On the model: Rule broken on the model — …` | Check as below that the model reads the code and the item right |
+| `On the model: Rule broken on the model — …` | Check that the model reads the code and the item right, as [references/settling.md](references/settling.md#a-rule-broken-on-the-model) says |
 | `Cases, without the code: <n> cases, <m> translations, <k> failures` | Check that the case's steps say what its words say and correct the steps where they do not. Then check that each named translation reads the code and the item right at the failed step. Where it does not, move that translation and its proof file, if any, to a fresh folder outside the project, out of the Drafters' inputs. Where it does, keep it and see [what the failure says](references/results.md#why-the-check-of-cases-fails): the code does not do what the case states, so follow [When Spex finds the rule broken](#when-spex-finds-the-rule-broken), or the case and the rule's item disagree, which no change to the code mends, so put the question to the person |
-| `Translations against each other: … they differ at step <k> of this sequence` | The report prints one **distinguishing sequence**: settle it as below |
+| `Translations against each other: … they differ at step <k> of this sequence` | The report prints one **distinguishing sequence**: settle it as [references/settling.md](references/settling.md#a-distinguishing-sequence) says |
 | a line that holds `TLC was stopped after <n> seconds` | See results.md |
 | `Translations against each other: 1 translation, nothing to compare it with` | One translation is left, and a guard passes only with two or more in agreement. Return to Step 3 to check whether you can redraft |
 | `Translations against each other: … in agreement at every step TLC reached` and `On the model: TLC … checked every state …` | Step 5 |
@@ -213,68 +213,17 @@ After a count of one the report writes the word in the singular, as `1 failure`.
 Act on the first row that matches. Run again after a correction or redraft.
 Handle `Rule broken on the model` first, even if cases fail or translations differ. If a distinguishing sequence appears beside a finding that stands, settle it next. Where you set a translation aside for a case, run again before settling the difference.
 
-The distinguishing sequence is TLC's shortest sequence to a step at which the translations answer differently.
-Every step before its last is one all the translations agree on, shown with the model's effect, and the sequence is not run on the code.
-Under its last step the report prints the one question that step puts, and each translation's answer.
-A question about the model is settled by reading the code; a question about the rule is settled by the person, unless it turns on the code:
-
-| The question printed | What settles it |
-| --- | --- |
-| `is step <k> legal?` | The code: read what the code does at that step. Where the code can be in that state and the event can happen there, it is legal |
-| `what does step <k> give?` | The code: read what the code gives at that step |
-| `does the rule apply at step <k>?` | The code, where the translations' rule operators read the item alike and the answers differ through the state an earlier step left. Otherwise the person: it applies: a forbidden case that ends at the step; it does not: no case can show it, so the rule's item is reworded with them |
-| `is this effect forbidden at step <k>?` | The code, as for the question above. Otherwise the person: forbidden: a forbidden case; permitted, and the model's effect: a permitted case; permitted, and not the model's effect: no case can show it, so the rule's item is reworded with them |
-
-To tell whether the rule operators read the item alike, compare the `When`, `While` and `Shall` of the two translations: where they say the same of the item and differ only through the state the model operators kept, the question is about the code.
-
-For a question the code settles, return to Step 2 and correct the shared declaration.
-Supply missing events, inputs or declared files.
-If the issue is where to look, point to the decisive branch in a `values` or `events` comment.
-That comment names only where to read, never what the code does there or which answer is right.
-Keep the disputed behavior and answer out of every declaration comment you add or change.
-Only these two sections of `binding.yaml` reach the Drafters.
-Adjust the case steps if needed without changing what the cases mean.
-
-For a question the person settles:
-
-1. Say the question to the person in plain words: what happened, in order, and what the last step asks. Use no notation, and do not say which translation answered what.
-2. Ask them the question, recommending no answer as in Step 1, and wait for theirs. Never choose it yourself.
-3. Settle the difference by their answer, as the table says: a case, its plain words added to the guard item under a new label and its steps to the guard file, where a case can show the answer; a reworded item where none can.
-
-After either settlement, return to Step 3.
-If you can redraft, write a new bundle and have fresh Drafters draft every translation again.
-Keep the disagreement and review note out of their inputs.
-Give them no answer of your own, no earlier translations and no account of how those translations answered.
-Never edit a translation to make it agree.
-Then run `spex verify <guard>` again.
-
-An event is legal where the event can happen in this state at all, as a refund cannot before a charge; an event that is not legal is no step of the model, and it is never a violation. Where a case states one, Spex can still cause it on the code, and a record of it is a difference from the model.
-results.md shows each question as it is printed and how to settle it.
+A **Rule broken on the model** is handled in this step too.
+Where the report prints it or a distinguishing sequence, read [references/settling.md](references/settling.md) and follow it.
+Where a question is the person's to settle, ask them and wait for their answer, and never choose it yourself.
 
 Proceed to Step 5 only when TLC finds the translations in agreement. Until Step 5 the report reads `On the code: not validated`. Once the translations agree and the model keeps the rule, it also gives, with a new binding, `a failing binding: no binding.mjs and no tests`, and `Proofs: not accepted` for the missing proof files or proof system. That is expected.
 Agreement shows the Drafters read the items and the code alike, not that the reading is right; the cases, the person's approval and the code validated against the model carry that.
 If no translation is left, check the inputs and correct any omissions (with the person for the items), then return to Step 3.
 
-A **Rule broken on the model** is handled in this step too.
-TLC found a sequence after which the model gives an effect the rule forbids.
-Check one thing, whether the model reads its sources right: compare each step with the code, and `When`, `While` and `Shall` with the words of the rule's item.
-
-- the model misreads the code, or a rule operator misreads the item. Follow [A misreading](#a-misreading), even if every translation agreed.
-- neither does. That translation stands. Follow [When Spex finds the rule broken](#when-spex-finds-the-rule-broken).
-
-Never change the rule or a case to settle it, and never edit a translation.
-
 #### A misreading
 
-Before redrafting for a misreading, show where the translation differs from its source.
-
-- For the model, name the file and lines that contradict the model. Explain what the code does at that step and how the model differs. Return to Step 2 and check for missing events, inputs, files or a pointer to where to read. Correct any gaps and leave a complete declaration alone.
-- For the rule, quote the words of the item that `When`, `While` or `Shall` contradicts. Explain how the operator differs and leave the item unchanged.
-
-Without that evidence, do not redraft for a misreading.
-Keep your reading out of the Drafters' inputs.
-In either case return to Step 3 and apply its limit before redrafting.
-After a redraft, compare again in Step 4.
+Redraft for a misreading only with evidence of where the translation differs from its source, kept out of the Drafters' inputs, as [A misreading](references/settling.md#a-misreading) says.
 
 #### When Spex finds the rule broken
 
@@ -341,22 +290,11 @@ Summarize material gaps of both kinds for the person and limit the claim accordi
 
 Run `spex verify <guard>` until every step of the model that the code was tested on, or every record of the tests, matches the model, each permitted case was seen, every kept fault is `caught` and every forbidden case is `reproduced by kept fault …`. Without proof files the report then still reads `Proofs: not accepted — …: not found — every translation needs its proofs` and `Result: Inconclusive` for that reason alone, or names the missing proof system. That is expected: go on to Step 6. With a finding that stands, follow [When Spex finds the rule broken](#when-spex-finds-the-rule-broken).
 
+Where the run shows `Violated on the code`, `Code differs from the model` or `Case failed`, a sequence that did not repeat or is not whole, a probe's line that is none of the binding's, a failing test, a permitted case not seen, or a kept fault not caught or a forbidden case none reproduces, read [references/settling.md](references/settling.md#the-run-on-the-code) and follow it before you change anything.
+
 [references/results.md](references/results.md) says what every other line means and what to do next.
 
-- `Violated on the code` shows the first violation. Show the person that sequence and each `Forbidden case "<label>": the code as it stands does this` with its sequence. Check that the module or the probe reports what the code did, then follow [When Spex finds the rule broken](#when-spex-finds-the-rule-broken).
-- `Code differs from the model` can mean an unexpected effect the rule allows or an event the model says is illegal. Check the module or the probe and test first. If the model misreads the code, follow Step 4 for [evidence](#a-misreading) and Step 3 for the redraft limit even if every translation agreed. Never edit a translation to fit the code.
-- `Case failed` means the code did not act out a case as stated. Check the module or the probe and test first. Show the person any confirmed difference between the case and the code. Give the case steps, the differing field and its stated and observed values. Only the person changes a case. If the model also misreads the code, follow Step 4 for [evidence](#a-misreading) and Step 3 for the redraft limit.
-- `a sequence did not repeat` means the module or the code keeps something from one sequence to the next, or depends on the clock or on chance. Find it.
-- `a sequence of records is not whole` or `a probe wrote what is no line of the binding` is the probe's to mend; `a permitted case was not seen on the code` needs a test that opens with the case.
-- `the tests ended with status <n>` is a test of the project that failed: the result stays `Inconclusive` even where every record matched. Show the person.
-- `reproduced by no kept fault` under a forbidden case: write a kept fault that reproduces it, or mend the one meant to. Where every fault is `not tried`, first see why.
-- `not caught — every violation on this copy was also found on the code as it stands` means the code as it stands already breaks the rule in the same way, so this run cannot show that the guard catches this fault. Keep the fault: it is tried again once the code changes.
-- If a kept fault is `not caught` because no judged effect was forbidden, check whether the test triggered the defect.
-  - If the test missed the trigger, exercise that path. With a module, declare missing input values or add, with the person, a permitted case for a history the shortest paths miss. Alternatively, choose a fault the module can reach that tests the same observation. If the fault is meant to expose a temporary breach, its replacement must also break the rule and restore the expected state before return.
-  - If the test triggered a breach, keep the fault and revisit the evidence. Record the forbidden effect where it happens, even if the state is restored before return. Check whether an earlier unmatched record stopped TLC before that effect.
-  - If the test triggered the defect without a breach and the original and faulty copies gave the same allowed result, compare the reasons. Look for an independent check that forced that result. On a copy, try changing just the decision under test. Leave the observation intact. If only a combination exposes the forbidden effect, keep it as one fault and explain why each change is needed in the patch description (item 7). Never disable a check in the project itself.
-  - If the defect gave a different result that the rule still allows, choose a fault that breaks the rule.
-- Never weaken a case, a translation, a proof's statement or the declared values to get a pass, and never make a probe report what the model expects.
+Never weaken a case, a translation, a proof's statement or the declared values to get a pass, and never make a probe report what the model expects.
 
 ### Step 6: Have the proofs written, then finish
 

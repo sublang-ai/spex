@@ -3718,7 +3718,8 @@ describe('the repository\'s skills', () => {
       assert.ok(at >= 0, `${name} belongs before ${nextHeading}`);
       return `${whole.slice(0, at)}${reference(name)}\n${whole.slice(at)}`;
     };
-    const sequence = withReference(fourth, 'broken-rule.md', '#### A disputed guarantee');
+    const settled = withReference(fourth, 'settling.md', '#### When Spex finds the rule broken');
+    const sequence = withReference(settled, 'broken-rule.md', '#### A disputed guarantee');
     const proofs = withReference(sixth, 'proofs.md', '#### The finish');
     assert.match(sixth, /^Before you have any proof written, corrected or checked again, and whenever a `Proofs:` line says `not accepted`, read \[references\/proofs\.md\]\(references\/proofs\.md\) and follow it\.$/m, 'the sixth step has the proof reference read before any work on a proof');
     assert.match(sixth, /^Where Spex already accepted every proof, in Step 5's last run or from the check record, go on to \[the finish\]\(#the-finish\), even without TLAPM\.$/m, 'accepted proofs go straight to the finish');
@@ -3726,7 +3727,7 @@ describe('the repository\'s skills', () => {
     // sixth ends with what a finished guard's report shows.
     const finish = proofs.slice(proofs.indexOf('#### The finish'));
     assert.ok(finish.length > 100 && finish.length < proofs.length, 'the sixth step ends with the finish');
-    const check = `${binding}\n${finish}`;
+    const check = `${binding}\n${reference('settling.md')}\n${finish}`;
     assert.match(binding, /Run the code before any proof is written\./);
     assert.match(binding, /every translation needs its proofs`[^\n]*That is expected: go on to Step 6/);
     assert.doesNotMatch(binding, /--output/, 'the fifth step keeps no run for the statements, which the sixth takes from the bundle');
@@ -3771,6 +3772,7 @@ describe('the repository\'s skills', () => {
     const sixthZhAt = skillZh.indexOf('### 步骤 6：');
     const sixthZh = skillZh.slice(sixthZhAt, skillZh.indexOf('\n## ', sixthZhAt));
     const guardZh = [
+      ['settling.zh-CN.md', '#### Spex 发现规则被破坏时'],
       ['broken-rule.zh-CN.md', '#### 对保证有争议'],
       ['proofs.zh-CN.md', '#### 收尾'],
       ['in-step.zh-CN.md', '## 之后的变更'],
@@ -3812,6 +3814,21 @@ describe('the repository\'s skills', () => {
     const laterZh = part(skillZh, '## 之后的变更', '## 始终适用的规则');
     keeps(laterZh, "改动条目、转译、规则所依赖的代码、探针、测试、辅助文件、留存缺陷或绑定之后，阅读 [references/later-changes.zh-CN.md](references/later-changes.zh-CN.md) 并照做。");
     keeps(laterZh, "- 同一接口上的第二个守卫复用该绑定：从步骤 1 开始写一条新的规则，并在它的守卫文件中写上同一个绑定。");
+    // What a run reports is settled as references/settling.md says, which SKILL.md has read.
+    keeps(fourth, "| `On the model: Rule broken on the model — …` | Check that the model reads the code and the item right, as [references/settling.md](references/settling.md#a-rule-broken-on-the-model) says |");
+    keeps(fourth, "| `Translations against each other: … they differ at step <k> of this sequence` | The report prints one **distinguishing sequence**: settle it as [references/settling.md](references/settling.md#a-distinguishing-sequence) says |");
+    keeps(fourth, "A **Rule broken on the model** is handled in this step too.\nWhere the report prints it or a distinguishing sequence, read [references/settling.md](references/settling.md) and follow it.\nWhere a question is the person's to settle, ask them and wait for their answer, and never choose it yourself.");
+    keeps(fourth, "Redraft for a misreading only with evidence of where the translation differs from its source, kept out of the Drafters' inputs, as [A misreading](references/settling.md#a-misreading) says.");
+    keeps(binding, "Where the run shows `Violated on the code`, `Code differs from the model` or `Case failed`, a sequence that did not repeat or is not whole, a probe's line that is none of the binding's, a failing test, a permitted case not seen, or a kept fault not caught or a forbidden case none reproduces, read [references/settling.md](references/settling.md#the-run-on-the-code) and follow it before you change anything.");
+    keeps(binding, "Never weaken a case, a translation, a proof's statement or the declared values to get a pass, and never make a probe report what the model expects.");
+    const fourthZh = part(skillZh, '### 步骤 4：裁定每一个区分序列', '### 步骤 5：编写绑定和留存缺陷，然后运行代码');
+    keeps(fourthZh, "| `On the model: Rule broken on the model — …` | 按 [references/settling.zh-CN.md](references/settling.zh-CN.md#模型上规则被破坏) 所述核查模型对代码和条目的解读是否正确 |");
+    keeps(fourthZh, "| `Translations against each other: … they differ at step <k> of this sequence` | 报告会打印一个**区分序列**：按 [references/settling.zh-CN.md](references/settling.zh-CN.md#区分序列) 所述裁定它 |");
+    keeps(fourthZh, "**Rule broken on the model** 也在这一步处理。\n报告打印出它或区分序列时，阅读 [references/settling.zh-CN.md](references/settling.zh-CN.md) 并照做。\n问题该由用户裁定时，向用户提问并等待回答，绝不自己替用户选答案。");
+    keeps(fourthZh, "只有拿得出转译与依据有何出入的证据，才能以误读为由重新起草，而且不要把你的解读交给 Drafter，做法见[误读](references/settling.zh-CN.md#误读)。");
+    const bindingZh = part(skillZh, '### 步骤 5：编写绑定和留存缺陷，然后运行代码', '### 步骤 6：让证明被写出来，然后收尾');
+    keeps(bindingZh, "运行中出现 `Violated on the code`、`Code differs from the model` 或 `Case failed`、序列未能复现或记录不完整、探针写出了不属于绑定的行、测试失败、某个允许用例未被看到，或者某个留存缺陷未被抓住、某个禁止用例没有缺陷再现时，阅读 [references/settling.zh-CN.md](references/settling.zh-CN.md#代码上的运行) 并照做，之后才动任何东西。");
+    keeps(bindingZh, "绝不要为了通过而削弱用例、转译、证明的陈述或已声明的值，也绝不让探针报告模型所预期的东西。");
     // A guard taken up again after its fix may show no finding to have a reference read, so the
     // route of a later change ends at the steps SKILL.md itself keeps, asserted above.
     keeps(reference('later-changes.md'), '- When the code the rule depends on changes and the checks fall short for it, the person can ask you to bring the guard in step, as [Bringing a guard in step](../SKILL.md#bringing-a-guard-in-step) says. A guard that has never passed because Spex found the rule broken is finished instead: resume it at Step 2 as [When Spex finds the rule broken](../SKILL.md#when-spex-finds-the-rule-broken) says, and correct its binding and kept faults as Step 5 says, since no run may have tried them.');
@@ -3900,7 +3917,7 @@ describe('the repository\'s skills', () => {
     assert.match(text, /What Spex finds of the code, the rule broken or a case failed, never stops the guard from being \[finished, offered for approval and committed\]\(#when-spex-finds-the-rule-broken\)/);
     assert.match(guardZh, /代码是否遵守规则由 Spex 来判定：不要去找缺陷，不要评判代码，也不要主动说你怀疑代码有问题/);
     assert.match(guardZh, /无论 Spex 发现代码有什么问题[^\n]*都不妨碍\[完成守卫、提请批准和提交\]/);
-    for (const name of ['evidence', 'formats', 'results', 'drafter-prompt', 'prover-prompt', 'proofs', 'broken-rule', 'in-step', 'later-changes']) {
+    for (const name of ['evidence', 'formats', 'results', 'drafter-prompt', 'prover-prompt', 'proofs', 'settling', 'broken-rule', 'in-step', 'later-changes']) {
       assert.doesNotMatch(reference(`${name}.md`), HUNTS, `${name}.md neither has the agent look for a bug nor holds a guard back for one`);
       assert.doesNotMatch(reference(`${name}.zh-CN.md`), HUNTS_ZH, `${name}.zh-CN.md the same`);
     }
@@ -3928,7 +3945,7 @@ describe('the repository\'s skills', () => {
     for (const guide of [sequence, guardZh]) {
       assert.match(guide, /\| `On the model: Rule broken on the model .*\n\| `Cases, without the code: .*\n\| `Translations against each other: .*they differ/, 'the first matching row must preserve a counterexample, even alongside a case failure or disagreement');
     }
-    assert.match(sequence, /Check as below that the model reads the code and the item right/);
+    assert.match(sequence, /Check that the model reads the code and the item right, as \[references\/settling\.md\]/);
     assert.match(sequence, /each named translation reads the code and the item right at the failed step[^\n]*Where it does, keep it[^\n]*the case and the rule's item disagree, which no change to the code mends, so put the question to the person/);
     assert.match(sequence, /Where you set a translation aside for a case, run again before settling the difference/);
     assert.match(sequence, /Then run `spex verify <guard>` again/);
@@ -4310,7 +4327,7 @@ describe('the repository\'s skills', () => {
     assert.match(reference('results.md'), /\n\| Is meant \| Where the person asks for it, bring the guard in step as \[the skill\]\(\.\.\/SKILL\.md#bringing-a-guard-in-step\) says \|\n\| Is not meant \| The code is to be fixed, and the guard stays as it is\./);
     assert.match(reference('results.zh-CN.md'), /\n\| 是有意的 \| 用户要求时，按\[技能\]\(\.\.\/SKILL\.zh-CN\.md#让守卫跟上变更\)所述让守卫跟上变更 \|\n\| 不是有意的 \| 该修正的是代码，守卫保持原样。/);
     // No text of the skill names an option, a variable or an exit status spex verify no longer has.
-    for (const file of ['SKILL', 'references/evidence', 'references/formats', 'references/prerequisites', 'references/drafter-prompt', 'references/prover-prompt', 'references/proofs', 'references/broken-rule', 'references/in-step', 'references/later-changes', 'references/results']) {
+    for (const file of ['SKILL', 'references/evidence', 'references/formats', 'references/prerequisites', 'references/drafter-prompt', 'references/prover-prompt', 'references/proofs', 'references/settling', 'references/broken-rule', 'references/in-step', 'references/later-changes', 'references/results']) {
       for (const ext of ['.md', '.zh-CN.md']) {
         const said = fs.readFileSync(path.join(REPO, 'skills/guard', file + ext), 'utf8');
         assert.doesNotMatch(said, /--revise|SPEX_AGENT|Revised by the agent|Not fit to publish|Not brought in step/, file + ext);

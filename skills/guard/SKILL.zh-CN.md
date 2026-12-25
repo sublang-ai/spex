@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 guard bundle、guard read、guard tools、verify --full、--output 和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "6.0.0"
+  version: "6.0.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=553871f26f2b1954cd470dab51b011c5bb3ecc66700418db4a50654c5a1e6eb1 own=4b07bfe3af6ac84b74bf8d075ff1cf27a5ac76e3a17bdcc14e83f85e66db67b4 -->
+<!-- skill-atlas:source sha256=f094c7f111d462da459152e0bbb87ab73b18eebe93fc505b870ece6b7fc18465 own=7f6b8cd05cc423527c60049c597ad6962448e2d0897d4a59f333d03adc5c4e52 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -204,9 +204,9 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 | --- | --- |
 | `Cannot be checked — guards/<guard>/translations/<name>.tla…: <cause>` | 把这一行连同它下面打印的内容转给该转译的 Drafter，让它仅凭这个原因改正形式，然后再运行。一次运行会打印每份转译的错误 |
 | `Cannot be checked — <another file, an item, Java or TLC>: <cause>` | 改正被指出的东西，或按[前提条件](#前提条件)所述提议安装缺少的东西，然后再运行 |
-| `On the model: Rule broken on the model — …` | 按下文核查模型对代码和条目的解读是否正确 |
+| `On the model: Rule broken on the model — …` | 按 [references/settling.zh-CN.md](references/settling.zh-CN.md#模型上规则被破坏) 所述核查模型对代码和条目的解读是否正确 |
 | `Cases, without the code: <n> cases, <m> translations, <k> failures` | 核查用例的各步是否与它的文字相符，不符就改正各步。再核查被指出的每份转译在失败的那一步对代码和条目的解读是否正确。如果不正确，把该转译和已有的证明文件移到项目外的新文件夹中，不交给 Drafter。如果正确，保留它，并查看[这个失败说明了什么](references/results.zh-CN.md#用例检查为什么失败)：要么代码没有做到用例所写的事，按[Spex 发现规则被破坏时](#spex-发现规则被破坏时)处理；要么用例与规则的条目不一致，改动代码无法解决，把问题交给用户裁定 |
-| `Translations against each other: … they differ at step <k> of this sequence` | 报告会打印一个**区分序列**：按下文裁定它 |
+| `Translations against each other: … they differ at step <k> of this sequence` | 报告会打印一个**区分序列**：按 [references/settling.zh-CN.md](references/settling.zh-CN.md#区分序列) 所述裁定它 |
 | 含有 `TLC was stopped after <n> seconds` 的行 | 见 results.md |
 | `Translations against each other: 1 translation, nothing to compare it with` | 只剩一份转译，而守卫要有两份或更多一致的转译才能通过。回到步骤 3，检查能否重新起草 |
 | `Translations against each other: … in agreement at every step TLC reached`，并且 `On the model: TLC … checked every state …` | 步骤 5 |
@@ -215,68 +215,17 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 按第一条符合的行行事。改正或重新起草后再运行。
 即使用例失败或转译不一致，也先处理 `Rule broken on the model`。如果发现成立，同时还打印了区分序列，接着裁定分歧。如果因用例失败移走了某份转译，先重新运行，再裁定分歧。
 
-区分序列是 TLC 找到的、通向各份转译回答不同的那一步的最短序列。
-它最后一步之前的每一步都是所有转译一致的一步，显示的是模型的效果；这个序列不在代码上运行。
-在它的最后一步之下，报告打印出那一步提出的那一个问题，以及每份转译的回答。
-关于模型的问题靠阅读代码来裁定；关于规则的问题由用户裁定，除非它取决于代码：
-
-| 打印出的问题 | 由什么裁定 |
-| --- | --- |
-| `is step <k> legal?` | 代码：读代码在那一步做什么。如果代码可能处在那个状态，而该事件可能在那里发生，它就是合法的 |
-| `what does step <k> give?` | 代码：读代码在那一步给出什么 |
-| `does the rule apply at step <k>?` | 如果各份转译的规则运算符对条目的理解相同，而回答的不同来自前面某一步留下的状态，就由代码裁定。否则由用户裁定：适用：一个以这一步结束的禁止的用例；不适用：没有用例能展示它，所以与他们一起改写规则的条目 |
-| `is this effect forbidden at step <k>?` | 代码，同上一个问题。否则由用户裁定：禁止：一个禁止的用例；允许，而且是模型的效果：一个允许的用例；允许，而不是模型的效果：没有用例能展示它，所以与他们一起改写规则的条目 |
-
-要判断规则运算符对条目的理解是否相同，比较两份转译的 `When`、`While` 和 `Shall`：如果它们对条目说的一样，只是因模型运算符保留的状态而不同，这个问题就是关于代码的。
-
-如果问题由代码裁定，就回到步骤 2，修正共用的声明。
-补上遗漏的事件、输入或应声明的文件。
-如果问题在于该看哪里，就在 `values` 或 `events` 的注释中指出起决定作用的代码分支。
-这条注释只说去哪里读，绝不说那里的代码做了什么或哪个答案正确。
-在声明中新增或改动的任何注释都不得透露有争议的行为或答案。
-Drafter 只能看到 `binding.yaml` 中的这两部分。
-如有必要，调整用例的各步，保持用例含义不变。
-
-对由用户裁定的问题：
-
-1. 用平实的话把这个问题说给用户听：依次发生了什么，最后一步问的是什么。不要使用任何记号，也不要说哪份转译回答了什么。
-2. 向他们提出这个问题，像步骤 1 那样不推荐任何答案，并等待他们的回答。绝不要替他们选。
-3. 按他们的回答，照上表裁定这个差异：如果用例能展示这个回答，就加一个用例，把它的平实文字写进守卫条目、放在一个新标签之下，并把它的各步写进守卫文件；如果没有用例能展示，就改写条目。
-
-无论由代码还是由用户裁定，裁定后都回到步骤 3。
-如可重新起草，写出新的文件包，由全新的 Drafter 重新起草每份转译。
-输入中不要包含分歧的经过或审查说明。
-不要把你自己的答案、先前的转译或它们如何作答的说明交给他们。
-绝不要为了让转译一致而编辑它。
-然后再次运行 `spex verify <guard>`。
-
-事件合法，是指这个事件在这个状态下根本可能发生，正如没有扣费就不可能退款；不合法的事件不是模型的一步，它也绝不算违反。如果用例写明了这样的事件，Spex 仍可能在代码上引发它，它的记录是与模型的差异。
-results.md 展示了每个问题打印出来的样子，以及该怎样裁定。
+**Rule broken on the model** 也在这一步处理。
+报告打印出它或区分序列时，阅读 [references/settling.zh-CN.md](references/settling.zh-CN.md) 并照做。
+问题该由用户裁定时，向用户提问并等待回答，绝不自己替用户选答案。
 
 只有在 TLC 认定各份转译一致后，才能进入步骤 5。在步骤 5 之前，报告显示 `On the code: not validated`。各份转译一致并且模型遵守规则后，使用新绑定时还会有 `a failing binding: no binding.mjs and no tests`，以及因缺少证明文件或证明系统而出现的 `Proofs: not accepted`。这在预料之中。
 一致说明各个 Drafter 对条目和代码的理解相同，并不说明这种理解正确；后者靠用例、用户的批准以及对照模型验证过的代码来保证。
 如果没有转译留下，检查输入，补齐遗漏（条目要与用户一起改），然后回到步骤 3。
 
-**Rule broken on the model** 也在这一步处理。
-TLC 找到了一个序列，在它之后，模型给出了一个规则禁止的效果。
-只核查一件事，即模型对依据的解读是否正确：把每一步与代码对照，把 `When`、`While` 和 `Shall` 与规则条目的原文对照。
-
-- 模型误读了代码，或规则运算符误读了条目。即使每份转译都一致，也要按[误读](#误读)处理。
-- 两者都没有误读。该转译成立，按[Spex 发现规则被破坏时](#spex-发现规则被破坏时)处理。
-
-绝不要靠改变规则或用例来裁定它，也绝不要编辑转译。
-
 #### 误读
 
-以误读为由重新起草前，指出转译与依据有何出入。
-
-- 对于模型，指出与模型矛盾的代码在哪个文件的哪几行。说明代码在那一步做了什么，模型又有什么不同。回到步骤 2，检查是否缺少事件、输入、文件或指明去哪里读的注释。有遗漏就补齐，声明完整就不动。
-- 对于规则，引用条目中与 `When`、`While` 或 `Shall` 矛盾的原文。说明运算符与原文有何出入，条目保持不变。
-
-没有这样的证据，就不要以误读为由重新起草。
-不要把你的解读交给 Drafter。
-两种情形都要回到步骤 3，重新起草前先检查次数限制。
-重新起草后，再按步骤 4 比较。
+只有拿得出转译与依据有何出入的证据，才能以误读为由重新起草，而且不要把你的解读交给 Drafter，做法见[误读](references/settling.zh-CN.md#误读)。
 
 #### Spex 发现规则被破坏时
 
@@ -343,22 +292,11 @@ Spex 报告其中任何一种时，阅读 [references/broken-rule.zh-CN.md](refe
 
 运行 `spex verify <guard>`，直到在代码上测试过的模型的每一步，或测试的每条记录，都与模型相符，每个允许用例都已在代码上看到，每个留存缺陷都是 `caught`，并且每个禁止用例都是 `reproduced by kept fault …`。没有证明文件时，报告仍会仅因这一个原因显示 `Proofs: not accepted — …: not found — every translation needs its proofs` 和 `Result: Inconclusive`，或者指出缺少证明系统。这在预料之中：进入步骤 6。如果某个发现仍然存在，按[Spex 发现规则被破坏时](#spex-发现规则被破坏时)处理。
 
+运行中出现 `Violated on the code`、`Code differs from the model` 或 `Case failed`、序列未能复现或记录不完整、探针写出了不属于绑定的行、测试失败、某个允许用例未被看到，或者某个留存缺陷未被抓住、某个禁止用例没有缺陷再现时，阅读 [references/settling.zh-CN.md](references/settling.zh-CN.md#代码上的运行) 并照做，之后才动任何东西。
+
 其余每一行的含义以及接下来该做什么，见 [references/results.zh-CN.md](references/results.zh-CN.md)。
 
-- `Violated on the code` 显示第一次违规。把这个序列以及每一行 `Forbidden case "<label>": the code as it stands does this` 和对应的序列展示给用户。核查模块或探针是否如实报告了代码的行为，再按[Spex 发现规则被破坏时](#spex-发现规则被破坏时)处理。
-- `Code differs from the model` 可能表示代码给出的效果不符合模型但规则允许，也可能表示出现了模型认为不合法的事件。先检查模块，或检查探针和测试。如果模型误读了代码，即使每份转译都一致，也要按步骤 4 找出[证据](#误读)，并遵守步骤 3 重新起草的次数限制。绝不为了迁就代码而编辑转译。
-- `Case failed` 表示代码没有按用例所述行事。先检查模块，或检查探针和测试。向用户展示用例与代码之间已确认的差异。给出用例的步骤、有差异的字段以及写明的值和观察到的值。只有用户才能改用例。如果模型也误读了代码，按步骤 4 找出[证据](#误读)，并遵守步骤 3 重新起草的次数限制。
-- `a sequence did not repeat` 表示模块或代码把某些东西从一个序列留到了下一个序列，或者依赖时钟或偶然。把它找出来。
-- `a sequence of records is not whole` 或 `a probe wrote what is no line of the binding` 要由探针来修补；`a permitted case was not seen on the code` 需要一个以该用例开头的测试。
-- `the tests ended with status <n>` 是项目的某个测试失败了：即使每条记录都匹配，结果仍是 `Inconclusive`。展示给用户。
-- 禁止用例之下的 `reproduced by no kept fault`：编写一个再现它的留存缺陷，或者修补本该再现它的那个。如果每个缺陷都是 `not tried`，先弄清原因。
-- `not caught — every violation on this copy was also found on the code as it stands` 表示代码现状已经以同样的方式破坏了规则，所以这次运行无法表明守卫能抓住这个缺陷。保留该缺陷：代码改动后会再次试验它。
-- 如果留存缺陷的结果是 `not caught`，原因是已判定的效果中没有规则禁止的效果，先确认测试是否触发了缺陷。
-  - 如果测试没有触发缺陷，就让测试走到能触发缺陷的路径。使用模块时，可以声明缺少的输入值，或与用户一起为最短路径没有覆盖的事件序列添加一个允许用例。也可以改选模块能触发的缺陷，前提是它检验同一个观测点。如果原缺陷用来暴露暂时的违规，替代它的缺陷也必须破坏规则，并在返回前恢复预期状态。
-  - 如果测试已经触发违规，就保留该缺陷，并重新审视证据。即使状态会在返回前恢复，也要在违规发生时记录被禁止的效果。检查 TLC 是否因前面一条记录不匹配而没能判定这个效果。
-  - 如果测试触发了缺陷却没有引发违规，且原始副本和带缺陷的副本得出了规则允许的同一结果，就比较两者的原因。看是否有另一项检查单独就能导致该结果。在副本上试着只改动要检验的那项判断。保留原有的观测方式。如果只有组合改动才能暴露被禁止的效果，就把这些改动合为一个留存缺陷，并在补丁说明中解释每处改动为何必要（第 7 项）。绝不在项目本身禁用检查。
-  - 如果缺陷导致了不同的结果，但规则仍允许这个结果，就另选一个会破坏规则的缺陷。
-- 绝不要为了通过而削弱用例、转译、证明的陈述或已声明的值，也绝不让探针报告模型所预期的东西。
+绝不要为了通过而削弱用例、转译、证明的陈述或已声明的值，也绝不让探针报告模型所预期的东西。
 
 ### 步骤 6：让证明被写出来，然后收尾
 
