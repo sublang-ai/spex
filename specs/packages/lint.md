@@ -5,7 +5,7 @@
 
 ## Intent
 
-This spec defines the `lint` subcommand — the checker that keeps a specs tree structurally sound after scaffolding, migration, and hand editing — covering its user-visible behavior, rule engine requirements, and integration coverage.
+This package defines the `lint` subcommand, the checker that keeps a specs tree structurally sound after scaffolding, migration and hand editing.
 
 ## External Behavior
 

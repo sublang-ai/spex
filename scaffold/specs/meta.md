@@ -27,6 +27,7 @@ The `specs/` directory shall contain the following subdirectories and files:
 A spec in any form shall contain the minimal information, concisely expressed, to act on it or audit it, preferring bullets, tables, or (renderable) diagrams to prose:
 
 - For example, `map.md` limits its indexes to those an AI agent needs to find the right files.
+- A package's `Intent` says in at most three sentences what the package is for, leaving files and behavior to its items and shared terms to a list opening `External Behavior`, and its `map.md` summary says so in one.
 
 ### meta-25
 

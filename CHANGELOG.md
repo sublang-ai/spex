@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   proof file in `references/translation-form.md` and
   `references/proof-form.md`, which Drafters and Provers are given. Before
   step 1 it reads less than half as much of the forms.
+- The scaffold's `meta.md` keeps a spec package's `Intent` to three
+  sentences on what the package is for, and its `map.md` summary to one
+  (meta-23), with shared terms in a list opening `External Behavior`.
+  `spex scaffold --update` brings the rule into an existing project.
 
 ### Fixed
 
