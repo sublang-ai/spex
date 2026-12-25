@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=ca147a68e36433dab4c71bcd351403d6ce85d770b03add24ae8d2a97e8b68640 own=5dea19935347811bc6e0ab716c63fe432749f1d552a233926e09962524a962d6 -->
+<!-- skill-atlas:source sha256=51d7e9d68b02aa32484f462a750b1016bbca6ef6f10bb5ade3f789c542ce6f60 own=fce88cee1d0bf01243ead4cc504a9e9dbf7be6046b5000a5c16e6d5cbddff479 -->
 > 本文件是 `module-probes-faults.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 模块、探针、留存缺陷和审查说明
@@ -409,6 +409,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 
 在步骤 5 中编写或复用 `guards/bindings/<binding>/review.md`。对每个已声明的事件写明谁执行它、它源于何处，包括用于准备状态的外部操作。写出代码调用的每一方，以及模型从它那里取用什么。说明测试在何处、何时读取实际效果，为什么这项观测能揭示违规。只适用于某个守卫的理由，在这份共用说明中写在该守卫名下。
 把 `Effect` 和 `After` 的每个分支追溯到代码，把每个规则运算符追溯到相应条款。说明模型需要保留哪些区别，才能揭示一个可能出现的错误决定。
+在该守卫的名下，按[行为描述](account.zh-CN.md#记入审查说明)所述，写明每个描述项的归处或不纳入它的理由、每条并入另一条的路径保留了什么或什么表明没有丢失任何东西，以及每个未决的描述项或区别。
 
 把测试没有走到的路径和观测点看不到的路径分开列出。
 假设 CLI 和后台任务都调用 `save`。

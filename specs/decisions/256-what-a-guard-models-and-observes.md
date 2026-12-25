@@ -7,7 +7,7 @@
 
 Accepted (2026-12-08); revised (2026-12-23).
 Amends [DR-244](244-a-guard-is-checked-on-the-implementation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md).
-Amended by [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-265](265-checks-follow-what-a-change-can-affect.md).
+Amended by [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-265](265-checks-follow-what-a-change-can-affect.md), [DR-275](275-the-model-accounts-for-the-behavior-around-its-rule.md).
 
 ## Context
 
@@ -20,7 +20,7 @@ Observing grants and releases in the order they take effect can expose the overl
 ### What to observe
 
 Start with what the rule protects and when, including between calls or throughout a call.
-Keep the smallest set of steps and state that distinguishes a permitted execution from a violation, including outside actions that change what the software should do next.
+Keep the smallest set of steps and state that distinguishes a permitted execution from a violation, including outside actions that change what the software should do next, forgetting no difference that [DR-275](275-the-model-accounts-for-the-behavior-around-its-rule.md) has it keep.
 Give each event, param and effect field a case that needs it.
 Where several checks in the code protect the rule, include a moment at which each is the only one left, since an earlier check otherwise hides the loss of a later one.
 Describe them in product terms so renaming a function or rewriting a test leaves the model usable.
@@ -57,6 +57,7 @@ Say what state a setup event prepares, and for each measured effect identify wha
 Name each party the code calls whose behavior the model assumes and state the assumption.
 Explain how the observation can expose a breach and how coverage of all writers, where claimed, is enforced or examined.
 Separate known paths the tests miss from those the observation cannot see and limit the claim accordingly.
+Give each entry of the account of the behavior around the rule its place, and say what the guard leaves open ([DR-275](275-the-model-accounts-for-the-behavior-around-its-rule.md)).
 
 When asked to strengthen a guard, resume it in place [[agent-skills-21](../packages/agent-skills.md#agent-skills-21)].
 The request itself changes neither the pass rule ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)) nor what the person approves ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).

@@ -7,7 +7,7 @@
 
 Accepted (2026-12-10); revised (2026-12-23).
 Amends [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md).
-Amended by [DR-270](270-spex-gives-the-agents-what-it-derives.md).
+Amended by [DR-270](270-spex-gives-the-agents-what-it-derives.md), [DR-275](275-the-model-accounts-for-the-behavior-around-its-rule.md).
 
 ## Context
 
@@ -36,7 +36,7 @@ Otherwise skipping a decision could appear only as a difference from the model, 
 
 ### Independent readings
 
-Settle the rule and cases with the person from the specs alone, then read the code and declare the events, inputs, effects and relevant code before drafting translations.
+Settle the rule and cases with the person from the specs alone, then read the code, with the account of the behavior around the rule ([DR-275](275-the-model-accounts-for-the-behavior-around-its-rule.md)), and declare the events, inputs, effects and relevant code before drafting translations.
 Cases test particular readings, while independent translations can expose other differences over either the item or the code.
 Start with two independent drafters by default, the minimum for comparison, or more if the person requests them up front.
 Each extra reading costs a full draft and proof.

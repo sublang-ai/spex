@@ -407,6 +407,7 @@ Where a rule holds throughout a call and a breach can disappear before return, c
 
 At Step 5, write or reuse `guards/bindings/<binding>/review.md`. Name the actor and source of each declared event, including outside actions that prepare state. Name each party the code calls and what the model takes from it. Identify where and when the test reads the actual effect and why that observation can expose a breach. Put any guard-specific reason under that guard's name in the shared note.
 Trace each `Effect` and `After` branch to the code and each rule operator to its clause. Show which distinctions the model needs to expose a plausible wrong decision.
+Under the guard's name, give each entry of the account its place or the reason it is left out, each path folded into another what is kept or what shows nothing is lost, and each open entry or difference, as [the account](account.md#record-it-in-the-review-note) says.
 
 List untested paths separately from paths the observation cannot see.
 Suppose the CLI and a background job both call `save`.

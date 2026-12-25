@@ -1,0 +1,151 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
+
+# DR-275: The Model Accounts for the Behavior Around Its Rule
+
+## Status
+
+Accepted (2026-12-25).
+Amends [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md).
+
+## Context
+
+A guard's model holds the steps and state its rule depends on ([DR-256](256-what-a-guard-models-and-observes.md)), read from the code ([DR-257](257-the-model-follows-the-code.md)).
+Which operations and which moments that is, the boundary of the model, is chosen by the agent that drafts it.
+Translations that agree, an accepted proof and caught faults all work inside that boundary.
+A model drawn too narrowly proves the rule and misses the breach.
+
+A replay of repaired Apache Fineract defects against the guards of their rules found this [[1]].
+Of 13 defects that no guard's declaration could show, several lay inside the wording of their rule.
+The model had left out a second writer, a change landing between an operation's read and its store, or a second record that a lookup could match.
+One of them had been named when the rule was chosen and was lost before the guard was written.
+
+An experiment redrafted those guards as far as the declaration and the driver plan, on the code as it stood before each fix [[1]].
+A judge who saw only the draft said whether the finished guard would run into the defect.
+
+| Given to the drafter | Three defects the guards had missed: yes | Yes or probably |
+| --- | --- | --- |
+| The skill's general method | 0 of 9 | 0 of 9 |
+| The skill with the advice added to it after earlier misses | 1 of 9 | 1 of 9 |
+| The general method and a description of the behavior around the rule, written from the code by a separate reader, with every entry to be accounted for | 4 of 9 | 6 of 9 |
+| The same and a statement of what the code relies on | 4 of 9 | 6 of 9 |
+
+The gain came from two of the three defects.
+In both, the reader had listed a step or a record that all but one earlier draft had folded away, and the drafts that had the description kept it.
+
+The third defect stayed missed in all twelve drafts.
+One reader had written down most of what it needs: that the run reads before it takes the account, and what the database shows a read made after a wait.
+The drafts placed those facts and lost the history, by treating the run as a transfer, the transfer as a deposit, and two deposits as waiting for one another.
+A second reader, set to check each draft's accounting, changed several drafts and the judged outcome of one in six, to probably and through another caller.
+
+The description also recorded a defect as behavior: one says the scheduled posting stores totals from its earlier reading, which is what the fix removed.
+That is the right input to a model of the code and the wrong thing to make a requirement.
+
+The verification work this project follows keeps one description of each component, drawn from the code and validated against it, and checks several properties against it [[2]] [[3]].
+Spex has one small model for each rule and no standing description that the models of one component share.
+
+## Decision
+
+### A reader describes the behavior around the rule
+
+- Before a guard's declaration is written, a reader that takes no part in the model describes the behavior around its rule, from the code and in product terms:
+  - what the rule's subject holds;
+  - every operation that reads or changes it, whoever starts the operation, with its reads and changes in their order;
+  - how each operation identifies the records it uses;
+  - which operations can be in progress together;
+  - each mechanism and party the code relies on to keep the rule, with its source, the configuration it holds for, what it promises and what it does not cover.
+- The reader is given the rule's item, the items it cites and the code, and says nowhere whether the code keeps the rule.
+  Without subagents the lead writes the account in a pass of its own before the declaration and says so.
+  It looks from what is held to every place that reaches it, and from everything that starts work to what that work reaches.
+- This **account** says what the code does, right or wrong, and requires nothing.
+  It is kept in a binding's folder ([DR-252](252-a-guard-is-kept-beside-the-code.md)), each entry under a reference of its own.
+  A guard may use the account another binding keeps, naming it in its own review note.
+- The account is a description to draft from.
+  Nothing validates it, and the models drafted from it are validated each by its own guard.
+- An entry becomes a spec item only where a person decides that it states intended behavior.
+  The rule and the cases still come from the specs alone ([DR-257](257-the-model-follows-the-code.md)).
+- Where the rule was chosen from a study of the code that names histories or possible faults for it ([DR-261](261-a-skill-proposes-the-rules-to-guard.md)), the lead says what became of each history and each fault.
+- An agent that brings a guard in step keeps the account in step too, a new operation on the subject included, goes again through each folding and place that rested on what changed, and names the other guards that use the account ([DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-272](272-the-guard-skill-brings-a-guard-in-step.md)).
+
+### Every entry has a place, and what stays open is said
+
+- The lead places every entry of the account before the translations are drafted, in one of three ways.
+  Entries placed alike for the same reason may be placed together.
+
+  | Place | Meaning |
+  | --- | --- |
+  | In the model | what it distinguishes is kept |
+  | Left out | the lead can show that nothing in it changes whether the rule applies, what the rule's clauses read or what a modeled step decides |
+  | Open | it could change one of those and the model does not hold it |
+
+- That a history is unlikely, large or beyond the driver is no reason to leave it out, and does not by itself make it matter.
+- Open is the last place: for a history the lead could neither build nor rule out, or one the person, shown what keeping it costs, chose to leave.
+  A driver that cannot reach a difference is no reason, and until the person has chosen, the difference stays in the model.
+- A read is left out only once the lead has shown that it fixes nothing a later step rests on: what its unit of work is shown afterwards, a protection, a choice or the order of effects.
+- An open entry leaves the rule and its cases as approved: the guard checks less than the rule says, and only a person changes what is promised ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
+  It stands in for no approved case that fails, no unsettled meaning of the rule and no check Spex requires.
+- Entries that each have a place can still leave a history open together.
+
+### A shared operation forgets only what cannot matter
+
+- Paths may share one modeled operation.
+  What differs between their histories before it may be forgotten only where nothing that can follow, under the promises relied on, lets that difference change whether the rule applies or an outcome the rule tells apart.
+- For each path folded into another, the lead follows the work that comes before the shared operation, work on other records in the same unit of work included, and tries to build what follows so that the difference shows.
+- A difference that can show is kept together with the point at which it is settled: as a param or a state of the shared operation, or as an event of its own where another operation can come between that point and the operation.
+  One that cannot is forgotten with what shows it, from the code and from a promise in the words of its entry.
+  One the lead can settle neither way is open.
+- A promise without a source, or not confirmed for the project's configuration, removes no difference.
+- Sharing an operation is not sharing its evidence: a protection only one path can trip is exercised only on that path.
+- The review note lists each entry's place, each folding with what is kept or what shows nothing is lost, each open entry or difference with the part of the rule it leaves unchecked, and each difference kept that the evidence does not yet show ([DR-256](256-what-a-guard-models-and-observes.md)).
+- The differences the model keeps reach the Drafters through the declaration and the declared code, which the lead checks before the translations are drafted, and each translation after.
+  The account and the review note stay out of the Drafters' inputs ([DR-257](257-the-model-follows-the-code.md), [DR-270](270-spex-gives-the-agents-what-it-derives.md)).
+
+### A kept difference is validated
+
+- Each difference the model keeps is reached by a step Spex drives or a sequence a probe records, with an observation that would differ if it were lost ([DR-256](256-what-a-guard-models-and-observes.md)).
+- Where no approved case speaks of the history, the lead proposes a case from the rule to the person, also where the outcome is plain.
+  An agent bringing a guard in step adds no case: the difference stays in the model, and the review note says that no approved case speaks of it yet ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
+- What storage or another party does is not shown by a stand-in for it: it runs on the real one, in the driver or in a probe, or the review note records it as not shown.
+- Where the configurations a project supports differ in what the model takes from a mechanism, the evidence comes from each that behaves differently, or the review note names those not run.
+- Where the code picks among alternatives the model allows, such as which of several matching records it takes, the model computes the pick the project's code makes and takes as an input the pick storage or another party makes.
+  The driver makes the declared alternative happen or a probe observes the pick where the code uses it, and the effect is observed by another reading.
+  Seeing one alternative shows that one alone, and running a sequence again does not show which ran.
+
+### The search is broad and the model stays small
+
+- The reader's search is not bounded by the size of a model: it describes every operation it finds on the subject.
+- The model stays the smallest that tells a permitted execution from a breach ([DR-256](256-what-a-guard-models-and-observes.md)).
+  The test above says what it may not forget, and the rule that each event, param and effect needs a case says what it may not add.
+- Where a difference it must keep makes the model or its validation too large to run on every change, the lead proposes a guard of its own for the behavior relied on, a narrower test with probes, or leaving it open.
+  It never drops the difference without saying so, and never leaves it open by its own choice.
+
+### What Spex checks
+
+- Spex checks none of this.
+  Describing the behavior, placing the entries and showing what a folding loses are the `guard` skill's, and `spex verify` judges the guard as before ([DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-272](272-the-guard-skill-brings-a-guard-in-step.md)).
+- At the finish, the skill tells the person what the guard leaves open.
+- An existing guard is brought to this at its next revision.
+
+## Consequences
+
+- A guard is no longer drafted from one rule and the code alone.
+  The account comes first, with one more reader where no binding keeps one that covers the rule.
+- An account in a binding's folder is among the inputs of that binding's kept faults, so editing it has Spex try them again [[guards-75](../packages/guards.md#guards-75)].
+  A guard of another binding that uses the account gets no such sign.
+- The account is no law, so correcting a defect it describes breaks no requirement, and an agent may keep it in step without a person's approval of items.
+- A reader can miss an operation, and nothing here finds what it missed.
+- A person learns what a guard leaves open from the review note and at the finish, not from `spex verify`.
+- Measured on five repaired defects of one project, drafts as far as the driver plan, each judged blind [[1]]:
+  an operation whose read and store earlier drafts had folded into one step is kept apart in 4 of 4 drafts against 1 of 2 without the account;
+  a lookup that can match another record's rows reaches the model in 4 of 6 against 0 of 2, and the planned evidence would show it in 2 of those 4;
+  a difference that depends on what storage shows a read made after a wait reaches the evidence of no draft, 9 with the account and 4 without.
+  The models are no larger, and an account has 93 to 217 entries, about one more agent's work for a subject.
+- The reader and the kept account are therefore the way the skill applies this decision for now.
+  Existing guards are revised under it once a guard has been finished with it, failing on a defective revision of its code and passing on the repaired one.
+- What an account does not lead an agent to see, a person's case or a package's guard note can still name ([DR-276](276-guard-notes-travel-as-a-skill-of-the-package.md)).
+
+## References
+
+[1]: https://github.com/sublang-ai/fineract/blob/develop/docs/guard-selection/boundary.md "Which behavior must go into the model: an experiment on five repaired defects"
+[2]: https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3 "Bornholt et al. — Using Lightweight Formal Methods to Validate a Key-Value Storage Node in Amazon S3"
+[3]: https://www.usenix.org/conference/nsdi25/presentation/howard "Howard et al. — Smart Casual Verification of the Confidential Consortium Framework"

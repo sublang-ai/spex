@@ -97,7 +97,8 @@ The other files live beside the code, and all are committed.
 | The approval record | `guards/<guard>/approval.json` |
 | The check record: what the tools last established of the guard, which `spex verify` writes ([below](#the-check-record)) | `guards/<guard>/checked.json` |
 | A binding: its declaration, and its module or the probes in your tests | `guards/bindings/<name>/`, each probe there or among the files the binding copies |
-| The binding's review note: who performs each event, and what the test observes | `guards/bindings/<name>/review.md` |
+| The binding's review note: who performs each event, what the test observes, and [what the guard leaves open](#what-the-guard-leaves-open) | `guards/bindings/<name>/review.md` |
+| The account, where an agent wrote one: [the behavior around the rule](#what-the-guard-leaves-open), as the code has it | `guards/bindings/<name>/account.md` |
 
 Every folder directly under `guards/` other than `bindings` is a guard.
 
@@ -880,10 +881,11 @@ The agent reads the changed code and revises what the change requires, and only 
 | Replace a kept fault of this guard whose patch no longer applies, with one that still reproduces each forbidden case the old one did | Change a kept fault of this guard whose patch still applies, or any kept fault of another guard |
 | Add a kept fault for a forbidden case none reproduces | Change another guard's check record |
 | List a file under `apart` where it is a test of the sink, saying why in the binding's review note | Drop a sink |
+| Bring the [account](#what-the-guard-leaves-open) and the review note up to date, or have an account written where there is none | Add a case: it proposes one, keeps what needs it in the model, and notes that no approved case speaks of it yet |
 
 It runs `spex verify <guard>` for that guard only, and commits its revision with the check record that run leaves, apart from your change to the code.
 Before it reports, it compares every path it changed with these limits and puts back what goes beyond them.
-Where a shared file serves other guards too, it names the ones affected.
+Where a shared file serves other guards too, an account among them, it names the ones affected.
 
 Where the changed code can do what the rule forbids, the agent still revises the model to say what the code does.
 It changes neither the code, the rule nor a case, and leaves what Spex then finds, `Rule broken on the model` or `Violated on the code`, for you to decide.
@@ -897,6 +899,7 @@ Read the revision's own commit for that:
 - **New or changed files under `guards/*/faults/`**: each still plants a break the rule forbids, and none belongs to another guard.
 - **`approval.json`**: unchanged, in every guard.
 - **`sinks` and `apart` in the binding**: no sink is gone, and each file added to `apart` is a test of the sink, with its reason in the review note.
+- **`account.md` and the review note**: each new operation on what the rule speaks of has a place, and you accept what is newly open.
 - **The specs and the code the rule depends on**: unchanged.
 
 You approve again only where an item changed, and bringing a guard in step changes none.
@@ -1253,6 +1256,7 @@ Tools written in JavaScript can call the same reader as `readGuards(root)` from 
 [Set up the CLI and the `guard` skill together](guard-quickstart.md), then ask your agent to guard a behavior.
 
 With you, it writes the rule and the cases, after [reading your guards](#reading-guards-from-other-tools) to see which of them a change to an item or a shared file would touch.
+Before it models anything, a separate agent describes [the behavior around the rule](#what-the-guard-leaves-open) from your code.
 It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently, each from the same [bundle](#bundles-for-the-drafting-agents).
 It models what the code does and leaves it to Spex to find whether that keeps the rule.
 Once the cases pass, [the translations agree](#where-translations-differ) and the model passes its check, the agent writes the binding, its review note and a fault for every forbidden case, and has the proofs written only once your code matches the model.
@@ -1261,7 +1265,7 @@ TLA+ gives the first true arm no priority, even if TLC passed.
 If a translation relies on that priority, the same evidence and [redraft limit](#when-to-redraft) apply.
 Otherwise the agent declares more values so that TLC searches further or has the proof completed. It changes no statement, assumption or translation to make a proof pass.
 It plants faults only on copies and never changes your project's own code to make a fault reproducible.
-The review note lists paths the tests miss.
+The review note lists paths the tests miss and what the model leaves open, and the agent tells you the latter when it finishes.
 If Spex finds the rule broken, the agent finishes the guard all the same, shows you the shortest sequence, says whether Spex ran it on your code or found it on the model alone, and asks for your approval.
 Your approval covers the rule and the cases, not the finding.
 That guard fails `spex verify`, in CI too, until the code changes. Commit it now or with the fix. Once the code is fixed, ask your agent to finish the guard. A finding the model shows too stays in the report until the agent has updated the model, even after Spex ran it on your code: the result is then `Code differs from the model`. One found on your code alone goes, but leaves kept faults to write.
@@ -1273,6 +1277,27 @@ Before splitting an item or changing shared files, it checks which guards depend
 Before asking for approval, it shows you all the inputs in full and the cases with their steps.
 It stops at `awaiting approval` unless you expressly authorized it to approve those inputs in this conversation.
 Commit the guard with the check record its last `spex verify` left, if any.
+
+### What the guard leaves open
+
+A model drawn too narrowly can prove the rule and still miss a breach, as when it leaves out a second program that writes the same record.
+So the agent first has the **account** written, `account.md` in the binding's folder: what the rule's subject holds, every operation that reads or changes it, how each finds its records, which can run at once, and what the code relies on to keep the rule.
+It says what the code does, right or wrong, and requires nothing.
+Spex does not check it, so tell the agent where you know better. After an edit, the next run tries that binding's kept faults again.
+Guards whose rules speak of the same subject can share one.
+
+The binding's review note then says, for each guard:
+
+- **where each entry of the account went**: in the model, left out because it cannot change the outcome, or open;
+- **which paths the model treats as one**, and what it keeps of their differences or why nothing is lost;
+- **what is open**, with the part of the rule the guard then leaves unchecked;
+- **what the model keeps but no test shows yet**.
+
+An open entry does not stop the guard from passing, and `spex verify` does not mention it.
+Read the open entries before you rely on the guard.
+Where keeping something would make the guard too large to run on every change, the agent shows you the cost and asks before it leaves it open.
+
+If the rule came with a spec package, the package may hold its author's [guard notes](packages.md#guard-notes), which the agent reads once it has placed the account of your own code.
 
 ## Strengthen an existing guard
 
