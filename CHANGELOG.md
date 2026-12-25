@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The `guard` skill 6.0.1 keeps in `references/settling.md` how to settle
+  what a run reports, from translations that differ to a kept fault not
+  caught, and reads it only when a run reports one of them.
+
 ### Fixed
 
 - Where a folder stands in the place of a file Spex keeps, such as
