@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `guard` skill 6.0.1 keeps in `references/settling.md` how to settle
   what a run reports, from translations that differ to a kept fault not
   caught, and reads it only when a run reports one of them.
+- The `guard` skill 6.0.2 keeps the forms of the files step 5 writes in
+  `references/module-probes-faults.md`, and those of a translation and a
+  proof file in `references/translation-form.md` and
+  `references/proof-form.md`, which Drafters and Provers are given. Before
+  step 1 it reads less than half as much of the forms.
 
 ### Fixed
 

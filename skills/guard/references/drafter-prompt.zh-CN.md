@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=de744bf51bc564c69912e1d9e2552ab3daed20190bc12492f2ff01651c00b9d2 own=97035106ab02d5a4e4211d8aa8dc7b7d024686e5afa23c9b08d39c89be06dcd0 -->
+<!-- skill-atlas:source sha256=7bb757dd0611628a2fcb67a21d93664aec04f25760c88414882c0b8725da8c7e own=f08d4f883fd96e4b755cb3a52d08b525c5ecde14c5c8328a19bed8e60ef53a3c -->
 > 本文件是 `drafter-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Drafter 提示词
@@ -26,7 +26,7 @@
 | `<declaration>` | `declaration.yaml`：`binding.yaml` 的 `values` 和 `events`，连同其中的注释，不含该文件的其他内容 |
 | `<code>` | **声明的代码**：文件包的 `code/` 中每个文件的全文，各在自己的路径下。Spex 在其中放入声明的 `code` 指名的文件，`code` 省略或为空时放入 `files` 指名的文件，不含探针 |
 | `<declaration-in-tla>` | `Declaration.tla`：TLA+ 形式的声明，见 [formats.md](formats.zh-CN.md) |
-| `<format>` | [formats.md](formats.zh-CN.md) 的*转译*一节，一字不差 |
+| `<format>` | [translation-form.md](translation-form.zh-CN.md) 的一份副本的路径，副本单独放在项目外的一个文件夹中；Drafter 读不了文件时给它全文 |
 | `<translation>` | 该 Drafter 的转译，与保存时一致 |
 | `<cause>` | `spex verify` 打印的、指名这份转译的每一行 `Cannot be checked`，各自连同打印在它下面的行 |
 
@@ -35,7 +35,7 @@ Drafter 是一个独立的代理：它仅依据条目、声明、TLA+ 形式的�
 
 ## 起草一份转译
 
-如果宿主支持，就用项目外的只读文件包给出输入：向每个 Drafter 指出同一个文件包中每个文件的路径，以代替其全文，并直接给出格式。否则，在提示词中直接给出全部输入，文件包中的每个文件都给出全文。
+如果宿主支持，就用项目外的只读文件包给出输入：向每个 Drafter 指出同一个文件包中每个文件的路径，以代替其全文，并指出同一份格式副本的路径。否则，在提示词中直接给出全部输入，文件包中的每个文件和格式都给出全文。
 绝不用摘要或节选代替，也不为适应篇幅而缩小 `code` 的范围。
 
 > Rule: <rule-item>

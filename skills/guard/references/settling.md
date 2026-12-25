@@ -4,6 +4,8 @@
 # Settling what a run reports
 
 The procedures of [Step 4](../SKILL.md#step-4-settle-each-distinguishing-sequence) and [Step 5](../SKILL.md#step-5-write-the-binding-and-the-kept-faults-then-run-the-code) in the skill for what a run reports.
+A translation's `When`, `While` and `Shall` are the rule, and its `Start`, `Legal`, `Effect` and `After` are the model ([the seven operators](translation-form.md#the-seven-operators)).
+The rule applies at a step where `When(e) /\ While(s, e)`, and it forbids an effect `f` there where `Shall(s, e, f)` is FALSE.
 
 ## A distinguishing sequence
 

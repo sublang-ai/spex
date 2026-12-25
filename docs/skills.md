@@ -110,7 +110,7 @@ Each skill keeps its adjustable guidance under `references/`.
 | `guard-history` | [`finding-defects.md`](../skills/guard-history/references/finding-defects.md) | Where past defects are looked for and which count |
 | | [`fitting-a-tree.md`](../skills/guard-history/references/fitting-a-tree.md) | How far a past commit's tree may be fitted to today's guard |
 | `guard` | `drafter-prompt.md` | What each Drafter is told when it drafts a translation |
-| | `formats.md`, `results.md` | The files `spex` reads and the report it prints, changed only when `spex` changes |
+| | `formats.md`, `module-probes-faults.md`, `translation-form.md`, `proof-form.md`, `results.md` | The files `spex` reads and the report it prints, changed only when `spex` changes |
 
 Each `SKILL.md` holds the main procedure so a team can adjust prompts and ranking criteria separately.
 
@@ -169,9 +169,9 @@ What was run on the delivered files, and what it showed:
 
 Not yet run: the three workflow skills and `guard` end to end by an agent on a real change.
 Their procedure is checked as text and as the atlas reads it, not by a live run.
-The worked example in `guard`'s `references/formats.md` is this repository's own first guard, `environments-56`: its items, declaration, guard file and kept fault are quoted from the repository's files, the declaration in TLA+ is the one Spex generates from that declaration, its module is shown in outline, and all are in the forms [`guards.md`](../specs/packages/guards.md) specifies.
-That file shows no translation of the first guard, so that no Drafter of it reads one; the translation it shows is of a made-up rule about a lock, and in a scratch project `spex verify` loads it, and has TLC check it against a second translation of the same items.
-Every report in `references/results.md` is real output of `spex verify` and `spex approve` for that made-up guard, and for a second guard on the same lock whose binding has probes alone, a probe of ten lines and three tests run by `node --test`; with the Python probe of `references/formats.md`, the same lock written in Python and its tests run by `python3`, the second guard passes too.
+The worked example in `guard`'s `references/formats.md` and `module-probes-faults.md` is this repository's own first guard, `environments-56`: its items, declaration, guard file and kept fault are quoted from the repository's files, the declaration in TLA+ is the one Spex generates from that declaration, its module is shown in outline, and all are in the forms [`guards.md`](../specs/packages/guards.md) specifies.
+Neither shows a translation of the first guard, so that no Drafter of it reads one; the translation `translation-form.md` shows is of a made-up rule about a lock, and in a scratch project `spex verify` loads it, and has TLC check it against a second translation of the same items.
+Every report in `references/results.md` is real output of `spex verify` and `spex approve` for that made-up guard, and for a second guard on the same lock whose binding has probes alone, a probe of ten lines and three tests run by `node --test`; with the Python probe of `references/module-probes-faults.md`, the same lock written in Python and its tests run by `python3`, the second guard passes too.
 The first guard's own three translations were drafted in TLA+ by independent Drafters, from its items, its declaration and the declaration in TLA+ alone.
 The result in the table above was reached with them and the proofs kept beside them: TLC's check of the model is complete for the three declared packages, the proof system proved the rule on each model and the agreement of the translations for any packages, and the code was validated on every step of the model.
 Approval in this repository is the owner's act, with `spex approve`, and its record is committed as `guards/environments-56/approval.json`.

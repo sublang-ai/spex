@@ -1,11 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=b509c1e1c30e03080a2e10314f76a010f91933e364c565561e399696e9ff34d7 own=aa9cce83149a562db6f260aa41a601634e2d3e28ce01a4cb13d0b5473a07c7a5 -->
+<!-- skill-atlas:source sha256=3d671bb79362fe6d6144f0d6a4b82740ba798ea8ee51ffcaaae44da6f390b4d9 own=0f29214d25fc012d5861d94d9788986d2d97d666c6a3231d8782c5a82b5cdd81 -->
 > 本文件是 `settling.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 裁定一次运行报告的问题
 
 技能中[步骤 4](../SKILL.zh-CN.md#步骤-4裁定每一个区分序列) 和[步骤 5](../SKILL.zh-CN.md#步骤-5编写绑定和留存缺陷然后运行代码) 对运行所报告问题的处理。
+一份转译的 `When`、`While` 和 `Shall` 是规则，`Start`、`Legal`、`Effect` 和 `After` 是模型（[七个算子](translation-form.zh-CN.md#七个算子)）。
+规则在 `When(e) /\ While(s, e)` 的那一步适用；在那一步 `Shall(s, e, f)` 为 FALSE 时，规则禁止效果 `f`。
 
 ## 区分序列
 

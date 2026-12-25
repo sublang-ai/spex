@@ -41,7 +41,7 @@ In `review.md`, name the tests considered or where you looked, the risk each sou
 
 ## Check the contribution
 
-Follow Step 5 and [the probe format](formats.md). When `SPEX_RECORDS` is set, fail a test that promises observations if its sequence contains no event. Preserve ordinary assertions and behavior when recording is off.
+Follow Step 5 and [the probe format](module-probes-faults.md#the-probes). When `SPEX_RECORDS` is set, fail a test that promises observations if its sequence contains no event. Preserve ordinary assertions and behavior when recording is off.
 
 Run `spex verify --output <folder> <guard>` with a fresh folder outside the project. Where the report says `Not run again: the kept faults, …`, no kept fault's copy ran: add `--full` to try them afresh. Under `<folder>/<guard>/` check the following.
 

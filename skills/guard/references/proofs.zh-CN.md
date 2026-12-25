@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=e9e82016ae7404230d90a6f7fe57169d124c0b03f0016b588e0036607eeebe3b own=1fbb76b47a88c97c5fc3b0f1a559f1e4f4ac1ba47739c5db185b947c89bca826 -->
+<!-- skill-atlas:source sha256=9d2ed5044bfe2322691d09e82eaa3255737808eb59cd0858102ff0c12f4973e8 own=d32c981ffd5eb65799ecd734680330a21dd2889449996fa0d1e7a83918ab945f -->
 > 本文件是 `proofs.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 让证明被写出来
@@ -11,7 +11,7 @@
 证明文件证明 Spex 为它的转译生成的**陈述**：`KeepsRule`，即在模型到达的每个状态下，在规则适用的每个合法事件上，规则对模型的效果成立；对于按名字顺序除第一份之外的每份转译，还有 `Agrees`，即它给出与第一份相同的四个回答。
 告诉每个 Prover 它的转译按名字顺序是否排在第一。对第一份，只要求用 `RuleProved` 证明 `KeepsRule`。对其余每一份，要求证明 `RuleProved` 和 `AgreementProved`，并指明 `Agrees` 要与之比较的第一份转译的名字。
 这些陈述只依赖 TLA+ 形式的声明对其集合所作的假定，所以证明的内容对任意值都成立。
-证明文件的形式和这些陈述见 [formats.zh-CN.md](formats.zh-CN.md)。
+证明文件的形式和这些陈述见交给每个 Prover 的 [proof-form.zh-CN.md](proof-form.zh-CN.md)。
 
 1. 用项目之外的新文件夹或空文件夹运行一次 `spex guard bundle --provers <guard> <folder>`。之后 `<folder>/statements/` 中就有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<name>.tla`，这次运行还会指出按名字顺序的第一份转译。即使没有证明文件、Java 或 TLAPM，无论检查记录中有什么，都能取得这些文件。不要为了取得陈述而创建占位文件或覆盖已有的证明。
 2. 对每个缺少的证明文件，从同一个文件夹取材，填好 [prover-prompt.zh-CN.md](prover-prompt.zh-CN.md) 中的提示词，发给 Prover。多个 Prover 可以并行工作。如果 Prover 没有给出证明而是报告了问题，按下文处理。把收到的证明文件原样保存，项目要求的文件头加在它的 `---- MODULE <name>_proofs ----` 那一行之下。
