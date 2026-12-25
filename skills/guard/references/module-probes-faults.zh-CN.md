@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=5642e0dd516df7cf51d66bd58944a809703f51c6b9bf3ec4787dedf67cd9e286 own=0db26026906a59202c7afbf3ba1520c229f894011c6bf0acc3c929be5a1ef176 -->
+<!-- skill-atlas:source sha256=ca147a68e36433dab4c71bcd351403d6ce85d770b03add24ae8d2a97e8b68640 own=5dea19935347811bc6e0ab716c63fe432749f1d552a233926e09962524a962d6 -->
 > 本文件是 `module-probes-faults.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 模块、探针、留存缺陷和审查说明
@@ -224,7 +224,7 @@ export async function stop(s) {
 一个**序列**是一个文件中共用同一个 `seq` 的那些行。
 当位置 0 上是它唯一的开始行、最高位置上是它唯一的结束行、其间每个位置上都是一条未被拒绝的记录时，它是**完整的**。
 不完整的序列会在报告中被指名并说明原因，例如 `place 2 is missing` 或 `it has no end`；它在第一个缺口之前的记录会被判定（没有开始行时一条也不判定），结果是 `Inconclusive`，除非找到了更靠上的结果。
-无法读取或不符合声明的行被**拒绝**，以其文件和行号指名（见 [results.md](results.zh-CN.md)）；它从自己的位置起破坏它所在的序列，不影响其他序列。
+无法读取或不符合声明的行被**拒绝**，以其文件和行号指名（见 [results.md](results.zh-CN.md#结果为什么是-inconclusive)）；它从自己的位置起破坏它所在的序列，不影响其他序列。
 用序列的测试给它命名：报告把它称为 `"<test>" (<file>, seq "<seq>")`。
 
 ### 十行的探针
@@ -402,7 +402,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 在每份副本上，Spex 都检查模块为该禁止用例引发的序列，以及以该用例各步开头的每个测试序列。
 每一步都必须给出该步写明的所有字段的值，而且在判定该序列的每份转译下，TLC 都必须在用例最后一步给出 `"forbidden"`。
 如果项目自身的代码做到了这一点，报告就写明 `the code as it stands does this`，并列出第一个这样的序列。这个用例不算由任何留存缺陷再现。
-否则，报告会列出通过项目自身代码上未见的违规再现该用例的每个留存缺陷及其第一个这样的序列，或写明 `reproduced by no kept fault`（见 [results.md](results.zh-CN.md)）。
+否则，报告会列出通过项目自身代码上未见的违规再现该用例的每个留存缺陷及其第一个这样的序列，或写明 `reproduced by no kept fault`（见 [results.md](results.zh-CN.md#留存缺陷与禁止用例)）。
 如果规则在整个调用期间都必须成立，而违规可能在返回前消失，就选择一个在调用期间破坏规则、又在返回前恢复预期状态的缺陷。在抓住缺陷的序列中，找出规则禁止的中间效果。
 
 ## 绑定的审查说明

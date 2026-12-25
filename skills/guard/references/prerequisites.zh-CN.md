@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=47636a77e13d411b60f9b946a7c5009464494c79effb485d4e6c54559d230d60 own=2accb93999065da352a5c7ece88e5fb0d75d1e2d9a1ddb3617b3b4d657cf462c -->
+<!-- skill-atlas:source sha256=1228d3786ba4f9b3e1d3ed94dc30cf6c57eb84b9c9b3191ddb948e2e22991315 own=7aef2c43a93c8527a140cec967056833bc7e974c6d2f74f8c1022ba5faedc28d -->
 > 本文件是 `prerequisites.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 前提条件
@@ -19,7 +19,7 @@
 还没有可运行的 `spex` 时，Java 和证明系统暂不检查：如实说明，等用户同意获取 Spex 之后再运行这条命令。
 `Proof system:` 行显示 `none` 时，代理的 shell 可能没有加载用户的配置文件：分别对 `~/.local/tlapm/bin/tlapm`、本技能先前解压的每个 `~/.local/tlapm.*/tlapm/bin/tlapm` 以及 `command -v tlapm` 的绝对路径运行 `SPEX_TLAPM=<file> spex guard tools`，若有哪个文件的那一行给出了版本，提议使用它。
 TLC 无需检查：`spex verify` 会下载它锁定的那一个 TLC，还没下载时 `TLC:` 行会说明这一点；在连不上下载地址的机器上，可用 `SPEX_TLC_JAR`。
-这次查看之后工具仍可能变化，由 `spex verify` 作最终判断：即使这条命令找到了 Java 或证明系统，若 `spex verify` 的报告后来指出它们的问题，按 [results.zh-CN.md](results.zh-CN.md) 中的那一行处理。
+这次查看之后工具仍可能变化，由 `spex verify` 作最终判断：即使这条命令找到了 Java 或证明系统，若 `spex verify` 的报告后来指出它们的问题，按 results.md 中的那一行处理：Java 见[无法被检查的守卫](results.zh-CN.md#无法被检查的守卫)，证明系统见[证明为什么不被接受](results.zh-CN.md#证明为什么不被接受)。
 
 ## 报告并询问
 

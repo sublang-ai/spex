@@ -21,7 +21,7 @@ A fresh proof check needs TLAPM. If the run reports no proof system, offer to in
 
 `Proofs: accepted — the proof system <v> proved, for any values, …` means every proof file is accepted.
 `Proofs: not accepted — <reason>` explains why Spex could not check the proofs or names the first proof file not accepted and why.
-For a discovery failure, follow [the proof system guidance](results.md) to check the executable on the same host.
+For a discovery failure, follow [the proof system guidance](results.md#why-the-proofs-are-not-accepted) to check the executable on the same host.
 Where the reason is about the file's form, relay it to its Prover to correct.
 Where the proof system could not prove a step, relay the reason to the Prover. The report does not diagnose the failure.
 

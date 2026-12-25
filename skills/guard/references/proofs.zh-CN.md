@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=9d2ed5044bfe2322691d09e82eaa3255737808eb59cd0858102ff0c12f4973e8 own=d32c981ffd5eb65799ecd734680330a21dd2889449996fa0d1e7a83918ab945f -->
+<!-- skill-atlas:source sha256=a983adfe0fb3cf6fb4fd2a0532d027e5cdc2942dd11c7febcb3509887ed3e21f own=a49093c162c8f9eccc7629a80d51a7d95b67b3febf3a7a5634905cd3a981fb6f -->
 > 本文件是 `proofs.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 让证明被写出来
@@ -23,7 +23,7 @@
 
 `Proofs: accepted — the proof system <v> proved, for any values, …` 表示每个证明文件都被接受。
 `Proofs: not accepted — <reason>` 说明 Spex 为何无法检查证明，或指出第一个未被接受的证明文件及其原因。
-若找不到可用的证明系统，按[证明系统说明](results.zh-CN.md)在同一主机上检查可执行文件。
+若找不到可用的证明系统，按[证明系统说明](results.zh-CN.md#证明为什么不被接受)在同一主机上检查可执行文件。
 如果原因与文件的形式有关，就把它转给该文件的 Prover 去改正。
 如果证明系统无法证明某一步，就把原因转给 Prover。报告没有诊断失败的原因。
 

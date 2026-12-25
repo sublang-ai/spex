@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   proof file in `references/translation-form.md` and
   `references/proof-form.md`, which Drafters and Provers are given. Before
   step 1 it reads less than half as much of the forms.
+- The `guard` skill 6.0.3 looks up a line of a report in
+  `references/results.md` by the words the line prints and reads only the
+  section it leads to, no longer the whole file.
 
 ### Fixed
 

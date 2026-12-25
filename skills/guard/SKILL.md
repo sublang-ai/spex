@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with guard bundle, guard read, guard tools, verify --full, --output and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "6.0.2"
+  version: "6.0.3"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -85,6 +85,9 @@ To bring a guard in step with a change to its code, follow [Bringing a guard in 
 [references/formats.md](references/formats.md) gives the form of the items, the declaration, the guard file and Spex's records, with one guard worked through.
 Read it before Step 1.
 [references/module-probes-faults.md](references/module-probes-faults.md) gives the forms Step 5 writes, and Drafters and Provers are given [references/translation-form.md](references/translation-form.md) and [references/proof-form.md](references/proof-form.md).
+[references/results.md](references/results.md) explains the lines of a report, for those that neither this file nor another reference tells you how to handle.
+Look such a line up: search results.md for the words it prints, leaving out names and numbers, then read what you find and the section it names.
+Where a link names a section, read that section alone. The file is long: never read it whole.
 While drafting, run `spex verify <guard>` to check just this guard.
 Reserve `spex verify --full` for a requested comparison the check record would skip, a fresh check when the proofs were not accepted, fresh trials of the kept faults after a change to a test or helper no digest of the record covers, or a record the project cannot trust.
 A change to a translation or proof file already makes Spex check the model and proofs again.
@@ -198,7 +201,7 @@ Where you drafted the translations yourself, your final report says the translat
 Run `spex verify <guard>`. If it says `Not run again: the model check and the proofs, …`, the check record already holds the model check and accepted proofs.
 In that case, return to Step 3 if only one translation remains. Otherwise, with the recorded proofs accepted, go on to Step 5 unless you need a fresh comparison.
 For a fresh comparison skipped by the record, run `spex verify --full <guard>`.
-Read these lines of the report ([references/results.md](references/results.md)):
+Read these lines of the report:
 
 | Line | Next |
 | --- | --- |
@@ -207,7 +210,7 @@ Read these lines of the report ([references/results.md](references/results.md)):
 | `On the model: Rule broken on the model — …` | Check that the model reads the code and the item right, as [references/settling.md](references/settling.md#a-rule-broken-on-the-model) says |
 | `Cases, without the code: <n> cases, <m> translations, <k> failures` | Check that the case's steps say what its words say and correct the steps where they do not. Then check that each named translation reads the code and the item right at the failed step. Where it does not, move that translation and its proof file, if any, to a fresh folder outside the project, out of the Drafters' inputs. Where it does, keep it and see [what the failure says](references/results.md#why-the-check-of-cases-fails): the code does not do what the case states, so follow [When Spex finds the rule broken](#when-spex-finds-the-rule-broken), or the case and the rule's item disagree, which no change to the code mends, so put the question to the person |
 | `Translations against each other: … they differ at step <k> of this sequence` | The report prints one **distinguishing sequence**: settle it as [references/settling.md](references/settling.md#a-distinguishing-sequence) says |
-| a line that holds `TLC was stopped after <n> seconds` | See results.md |
+| a line that holds `TLC was stopped after <n> seconds` | See [Why a result is Inconclusive](references/results.md#why-a-result-is-inconclusive) |
 | `Translations against each other: 1 translation, nothing to compare it with` | One translation is left, and a guard passes only with two or more in agreement. Return to Step 3 to check whether you can redraft |
 | `Translations against each other: … in agreement at every step TLC reached` and `On the model: TLC … checked every state …` | Step 5 |
 
@@ -295,7 +298,7 @@ Run `spex verify <guard>` until every step of the model that the code was tested
 
 Where the run shows `Violated on the code`, `Code differs from the model` or `Case failed`, a sequence that did not repeat or is not whole, a probe's line that is none of the binding's, a failing test, a permitted case not seen, or a kept fault not caught or a forbidden case none reproduces, read [references/settling.md](references/settling.md#the-run-on-the-code) and follow it before you change anything.
 
-[references/results.md](references/results.md) says what every other line means and what to do next.
+Look up any other line in `results.md` before you act on it.
 
 Never weaken a case, a translation, a proof's statement or the declared values to get a pass, and never make a probe report what the model expects.
 

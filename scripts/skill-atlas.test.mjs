@@ -3838,6 +3838,26 @@ describe('the repository\'s skills', () => {
     const bindingZh = part(skillZh, '### 步骤 5：编写绑定和留存缺陷，然后运行代码', '### 步骤 6：让证明被写出来，然后收尾');
     keeps(bindingZh, "运行中出现 `Violated on the code`、`Code differs from the model` 或 `Case failed`、序列未能复现或记录不完整、探针写出了不属于绑定的行、测试失败、某个允许用例未被看到，或者某个留存缺陷未被抓住、某个禁止用例没有缺陷再现时，阅读 [references/settling.zh-CN.md](references/settling.zh-CN.md#代码上的运行) 并照做，之后才动任何东西。");
     keeps(bindingZh, "绝不要为了通过而削弱用例、转译、证明的陈述或已声明的值，也绝不让探针报告模型所预期的东西。");
+    // A line of the report is looked up in references/results.md, which is never read whole.
+    keeps(text, "[references/results.md](references/results.md) explains the lines of a report, for those that neither this file nor another reference tells you how to handle.\nLook such a line up: search results.md for the words it prints, leaving out names and numbers, then read what you find and the section it names.\nWhere a link names a section, read that section alone. The file is long: never read it whole.");
+    keeps(skillZh, '[references/results.zh-CN.md](references/results.zh-CN.md) 解释报告中的各行，供查阅本文件和其他参考文件都没有说明如何处理的行。\n查这样的一行时，用它打印的文字（不含名称和数字）在 results.md 中搜索，然后阅读搜到的内容和其中指明的小节。\n链接指明了小节时，只读那一节。这个文件很长，绝不要整份阅读。');
+    keeps(fourth, '| a line that holds `TLC was stopped after <n> seconds` | See [Why a result is Inconclusive](references/results.md#why-a-result-is-inconclusive) |');
+    keeps(fourthZh, '| 含有 `TLC was stopped after <n> seconds` 的行 | 见[结果为什么是 Inconclusive](references/results.zh-CN.md#结果为什么是-inconclusive) |');
+    keeps(binding, 'Look up any other line in `results.md` before you act on it.');
+    keeps(bindingZh, '其他任何一行，先在 `results.md` 中查明，再据此行动。');
+    for (const tag of ['', '.zh-CN']) {
+      const report = `results${tag}.md`;
+      const sections = [...reference(report).matchAll(/^## (.+)$/gm)]
+        .map(([, title]) => `#${title.toLowerCase().replace(/[^\p{L}\p{N} -]/gu, '').replace(/ /g, '-')}`);
+      const others = fs.readdirSync(path.join(guard.dir, 'references'))
+        .filter((name) => name.endsWith('.md') && name.endsWith('.zh-CN.md') === (tag !== '') && name !== report)
+        .map((name) => `references/${name}`);
+      const links = [`SKILL${tag}.md`, ...others].flatMap((name) =>
+        [...fs.readFileSync(path.join(guard.dir, name), 'utf8').matchAll(/\]\((?:references\/)?results(?:\.zh-CN)?\.md(#[^)]*)?\)/g)]
+          .map(([, section]) => [name, section]));
+      assert.deepEqual(links.filter(([, section]) => !sections.includes(section)), [[`SKILL${tag}.md`, undefined]],
+        `every link to ${report} but the one beside the rule names one of its sections`);
+    }
     assert.match(bindingZh, /^先读 \[references\/module-probes-faults\.zh-CN\.md\]\(references\/module-probes-faults\.zh-CN\.md\)：/m, 'zh-CN the fifth step reads the forms it writes');
     // A guard taken up again after its fix may show no finding to have a reference read, so the
     // route of a later change ends at the steps SKILL.md itself keeps, asserted above.
@@ -4421,7 +4441,7 @@ describe('the repository\'s skills', () => {
       ['Java and the proof system as spex guard tools finds them', /\| Java 11 or later \| The `Java:` line of `spex guard tools` \| `spex verify` \|\n\| The proof system \| The `Proof system:` line of `spex guard tools` \| a fresh proof check \|\n\n`spex guard tools` finds Java, TLC and the proof system as `spex verify` would, and fetches nothing\.\nEach line gives the version found and where it was found, or `none` with the cause `spex verify` would give\./, /\| Java 11 或更高版本 \| `spex guard tools` 的 `Java:` 行 \| `spex verify` \|\n\| 证明系统 \| `spex guard tools` 的 `Proof system:` 行 \| 实际检查证明 \|\n\n`spex guard tools` 按 `spex verify` 的方式查找 Java、TLC 和证明系统，不获取任何东西。\n每一行给出找到的版本和找到它的位置，或者给出 `none` 以及 `spex verify` 会给出的原因。/],
       ['the two left until a spex runs', /Where no `spex` runs yet, Java and the proof system wait: say so, and run the command once the person has agreed to fetch Spex\./, /还没有可运行的 `spex` 时，Java 和证明系统暂不检查：如实说明，等用户同意获取 Spex 之后再运行这条命令。/],
       ['a tlapm already on the machine tried by the command, one unpacked earlier among them', /Where the `Proof system:` line reads `none`, the agent's shell may lack the person's profile: run `SPEX_TLAPM=<file> spex guard tools` for `~\/\.local\/tlapm\/bin\/tlapm`, for each `~\/\.local\/tlapm\.\*\/tlapm\/bin\/tlapm` this skill unpacked earlier and for the absolute path of `command -v tlapm`, and offer to use one whose line gives a version\./, /`Proof system:` 行显示 `none` 时，代理的 shell 可能没有加载用户的配置文件：分别对 `~\/\.local\/tlapm\/bin\/tlapm`、本技能先前解压的每个 `~\/\.local\/tlapm\.\*\/tlapm\/bin\/tlapm` 以及 `command -v tlapm` 的绝对路径运行 `SPEX_TLAPM=<file> spex guard tools`，若有哪个文件的那一行给出了版本，提议使用它。/],
-      ['spex verify decides over the early look', /The tools can change after this look, and `spex verify` decides: where its report later names Java or the proof system although the command found it, follow that line in \[results\.md\]\(results\.md\)\./, /这次查看之后工具仍可能变化，由 `spex verify` 作最终判断：即使这条命令找到了 Java 或证明系统，若 `spex verify` 的报告后来指出它们的问题，按 \[results\.zh-CN\.md\]\(results\.zh-CN\.md\) 中的那一行处理。/],
+      ['spex verify decides over the early look', /The tools can change after this look, and `spex verify` decides: where its report later names Java or the proof system although the command found it, follow that line in results\.md, under \[A guard that cannot be checked\]\(results\.md#a-guard-that-cannot-be-checked\) for Java and \[Why the proofs are not accepted\]\(results\.md#why-the-proofs-are-not-accepted\) for the proof system\./, /这次查看之后工具仍可能变化，由 `spex verify` 作最终判断：即使这条命令找到了 Java 或证明系统，若 `spex verify` 的报告后来指出它们的问题，按 results\.md 中的那一行处理：Java 见\[无法被检查的守卫\]\(results\.zh-CN\.md#无法被检查的守卫\)，证明系统见\[证明为什么不被接受\]\(results\.zh-CN\.md#证明为什么不被接受\)。/],
       ['npx pinned to the version its first run reports', /read the version its first run reports and use that exact version, as `npx @sublang\/spex@<version>`, for every later command/, /读取它第一次运行报告的版本，之后的每条命令都以 `npx @sublang\/spex@<version>` 使用这一确切版本/],
       ['one message with versions, what, from where and to where', /In one message, tell the person what you found, with each version, and what is missing\.\nFor each missing tool, say what you would install, from where and to where, and ask\./, /用一条消息告诉用户你找到了什么（附上各自的版本），以及缺少什么。\n对每个缺少的工具，说明你要安装什么、从哪里获取、装到哪里，然后询问用户。/],
       ['installs only on agreement', /Install only what the person agrees to in this conversation\.\nA request to guard a behavior or draft a guard is no such agreement; a request that asks you to install the prerequisites is\./, /只安装用户在本次对话中同意安装的东西。\n要求守护某项行为或起草守卫并不等于这种同意；明确要求你安装前提条件的请求才是。/],

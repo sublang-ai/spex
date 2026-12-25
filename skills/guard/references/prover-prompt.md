@@ -110,7 +110,7 @@ The lead gives the Prover no reading of the reason beyond the table below.
 ## Reading a reason
 
 What the lead may add, in plain words, to a relayed reason.
-[results.md](results.md) lists every reason.
+[results.md](results.md#why-the-proofs-are-not-accepted) lists every reason.
 
 | Reason | Add |
 | --- | --- |

@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 guard bundle、guard read、guard tools、verify --full、--output 和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "6.0.2"
+  version: "6.0.3"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=7e2e0947830e3bd9cb524a8bd0510e144ace87b8607a2b0d6183d1b2e1af1ca0 own=7bffd077e4955c6caede208a2c01cbc9730430120e579413e4e4d0daabae7cf0 -->
+<!-- skill-atlas:source sha256=99fb850e344f95fac8cd3f3569538f4a7de6fc07581a8a6b88ec86aa7a37e866 own=ba1bcb526a0f4b08a2286a97fc4c50892a14a6ff4f0937d96ac72188d96b686b -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -87,6 +87,9 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 [references/formats.zh-CN.md](references/formats.zh-CN.md) 给出条目、声明、守卫文件和 Spex 记录的形式，并以一个守卫为例从头走了一遍。
 在步骤 1 之前先读它。
 [references/module-probes-faults.zh-CN.md](references/module-probes-faults.zh-CN.md) 给出步骤 5 编写的文件的形式，Drafter 和 Prover 拿到的是 [references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 和 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md)。
+[references/results.zh-CN.md](references/results.zh-CN.md) 解释报告中的各行，供查阅本文件和其他参考文件都没有说明如何处理的行。
+查这样的一行时，用它打印的文字（不含名称和数字）在 results.md 中搜索，然后阅读搜到的内容和其中指明的小节。
+链接指明了小节时，只读那一节。这个文件很长，绝不要整份阅读。
 起草时，运行 `spex verify <guard>`，只检查这个守卫。
 `spex verify --full` 只留给以下情形：用户要求、而检查记录会让运行跳过的比较；证明未被接受后的重新检查；改动了检查记录的任何摘要都不涵盖的测试或辅助文件后，重新试验留存缺陷；项目无法信任的记录。
 一旦转译或证明文件有变化，Spex 就会重新检查模型和证明。
@@ -200,7 +203,7 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 运行 `spex verify <guard>`。如果显示 `Not run again: the model check and the proofs, …`，说明检查记录已有模型检查结果，证明也已被接受。
 这时，如果只剩一份转译，就回到步骤 3。否则，既然记录表明证明已被接受，除非要重新比较，就进入步骤 5。
 如果检查记录让这次运行跳过了比较，而你需要重新比较，就运行 `spex verify --full <guard>`。
-阅读报告中的以下几行（见 [references/results.zh-CN.md](references/results.zh-CN.md)）：
+阅读报告中的以下几行：
 
 | 行 | 下一步 |
 | --- | --- |
@@ -209,7 +212,7 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 | `On the model: Rule broken on the model — …` | 按 [references/settling.zh-CN.md](references/settling.zh-CN.md#模型上规则被破坏) 所述核查模型对代码和条目的解读是否正确 |
 | `Cases, without the code: <n> cases, <m> translations, <k> failures` | 核查用例的各步是否与它的文字相符，不符就改正各步。再核查被指出的每份转译在失败的那一步对代码和条目的解读是否正确。如果不正确，把该转译和已有的证明文件移到项目外的新文件夹中，不交给 Drafter。如果正确，保留它，并查看[这个失败说明了什么](references/results.zh-CN.md#用例检查为什么失败)：要么代码没有做到用例所写的事，按[Spex 发现规则被破坏时](#spex-发现规则被破坏时)处理；要么用例与规则的条目不一致，改动代码无法解决，把问题交给用户裁定 |
 | `Translations against each other: … they differ at step <k> of this sequence` | 报告会打印一个**区分序列**：按 [references/settling.zh-CN.md](references/settling.zh-CN.md#区分序列) 所述裁定它 |
-| 含有 `TLC was stopped after <n> seconds` 的行 | 见 results.md |
+| 含有 `TLC was stopped after <n> seconds` 的行 | 见[结果为什么是 Inconclusive](references/results.zh-CN.md#结果为什么是-inconclusive) |
 | `Translations against each other: 1 translation, nothing to compare it with` | 只剩一份转译，而守卫要有两份或更多一致的转译才能通过。回到步骤 3，检查能否重新起草 |
 | `Translations against each other: … in agreement at every step TLC reached`，并且 `On the model: TLC … checked every state …` | 步骤 5 |
 
@@ -297,7 +300,7 @@ Spex 报告其中任何一种时，阅读 [references/broken-rule.zh-CN.md](refe
 
 运行中出现 `Violated on the code`、`Code differs from the model` 或 `Case failed`、序列未能复现或记录不完整、探针写出了不属于绑定的行、测试失败、某个允许用例未被看到，或者某个留存缺陷未被抓住、某个禁止用例没有缺陷再现时，阅读 [references/settling.zh-CN.md](references/settling.zh-CN.md#代码上的运行) 并照做，之后才动任何东西。
 
-其余每一行的含义以及接下来该做什么，见 [references/results.zh-CN.md](references/results.zh-CN.md)。
+其他任何一行，先在 `results.md` 中查明，再据此行动。
 
 绝不要为了通过而削弱用例、转译、证明的陈述或已声明的值，也绝不让探针报告模型所预期的东西。
 

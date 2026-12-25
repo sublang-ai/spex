@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=2e9de6fe604f4ee49bd7d69f7dcab8e6e0bece31362f5a78cd0dd00eae8c7213 own=720ed8a33a15eab375210f4a24ca499212678cf8843b9c9141209ee62b2024e2 -->
+<!-- skill-atlas:source sha256=e8e583c2ca173fbd5e68f0109331a9bd18f6c401a9edde27b180a2904b17c104 own=1e9eff004b5e5f6897de1e4a730f04f5a838440a2906517327132c6b703c8ed4 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -470,4 +470,3 @@ cases:
 缺少某个证明文件时，`Proofs` 一行显示 `not accepted — guards/<guard>/proofs/<name>_proofs.tla: not found — every translation needs its proofs`。
 区块以 `Does not pass` 结束。
 步骤 5 加上模块、探针或两者、绑定审查说明、`commands`，有探针时还有 `probes` 和 `tests`，以及每个禁止用例的留存缺陷。
-[results.md](results.zh-CN.md) 解释这份报告。
