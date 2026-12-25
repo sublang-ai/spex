@@ -25,7 +25,7 @@ Text in angle brackets is filled in by the lead.
 | `<statements>` | The whole file `SpexStatements_<name>.tla` from that folder |
 | `<declaration-in-tla>` | The whole file `Declaration.tla` from that folder |
 | `<translations>` | Every translation from that folder, each under its file's name |
-| `<proof-form>` | The section *The proofs* of [formats.md](formats.md), word for word |
+| `<proof-form>` | The path of a copy of [proof-form.md](proof-form.md) outside the project; its whole text where a Prover cannot read files |
 | `<tlapm>` | The path `SPEX_TLAPM` holds, or `none` where the run has no proof system |
 | `<proof-file>` | The proof file as it was saved |
 | `<reason>` | The `Proofs: not accepted — …` line `spex verify` printed, without its `Proofs: not accepted — ` |
@@ -57,7 +57,8 @@ Quote first:
 Then the instruction:
 
 ```markdown
-Write the proof file of translation <name> in the form quoted. Open it with `---- MODULE <name>_proofs ----` and extend `SpexStatements_<name>`.
+Read the form of a proof file in full, quoted above or at the path named for it.
+Write the proof file of translation <name> in that form. Open it with `---- MODULE <name>_proofs ----` and extend `SpexStatements_<name>`.
 <assignment>
 
 `KeepsRule` says the model keeps the rule in every state it reaches.

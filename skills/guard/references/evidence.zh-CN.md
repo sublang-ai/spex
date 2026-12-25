@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=dd6e614c8c40942df4a144dd5e0d07e808f93bd653c295e26070fce1f087dcd2 own=e0c401da61574b66423656d8d4a486bf079ae25c672aadd6a139991799ad39c0 -->
+<!-- skill-atlas:source sha256=825821c35153251b4826c291818e1036675fb3d6cd0a02bade6d010435762fdd own=cfad2c0b1195dc0b6ec478ed939085d81ee9fdc3ec756fc2912b663134535ba2 -->
 > 本文件是 `evidence.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 选择和加强证据
@@ -46,7 +46,7 @@
 
 ## 核实探针提供的证据
 
-遵循步骤 5 和[探针格式](formats.zh-CN.md)。设置了 `SPEX_RECORDS` 时，如果本应提供观测结果的测试在序列中没有记录任何事件，就让该测试失败。
+遵循步骤 5 和[探针格式](module-probes-faults.zh-CN.md#探针)。设置了 `SPEX_RECORDS` 时，如果本应提供观测结果的测试在序列中没有记录任何事件，就让该测试失败。
 未开启记录时，保留测试原有的断言和行为。
 
 在项目外新建一个文件夹，用它运行 `spex verify --output <folder> <guard>`。如果报告显示 `Not run again: the kept faults, …`，说明没有在任何留存缺陷的副本上运行：加上 `--full`，重新试验它们。在 `<folder>/<guard>/` 下逐项核查。

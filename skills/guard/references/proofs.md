@@ -9,7 +9,7 @@ Have an agent write each missing proof file, `guards/<guard>/proofs/<name>_proof
 A proof file proves the **statements** Spex generates for its translation: `KeepsRule`, that in every state the model reaches, at every legal event at which the rule applies, the rule holds of the model's effect; and, for every translation but the first in name order, `Agrees`, that it gives the same four answers as the first.
 Tell each Prover whether its translation is first in name order. For the first, ask only for `RuleProved` to prove `KeepsRule`. For each later translation ask for `RuleProved` and `AgreementProved`, naming the first translation for `Agrees`.
 The statements rest only on what the declaration in TLA+ assumes of its sets, so what is proved holds for any values.
-[formats.md](formats.md) gives the form of a proof file and the statements.
+[proof-form.md](proof-form.md), which each Prover is given, gives the form of a proof file and the statements.
 
 1. Run `spex guard bundle --provers <guard> <folder>` once, with a new or empty folder outside the project. `<folder>/statements/` then holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each, and the run names the first translation in name order. This works without proof files, Java or TLAPM, whatever the check record holds. Do not create placeholders or overwrite existing proofs to get the statements.
 2. For each missing proof file, send the Prover the prompt in [prover-prompt.md](prover-prompt.md), filled in from that same folder. Provers can work in parallel. If a Prover reports a problem instead of a proof, follow the guidance below. Save each proof file returned unchanged, with any header the project requires under its line `---- MODULE <name>_proofs ----`.

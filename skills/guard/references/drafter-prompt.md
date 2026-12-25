@@ -24,7 +24,7 @@ Text in angle brackets is filled in by the lead.
 | `<declaration>` | `declaration.yaml`: the `values` and `events` of `binding.yaml` with their comments, and nothing else of that file |
 | `<code>` | The **declared code**: every file under the bundle's `code/`, in full, each under its path. Spex puts there the files the declaration's `code` names, or its `files` where `code` is omitted or empty, without the probes |
 | `<declaration-in-tla>` | `Declaration.tla`: the declaration in TLA+, as [formats.md](formats.md) says |
-| `<format>` | The section *A translation* of [formats.md](formats.md), word for word |
+| `<format>` | The path of a copy of [translation-form.md](translation-form.md) in a folder of its own outside the project; its whole text where a Drafter cannot read files |
 | `<translation>` | The Drafter's translation as it was saved |
 | `<cause>` | Every `Cannot be checked` line `spex verify` printed that names this translation, each with the lines printed under it |
 
@@ -33,7 +33,7 @@ A Drafter is an independent agent: it drafts from the items, the declaration, th
 
 ## Draft a translation
 
-Where the host supports it, give the inputs in the read-only bundle outside the project: name every Drafter the path of each file in the same bundle in place of its text, and quote the format. Otherwise quote all the inputs inline, every file of the bundle whole.
+Where the host supports it, give the inputs in the read-only bundle outside the project: name every Drafter the path of each file in the same bundle in place of its text, and the path of the same copy of the format. Otherwise quote all the inputs inline, every file of the bundle and the format whole.
 Never substitute summaries or excerpts or narrow `code` to fit.
 
 > Rule: <rule-item>
@@ -50,7 +50,7 @@ Then the instruction:
 Draft one translation: one TLA+ file in the supplied format, opened by the line `---- MODULE <name> ----`.
 A translation holds the rule, written in TLA+ clause by clause as its item reads, and the model, which says what the supplied code does at each event, as far as the rule depends on it.
 
-Read every supplied input, inline or in the named read-only bundle, including every declared code file.
+Read every supplied input in full, inline or at the path named for it, including the format and every declared code file.
 Work from these inputs alone. Do not consult files or tests outside these inputs, read project history or look for another translation.
 Take what the rule requires from the items' words, and what each event gives from what the supplied code does, not from how you expect software to behave or from what the rule requires.
 Use the cases to interpret the rule. Preserve what the code does even when that makes a case fail.

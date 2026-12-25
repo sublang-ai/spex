@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with guard bundle, guard read, guard tools, verify --full, --output and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "6.0.1"
+  version: "6.0.2"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -72,6 +72,7 @@ Without subagents, draft the translations yourself in separate passes, each from
 Say it in each such translation too, as its first line, before its `MODULE` line: `\* Not drafted independently: one agent drafted every translation of this guard.` The line stays with the guard, so a later reader of the guard sees it.
 Without subagents, write the proof files yourself.
 They need no independent author because the proof system checks each proof before Spex accepts it.
+Where you draft or prove yourself, first read [references/translation-form.md](references/translation-form.md) or [references/proof-form.md](references/proof-form.md).
 
 ## Input
 
@@ -81,8 +82,9 @@ To bring a guard in step with a change to its code, follow [Bringing a guard in 
 
 ## Workflow
 
-Every file's form is in [references/formats.md](references/formats.md), with one guard worked through.
+[references/formats.md](references/formats.md) gives the form of the items, the declaration, the guard file and Spex's records, with one guard worked through.
 Read it before Step 1.
+[references/module-probes-faults.md](references/module-probes-faults.md) gives the forms Step 5 writes, and Drafters and Provers are given [references/translation-form.md](references/translation-form.md) and [references/proof-form.md](references/proof-form.md).
 While drafting, run `spex verify <guard>` to check just this guard.
 Reserve `spex verify --full` for a requested comparison the check record would skip, a fresh check when the proofs were not accepted, fresh trials of the kept faults after a change to a test or helper no digest of the record covers, or a record the project cannot trust.
 A change to a translation or proof file already makes Spex check the model and proofs again.
@@ -244,14 +246,15 @@ Review the cases and declaration against the settled items and use Step 3 to red
 
 Run the code before any proof is written. If the code does not match the model, the model or the code must change, and proofs of the old model would be wasted.
 
-[references/formats.md](references/formats.md) gives the form of the module, of a probe's lines and of the declaration's keys, with a binding of each kind.
+Read [references/module-probes-faults.md](references/module-probes-faults.md) first: it gives the form of the module, of a probe's lines, of a kept fault and of the review note, with a binding of each kind.
+[references/formats.md](references/formats.md#the-declaration-bindingyaml) gives the declaration's keys.
 
 Choose evidence that can reveal a breach when the rule applies. [Record the choice and check each source](references/evidence.md), including any required probes.
 Even reaching every model step can miss a path in the code. Exercise each bypass or explain why it cannot matter.
 Vary each field the rule names and each other field that changes the outcome, one at a time, holding the others equal. Try absence where it matters. When staging an outside change, change only what the rule compares: keep a rewritten file's name, length and times, so that a cheaper comparison is seen to fail.
 Exercise an explicit exception both with and without its condition. With the person, include a permitted case that depends on the exception.
 Where calls can overlap and order matters, try a history with two distinct calls outstanding on the same instance.
-For [an outside action during a call](references/formats.md#an-outside-action-during-a-call), use the real interface to pause and release the call across events where the module can control the order.
+For [an outside action during a call](references/module-probes-faults.md#an-outside-action-during-a-call), use the real interface to pause and release the call across events where the module can control the order.
 
 | Evidence | When to use it |
 | --- | --- |
@@ -367,4 +370,4 @@ After a change to an item, a translation, the code a rule depends on, a probe, a
 ## Customizing
 
 `drafter-prompt.md` is what each Drafter is told, and `prover-prompt.md` what each Prover is told; edit them to change how a translation or a proof is written.
-`formats.md` and `results.md` describe the files `spex` reads and the report it prints, so change them only when `spex` changes.
+`formats.md`, `module-probes-faults.md`, `translation-form.md`, `proof-form.md` and `results.md` describe the files `spex` reads and the report it prints, so change them only when `spex` changes.

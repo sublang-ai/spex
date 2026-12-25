@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 guard bundle、guard read、guard tools、verify --full、--output 和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "6.0.1"
+  version: "6.0.2"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=f094c7f111d462da459152e0bbb87ab73b18eebe93fc505b870ece6b7fc18465 own=7f6b8cd05cc423527c60049c597ad6962448e2d0897d4a59f333d03adc5c4e52 -->
+<!-- skill-atlas:source sha256=7e2e0947830e3bd9cb524a8bd0510e144ace87b8607a2b0d6183d1b2e1af1ca0 own=7bffd077e4955c6caede208a2c01cbc9730430120e579413e4e4d0daabae7cf0 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -74,6 +74,7 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 在每份这样的转译中也要说明这一点，作为它的第一行，放在它的 `MODULE` 那一行之前：`\* Not drafted independently: one agent drafted every translation of this guard.` 这一行随守卫保留，所以守卫日后的读者能看到它。
 没有子代理时，由你亲自编写证明文件。
 Spex 接受每份证明之前都要由证明系统检查，因此不需要独立的作者。
+由你亲自起草或证明时，先读 [references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 或 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md)。
 
 ## 输入
 
@@ -83,8 +84,9 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 
 ## 工作流程
 
-每个文件的形式都在 [references/formats.zh-CN.md](references/formats.zh-CN.md) 中，并以一个守卫为例从头走了一遍。
+[references/formats.zh-CN.md](references/formats.zh-CN.md) 给出条目、声明、守卫文件和 Spex 记录的形式，并以一个守卫为例从头走了一遍。
 在步骤 1 之前先读它。
+[references/module-probes-faults.zh-CN.md](references/module-probes-faults.zh-CN.md) 给出步骤 5 编写的文件的形式，Drafter 和 Prover 拿到的是 [references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 和 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md)。
 起草时，运行 `spex verify <guard>`，只检查这个守卫。
 `spex verify --full` 只留给以下情形：用户要求、而检查记录会让运行跳过的比较；证明未被接受后的重新检查；改动了检查记录的任何摘要都不涵盖的测试或辅助文件后，重新试验留存缺陷；项目无法信任的记录。
 一旦转译或证明文件有变化，Spex 就会重新检查模型和证明。
@@ -246,14 +248,15 @@ Spex 报告其中任何一种时，阅读 [references/broken-rule.zh-CN.md](refe
 
 在编写任何证明之前先运行代码。如果代码与模型不符，模型或代码就必须改变，为旧模型编写的证明也就白费了。
 
-[references/formats.zh-CN.md](references/formats.zh-CN.md) 给出了模块的形式、探针各行的形式和声明各键的形式，并各有一种绑定的例子。
+先读 [references/module-probes-faults.zh-CN.md](references/module-probes-faults.zh-CN.md)：它给出模块、探针各行、留存缺陷和审查说明的形式，并各有一种绑定的例子。
+声明各键的形式见 [references/formats.zh-CN.md](references/formats.zh-CN.md#声明bindingyaml)。
 
 选择能在规则应当成立时揭示违规的证据。[记录选择理由并核实各来源提供的证据](references/evidence.zh-CN.md)，包括用户要求的探针。
 即使到达模型的每一步，仍可能遗漏代码中的路径。对每条绕行路径进行测试，或说明它为什么无关。
 逐一改变规则点名的每个字段以及其他会影响结果的字段，每次只改一个，其余保持相同。如果字段缺失也有影响，就试试缺失时的情况。布置外部改动时，只改变规则所比较的内容：重写文件时，保持它的名称、长度和各项时间不变，这样就能看到较省事的比较会失败。
 对明文规定的例外，既要测试条件成立的情况，也要测试条件不成立的情况。与用户一起加入一个依赖该例外的允许用例。
 如果调用可以重叠且顺序有影响，试一段同一实例上两个不同的调用都尚未完成的历程。
-如果需要在[调用期间执行外部操作](references/formats.zh-CN.md#调用期间执行外部操作)，且模块能控制顺序，就通过已有的接口在一个事件中暂停真实调用，在另一个事件中放行。
+如果需要在[调用期间执行外部操作](references/module-probes-faults.zh-CN.md#调用期间执行外部操作)，且模块能控制顺序，就通过已有的接口在一个事件中暂停真实调用，在另一个事件中放行。
 
 | 证据 | 何时使用 |
 | --- | --- |
@@ -369,4 +372,4 @@ Spex 报告其中任何一种时，阅读 [references/broken-rule.zh-CN.md](refe
 ## 自定义
 
 `drafter-prompt.md` 是告诉每个 Drafter 的内容，`prover-prompt.md` 是告诉每个 Prover 的内容；编辑它们，可以改变转译或证明的编写方式。
-`formats.md` 和 `results.md` 描述的是 `spex` 读取的文件和它打印的报告，所以只有在 `spex` 变化时才改它们。
+`formats.md`、`module-probes-faults.md`、`translation-form.md`、`proof-form.md` 和 `results.md` 描述的是 `spex` 读取的文件和它打印的报告，所以只有在 `spex` 变化时才改它们。

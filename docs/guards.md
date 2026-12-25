@@ -1350,4 +1350,4 @@ Your tests can take different paths with and without a fault.
 On your code, a test that opens with a forbidden case can identify a violation, but no test has to open with it and a mismatch with that case adds no `Case failed` line.
 A sequence that is not whole, a line that does not match the declaration, a permitted case no sequence opens with, and tests that end with another status than `0` each leave the result `Inconclusive`, unless a higher one was found.
 The tests' records are what was tested: the result says nothing of a run your tests did not make.
-The `guard` skill's `references/formats.md` gives a probe in JavaScript and in Python.
+The `guard` skill's `references/module-probes-faults.md` gives a probe in JavaScript and in Python.

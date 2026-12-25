@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=d184015e5dd65e58230bf6cfd81bac53eb2a92d36b5912041cc0f2f578e0845c own=f71f9ddcfc7c02afbe85e4815e0e829779d4712c13ce4f0db2fc29a701a5c4d7 -->
+<!-- skill-atlas:source sha256=50f4c5be840d47d88b9fb6c1c9f93e8a512a70ed94775e1e28af2cdfaf78742b own=ad5effe0c1ecfbb2ea26126c3b2273906cb00766db9b51612c7c84ee8bf3ec68 -->
 > 本文件是 `prover-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Prover 提示词
@@ -27,7 +27,7 @@
 | `<statements>` | 该文件夹中的整个文件 `SpexStatements_<name>.tla` |
 | `<declaration-in-tla>` | 该文件夹中的整个文件 `Declaration.tla` |
 | `<translations>` | 该文件夹中的每份转译，各自放在其文件名之下 |
-| `<proof-form>` | [formats.md](formats.zh-CN.md) 的*证明*一节，一字不差 |
+| `<proof-form>` | [proof-form.md](proof-form.zh-CN.md) 的一份项目外副本的路径；Prover 读不了文件时给它全文 |
 | `<tlapm>` | `SPEX_TLAPM` 中的路径；这次运行没有证明系统时为 `none` |
 | `<proof-file>` | 证明文件，与保存时一致 |
 | `<reason>` | `spex verify` 打印的那一行 `Proofs: not accepted — …`，去掉开头的 `Proofs: not accepted — ` |
@@ -59,7 +59,8 @@
 然后是指示：
 
 ```markdown
-Write the proof file of translation <name> in the form quoted. Open it with `---- MODULE <name>_proofs ----` and extend `SpexStatements_<name>`.
+Read the form of a proof file in full, quoted above or at the path named for it.
+Write the proof file of translation <name> in that form. Open it with `---- MODULE <name>_proofs ----` and extend `SpexStatements_<name>`.
 <assignment>
 
 `KeepsRule` says the model keeps the rule in every state it reaches.
