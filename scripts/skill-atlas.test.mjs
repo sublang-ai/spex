@@ -3857,9 +3857,10 @@ describe('the repository\'s skills', () => {
         .map((name) => `references/${name}`);
       const links = [`SKILL${tag}.md`, ...others].flatMap((name) => relativeLinks(guard.dir, path.join(guard.dir, name))
         .filter(({ target }) => /^references\/results(\.zh-CN)?\.md$/.test(target))
-        .map(({ section }) => [name, section]));
-      assert.deepEqual(links.filter(([, section]) => !sections.includes(section)), [[`SKILL${tag}.md`, undefined]],
-        `every link to ${report} but the one beside the rule names one of its sections`);
+        .map(({ target, section }) => [name, target, section]));
+      assert.deepEqual(links.filter(([, target, section]) => target !== `references/${report}` || !sections.includes(section)),
+        [[`SKILL${tag}.md`, `references/${report}`, undefined]],
+        `every link to the report leads to ${report}, and each but the one beside the rule names one of its sections`);
     }
     assert.match(bindingZh, /^先读 \[references\/module-probes-faults\.zh-CN\.md\]\(references\/module-probes-faults\.zh-CN\.md\)：/m, 'zh-CN the fifth step reads the forms it writes');
     // A guard taken up again after its fix may show no finding to have a reference read, so the
