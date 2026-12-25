@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=e8e583c2ca173fbd5e68f0109331a9bd18f6c401a9edde27b180a2904b17c104 own=1e9eff004b5e5f6897de1e4a730f04f5a838440a2906517327132c6b703c8ed4 -->
+<!-- skill-atlas:source sha256=223c67757b2bb0492afc477fea41c55385d690b1dc75b43c75749ee1f86be527 own=758bd6863faa1f820c5a1ed1a55ebe61727360eb8a197e1be93e19e5dbf1a678 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -39,6 +39,7 @@
 | 检查记录，只由 `spex verify` 写入 | `guards/<guard>/checked.json` |
 | 绑定的声明和模块 | `guards/bindings/<binding>/binding.yaml` 和 `binding.mjs` |
 | 共用的绑定审查说明 | `guards/bindings/<binding>/review.md` |
+| 规则周围的[行为描述](account.zh-CN.md) | `guards/bindings/<binding>/account.md`，规则谈到同一事物的各个守卫共用一份 |
 | 绑定的探针 | 它的声明中 `probes` 所指名的路径：在绑定的文件夹中，或者在一次运行所复制的文件之中，项目的测试从哪里构建就放在哪里 |
 
 - `<guard>` 是守卫条目的 ID，例如 `environments-56`。

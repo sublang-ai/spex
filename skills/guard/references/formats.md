@@ -37,6 +37,7 @@ The root is the top folder of the Git repository, or the current folder where th
 | The check record, written by `spex verify` alone | `guards/<guard>/checked.json` |
 | A binding's declaration and module | `guards/bindings/<binding>/binding.yaml` and `binding.mjs` |
 | The binding's shared review note | `guards/bindings/<binding>/review.md` |
+| [The account](account.md) of the behavior around the rule | `guards/bindings/<binding>/account.md`, one for the guards whose rules speak of the same subject |
 | A binding's probes | the paths its declaration's `probes` names: in the binding's folder, or among the files a run copies, wherever the project's tests are built from |
 
 - `<guard>` is the ID of the guard item, such as `environments-56`.
