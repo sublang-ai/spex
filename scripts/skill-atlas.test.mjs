@@ -3878,17 +3878,24 @@ describe('the repository\'s skills', () => {
       assert.match(input, /Never substitute summaries or excerpts or narrow `code` to fit/);
     }
     assert.match(translations, /disjoint and exhaustive `CASE` arms[^\n]*`OTHER`[^\n]*nested `IF`/);
+    // The inputs a role is sent are asserted whole, so that none can drop out and no other come in.
+    const given = (file) => reference(file).split('```markdown')[0].match(/^> .*<[\w-]+>$/gm);
     for (const file of ['drafter-prompt.md', 'drafter-prompt.zh-CN.md']) {
+      assert.deepEqual(given(file), [
+        '> Rule: <rule-item>',
+        '> Guard item, with its cases: <guard-item>',
+        '> Items they cite: <cited-items>',
+        '> Declaration: <declaration>',
+        '> Declaration in TLA+: <declaration-in-tla>',
+        '> Format: <format>',
+        '> Code the rule depends on: <code>',
+      ], `${file}: all a Drafter is given`);
       const prompt = reference(file).split('```markdown')[1].split('```')[0];
       assert.match(prompt, /Read every supplied input in full, inline or at the path named for it, including the format and every declared code file/);
       assert.match(prompt, /Preserve what the code does even when that makes a case fail/);
       assert.match(prompt, /Avoid `RECURSIVE`[^\n]*TLC[^\n]*TLAPM[^\n]*full input domain/);
       assert.match(prompt, /`CASE` arms disjoint and exhaustive[^\n]*no priority[^\n]*different results[^\n]*TLC can pass[^\n]*proof[^\n]*fails/);
       assert.match(prompt, /`\[\] OTHER ->` for a fallback[^\n]*priority[^\n]*nested `IF/);
-    }
-    for (const file of ['prover-prompt.md', 'prover-prompt.zh-CN.md']) {
-      const prompt = reference(file).split('```markdown')[1].split('```')[0];
-      assert.match(prompt, /Read the form of a proof file in full, quoted above or at the path named for it\.\nWrite the proof file of translation <name> in that form\./);
     }
     const format = reference('formats.md');
     const formatZh = reference('formats.zh-CN.md');
@@ -4067,7 +4074,19 @@ describe('the repository\'s skills', () => {
       const prompt = reference(file);
       assert.ok(prompt.includes('`<bundle>/statements/`'), 'all Provers use the same bundle');
       assert.ok(prompt.includes('`spex guard bundle --provers <guard> <bundle>`'), 'which spex guard bundle wrote');
+      assert.deepEqual(given(file), [
+        '> Rule: <rule-item>',
+        '> Guard item, with its cases: <guard-item>',
+        '> Items they cite: <cited-items>',
+        '> Statements: <statements>',
+        '> Declaration in TLA+: <declaration-in-tla>',
+        '> Translations: <translations>',
+        '> Form of a proof file: <proof-form>',
+        '> Folder with these files: <folder>',
+        '> The proof system: <tlapm>',
+      ], `${file}: all a Prover is given, and no code`);
       const [write, complete] = prompt.split('```markdown').slice(1).map((block) => block.split('```')[0]);
+      assert.match(write, /Read the form of a proof file in full, quoted above or at the path named for it\.\nWrite the proof file of translation <name> in that form\./);
       const assignments = Object.fromEntries([...prompt.matchAll(/^\| `(first|later)` \| (.+) \|$/gm)].map(([, role, line]) => [role, line]));
       const fill = (name, first) => write.replace('<assignment>', assignments[name === first ? 'first' : 'later'])
         .replaceAll('<name>', name).replaceAll('<first>', first);
