@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { assumptionAt, declarationModule } from "./declaration.js";
 import { parseBinding } from "./files.js";
 import { evaluateCfg, valuesLines } from "./harness.js";
@@ -363,8 +363,10 @@ describe("tlc: Java and the jar", () => {
       (error) =>
         message(error) === "Java was not found: spex verify runs TLC, which needs Java 11 or later \u2014 install one, or set JAVA_HOME to one",
     );
-    // A JAVA_HOME that holds no Java is passed over for the java on PATH.
-    assert.equal(findJava({ ...process.env, JAVA_HOME: empty }).java, "java");
+    // A JAVA_HOME that holds no Java is passed over for the java on PATH,
+    // which is the one found above, wherever this machine keeps it.
+    const onPath = found.java === "java" ? process.env : { ...process.env, PATH: dirname(found.java) };
+    assert.deepEqual(findJava({ ...onPath, JAVA_HOME: empty }), { ...found, java: "java" });
   });
 
   it("refuses a Java older than 11", { skip: process.platform === "win32" }, () => {
