@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=99fb850e344f95fac8cd3f3569538f4a7de6fc07581a8a6b88ec86aa7a37e866 own=ba1bcb526a0f4b08a2286a97fc4c50892a14a6ff4f0937d96ac72188d96b686b -->
+<!-- skill-atlas:source sha256=8bdeb95f057adbfe3cf339e9f2991294bba3ce0821d49c679da9fd95b0e01a63 own=6874ba2509b25b009bcc9c34f2149c6b5817bbcca8caf8e0b9d92b03967577d9 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -212,7 +212,7 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 | `On the model: Rule broken on the model — …` | 按 [references/settling.zh-CN.md](references/settling.zh-CN.md#模型上规则被破坏) 所述核查模型对代码和条目的解读是否正确 |
 | `Cases, without the code: <n> cases, <m> translations, <k> failures` | 核查用例的各步是否与它的文字相符，不符就改正各步。再核查被指出的每份转译在失败的那一步对代码和条目的解读是否正确。如果不正确，把该转译和已有的证明文件移到项目外的新文件夹中，不交给 Drafter。如果正确，保留它，并查看[这个失败说明了什么](references/results.zh-CN.md#用例检查为什么失败)：要么代码没有做到用例所写的事，按[Spex 发现规则被破坏时](#spex-发现规则被破坏时)处理；要么用例与规则的条目不一致，改动代码无法解决，把问题交给用户裁定 |
 | `Translations against each other: … they differ at step <k> of this sequence` | 报告会打印一个**区分序列**：按 [references/settling.zh-CN.md](references/settling.zh-CN.md#区分序列) 所述裁定它 |
-| 含有 `TLC was stopped after <n> seconds` 的行 | 见[结果为什么是 Inconclusive](references/results.zh-CN.md#结果为什么是-inconclusive) |
+| 含有 `TLC was stopped after <n> seconds` 的行，`Kept fault` 行除外，它由步骤 5 处理 | 见[结果为什么是 Inconclusive](references/results.zh-CN.md#结果为什么是-inconclusive) |
 | `Translations against each other: 1 translation, nothing to compare it with` | 只剩一份转译，而守卫要有两份或更多一致的转译才能通过。回到步骤 3，检查能否重新起草 |
 | `Translations against each other: … in agreement at every step TLC reached`，并且 `On the model: TLC … checked every state …` | 步骤 5 |
 

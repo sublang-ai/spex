@@ -3841,8 +3841,10 @@ describe('the repository\'s skills', () => {
     // A line of the report is looked up in references/results.md, which is never read whole.
     keeps(text, "[references/results.md](references/results.md) explains the lines of a report, for those that neither this file nor another reference tells you how to handle.\nLook such a line up: search results.md for the words it prints, leaving out names and numbers, then read what you find and the section it names.\nWhere a link names a section, read that section alone. The file is long: never read it whole.");
     keeps(skillZh, '[references/results.zh-CN.md](references/results.zh-CN.md) 解释报告中的各行，供查阅本文件和其他参考文件都没有说明如何处理的行。\n查这样的一行时，用它打印的文字（不含名称和数字）在 results.md 中搜索，然后阅读搜到的内容和其中指明的小节。\n链接指明了小节时，只读那一节。这个文件很长，绝不要整份阅读。');
-    keeps(fourth, '| a line that holds `TLC was stopped after <n> seconds` | See [Why a result is Inconclusive](references/results.md#why-a-result-is-inconclusive) |');
-    keeps(fourthZh, '| 含有 `TLC was stopped after <n> seconds` 的行 | 见[结果为什么是 Inconclusive](references/results.zh-CN.md#结果为什么是-inconclusive) |');
+    keeps(fourth, '| a line that holds `TLC was stopped after <n> seconds`, except a `Kept fault` line, which Step 5 settles | See [Why a result is Inconclusive](references/results.md#why-a-result-is-inconclusive) |');
+    keeps(fourthZh, '| 含有 `TLC was stopped after <n> seconds` 的行，`Kept fault` 行除外，它由步骤 5 处理 | 见[结果为什么是 Inconclusive](references/results.zh-CN.md#结果为什么是-inconclusive) |');
+    keeps(reference('settling.md'), '- For any other cause of `not caught`, such as a run that was stopped or a patch that does not apply, and for `not tried`, do as its row in [Kept faults and forbidden cases](results.md#kept-faults-and-forbidden-cases) says.');
+    keeps(reference('settling.zh-CN.md'), '- `not caught` 的其他原因（例如运行被停止，或补丁无法应用）以及 `not tried`，按[留存缺陷与禁止用例](results.zh-CN.md#留存缺陷与禁止用例)中对应的那一行处理。');
     keeps(binding, 'Look up any other line in `results.md` before you act on it.');
     keeps(bindingZh, '其他任何一行，先在 `results.md` 中查明，再据此行动。');
     for (const tag of ['', '.zh-CN']) {
