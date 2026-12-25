@@ -5,7 +5,7 @@
 
 ## Intent
 
-This spec defines the `scaffold` subcommand: its user-visible behavior, the implementation requirements behind it, and the integration coverage it needs — particularly for `--update` paths whose outcome depends on combinations of working-tree state, manifest history, and bundled content.
+This package defines the `scaffold` subcommand, which creates a project's specs tree and brings an existing one up to date without losing the project's own changes.
 
 ## External Behavior
 

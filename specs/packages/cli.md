@@ -5,13 +5,8 @@
 
 ## Intent
 
-This package defines the package commands of the published `spex` executable under [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md).
-It covers the environment of the current folder read and changed with `add`, `remove`, `install`, `update`, `list` and `search`, packages built from project files with `export`, migrated with `migrate` or published with `publish`, and a device signed in to a package registry with `login`, `logout` and `whoami` ([DR-273](../decisions/273-accounts-are-registry-accounts.md)).
-The CLI runs the same library as the IDE without needing a running app.
-Its home is the one `SPEX_HOME` names or `~/.spex` [[storage-63](storage.md#storage-63)].
-Release migration follows [DR-266](../decisions/266-spec-package-format-3.md).
-The CLI and IDE use the same words for package actions ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
-Scaffolding and linting keep their own contracts, and so do guards, whose `verify`, with its `--full` [[guards-63](guards.md#guards-63)], and `approve` the `guards` package defines [[guards-17](guards.md#guards-17)] [[guards-16](guards.md#guards-16)] ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md), [DR-272](../decisions/272-the-guard-skill-brings-a-guard-in-step.md)).
+This package lets a person manage a folder's spec packages, publish their own and sign in to a package registry with the published `spex` executable.
+Scaffolding, linting and guards keep their own contracts.
 
 ## External Behavior
 

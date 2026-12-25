@@ -9,7 +9,7 @@ Review Git diffs under @specs/ and perform a spec update merge:
 - Convert every item citation to the enclosed ID-text form, e.g. `[[pack-3](pack.md#pack-3)]`, and every DR citation to a plain ID-text link, e.g. `[DR-000](decisions/000-example.md)`; place a behavior binding citation at the phrase it makes specific and confine test behavior citations to the containing package.
 - Place every attachment after the final colon of its governing GEARS statement.
 - Remove relationship-metadata lines (`Verifies:`, `Binds:`, `Composes:`, `Clients:`, `Suppliers:`, `Scope:`) and detached `Verifies ...` sentences: move each binding citation to the behavior phrase it makes specific and each test citation to the assertion it verifies, then delete the line.
-- Keep each package's `## Intent` a self-contained statement of purpose whose meaning no supporting citation carries, and check each file's title still fits.
+- Keep each package's `## Intent` a self-contained statement of purpose whose meaning no supporting citation carries, moving anything else it states to where meta-23 of @specs/meta.md puts it, unless an item already states it, and check each file's title still fits.
 - Update @specs/map.md where the merge left its layout, tables, or summaries stale.
 - Focus only on the update merge; do not refine unrelated spec content.
 - Finish by running `spex lint` and resolving remaining errors; never restore removed trace lines to satisfy an older checker.
