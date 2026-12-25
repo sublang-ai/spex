@@ -5,60 +5,44 @@
 
 ## Intent
 
-This package defines guards as the `spex` command line checks them, under [DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md) as [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md) brings them to the command line and [DR-257](../decisions/257-the-model-follows-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md) and [DR-272](../decisions/272-the-guard-skill-brings-a-guard-in-step.md) amend them: where a project keeps a guard, the items and files a guard is made of, the form of its translations and of their proofs, the approval a person records with `spex approve`, the check record in which `spex verify` keeps what the tools established of a guard, and what `spex verify` checks, validates, finds and reports, what it takes from a check record, under [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md), and the bundles `spex guard bundle` writes for the agents that draft a guard, the guards as `spex guard read` prints them and the tools as `spex guard tools` finds them, under [DR-270](../decisions/270-spex-gives-the-agents-what-it-derives.md).
-A **guard** is a test item that `spex verify` carries out, together with the files under `guards/<its ID>/` that say how.
-The item is the **guard item**, and `guard.yaml` is the **guard file**.
-A guard checks one **behavior item**, the **rule**, on every change, has shown that it catches planted defects that do what each of its forbidden cases says, and its rule and cases change only with a person's approval.
-A **case** is one entry of the guard item's list, in plain words, **permitted** or **forbidden**: something the code is to do and the rule allows, or something the code must never do.
-A guard's items hold plain words alone; the typed form of its cases and its translations are kept under `guards/`.
-A **binding** connects Spex to the code through an interface the project already uses: its **declaration** names the sets of values, each **event** the code can be seen to do with its **params**, the values an event is caused with, and the **effect** observed of it.
-An event is a step the code takes that the rule depends on: a call that takes several such steps is several events, an event names the call it belongs to where calls can overlap, and a way a step can end that the code does not choose is a param of the event.
-A binding has a **module**, the file `binding.mjs`, that causes the events, **probes**, the files of the project's tests whose code writes a line for each event the code completes or works out what a line holds, or both.
-**The code the rule depends on** is the files that hold the steps the model follows, as the declaration names them, among the files a run copies.
-A set of values holds any values, and the declaration lists a few of each as its **declared values**, the ones TLC searches the model with and a case's steps and the module speak in; a probe's line may hold any value of a set.
-A set's **order**, where the declaration gives it one, is a rule that puts any two of its values one before the other.
-A **translation** is the rule's item and the code's behavior written in TLA+ [[1]], one TLA+ file: the rule, and the model.
-The **model** is what the code does, as far as the rule depends on it: a start, and for each legal event the one effect the code gives and the state after it.
-A translation's rule says only what the rule's item says.
-The **declaration in TLA+** is the file `Declaration.tla` that Spex generates from a binding's declaration.
-An event is **legal** where the event can happen in this state at all, as a refund cannot before a charge.
-An event that is not legal is no step of the model: Spex causes one on the code only as a step a case states, and a record of one is a difference from the model, never a violation.
-A **step** is one event with its params and an effect: stated in a case, given by the model, judged by the rule, observed on the code.
-An effect is named for where it comes from: the model's effect, a stated effect, a declared effect, the observed effect.
-A **step of the model** is one legal event in one state of the model.
-A **sequence** is steps in order from a fresh start.
-A **record** is one observed step: an event with its params and the effect the code gave, as the module observed it or as a probe wrote it on a line.
-A **sequence of records** is the records of one sequence the module caused, or of the lines of one file of the tests that share a sequence's name; it is **whole** where it has its one start and its one end and every place between holds one record that is read.
-A probe's line is **refused** where it names its sequence and its place but cannot be read as a line of the binding.
-A **run of records** is one run of TLC that judges sequences of records, each walked through the model of one translation from its `Start`: the first's, and each other's where every translation judges.
-A translation answers four questions about a step, compared in this order: whether its event is legal, what the model's effect is, whether the rule applies, and whether an effect is forbidden.
-**TLC** [[2]] is the model checker of the TLA+ tools, named with its version in every result.
-Translations are read in name order, and the first is the one whose model TLC checks and the code is validated against.
-Where their agreement is not proved and a copy's records hold a value outside the declared ones, every other translation judges the records too, and a finding stands only in a sequence of which all say the same.
-**TLC's parser** is the parser of the TLA+ tools, which TLC runs and which also runs alone.
-A translation's **statements** are what its proofs must show for any values, which Spex generates: that its model keeps the rule and, for every translation but the first, that it gives the same four answers as the first.
-A **proof file** holds a translation's proofs of its statements; an agent writes it, and no person approves it, since every run that checks the model checks it again.
-**The proof system** is TLAPM, the TLA+ proof system [[3]], with the solvers it runs.
-A guard's proofs are **accepted** where, for every translation, Spex finds its proof file one module of printable ASCII, loading and holding only what a proof file may, and the proof system proves everything in it and the statements from it.
-That the proof system **proved** them is the proof system's own verdict, one condition of their being accepted.
-A **kept fault** is a patch that plants a defect the guard must catch, and the kept faults together must **reproduce** every forbidden case on the code.
-A **copy** is the code a run validates against the model, made outside the project.
-The **time limit** is the seconds each run of a tool — TLC, TLC's parser or the proof system — each command and a copy's process may take.
-An **input** is an item whose digest the **approval record** holds, the guard item, the rule or an item either cites directly, and a **result** is what the checks and the validation established.
-A guard's **report file** is `report.json`, its verdict and what the checks found as data, which `spex verify --output` leaves for a program to read.
-A guard's **model files** are its inputs, its guard file, its binding's declaration, its translations and its proof files, and its **check record** holds what the tools last established of it, by the digests of its model files, of the code the rule depends on and of its kept faults' inputs.
-A guard's **kept faults' inputs** are its model files, the code the rule depends on, the files of its binding's folder, its probes and its kept faults.
-A **sink** is a text by which the project's code reaches the effect a rule guards, as the declaration names it.
-A guard's **drafters** are the agents that draft its translations and its **provers** those that write its proof files, and a **bundle** is the folder of files `spex guard bundle` writes for either.
-The **facts** are what a translation may rest on of what the drafters read: the inputs, the declaration in TLA+, the comments of the declaration's `values` and `events`, and the code the rule depends on.
-An **error** is what leaves a guard one that cannot be checked, which is no result: something wrong in its files or items, a Java or a TLC that cannot be had, a TLC's parser that Java does not run, something TLC cannot read or evaluate in a translation, or an error Spex did not expect while it checked the guard.
-What a proof file is refused for is a reason its guard's proofs are not accepted, and no error.
-Without the code, `spex verify` has TLC check the model, complete at the declared values, and the proof system prove the statements, for any values, not only the declared ones; what it does on a copy of the code is validating the code against the model.
-**Name order**, and every order this package calls sorted, is by UTF-16 code unit, so `environments-100` comes before `environments-55`.
-Approval here is a person's approval of a guard, not the live tool approvals of the `approvals` package.
-This package owns the three commands and the files they read, not the `guard` skill that drafts a guard [[agent-skills-13](agent-skills.md#agent-skills-13)], not the usage that lists the commands [[cli-21](cli.md#cli-21)], and not any guard's own items, which stand in the package of the behavior they check.
+This package lets a project guard a rule its code must follow, so that `spex verify` checks the code against the rule on every change and the rule changes only with a person's approval.
+It covers what a guard is made of, its approval, what a run checks and reports, and what Spex gives other tools and the agents that draft a guard.
+It owns neither the `guard` skill that drafts a guard [[agent-skills-13](agent-skills.md#agent-skills-13)] nor any guard's own items, which stand in the package of the behavior they check.
 
 ## External Behavior
+
+### Terms
+
+The items below use these terms:
+
+- **Guard**: a test item that `spex verify` carries out, the **guard item**, together with the files under `guards/<its ID>/` that say how, of which `guard.yaml` is the **guard file**. A guard checks one **behavior item**, the **rule**, on every change, has shown that it catches planted defects that do what each of its forbidden cases says, and its rule and cases change only with a person's approval. Its items hold plain words alone; the typed form of its cases and its translations are kept under `guards/`.
+- **Case**: one entry of the guard item's list, in plain words, **permitted** or **forbidden**: something the code is to do and the rule allows, or something the code must never do.
+- **Binding**: what connects Spex to the code through an interface the project already uses. It has a **module**, the file `binding.mjs`, that causes the events, **probes**, the files of the project's tests whose code writes a line for each event the code completes or works out what a line holds, or both.
+- **Declaration**: the part of a binding that names the sets of values, each event the code can be seen to do with its **params**, the values an event is caused with, and the **effect** observed of it.
+- **Event**: a step the code takes that the rule depends on. A call that takes several such steps is several events, an event names the call it belongs to where calls can overlap, and a way a step can end that the code does not choose is a param of the event.
+- **The code the rule depends on**: the files that hold the steps the model follows, as the declaration names them, among the files a run copies.
+- **Declared values**: the few values the declaration lists of each set of values, a set itself holding any values. TLC searches the model with them, and a case's steps and the module speak in them; a probe's line may hold any value of a set.
+- **Translation**: the rule's item and the code's behavior written in TLA+ [[1]], one TLA+ file: the rule, which says only what the rule's item says, and the model. The first in name order is the one whose model TLC checks and the code is validated against.
+- **Model**: what the code does, as far as the rule depends on it: a start, and for each legal event the one effect the code gives and the state after it.
+- **Legal**: said of an event that can happen in this state at all, as a refund cannot before a charge. An event that is not legal is no step of the model: Spex causes one on the code only as a step a case states, and a record of one is a difference from the model, never a violation.
+- **Step**: one event with its params and an effect: stated in a case, given by the model, judged by the rule, observed on the code. A **step of the model** is one legal event in one state of the model.
+- **The model's effect**, a **stated effect**, a **declared effect**, the **observed effect**: an effect named for where it comes from.
+- **Sequence**: steps in order from a fresh start.
+- **Record**: one observed step: an event with its params and the effect the code gave, as the module observed it or as a probe wrote it on a line.
+- **The four questions**: what a translation answers about a step, compared in this order: whether its event is legal, what the model's effect is, whether the rule applies, and whether an effect is forbidden.
+- **TLC** [[2]]: the model checker of the TLA+ tools, named with its version in every result. **TLC's parser** is the parser of the TLA+ tools, which TLC runs and which also runs alone.
+- **The proof system**: TLAPM, the TLA+ proof system [[3]], with the solvers it runs.
+- **Statements** of a translation: what its proofs must show for any values, which Spex generates: that its model keeps the rule and, for every translation but the first, that it gives the same four answers as the first.
+- **Proof file**: the file that holds a translation's proofs of its statements. An agent writes it, and no person approves it, since every run that checks the model checks it again.
+- **Checking the model** and **validating the code**: without the code, `spex verify` has TLC check the model, complete at the declared values, and the proof system prove the statements, for any values, not only the declared ones; what it does on a copy of the code is validating the code against the model.
+- **Copy**: the code a run validates against the model, made outside the project.
+- **Kept fault**: a patch that plants a defect the guard must catch.
+- **Sink**: a text by which the project's code reaches the effect a rule guards, as the declaration names it.
+- **Check record**: what the tools last established of a guard, by the digests of its model files, of the code the rule depends on and of its kept faults' inputs.
+- **Drafters** and **provers**: the agents that draft a guard's translations and those that write its proof files. A **bundle** is the folder of files `spex guard bundle` writes for either.
+- **Facts**: what a translation may rest on of what the drafters read: the inputs, the declaration in TLA+, the comments of the declaration's `values` and `events`, and the code the rule depends on.
+- **Error**: what leaves a guard one that cannot be checked, which is no result: something wrong in its files or items, a Java or a TLC that cannot be had, a TLC's parser that Java does not run, something TLC cannot read or evaluate in a translation, or an error Spex did not expect while it checked the guard. What a proof file is refused for is a reason its guard's proofs are not accepted, and no error.
+- **Name order**, and every order this package calls sorted: by UTF-16 code unit, so `environments-100` comes before `environments-55`.
 
 ### Where a guard is kept
 

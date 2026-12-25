@@ -5,8 +5,8 @@
 
 ## Intent
 
-This package defines the Agent Skills the repository ships from `skills/` and the three workflow skills among them, per [DR-242](../decisions/242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), their `zh-CN` translations per [DR-245](../decisions/245-skills-and-the-atlas-in-the-readers-language.md), their versions per [DR-249](../decisions/249-a-skills-version-rises-with-its-content.md), the `guard` skill, which drafts a guard with a person and brings it in step with the code, per [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-257](../decisions/257-the-model-follows-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md) and [DR-270](../decisions/270-spex-gives-the-agents-what-it-derives.md), and the `guard-candidates` skill, which proposes the rules most worth a guard, per [DR-261](../decisions/261-a-skill-proposes-the-rules-to-guard.md).
-It also defines how `guard-candidates` discovers behaviors worth guarding from project evidence, per [DR-262](../decisions/262-mining-rules-from-project-evidence.md), and the `guard-history` skill, which checks a guard against the project's past defects, per [DR-267](../decisions/267-a-guard-is-checked-against-past-defects.md).
+This package defines the Agent Skills the repository ships from `skills/` for a person to install ([DR-242](../decisions/242-skills-shipped-from-the-repository-and-an-atlas-of-them.md)), with their translations ([DR-245](../decisions/245-skills-and-the-atlas-in-the-readers-language.md)) and versions ([DR-249](../decisions/249-a-skills-version-rises-with-its-content.md)).
+Among them are the workflow skills `code`, `review` and `decide` and the guard skills `guard`, `guard-candidates` ([DR-262](../decisions/262-mining-rules-from-project-evidence.md)) and `guard-history`.
 It owns their form and procedure, not the atlas that reads them and not the guard a draft becomes [[guards-1](guards.md#guards-1)].
 
 ## External Behavior

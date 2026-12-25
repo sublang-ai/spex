@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `guard` skill 6.0.3 looks up a line of a report in
   `references/results.md` by the words the line prints and reads only the
   section it leads to, no longer the whole file.
+- The scaffold's `meta.md` keeps a spec package's `Intent` to three
+  sentences on what the package is for, and its `map.md` summary to one
+  (meta-23), with shared terms in a list opening `External Behavior`.
+  `spex scaffold --update` brings the rule into an existing project.
 
 ### Fixed
 
