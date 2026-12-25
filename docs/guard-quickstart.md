@@ -86,7 +86,7 @@ A finished draft stops at `awaiting approval`, with its files in place:
 | --- | --- |
 | `specs/packages/<pkg>.md` | The rule and the guard item with its cases |
 | `guards/<guard>/`, named by the guard item's ID, such as `payments-3` | The guard file with each case's steps, the translations (the model in TLA+), their proofs, the kept faults and the check record |
-| `guards/bindings/<name>/` | How the guard reaches your code, with a review note of what the tests miss |
+| `guards/bindings/<name>/` | How the guard reaches your code, with an account of the behavior around the rule and a review note of what the tests miss |
 
 ## 4. Approve the rule and its cases
 
