@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=7bb757dd0611628a2fcb67a21d93664aec04f25760c88414882c0b8725da8c7e own=f08d4f883fd96e4b755cb3a52d08b525c5ecde14c5c8328a19bed8e60ef53a3c -->
+<!-- skill-atlas:source sha256=dfda1813c3d7486338a126c688fafdc9e5511524bb71a468fc54b78bec564246 own=d14faf60c9f42ead60338d16a8a6f61b5e769d203711ee0e9d9ca35b91f355b6 -->
 > 本文件是 `drafter-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Drafter 提示词
@@ -52,7 +52,7 @@ Drafter 是一个独立的代理：它仅依据条目、声明、TLA+ 形式的�
 Draft one translation: one TLA+ file in the supplied format, opened by the line `---- MODULE <name> ----`.
 A translation holds the rule, written in TLA+ clause by clause as its item reads, and the model, which says what the supplied code does at each event, as far as the rule depends on it.
 
-Read every supplied input, inline or in the named read-only bundle, including every declared code file.
+Read every supplied input in full, inline or at the path named for it, including the format and every declared code file.
 Work from these inputs alone. Do not consult files or tests outside these inputs, read project history or look for another translation.
 Take what the rule requires from the items' words, and what each event gives from what the supplied code does, not from how you expect software to behave or from what the rule requires.
 Use the cases to interpret the rule. Preserve what the code does even when that makes a case fail.

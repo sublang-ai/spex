@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=671b85e37c5ed39851224566d1163c39cb7ce91a3b49e43afeca1442f3228897 own=43f5476ea6b67189017ac72e7c88d88242ca8747fad331e9a4c8f9d9c7bb7176 -->
+<!-- skill-atlas:source sha256=50f4c5be840d47d88b9fb6c1c9f93e8a512a70ed94775e1e28af2cdfaf78742b own=ad5effe0c1ecfbb2ea26126c3b2273906cb00766db9b51612c7c84ee8bf3ec68 -->
 > 本文件是 `prover-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Prover 提示词
@@ -59,7 +59,8 @@
 然后是指示：
 
 ```markdown
-Write the proof file of translation <name> in the form quoted. Open it with `---- MODULE <name>_proofs ----` and extend `SpexStatements_<name>`.
+Read the form of a proof file in full, quoted above or at the path named for it.
+Write the proof file of translation <name> in that form. Open it with `---- MODULE <name>_proofs ----` and extend `SpexStatements_<name>`.
 <assignment>
 
 `KeepsRule` says the model keeps the rule in every state it reaches.

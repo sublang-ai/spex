@@ -3880,11 +3880,15 @@ describe('the repository\'s skills', () => {
     assert.match(translations, /disjoint and exhaustive `CASE` arms[^\n]*`OTHER`[^\n]*nested `IF`/);
     for (const file of ['drafter-prompt.md', 'drafter-prompt.zh-CN.md']) {
       const prompt = reference(file).split('```markdown')[1].split('```')[0];
-      assert.match(prompt, /Read every supplied input, inline or in the named read-only bundle, including every declared code file/);
+      assert.match(prompt, /Read every supplied input in full, inline or at the path named for it, including the format and every declared code file/);
       assert.match(prompt, /Preserve what the code does even when that makes a case fail/);
       assert.match(prompt, /Avoid `RECURSIVE`[^\n]*TLC[^\n]*TLAPM[^\n]*full input domain/);
       assert.match(prompt, /`CASE` arms disjoint and exhaustive[^\n]*no priority[^\n]*different results[^\n]*TLC can pass[^\n]*proof[^\n]*fails/);
       assert.match(prompt, /`\[\] OTHER ->` for a fallback[^\n]*priority[^\n]*nested `IF/);
+    }
+    for (const file of ['prover-prompt.md', 'prover-prompt.zh-CN.md']) {
+      const prompt = reference(file).split('```markdown')[1].split('```')[0];
+      assert.match(prompt, /Read the form of a proof file in full, quoted above or at the path named for it\.\nWrite the proof file of translation <name> in that form\./);
     }
     const format = reference('formats.md');
     const formatZh = reference('formats.zh-CN.md');

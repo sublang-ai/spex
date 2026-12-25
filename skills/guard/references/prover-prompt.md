@@ -57,7 +57,8 @@ Quote first:
 Then the instruction:
 
 ```markdown
-Write the proof file of translation <name> in the form quoted. Open it with `---- MODULE <name>_proofs ----` and extend `SpexStatements_<name>`.
+Read the form of a proof file in full, quoted above or at the path named for it.
+Write the proof file of translation <name> in that form. Open it with `---- MODULE <name>_proofs ----` and extend `SpexStatements_<name>`.
 <assignment>
 
 `KeepsRule` says the model keeps the rule in every state it reaches.
