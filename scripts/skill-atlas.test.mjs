@@ -3553,16 +3553,17 @@ describe('the repository\'s skills', () => {
     });
   }
 
-  // Relative link targets of a Markdown file, as paths relative to the skill folder.
-  const linkTargets = (skillDir, file) => {
+  // Relative links of a Markdown file: each target as a path relative to the skill folder, with its fragment.
+  const relativeLinks = (skillDir, file) => {
     const out = [];
     for (const m of fs.readFileSync(file, 'utf8').matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
-      const target = m[1].split('#')[0];
+      const [target, section] = m[1].split('#');
       if (!target || /^[a-z][a-z0-9+.-]*:/i.test(target)) continue;
-      out.push(path.relative(skillDir, path.resolve(path.dirname(file), decodeURI(target))).split(path.sep).join('/'));
+      out.push({ target: path.relative(skillDir, path.resolve(path.dirname(file), decodeURI(target))).split(path.sep).join('/'), section });
     }
     return out;
   };
+  const linkTargets = (skillDir, file) => relativeLinks(skillDir, file).map(({ target }) => target);
   const LABEL_KEYS = new Set(['title', 'label', 'name', 'description']);
   const holdsLabels = (value) => (Array.isArray(value) ? value.some(holdsLabels)
     : value && typeof value === 'object' ? Object.entries(value).some(([k, v]) => (LABEL_KEYS.has(k) && typeof v === 'string') || holdsLabels(v)) : false);
@@ -3850,13 +3851,13 @@ describe('the repository\'s skills', () => {
     for (const tag of ['', '.zh-CN']) {
       const report = `results${tag}.md`;
       const sections = [...reference(report).matchAll(/^## (.+)$/gm)]
-        .map(([, title]) => `#${title.toLowerCase().replace(/[^\p{L}\p{N} -]/gu, '').replace(/ /g, '-')}`);
+        .map(([, title]) => title.toLowerCase().replace(/[^\p{L}\p{N} -]/gu, '').replace(/ /g, '-'));
       const others = fs.readdirSync(path.join(guard.dir, 'references'))
         .filter((name) => name.endsWith('.md') && name.endsWith('.zh-CN.md') === (tag !== '') && name !== report)
         .map((name) => `references/${name}`);
-      const links = [`SKILL${tag}.md`, ...others].flatMap((name) =>
-        [...fs.readFileSync(path.join(guard.dir, name), 'utf8').matchAll(/\]\((?:references\/)?results(?:\.zh-CN)?\.md(#[^)]*)?\)/g)]
-          .map(([, section]) => [name, section]));
+      const links = [`SKILL${tag}.md`, ...others].flatMap((name) => relativeLinks(guard.dir, path.join(guard.dir, name))
+        .filter(({ target }) => /^references\/results(\.zh-CN)?\.md$/.test(target))
+        .map(({ section }) => [name, section]));
       assert.deepEqual(links.filter(([, section]) => !sections.includes(section)), [[`SKILL${tag}.md`, undefined]],
         `every link to ${report} but the one beside the rule names one of its sections`);
     }
