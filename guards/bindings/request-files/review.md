@@ -29,6 +29,84 @@ Every request passes through the global `fetch`, where the driver holds the answ
 
 ## cli-32
 
+### Reading the [account](account.md)
+
+This revision changes nothing the guard checks. For each write, restoration or removal, cli-31 asks whether that file still holds the bytes or absence the command last read or wrote there.
+
+#### Outstanding
+
+- A second command or host can start from the same bytes. The guard cannot tell who acquired, waited for, lost or recovered the lock, or whether a rival saved after comparison or just before rename or unlink. Replacement and withdrawal over that save go unchecked. A later command starting from the files, tree and cache left by the first is also missing, so its fresh comparisons go unchecked.
+- The two files can start independently absent, unreadable or invalid. The guard misses which saves can proceed, including update over a replaceable bad lock, and which undo must restore bytes or remove a creation. It cannot tell raw bytes apart where decoding gives the same text.
+- The guard misses saves and undo for folder add and for remove, including removal of the last request. Install's second request read and choice to reuse or resolve a lock leave the version used for a new lock unchecked.
+- Update's empty conversion leaves both saves, the check between them, conditional restoration and the versions read afresh afterwards unchecked.
+- A refusal, failed resolution or unchanged proposal can skip either save. The guard misses a write on those paths and which files an undo then touches.
+- Between paired reads or saves, an edit of the other file can stop the next save or escape that check. The guard misses which version stands at each change. At the early, write and placement hooks it also misses deletion, changes to both files and choices beyond `second`, including putting published bytes back before undo.
+- If the lock write is busy or denied, the command can undo just the request write. Release or directory sync can fail after a change but before the caller records it. The guard misses which published version each later restoration or removal uses.
+- Live folders, Git, cached content, tree reuse, a missing or busy managed directory and later placement checks can change whether undo runs. Edits after download, between separate restorations or after either fails go unchecked at the next change.
+- **Question for the person (as read, no run has shown it).** Does “only while” cover an editor or unversioned writer ignoring the lock? After the byte comparison even a successful ownership check appears to let the command overwrite or unlink a new edit. DR-111 limits mutual protection to participants (`src/lib/files.ts:355–358,420–425`).
+- **Question for the person (as read, no run has shown it).** Does the rule follow the name or the linked file, and does an indirect write count? Reads follow links, rename and unlink act on names, and separate names can have separate locks. The statement below that placement writes neither input assumes distinct destinations. Placement appears able to append through an in-project `.gitattributes` link to either input without comparing its version (`src/lib/environment/exports.ts:443–454,798–811,1373–1378`).
+
+#### Gaps in the evidence
+
+- Both translations judge `resolve` and `finish`. A change reversed between readings can disappear. After a late edit, `other` alone cannot distinguish removal, prior bytes and unrelated bytes (`binding.mjs:254–264,287–294`).
+- The driver changes names of different lengths in place. It does not isolate equal-length edits with timestamps preserved, comments or formatting alone, or replacement by another entry holding equal bytes. The put-back case uses two writes, though `edit` also allows removal and recreation.
+- Only bare add and update run here. No explicit version, separate edit between resolution replies or real registry behavior is shown. The stand-in controls the waits. Denial uses a broken link. The filesystems exercised are unspecified. Windows skips directory sync. Exclusion and the bytes visible across machines remain open.
+- No case in `guard.yaml` expressly covers adopting and later restoring an early lock edit, an archive edit stopping placement without undo, or the forbidden removal of a newly made lock over an edit.
+- No probe brings in the ordinary tests below. The sink list also misses the generic restoration write and conversion's lock write.
+
+#### Where the entries go
+
+The account gives the code locations under “Where read”. The table separates what the model holds today from work still **outstanding**.
+
+| Entries | In the model |
+| --- | --- |
+| H1, H2, H3, I2 | `begin` gives both files their starting contents. `edit` changes either. Each file has its own last reading or write. Independent starts, raw versus decoded and proposed text, read errors, linked destinations and a return to published bytes are outstanding. |
+| H4, O20, O21, O22, I5, R1, R2, R3 | `atWrite` precedes the writer's comparison. `finish` gives the result of restoring or withdrawing. Separate preparation, acquisition, time and process answers for recovery, comparison, ownership check, rename or unlink, release and failures after publication are outstanding. |
+| H5, I3, R4 | The command, valid texts, successful solution and placement denial fix the choices here. Parsing, membership, source and reply choices that change the proposed bytes, refusal or later work, and a host's supplied expectation are outstanding. |
+| O1, I1 | One project fixes the two destinations at setup. Refusal and whether calls choose the same destinations are outstanding. |
+| O2, O3, O4, O5, O11 | `begin` keeps a bare add's first request reading and later lock reading. The other entries into the edit, validation, refusal and unchanged or empty results are outstanding. |
+| O6, O7, O12 | `begin` and `resolve` keep ordinary update's lock-only write and add's resolution. Install's reread and bypass, update's fresh inputs after conversion, accepted bad locks and unsuccessful resolutions are outstanding. |
+| O8, O9, O10 | Outstanding throughout, from strict decoding and eligibility through the two conditional saves and request restoration. |
+| O13, O14 | `resolve` keeps save order and a lock conflict after requests were saved. Skips, intervening comparisons and the difference between publication and successful return are outstanding. |
+| O15, O16, O32, I4, T4 | `finish` separates an archive conflict from placement denial. Live currency, reuse, tree identity and protection, repeated checks, later disk readings and other failures are outstanding. |
+| O17, O18, O19 | `finish` undoes a denied add per file, preserving a late edit. Other failure choices, partial undo and independent attempts with a gap or a failure are outstanding. |
+| O23, O24, O25, O26, O27, O28, O29, O30 | Outstanding as rival writers. A plain `edit` gives only the result, without the host's reads, decisions, ownership or competing saves. O25 also carries the command's lock save in `resolve`. |
+| T1, T2, T3, T5, T6 | `early`, `edit`, `atWrite` and `late` place outside changes around one command. Separate calls, overlapping work, distinct locks, unprotected writers in the final interval and the state left for another call are outstanding. |
+
+**Left out**
+
+- O31, O34, O35 and O32 for discovery alone use their own snapshots to list or locate packages. No later command takes its version from them.
+- O33 prepares modules and links elsewhere. A write reaching an input through another name belongs with T5.
+- O36–O39 choose a registry for search or account work. O40 and O41 use the inputs for export or publication. None hands its reading to a guarded save.
+- O42, O43 alone return readings to the caller. O44 discards O8's plan after choosing refusal wording. Keep a reading wherever a writer uses it.
+- H1–H5, I3, R4 in part. Once eligibility, currency, proposed bytes and the next operation agree, the writers use no display wording, notice order, diagnostic ancestry, export attribution or further package metadata (`src/commands/settle.ts:420–428,495–505`).
+
+**Open** — R1–R3 on shared filesystems and across machines. The calls and clock readings establish no general visibility or clock agreement. Whether exclusion holds and which bytes a comparison sees there remain unchecked.
+
+#### Where paths meet
+
+- O1, I1 reduce to setup once refusal or the actual pair of paths is known. A completed command can supply the next one's starting files, tree and cache once protection ends. An overlapping command keeps its own earlier readings (T1–T3).
+- O2–O5 meet at O11. A supplied version replaces inference after the same index wait. Folder validation takes its place. Remove has no such wait and can empty the mapping. All successful paths keep the initial requests across that work, validate the lock first and take its version again in O11. Only the bare add is driven.
+- O6 and O7 share O12 only after install checks availability, rereads requests and strictly reads the lock, or update finishes conversion and reads anew. Install can stop with both absent or take a current lock straight to O15. Update can keep a rejected lock's raw version for replacement. Successful resolution replies share one wait only where the retained versions and resulting saves agree. The resolver never assigns the caller's versions (`src/commands/settle.ts:390–409,442–505`).
+- O9, O10, O13, O14 via O25, and the replacements in O18 and O19 share O20. Conversion checks the lock before saving requests. A request mismatch before the lock save stops there. An exception from the lock save itself, even a conflict, starts O10 if requests changed. O10 expects the converted digest (`src/lib/environment/reformat.ts:55–70`).
+- Ordinary saves compare requests then lock before each changed file. O17 leaves a first save standing on a plain conflict but can undo it on denial. Only an edit gets this undo. O18 then O19 skip unchanged versions, restore original bytes by O20 or withdraw creations by O21 under the remembered written version. Failure of O18 still permits O19 (`src/commands/settle.ts:414–435,495–508`).
+- O15 reaches O16 through reuse or a swap. Reuse skips the swap check. A missing managed directory adds a check before creation. Swap and placement take T4 separately. After O16's raw lock check, O32 can accept a missing disk lock or a differently spelled equal lock. An edit can thus stop one path before another reaches undo (`src/lib/environment/current.ts:37–61`).
+- O20 and O21 share O22 for versioned changes. I5 distinguishes a running local holder, a dead one and a foreign one old enough for recovery. A lost lock can stop the change at verification. A rival just after comparison tests whether the comparison itself was protected. A rival at the rename or unlink tests ownership then. Neither stands for a writer ignoring the lock (T5).
+- O24, O26 and O27 share O23's request read, neighboring lock validation and O20 save even for unchanged text. O25 takes a supplied digest or absence to O20. Omitting it bypasses comparison and ownership. O29 uses O28's prepared request or no-op, then can separately create a lock expecting absence. O30 creates only missing requests. None carries protection across saves (T6).
+
+#### Other evidence
+
+The [candidate study](../../../docs/guard-candidates/defects.md) records at lines 84–92 what was tried on later code. The three defects repaired by `0dca0584` predate the CLI command. The study reports catching the restored request save, the unchecked lock save and each half of it, and unchecked restoration and removal at `a222b2b0`. The faults below also distinguish when the request version was taken and whether undo checks the lock independently.
+The removal race (`22e05139`) and competing renames (`363df294`) remain outstanding. Leaving both files standing after blocked placement (`44d9cf82`) concerns cli-2. Stale installation and placement concern environments-7 and a stale derived lock environments-5. They can affect which changes follow. `cli-31` governs a change when made.
+
+The ordinary tests, as read, add these histories outside the guard.
+
+- `src/file-locks.integration.test.ts:87–112,131–145,214–253` tries a child writer at rename, changed or busy removal, recovery, lost ownership and an unversioned write. It does not pause just after comparison or put a save inside a command's undo before unlink.
+- `src/lib/environment/reformat.integration.test.ts:133–164,176–200` tries edits, a failed second save and successful and failed restoration in the helper, without update's fresh reads.
+- `src/package-publish.integration.test.ts:1055–1196` tries placement blockers, a busy lock or tree, partial undo and competing installs. The denial fixture injects an error into a packed CLI. The installs contend over the tree.
+
+### What the driver stages
+
 The rule speaks of what a file holds when a command writes it, so the driver stages the edits that part it from what the command last read or wrote, and reads the files afterwards.
 
 [`settle()`](../../../src/commands/settle.ts) compares both files with the versions read once the index has arrived, whether resolution succeeded or not, and again before each write. Each write is also refused by [`publish()`](../../../src/lib/files.ts) under the version given.
