@@ -21,7 +21,7 @@ Observing grants and releases in the order they take effect can expose the overl
 
 Start with what the rule protects and when, including between calls or throughout a call.
 Keep the smallest set of steps and state that distinguishes a permitted execution from a violation, including outside actions that change what the software should do next, forgetting no difference that [DR-275](275-the-model-accounts-for-the-behavior-around-its-rule.md) has it keep.
-Give each event, param and effect field a case that needs it.
+Give each event, param and effect field a case that needs it, approved or, for a difference [DR-275](275-the-model-accounts-for-the-behavior-around-its-rule.md) has the model keep, proposed and not yet approved.
 Where several checks in the code protect the rule, include a moment at which each is the only one left, since an earlier check otherwise hides the loss of a later one.
 Describe them in product terms so renaming a function or rewriting a test leaves the model usable.
 Before settling events under [DR-257](257-the-model-follows-the-code.md), compare a proposed driver with the project's tests and locate where each could reveal a breach.

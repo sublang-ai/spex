@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-25).
+Accepted (2026-12-25); revised (2026-12-25).
 Amends [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md).
 
 ## Context
@@ -80,7 +80,7 @@ Spex has one small model for each rule and no standing description that the mode
 
 - That a history is unlikely, large or beyond the driver is no reason to leave it out, and does not by itself make it matter.
 - Open is the last place: for a history the lead could neither build nor rule out, or one the person, shown what keeping it costs, chose to leave.
-  A driver that cannot reach a difference is no reason, and until the person has chosen, the difference stays in the model.
+  A driver that cannot reach a difference is no reason, and a difference whose history can be built stays in the model until the person has chosen, or is named as outstanding where an existing guard is strengthened in parts.
 - A read is left out only once the lead has shown that it fixes nothing a later step rests on: what its unit of work is shown afterwards, a protection, a choice or the order of effects.
 - An open entry leaves the rule and its cases as approved: the guard checks less than the rule says, and only a person changes what is promised ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
   It stands in for no approved case that fails, no unsettled meaning of the rule and no check Spex requires.
@@ -116,6 +116,7 @@ Spex has one small model for each rule and no standing description that the mode
 - The reader's search is not bounded by the size of a model: it describes every operation it finds on the subject.
 - The model stays the smallest that tells a permitted execution from a breach ([DR-256](256-what-a-guard-models-and-observes.md)).
   The test above says what it may not forget, and the rule that each event, param and effect needs a case says what it may not add.
+  A difference the test has it keep is no addition: it stays while the case proposed for it is not yet approved, and the review note says so.
 - Where a difference it must keep makes the model or its validation too large to run on every change, the lead proposes a guard of its own for the behavior relied on, a narrower test with probes, or leaving it open.
   It never drops the difference without saying so, and never leaves it open by its own choice.
 
@@ -124,7 +125,15 @@ Spex has one small model for each rule and no standing description that the mode
 - Spex checks none of this.
   Describing the behavior, placing the entries and showing what a folding loses are the `guard` skill's, and `spex verify` judges the guard as before ([DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-272](272-the-guard-skill-brings-a-guard-in-step.md)).
 - At the finish, the skill tells the person what the guard leaves open.
+
+### An existing guard is strengthened in parts
+
 - An existing guard is brought to this at its next revision.
+  The lead compares the placed account with what the guard already holds before anything is rebuilt, and a model and evidence that hold a difference are kept.
+- A revision may add some of the differences the account calls for and leave the others for a later one, where it keeps the approved cases and what the guard checked before, and models and validates what it adds.
+  The review note names each difference left as outstanding, with the part of the rule it leaves unchecked.
+- An outstanding difference is no difference left open.
+  Nobody has chosen to leave it, the revision claims nothing about whether what remains is enough, and the skill tells the person that the guard has work outstanding.
 
 ## Consequences
 
@@ -136,12 +145,18 @@ Spex has one small model for each rule and no standing description that the mode
 - A reader can miss an operation, and nothing here finds what it missed.
 - A person learns what a guard leaves open from the review note and at the finish, not from `spex verify`.
 - Measured on five repaired defects of one project, drafts as far as the driver plan, each judged blind [[1]]:
-  an operation whose read and store earlier drafts had folded into one step is kept apart in 4 of 4 drafts against 1 of 2 without the account;
-  a lookup that can match another record's rows reaches the model in 4 of 6 against 0 of 2, and the planned evidence would show it in 2 of those 4;
+  an operation whose read and store earlier drafts had folded into one step is kept apart in 4 of 4 drafts, 3 under the procedure's first wording and 1 under the present one, against 1 of 2 without the account;
+  a lookup that can match another record's rows reaches the model in 4 of 6, 1 of 3 under the first wording and 3 of 3 under the present one, against 0 of 2, and the judge expected the planned evidence to show it in 2 of those 4, one "yes" and one "probably";
   a difference that depends on what storage shows a read made after a wait reaches the evidence of no draft, 9 with the account and 4 without.
-  The models are no larger, and an account has 93 to 217 entries, about one more agent's work for a subject.
-- The reader and the kept account are therefore the way the skill applies this decision for now.
-  Existing guards are revised under it once a guard has been finished with it, failing on a defective revision of its code and passing on the repaired one.
+  The declarations have a median of 5 events against 4, while reachable states, the time validation takes and the evidence to keep were not measured across those drafts.
+  An account has 93 to 217 entries, about one more agent's work for a subject.
+- One existing guard has been finished with it [[1]].
+  Its lead, told of no defect, proposed the overlap that the earlier guard could not express.
+  The finished guard reports a breach where the two repairs of that defect are undone on today's code, and passes on the code as it stands.
+  It placed about 150 entries and proposed 21 cases, 2 of which were added, the other differences named as outstanding.
+- The reader and the kept account stay the way the skill applies this decision for now.
+  The other guards are reviewed under it in stages, and one whose model already holds its differences keeps its model.
+  What an account costs to keep in step is not known.
 - What an account does not lead an agent to see, a person's case or a package's guard note can still name ([DR-276](276-guard-notes-travel-as-a-skill-of-the-package.md)).
 
 ## References

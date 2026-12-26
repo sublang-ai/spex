@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=12da4e0a6692e70cae0b13426fabde09a14576efabaa5f9401f1595a596ccb98 own=262d66dceb2c786e5f0472cb74844885bdbf1d4fc32abf88ae642a7baed45e75 -->
+<!-- skill-atlas:source sha256=81656bb6628f651b8f557454547a50ae1eb8a7f12a8cc95de4dc4ff6bed0cfe4 own=5d710b5ea57e9eacb75205e94fe2548a9ec0433d57b69ff2e0d6a215e676cd38 -->
 > 本文件是 `notes.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 规格包的守卫笔记
@@ -15,11 +15,11 @@
 
 ## 阅读笔记
 
-1. 在步骤 1 改动规格文件之前，先读它的第一行。从包放置的规格以 `<!-- Placed by Spex from <org>/<pkg> <version>; … -->` 开头。记下包和版本。没有这一行的规格是项目自己的：不要为它查找笔记，不过用户可以直接给你一份。
-2. 在依据本项目的代码确定[行为描述](account.zh-CN.md#确定每个描述项的归处)各项的归处之前，不要阅读任何笔记。
-3. 然后找到这个包的文件夹：`.spex/packages/<org>/<pkg>/`；如果包取自某个路径，则是 `spex.lock` 在 `source.path` 下指名的文件夹。如果文件夹不存在，或其中 `meta.yaml` 的 `version` 与你记下的版本不同，就运行 `spex install`。
-4. 如果版本仍然不同，说明规格在这里被编辑过，落在包的后面：告诉用户，不要把笔记中的任何内容当作针对这条规则的。否则，对所放置的规格中属于这条规则的每个守卫条目，阅读该文件夹中的 `skills/guard-notes/<guard item ID>.md`。
-5. 把笔记指名的每项区别当作又一段需要[确定归处](account.zh-CN.md#确定每个描述项的归处)的历程：在模型中、不纳入并写明这份代码中是什么表明了这一点，或未决。如果笔记说明了实现必须保证什么才能使某项区别无关紧要，就在本项目的行为描述中找到这项保证，否则保留这项区别。
+1. 在步骤 1 改动规格文件之前，先读它的第一行。从包放置的规格以 `<!-- Placed by Spex from <org>/<pkg> <version>; … -->` 开头。没有这一行的规格是项目自己的：不要为它查找笔记，不过用户可以直接给你一份。
+2. 同样在步骤 1 之前，查看这个包的文件夹，不要打开笔记：`.spex/packages/<org>/<pkg>/`；如果包取自某个路径，则是 `spex.lock` 在 `source.path` 下指名的文件夹。如果文件夹不存在，或其中 `meta.yaml` 的 `version` 与第一行指名的版本不同，就运行 `spex install`，然后再读一遍第一行，因为安装可能会重新放置规格。记下第一行此时指名的包和版本。
+3. 在依据本项目的代码确定[行为描述](account.zh-CN.md#确定每个描述项的归处)各项的归处之前，不要阅读任何笔记。
+4. 如果文件夹中的版本与你记下的版本仍然不同，就把两个版本都告诉用户，不要把笔记中的任何内容当作针对这条规则的。仅凭版本不同，不能断定有人编辑过规格。否则，对所放置的规格中属于这条规则的每个守卫条目，阅读该文件夹中的 `skills/guard-notes/<guard item ID>.md`。
+5. 把笔记指名的每项区别当作又一段需要[确定归处](account.zh-CN.md#确定每个描述项的归处)的历程：在模型中、不纳入并写明这份代码中是什么表明了这一点，或未决。与其他历程一样，只有依据本项目的行为描述所显示的保证，才可以不纳入这项区别。可以是笔记说能使这项区别无关紧要的保证，也可以是作者没有想到的另一项保证。
 6. 在审查说明中，用包、版本和条目指名这份笔记，并写明每项区别最后如何处理。
 
 不要向任何 Reader 或 Drafter 展示笔记。
@@ -39,9 +39,9 @@
 不要放入声明、转译、证明、驱动模块、留存缺陷或记录，也不要复述模型。
 
 把笔记保存在名为 `guard-notes` 的文件夹中，其中有一个 `SKILL.md`，它的 `name` 是 `guard-notes`，它的描述说明这些文件是用于守卫该包各条规则的笔记，由 `guard` 技能阅读。
-`spex export <org>/<pkg> --skill <that folder>` 把它复制到发布版本中，并加入 `main`。然后，在该发布版本的 `meta.yaml` 中：
+`spex export <org>/<pkg> --spec <the spec file> --skill <that folder>` 把规格和笔记一起导出，并把这个技能加入 `main`。第一次导出时传入 `--description`。然后，在该发布版本的 `meta.yaml` 中：
 
 - 从 `main` 中删去 `skills/guard-notes`，之后的导出会保持这一点；
-- 检查 `description` 以及 `README.md` 中的同一段文本，因为第一次导出可能从这个技能取用它。
+- 检查 `description` 以及 `README.md` 中的同一段文本，因为第一次导出时如果没有传入 `--description`，就会从这个技能取用它。
 
 `spex publish <org>/<pkg> --dry-run` 检查该发布版本。

@@ -7,7 +7,7 @@
 
 Check these before you hand the declaration to the Drafters.
 
-- Give every event, param and effect field a case of this guard item that needs it. One that serves none belongs to another rule. Where [an entry of the account](account.md#place-every-entry) calls for one that no case needs yet, [propose the case to the person](account.md#validate-each-difference-kept).
+- Give every event, param and effect field a case of this guard item that needs it. One that serves none belongs to another rule. Where [an entry of the account](account.md#place-every-entry) calls for one that no case needs yet, keep it and [propose the case to the person](account.md#validate-each-difference-kept).
 - Give every clause of the rule a forbidden case that breaks it, or name in `review.md` the ordinary test that fails when it is broken. The person approves the whole rule, so say of each clause what holds it.
 - Give each permitted case in which someone else's change stands its forbidden twin, the same steps with that change undone or overwritten. Only a forbidden case asks for a kept fault that shows the loss.
 - Declare as one field what can hold only one of several answers, such as whether a file holds the old bytes, the new ones or others. Two fields that contradict each other make effects that cannot happen, and the translations then differ over them.

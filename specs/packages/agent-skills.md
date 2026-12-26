@@ -231,7 +231,8 @@ When an entry of an account [[agent-skills-29](#agent-skills-29)] is new or chan
 | open | it could change one of those and the model does not hold it |
 
 - a history that is unlikely, large or beyond the module is neither left out nor kept for that;
-- an entry is open only where the loading agent could neither build its history nor rule it out, or where the person, shown what keeping it costs, chose so. Until the person has chosen, it stays in the model;
+- an entry is open only where the loading agent could neither build its history nor rule it out, or where the person, shown what keeping it costs, chose so. An entry whose history can be built stays in the model until the person has chosen;
+- revising an existing guard, the loading agent first compares the placed entries with what the guard holds and keeps a model and evidence that hold a difference. It may add some of the differences called for and name the others in the review note as outstanding, each with the part of the rule it leaves unchecked, where the revision keeps the approved cases and what the guard checked before. An outstanding difference is not open, since nobody chose to leave it, and the agent tells the person that the guard has work outstanding;
 - an open entry leaves the rule and its cases as approved and does not keep the guard from being finished. It stands in for no approved case that fails, no unsettled meaning of the rule and no check Spex requires;
 - an operation that changes what the rule speaks of, or what a modeled step reads, is in the model however it is started. A read is left out only once shown to fix nothing a later step rests on: what its unit of work is shown afterwards, a protection, a choice or the order of effects;
 - an operation takes as its param the key or request it is given, never the record meant, with the alternatives a lookup can meet that change a decision the rule depends on. The model computes the pick the project's code makes and takes as an input the pick storage or another party makes;
@@ -269,9 +270,9 @@ When the code an account describes or the reach of a rule changes, or a guard is
 
 When the entries of an account are placed [[agent-skills-30](#agent-skills-30)] and the first line of the rule's spec file, as it stood before step 1 changed the file, names the package and version it was placed from [[environments-41](environments.md#environments-41)], the loading agent shall read that package's **guard note** for each guard item of the rule the placed spec holds and place each difference it names as one more history ([DR-276](../decisions/276-guard-notes-travel-as-a-skill-of-the-package.md)):
 
-- the note is `skills/guard-notes/<guard item ID>.md` in the package's folder: its installed release or, for a package from a path, the source its lock entry names [[environments-7](environments.md#environments-7)]. The agent runs `spex install` first where the folder is missing or holds another version than the first line names. A spec that names no package has no note to look up;
-- where the folder still holds another version than the first line names, it tells the person and attributes nothing in the note to the rule;
-- where the note says what an implementation must guarantee for a difference not to matter, it finds that guarantee in the project's own account or keeps the difference;
+- the note is `skills/guard-notes/<guard item ID>.md` in the package's folder: its installed release or, for a package from a path, the source its lock entry names [[environments-7](environments.md#environments-7)]. Where the folder is missing or holds another version than the first line names, the agent runs `spex install` before step 1 changes the file and reads the first line again, since an install can place the spec anew. A spec that names no package has no note to look up;
+- where the folder still holds another version than the first line names, it tells the person both versions, without concluding that the spec was edited, and attributes nothing in the note to the rule;
+- it leaves a difference the note names out only as any other history [[agent-skills-30](#agent-skills-30)], [[agent-skills-31](#agent-skills-31)]: on what the project's own account shows, whether the guarantee the note says would make the difference not matter or another;
 - a note requires no event, excuses no omission, settles no case and is no evidence about any code;
 - the review note names the note by package, version and item and says what became of each difference;
 - no Reader and no Drafter is shown a note.
@@ -283,7 +284,7 @@ When the person asks for what a finished guard taught to travel with its spec's 
 - it gives each difference between histories that can change the rule's outcome, one the guard leaves open included, why it matters as the sequence of what happens, what an implementation would have to guarantee for it not to matter, what observation shows it, and what the guard leaves open;
 - it is written in product terms, names a mechanism of the project only as an example, and neither restates the model nor holds a declaration, translation, proof, driver, kept fault or record;
 - it is kept as `<guard item ID>.md` beside the `SKILL.md` of a skill named `guard-notes`, whose description says that the files are notes for guarding the package's rules, read by the `guard` skill;
-- the skill is exported into the package [[cli-23](cli.md#cli-23)] and taken out of `main` in the release's `meta.yaml`, so that it is installed with the package and placed in no agent's folder [[environments-6](environments.md#environments-6)], the package's `description` there and in `README.md` is checked, since a first export can take it from this skill, and the release is checked with `spex publish --dry-run` [[cli-9](cli.md#cli-9)].
+- the skill is exported into the package with the spec [[cli-23](cli.md#cli-23)] and taken out of `main` in the release's `meta.yaml`, so that it is installed with the package and placed in no agent's folder [[environments-6](environments.md#environments-6)], the package's `description` there and in `README.md` is checked, since a first export can take it from this skill, and the release is checked with `spex publish --dry-run` [[cli-9](cli.md#cli-9)].
 
 #### agent-skills-21
 
