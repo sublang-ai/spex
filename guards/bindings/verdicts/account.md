@@ -107,7 +107,7 @@ On the project copy or after O20 applies a change, run commands in declaration o
 
 ### O15 Drive cases and model steps
 
-When a module exists, start one child with the ordered calls. Watch resolved project modules outside the copy except installed dependencies. Load the driver, start a fresh state per sequence, cause calls in order and validate effects, then attempt optional cleanup even after a call failure. Report completed sequences by position, then completion before process exit. Outside loads, driver errors, missing completion or timeout can leave only earlier observations. Read parseable messages, retaining observed positions and reported problems. The parent checks for timeout or early end only if it reads neither completion nor a reported problem. The timer can fire after completion is written and before the parent sees exit. A driver problem skips tests. Without a module go directly to O16.
+When a module exists, start one child with the ordered calls. Watch resolved project modules outside the copy except installed dependencies. Load the driver, start a fresh state per sequence, cause calls in order and validate effects, then attempt optional cleanup even after a call failure. Report completed sequences by position, then completion before process exit. Outside loads, driver errors, missing completion or timeout can leave only earlier observations. Read parseable messages, retaining observed positions and reported problems. The parent counts a timeout even when the timer fires after completion is written and before it sees exit. Without a timeout it reports an early end only if it reads neither completion nor a reported problem. A driver problem skips tests. Without a module go directly to O16.
 
 ### O16 Run tests and collect probes
 
