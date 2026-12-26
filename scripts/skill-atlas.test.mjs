@@ -4589,7 +4589,7 @@ describe('the repository\'s skills', () => {
       ['open', /^- \*\*Open\*\*: it could change one of those and the model does not hold it\./m],
       ['no reason to leave out', /unlikely, large or beyond the driver is no reason to leave it out/],
       ['when an entry may be open', /only where you could neither build the history nor rule it out, or where the person, shown what keeping it costs, chose to leave it/],
-      ['in the model until then', /Until the person answers, it stays in the model/],
+      ['in the model until then', /A history you can build stays in the model until the person answers/],
       ['histories in combination', /Entries can each have a place and still leave a history open together/],
       ['no promise without a source', /A promise with no source, or one not yet confirmed for the project's configuration, removes no distinction/],
       ['what an open entry never stands for', /never stands in for an approved case that fails, a meaning of the rule that is unsettled or a check Spex requires/],
@@ -4626,6 +4626,13 @@ describe('the repository\'s skills', () => {
     assert.match(section(account, 'When it is too large to run on every change'), /propose a guard of its own for the behavior relied on, a narrower test with probes, or leaving it open\.\nNever drop it without saying so/);
     assert.match(evidence, /\(account\.md#when-it-is-too-large-to-run-on-every-change\)/);
 
+    holds(section(account, 'Strengthen an existing guard in parts'), [
+      ['compare before rebuilding', /compare the placed entries with what the guard holds before you rebuild anything/],
+      ['each outstanding difference', /Under `Outstanding` in the review note, name each difference you leave with the part of the rule it leaves unchecked/],
+      ['outstanding is not open', /Outstanding is not open: nobody chose to leave it/],
+      ['the person told', /tell the person at the finish that the guard has work outstanding/],
+    ]);
+
     // In step.
     holds(section(account, 'Keep it in step'), [
       ['entries corrected and added', /Correct the entries the change touches and add one for each new operation on the subject/],
@@ -4640,9 +4647,10 @@ describe('the repository\'s skills', () => {
 
     // The guard notes.
     const read = section(notes, 'Read a note');
-    inOrder(read, ['Before Step 1 changes the spec file, read its first line', '`<!-- Placed by Spex from <org>/<pkg> <version>; … -->`', 'Read no note until you have placed the entries of [the account](account.md#place-every-entry)',
-      '`.spex/packages/<org>/<pkg>/`', '`source.path`', 'Run `spex install` where it is missing, or where `version` in its `meta.yaml` differs from the version you kept', 'attribute nothing in the notes to this rule', '`skills/guard-notes/<guard item ID>.md`',
-      'Take each difference the note names as one more history to [place](account.md#place-every-entry)', 'find that guarantee in this project\'s account or keep the difference', 'name the note by package, version and item', 'Show a note to no Reader and no Drafter']);
+    inOrder(read, ['Before Step 1 changes the spec file, read its first line', '`<!-- Placed by Spex from <org>/<pkg> <version>; … -->`',
+      '`.spex/packages/<org>/<pkg>/`', '`source.path`', 'Where it is missing, or `version` in its `meta.yaml` differs from the first line\'s, run `spex install`, which can place the spec anew, and read the first line again',
+      'Read no note until you have placed the entries of [the account](account.md#place-every-entry)', 'attribute nothing in the notes to this rule', '`skills/guard-notes/<guard item ID>.md`',
+      'Take each difference the note names as one more history to [place](account.md#place-every-entry)', 'Leave one out only as you would any other history, on what this project\'s account shows: the guarantee the note says would make it not matter, or another the author did not think of', 'name the note by package, version and item', 'Show a note to no Reader and no Drafter']);
     assert.match(notes, /It is no evidence about any code, requires no event, excuses no omission and settles no case/);
     assert.match(source.split('## Later changes')[1], /^- When the person asks for what this guard taught to travel with the spec's package, \[write a guard note\]\(references\/notes\.md#write-a-note\)\.$/m);
     holds(section(notes, 'Write a note'), [
@@ -4652,7 +4660,7 @@ describe('the repository\'s skills', () => {
       ['product terms', /name a mechanism of this project only as an example/],
       ['what stays out', /Put in no declaration, translation, proof, driver, kept fault or record, and do not restate the model/],
       ['the skill', /a folder named `guard-notes`, with a `SKILL\.md` whose `name` is `guard-notes`/],
-      ['the export', /`spex export <org>\/<pkg> --skill <that folder>`/],
+      ['the export', /`spex export <org>\/<pkg> --spec <the spec file> --skill <that folder>`/],
       ['out of main', /remove `skills\/guard-notes` from `main`/],
       ['the description', /check `description`, and the same text in `README\.md`/],
       ['the dry run', /`spex publish <org>\/<pkg> --dry-run` checks the release/],
@@ -4710,7 +4718,7 @@ describe('the repository\'s skills', () => {
       ['zh-CN open', /^- \*\*未决\*\*：它可能改变其中之一，而模型没有包含它。/m],
       ['zh-CN no reason to leave out', /不大可能发生、规模太大或驱动模块达不到，都不是不纳入它的理由/],
       ['zh-CN when an entry may be open', /只有在你既无法构造出这段历程又无法排除它时，或者用户在看到保留它的代价后选择不保留时/],
-      ['zh-CN in the model until then', /用户作答之前，它一直留在模型中/],
+      ['zh-CN in the model until then', /你能构造出的历程，在用户作答之前一直留在模型中/],
       ['zh-CN histories in combination', /每个描述项都有了归处，合在一起仍可能留下一段未决的历程/],
       ['zh-CN no promise without a source', /没有出处的承诺，或尚未确认适用于本项目配置的承诺，不能消去任何区别/],
       ['zh-CN what an open entry never stands for', /绝不能顶替一个失败的已批准用例、规则尚未确定的含义，或 Spex 要求的检查/],
@@ -4742,6 +4750,12 @@ describe('the repository\'s skills', () => {
     ]);
     assert.match(section(accountZh, '规模过大而无法在每次变更时运行'), /为所依赖的行为单独设一个守卫、用探针做一个范围更窄的测试，或把它留为未决。\n绝不不声不响地丢掉它/);
     assert.match(evidenceZh, /\(account\.zh-CN\.md#规模过大而无法在每次变更时运行\)/);
+    holds(section(accountZh, '分次加强已有的守卫'), [
+      ['zh-CN compare before rebuilding', /在重建任何部分之前，先把已确定归处的描述项与守卫已有的内容逐一比较/],
+      ['zh-CN each outstanding difference', /在审查说明的 `Outstanding`（待补）下，逐一写明留待以后再补的每项区别，以及守卫因此没有检查规则的哪一部分/],
+      ['zh-CN outstanding is not open', /待补不等于未决：没有人选择不保留这项区别/],
+      ['zh-CN the person told', /结束时要告诉用户，这个守卫还有工作尚未完成/],
+    ]);
     holds(section(accountZh, '让行为描述跟上变更'), [
       ['zh-CN entries corrected and added', /改正变更涉及的描述项，并为针对规则所谈之物的每个新操作添加一个描述项/],
       ['zh-CN each placed', /^- 确定每个新增或改动的描述项的归处。$/m],
@@ -4753,9 +4767,10 @@ describe('the repository\'s skills', () => {
     assert.match(instepZh, /\[让行为描述跟上变更\]\(account\.zh-CN\.md#让行为描述跟上变更\)[^\n]*没有行为描述时，按步骤 2 让 Reader 编写一份[^\n]*就把它留在模型中，向用户提议这个用例，并在审查说明中记下还没有用例谈到它/);
     assert.match(evidenceZh, /先对照\[行为描述\]\(account\.zh-CN\.md\)检查规则所依赖的代码范围，没有行为描述时让 Reader 编写一份。对审查说明中没有归处的每个描述项，确定它的归处/);
 
-    inOrder(section(notesZh, '阅读笔记'), ['在步骤 1 改动规格文件之前，先读它的第一行', '`<!-- Placed by Spex from <org>/<pkg> <version>; … -->`', '确定[行为描述](account.zh-CN.md#确定每个描述项的归处)各项的归处之前，不要阅读任何笔记',
-      '`.spex/packages/<org>/<pkg>/`', '`source.path`', '与你记下的版本不同，就运行 `spex install`', '不要把笔记中的任何内容当作针对这条规则的', '`skills/guard-notes/<guard item ID>.md`',
-      '当作又一段需要[确定归处](account.zh-CN.md#确定每个描述项的归处)的历程', '就在本项目的行为描述中找到这项保证，否则保留这项区别', '用包、版本和条目指名这份笔记', '不要向任何 Reader 或 Drafter 展示笔记']);
+    inOrder(section(notesZh, '阅读笔记'), ['在步骤 1 改动规格文件之前，先读它的第一行', '`<!-- Placed by Spex from <org>/<pkg> <version>; … -->`',
+      '`.spex/packages/<org>/<pkg>/`', '`source.path`', '与第一行指名的版本不同，就运行 `spex install`，然后再读一遍第一行，因为安装可能会重新放置规格',
+      '确定[行为描述](account.zh-CN.md#确定每个描述项的归处)各项的归处之前，不要阅读任何笔记', '不要把笔记中的任何内容当作针对这条规则的', '`skills/guard-notes/<guard item ID>.md`',
+      '当作又一段需要[确定归处](account.zh-CN.md#确定每个描述项的归处)的历程', '与其他历程一样，只有依据本项目的行为描述所显示的保证，才可以不纳入这项区别。可以是笔记说能使这项区别无关紧要的保证，也可以是作者没有想到的另一项保证', '用包、版本和条目指名这份笔记', '不要向任何 Reader 或 Drafter 展示笔记']);
     assert.match(notesZh, /它不是关于任何代码的证据，不要求任何事件，不为任何遗漏开脱，也不裁定任何用例/);
     holds(section(notesZh, '编写笔记'), [
       ['zh-CN on request, for a finished guard', /用户提出要求时，为已完成的守卫编写笔记，并与用户一起确定措辞/],
@@ -4764,7 +4779,7 @@ describe('the repository\'s skills', () => {
       ['zh-CN product terms', /只把本项目的某个机制当作例子提及/],
       ['zh-CN what stays out', /不要放入声明、转译、证明、驱动模块、留存缺陷或记录，也不要复述模型/],
       ['zh-CN the skill', /名为 `guard-notes` 的文件夹中，其中有一个 `SKILL\.md`，它的 `name` 是 `guard-notes`/],
-      ['zh-CN the export', /`spex export <org>\/<pkg> --skill <that folder>`/],
+      ['zh-CN the export', /`spex export <org>\/<pkg> --spec <the spec file> --skill <that folder>`/],
       ['zh-CN out of main', /从 `main` 中删去 `skills\/guard-notes`/],
       ['zh-CN the description', /检查 `description` 以及 `README\.md` 中的同一段文本/],
       ['zh-CN the dry run', /`spex publish <org>\/<pkg> --dry-run` 检查该发布版本/],
