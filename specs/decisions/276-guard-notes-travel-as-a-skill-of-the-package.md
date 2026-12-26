@@ -38,7 +38,8 @@ No experiment has yet given a second implementer an author's notes, so what tran
   Only then does the `guard` skill read the note, and each difference it names enters the lead's own placing as one more history to place.
   A note requires no event, excuses no omission and settles no case.
 - The `guard` skill finds a note by itself, also for the first guard a project drafts: from the package and version the placed spec names in its first line [[environments-41](../packages/environments.md#environments-41)], kept before the skill edits that file, to the same guard item's note in that package's folder, its installed release or, for a path source, the source.
-  Where that folder holds another version than the placed spec names, also after an install, it says so and attributes nothing to the rule.
+  Where that folder is missing or holds another version, it installs before it changes the spec file and reads the first line again, since an install can place the spec anew.
+  Where the versions still differ, it says so, concludes nothing about who changed the spec and attributes nothing to the rule.
   A spec that names no package gets no note looked up.
 - A note is an author's experience and no evidence about any code, the author's included.
 
@@ -50,7 +51,9 @@ No experiment has yet given a second implementer an author's notes, so what tran
 - `spex export --skill` adds a newly exported skill to `main`, so an author who wants the notes kept out of agents' skill folders takes it out of `main` by hand [[cli-23](../packages/cli.md#cli-23)].
 - A project can still lean on the author's reading.
   Describing its own code first is what stands against that.
-- On the code a note came from, it carried what an agent did not derive: a history that the planned evidence of none of 13 drafts without it would show is in the model of 3 of 3 drafts handed a note in product terms, and in the planned evidence of 2 [[1]].
+- On the code a note came from, it carried what an agent did not derive: a history that the planned evidence of none of 13 drafts without it would show is in the model of 3 of 3 drafts handed a note in product terms, and the judge thought the planned evidence of 2 would probably show it [[1]].
+  Installed with a package, the note was found by 3 of 3 drafts told nothing of it, one of which read it before its own account was placed.
+  The judge thought all 3 would probably run into the defect, against none of 3 with the same package without the note, and 1 of the 3 holds the exact history, the other 2 its mechanism through another operation.
 - Whether notes help a second implementer is untested, and so is how much of a note survives a different design.
   A trial with a second implementer informs the next revision.
 
