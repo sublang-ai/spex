@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `spex verify` could pass a guard when the copy's process reported
+  every sequence and then timed out before exiting. Spex now reports
+  the timeout and still judges the completed sequences.
 - Where a folder stands in the place of a file Spex keeps, such as
   `.spex/.gitignore`, `.gitattributes` or `spex.lock.lock`, `spex add`,
   `remove`, `install` and `update` now say so and what to do, instead of

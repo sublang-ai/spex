@@ -6,7 +6,7 @@
  * verify` on variants of the fixture project of
  * `guards-fixture.test.ts` in which one thing reaches the time limit:
  * the model's check, the run of TLC that judges the code's records,
- * and a command of the binding. Each scenario waits for the limit, so
+ * a binding command and the copy’s process. Each waits for the limit, so
  * they are kept in a file of their own, apart from the suites whose
  * runs would slow the others they wait beside.
  */
@@ -18,11 +18,16 @@ import {
   B,
   PROOF_B_FILE,
   BINDING_YAML,
+  CASES_ON_CODE,
   CODE,
+  CODE_OK,
   DECLARATION,
   GUARD_FILE,
   GUARD_YAML,
+  MODULE,
   NOT_REPRODUCED_REASON,
+  RECORDS_OK,
+  SLOW_EXIT,
   SRC,
   TRANSLATION_A,
   lineOf,
@@ -131,6 +136,19 @@ describe("spex verify: what reaches the time limit", { concurrency: 3 }, () => {
       `  Kept fault grants-twice: not caught — TLC was stopped after ${seconds} seconds while it judged the records`,
     );
     assert.equal(ran.lines.at(-1), `  Does not pass — only one translation; the result is Inconclusive; kept fault grants-twice not caught; ${NOT_REPRODUCED_REASON}`);
+    assert.equal(ran.code, 1);
+  });
+
+  it("a timeout after the module finished leaves all its sequences standing", async () => {
+    const { ran, seconds } = await withinLimit(
+      (limit) => ({ [MODULE]: SLOW_EXIT, [GUARD_FILE]: swap(GUARD_YAML, "seconds: 60", `seconds: ${limit}`) }),
+      /TLC was stopped after/,
+    );
+    assert.equal(lineOf(ran.lines, "  On the code:"), CODE_OK, ran.stdout);
+    assert.deepEqual(under(ran.lines, "  On the code:"), [CASES_ON_CODE, RECORDS_OK]);
+    assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
+    assert.equal(under(ran.lines, "  Result:")[0], `    a timeout: not done after ${seconds} seconds`);
+    assert.equal(ran.lines.at(-1), "  Does not pass — the result is Inconclusive");
     assert.equal(ran.code, 1);
   });
 

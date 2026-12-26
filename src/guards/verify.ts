@@ -622,9 +622,11 @@ async function runCopy(
         else if (line.kind === "ended") short.push({ kind: "binding", cause: told(line.cause), what: { kind: "module-failed", ended: "error" } });
         else if (line.kind === "finished") finished = true;
       }
-      if (!finished && short.length === 0) {
+      // The runner writes "finished" before it exits: the limit applies
+      // to the process until it has ended (guards-12).
+      if (short.length === 0) {
         if (ran.timedOut) short.push({ kind: "timeout", seconds: limits.seconds, what: { kind: "module-failed", ended: "timeout" } });
-        else {
+        else if (!finished) {
           const status = ran.code === null ? "" : ` (status ${ran.code})`;
           short.push({
             kind: "binding",
