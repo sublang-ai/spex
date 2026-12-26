@@ -150,8 +150,13 @@ Spex has one small model for each rule and no standing description that the mode
   a difference that depends on what storage shows a read made after a wait reaches the evidence of no draft, 9 with the account and 4 without.
   The declarations have a median of 5 events against 4, while reachable states, the time validation takes and the evidence to keep were not measured across those drafts.
   An account has 93 to 217 entries, about one more agent's work for a subject.
-- The reader and the kept account are therefore the way the skill applies this decision for now.
-  Existing guards are revised under it once a guard has been finished with it, failing on a defective revision of its code and passing on the repaired one.
+- One existing guard has been finished with it [[1]].
+  Its lead, told of no defect, proposed the overlap that the earlier guard could not express.
+  The finished guard reports a breach where the two repairs of that defect are undone on today's code, and passes on the code as it stands.
+  It placed about 150 entries and proposed 21 cases, 2 of which were added, the other differences named as outstanding.
+- The reader and the kept account stay the way the skill applies this decision for now.
+  The other guards are reviewed under it in stages, and one whose model already holds its differences keeps its model.
+  What an account costs to keep in step is not known.
 - What an account does not lead an agent to see, a person's case or a package's guard note can still name ([DR-276](276-guard-notes-travel-as-a-skill-of-the-package.md)).
 
 ## References
