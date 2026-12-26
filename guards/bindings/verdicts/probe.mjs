@@ -6,7 +6,7 @@ import { appendFileSync, existsSync, mkdtempSync, realpathSync, rmSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  APPROVAL, BINDING_YAML, CODE, DECLARATION, FAULT, FILES, GUARD, OTHER_FAULT, SPDX,
+  APPROVAL, BINDING_YAML, CODE, DECLARATION, FAULT, FILES, GUARD, GUARD_FILE, GUARD_YAML, MODULE, OTHER_FAULT, SLOW_EXIT, SPDX,
   SPEC, SPEC_FILE, SRC, TRANSLATION_A, WAITING_FAULT, block, read, swap, write,
 } from '../../../dist/guards/guards-fixture.test.js';
 import { STOPPED, begin, command, found } from './tools.mjs';
@@ -121,7 +121,7 @@ let sequences = 0;
 // One sequence: a fresh project, neither approved nor checked, and its
 // three events. The tests run one at a time. `tests`: the lock's
 // binding also has tests of its own.
-export function project(t, { tests = false } = {}) {
+export function project(t, { tests = false, slowExit = false } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'spex-verdicts-')));
   const seq = String(++sequences);
   let n = 0;
@@ -135,6 +135,10 @@ export function project(t, { tests = false } = {}) {
     line('end');
   });
   for (const [file, text] of Object.entries({ ...FILES, ...OTHER_FILES })) write(root, file, text);
+  if (slowExit) {
+    write(root, MODULE, SLOW_EXIT);
+    write(root, GUARD_FILE, swap(GUARD_YAML, 'seconds: 60', 'seconds: 5'));
+  }
   if (tests) {
     write(root, DECLARATION, WITH_TESTS);
     write(root, TESTS, TAKES);

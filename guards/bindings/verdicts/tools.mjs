@@ -2,12 +2,16 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { registerHooks } from 'node:module';
 import * as checks from '../../../dist/guards/checks.js';
 import { GETS, GUARD, WAITS } from '../../../dist/guards/guards-fixture.test.js';
+import * as processes from '../../../dist/guards/processes.js';
 import * as tlc from '../../../dist/guards/tlc.js';
 
 export * from '../../../dist/guards/checks.js';
+export { lastWords } from '../../../dist/guards/processes.js';
 
 // Only the copy's commands.js and verify.js see these stand-ins. They
 // give what TLC and the proof system report. The approval comparison,
@@ -16,7 +20,7 @@ export * from '../../../dist/guards/checks.js';
 const commands = new URL('../../../dist/guards/commands.js', import.meta.url).href;
 const seams = new Map([
   [commands, ['./tlc.js']],
-  [new URL('../../../dist/guards/verify.js', import.meta.url).href, ['./checks.js', './proofs.js']],
+  [new URL('../../../dist/guards/verify.js', import.meta.url).href, ['./checks.js', './proofs.js', './processes.js']],
 ]);
 async function instrument() {
   const hooks = registerHooks({
@@ -56,6 +60,23 @@ export function begin(causes, meanwhile) {
   run = { causes, meanwhile, forms: 0, model: null, cases: null, compared: null, proofs: null, judged: new Map() };
 }
 const caused = (condition, cause) => run.causes[condition] === cause;
+
+// Observe the real timer and the runner's reply before verify reads it.
+// The first runner drives the project, the next the patched lock.
+const runner = fileURLToPath(new URL('../../../dist/guards/runner.js', import.meta.url));
+export async function runProcess(program, args, options) {
+  const ran = await processes.runProcess(program, args, options);
+  if (caused('result', 'slowExit') && args[0] === runner) {
+    if (run.timedOut === undefined) {
+      const job = JSON.parse(readFileSync(args[1], 'utf8'));
+      const lines = readFileSync(job.result, 'utf8').trimEnd().split('\n').map(line => JSON.parse(line));
+      assert.equal(lines.pop().kind, 'finished');
+      assert.equal(lines.length, job.sequences.length);
+      run.timedOut = ran.timedOut;
+    } else assert.equal(ran.timedOut, false);
+  }
+  return ran;
+}
 
 // The other guard is checked first and TLC stops at its model, so that
 // it needs no copy. Nothing of this guard may have been checked before.
@@ -170,8 +191,14 @@ export function found(failing) {
   if (cases !== null && (cases.kind === 'stopped' || cases.failures.length > 0)) short.push('cases');
   if (compared !== null && compared.kind !== 'agreement') short.push('agreement');
   const code = judged.get('records');
+  if (caused('result', 'slowExit')) {
+    assert.equal(run.timedOut, true);
+    assert.ok(code?.length && code.every(({ answer }) => answer?.said === 'matched'));
+    assert.equal(proofs?.kind, 'accepted');
+  }
   const breaches = new Set((code ?? []).map(breach));
   if (
+    run.timedOut ||
     !model.holds ||
     proofs?.kind === 'not accepted' ||
     code?.some(({ answer }) => answer?.said !== 'matched') ||

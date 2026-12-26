@@ -156,6 +156,15 @@ export const events = {
 };
 `;
 
+// Only the unpatched lock holds the runner in its exit handler, after
+// it has written every observation and the completion line.
+export const SLOW_EXIT = BINDING_MJS + `
+import { readFileSync } from "node:fs";
+if (readFileSync(new URL("../../../src/lock.mjs", import.meta.url), "utf8") === ${JSON.stringify(CODE)}) {
+  process.once("exit", () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000));
+}
+`;
+
 export const GUARD_YAML = `format: 1
 binding: lock
 limits: { seconds: 60 }

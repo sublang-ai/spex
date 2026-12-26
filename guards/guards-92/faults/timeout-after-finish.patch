@@ -1,0 +1,20 @@
+Ignore the copy's timeout once the runner has written its completion line.
+
+diff --git b/src/guards/verify.ts a/src/guards/verify.ts
+index b0ee9e1e..f62089f6 100644
+--- b/src/guards/verify.ts
++++ a/src/guards/verify.ts
+@@ -622,11 +622,9 @@ async function runCopy(
+         else if (line.kind === "ended") short.push({ kind: "binding", cause: told(line.cause), what: { kind: "module-failed", ended: "error" } });
+         else if (line.kind === "finished") finished = true;
+       }
+-      // The runner writes "finished" before it exits: the limit applies
+-      // to the process until it has ended (guards-12).
+-      if (short.length === 0) {
++      if (!finished && short.length === 0) {
+         if (ran.timedOut) short.push({ kind: "timeout", seconds: limits.seconds, what: { kind: "module-failed", ended: "timeout" } });
+-        else if (!finished) {
++        else {
+           const status = ran.code === null ? "" : ` (status ${ran.code})`;
+           short.push({
+             kind: "binding",

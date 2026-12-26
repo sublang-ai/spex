@@ -67,6 +67,13 @@ for (const [title, steps] of Object.entries(HISTORIES)) {
   });
 }
 
+test('approved, the copy times out after reporting completion', async t => {
+  const guard = project(t, { slowExit: true });
+  await guard.approve();
+  const { trials } = await guard.verify({ causes: { result: 'slowExit' } });
+  assert.equal(trials, 1);
+});
+
 test('approved and checked, then with everything taken from the check record', async t => {
   const guard = project(t);
   await guard.approve();

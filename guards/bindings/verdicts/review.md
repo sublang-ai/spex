@@ -16,7 +16,7 @@ Every record in it comes from an earlier event of the same sequence.
 No timer places a change: both are made inside a call the command waits for.
 A rule that is approved already is reviewed with `--full` where `during` is given, since only the whole review prints it then.
 
-`short` is what the test sets up, and after each run the [stand-ins](tools.mjs) work it out again from what they and TLC answered, never from the report.
+`short` is what the test sets up, and after each run the [stand-ins](tools.mjs) work it out again from what they, TLC and the copy's process reported, independently of the verdict.
 The test fails, and records no such step, where the two differ: a condition counts only where its check was made in this run and found it not to hold.
 So a run that stops at its cases is `[cases]` alone: the result is then `Inconclusive` and no kept fault is tried, but no check of the result, of the kept faults or of the forbidden cases found anything.
 
@@ -24,7 +24,7 @@ So a run that stops at its cases is `[cases]` alone: the result is then `Inconcl
 | --- | --- |
 | `cases` | a forbidden case allowed, a permitted case refused, the check stopped |
 | `agreement` | the translations differ, their comparison stopped |
-| `result` | the proofs not accepted; the rule broken on the model, applying at no step of it, or the model's search stopped; the code giving another effect than the model, or one the rule forbids; the judging of its records stopped; the project's tests ending with status 1 |
+| `result` | the proofs not accepted; the rule broken on the model, applying at no step of it, or the model's search stopped; the code giving another effect than the model, or one the rule forbids; the copy's process stopped at the limit after reporting completion; the judging of its records stopped; the project's tests ending with status 1 |
 | `caught` | a second kept fault that breaks nothing the rule forbids, or one whose records TLC is stopped at |
 | `reproduced` | in place of the kept fault, one that breaks the rule elsewhere than at the forbidden case, or one that breaks it nowhere |
 
@@ -36,9 +36,9 @@ A stopped check of cases is a failed one ([guards-20](../../../specs/packages/gu
 What a person approved is known to the probe from the events alone; the approval record is never read for a param or an effect.
 
 - The histories cover the steps of every case and longer ones: approving again after a change, during one and with nothing changed, and words that come back.
-- Each cause falls short alone, on an approved guard in its first run, and, where a run that takes the model's checks from the record can meet it, after a run that passed.
+- Each cause falls short alone on an approved guard in its first run. After a run that passed, the tests repeat the causes still possible on model reuse, apart from the timeout after completion.
 - Fifteen combinations fall short together, the cases, the comparison and the model at once, and the result, the kept faults and the forbidden cases at once.
-- The matrix takes no approval or one of either wording, either wording standing, no change or either wording during the run, `--full` or not, and a first run or one after a check record of the words it loads, each with nothing short and with one condition short, the causes taken in turn, failing tests of the project aside.
+- The matrix takes no approval or one of either wording, either wording standing, no change or either wording during the run, `--full` or not, and a first run or one after a check record of the words it loads, each with nothing short and with one condition short, the causes taken in turn, failing tests of the project and the timeout after completion aside.
 
 The tests reach 116 of the model's 1182 steps, and the other steps are of these kinds:
 
@@ -56,6 +56,7 @@ On an approved guard the tests reach each of the 13 sets that occur and are not 
 | [uncaught-passes](../../guards-92/faults/uncaught-passes.patch) | a kept fault tried and not caught no reason against the pass | an uncaught kept fault passes |
 | [unreproduced-passes](../../guards-92/faults/unreproduced-passes.patch) | a forbidden case counted as reproduced where any kept fault was caught | an unreproduced case passes |
 | [inconclusive-passes](../../guards-92/faults/inconclusive-passes.patch) | the result `Inconclusive` no reason against the pass | an incomplete result passes |
+| [timeout-after-finish](../../guards-92/faults/timeout-after-finish.patch) | the timeout ignored once the runner wrote `finished` | an incomplete result passes |
 | [differ-ignored](../../guards-92/faults/differ-ignored.patch) | translations that differ taken as agreeing, in all three places that hold the pass back | differing translations pass |
 | [forbidden-unchecked](../../guards-92/faults/forbidden-unchecked.patch) | a forbidden case that a translation allows left out of the failed cases | a failed case check passes |
 
@@ -74,7 +75,13 @@ It is not among that code, so no kept fault can change it, but a line that said 
 
 ### What the [account](account.md) adds to the review
 
-This revision changes nothing the guard checks. Both translations keep the standing and approved words and take the five conditions in `short` from the run. They predict a pass for approved words with nothing short. The rule says only when a pass is allowed.
+Both translations keep the standing and approved words and take the five conditions in `short` from the run. They predict a pass for approved words with nothing short. The rule says only when a pass is allowed.
+
+In `approved, the copy times out after reporting completion`, the lock's module waits in the exit handler on the project copy alone.
+The [probe](tools.mjs) reads the real `runProcess` answer and the runner's file before returning that answer to the verifier.
+It sees a timeout and one line per scheduled sequence followed by `finished`. The records match and the patched lock runs to exit and reproduces the forbidden take.
+Only `result` falls short. A pass in the report or status 0 would give the forbidden step of “an incomplete result passes”.
+[The integration test](../../../src/guards/guards-limits.integration.test.ts) checks the timeout cause and the counts of the sequences still judged. Of the verdict, the probe records only whether the guard passes.
 
 #### Outstanding
 
@@ -88,16 +95,15 @@ This revision changes nothing the guard checks. Both translations keep the stand
 
 **Questions for the person**
 
-- **as read, no run has shown it** — If the child writes `finished` and the parent then stops it at the limit before exit, can an otherwise clean guard pass despite the timeout that calls for `Inconclusive`? See `runner.ts:205–214`, `processes.ts:224–245`, `verify.ts:623–635` and `specs/packages/guards.md:731,1326,1417`.
 - **as read, no run has shown it** — When calls overlap, which reading of the items and approval should govern passage, which approval should stand if one writer decided to skip, and which checks may a later run rely on after competing replacements? See `approval.ts:141–153` and `verify.ts:1517–1519,1544–1565`.
 
 #### Gaps in the evidence
 
-- The probes see real edits, approval comparisons, copies, patches, lock behavior and a test exit of 1. The stand-ins supply form, case, agreement and proof answers, reuse one TLC model table and cache judgments. They cannot show real tool failures, missing proofs, a failed listing or a stop after earlier batches were judged. A simulated stop in judgment says nothing about the child timer.
+- The probes see real edits, approval comparisons, copies, patches, lock behavior and a test exit of 1. The stand-ins supply form, case, agreement and proof answers, reuse one TLC model table and cache judgments. They cannot show real tool failures, missing proofs, a failed listing or a stop after earlier batches were judged. The real timeout covers the project copy on the host running the test. It says nothing about a stop before completion, a timeout on the patched copy or cleanup on other hosts.
 - They miss failed setup, outside loads, early endings, survivors on macOS, Linux and Windows, repeats that differ, broken or absent records, unseen permitted cases, extra values and conflicting judgments. They do not establish every required invocation, trial or witness.
 - The 116 steps reported above do not establish that only 14 sets can occur. A stopped case check prevents trials. Completed failures with agreement and a checked model with an application can still lead to an uncaught fault (`verify.ts:1713–1724,1796–1823`). The tests omit that pairing and sample only some combinations barred by both approval and `short`.
-- The approved steps isolate single shortfalls. None names their combinations, either missing minimum, a full run or the choice between eligible and stale evidence. Reapproval and longer edit histories also go beyond the cases. The first two runs of `never approved, checked twice, then in full` do not themselves assert reuse. Other tests assert it separately (`runs.test.mjs:70–78,157–165`).
-- The probe accepts the printed pass **or** status 0. Another guard's failure can hide a wrong count and output failure can change status. Neither the count nor the structured verdict is checked separately (`probe.mjs:202–207`, `commands.ts:239–268`, `report-json.ts:244–246`).
+- The approved steps isolate single shortfalls. None names their combinations, either missing minimum, a full run or the choice between eligible and stale evidence. Reapproval and longer edit histories also go beyond the cases. The first two runs of `never approved, checked twice, then in full` do not themselves assert reuse. Other tests assert it separately (`runs.test.mjs:77–85,165–173`).
+- The probe accepts the printed pass **or** status 0. Another guard's failure can hide a wrong count and output failure can change status. Neither the count nor the structured verdict is checked separately (`probe.mjs:206–211`, `commands.ts:239–268`, `report-json.ts:244–246`).
 
 #### Where each entry belongs
 
@@ -115,7 +121,7 @@ This revision changes nothing the guard checks. Both translations keep the stand
 | H7, O7–O12 | `cases`, `agreement` and part of `result` | Separate inability to check, completed failures, stops, absent comparison, disagreement, broken or unchecked model, no application and step listing. Which checks can follow depends on these answers. |
 | H8, O13 | Copy outcomes only through `short` | Missing project copy, loaded versus copied binding and probes, copied code and equality of bytes and modes across copies (`verify.ts:538–563`). |
 | O14 | Failure can contribute to `result` or a missed catch | Setup can fail or time out after a usable copy was made, or change what the module and tests see. |
-| O15 | Effects of the fixture's module through `short` | Scheduled cases and rows, repeat effects, outside loads, driver errors, observations, completion and actual exit or timeout. |
+| O15 | The module's effects and a timeout after `finished` through `result` | Missing or repeated observations, outside loads, driver errors and stops before completion. |
 | O16 | A failed test can contribute to `result` | Test start, status, survivors, refused lines, sequence continuity, usable prefixes and additional values. |
 | H9, O17–O18, I5 | Aggregate findings | Match scheduled positions and test streams to calls. Keep reach, repetition, applications, failed fields, missing answers and settled findings per sequence, even when another judge disagrees elsewhere. |
 | O19 | No fault reuse decision | A preliminary match needs confirmation against loaded inputs and copied code. Changing just the project copy can force fresh trials (`verify.ts:1781–1787`). |
@@ -130,7 +136,7 @@ This revision changes nothing the guard checks. Both translations keep the stand
 | R1 | Declared meanings and the person's approval event | Keep the actual descriptions and decisions. Digest equality establishes neither identity nor understanding. |
 | R2 | Equality of words | Use content identifiers and compatible parts. Producer versions alone do not decide reuse. The truth of reused evidence is assumed (`verify.ts:1943–1949`). |
 | R4–R5 | Selected tool replies under `short` | Availability and actual TLC and proof outcomes, including incomplete exploration and missing proof system, separately from reuse. |
-| R6–R7 | Selected observations under `short` | Keep order, child events, timer and host visibility. Linux can also find marked processes outside the group. Windows cannot see survivors after normal exit (`specs/packages/guards.md:733–734`). |
+| R6–R7 | A real child stopped after completion under `result` | Other orders of child events and host visibility. Linux can also find marked processes outside the group. Windows cannot see survivors after normal exit (`specs/packages/guards.md:733–734`). |
 
 #### Left out
 
@@ -157,7 +163,7 @@ This revision changes nothing the guard checks. Both translations keep the stand
 - Ordinary and full checks share `verify`. Fresh exploration, listing on reuse and listing after a breach can give the same rows. Only reuse takes cases, agreement and proofs from the record. A second listing does not clear a breach. Even matching evidence supplies neither minimum.
 - Project and fault copies share O13–O18. A missing project copy leaves no baseline. Each later copy must match before patching. One fault can reproduce a case while the next copy fails. An unmatched or unchanged patch counts as tried. Successful setup changes what runs next on that copy.
 - Module cases, model rows and tests share O17. A module must reach its scheduled rows. With probes alone, permitted cases need test openings. With both, tests follow the module on the same copy. A broken stream can still supply a prefix and a later stop need not undo a catch in an earlier batch (`checks.ts:855–866`). Extra values can bring in other judges on fresh checks. A disputed sequence does not erase a settled one.
-- O20 and O21 use the same judgments. A row can catch a fault without witnessing a case. For reproduction the case's own sequence precedes matching test openings. A project violation already bars passage even if another violation is new. The probe subtracts project prefixes but assumes one forbidden case in position two and treats every collection other than `records` as a fault (`tools.mjs:173–186`).
+- O20 and O21 use the same judgments. A row can catch a fault without witnessing a case. For reproduction the case's own sequence precedes matching test openings. A project violation already bars passage even if another violation is new. The probe subtracts project prefixes but assumes one forbidden case in position two and treats every collection other than `records` as a fault (`tools.mjs:199–213`).
 - All these checks meet at O23–O24. The five flags lose how a check fell short. A missing flag cannot distinguish success, omission and reuse. Two equal verdicts can leave different parts at O25–O26, so the next call can face different proof checks or trials.
 
 #### Histories behind the guard
@@ -178,7 +184,7 @@ As in the [candidate evaluation](../../../docs/guard-candidates/evaluation.md), 
 
 ## Stand-ins
 
-Only the copy's `commands.js` and `verify.js` see them, through a module resolve hook on their imports of `./tlc.js`, `./checks.js` and `./proofs.js`.
+Only the copy's `commands.js` and `verify.js` see them, through a module resolve hook on their imports of `./tlc.js`, `./checks.js` and `./proofs.js`. The same hook lets the probe observe calls from `verify.js` to `./processes.js`. The real process and timer run throughout.
 
 - The form of the translations is given as correct; the cases, the comparison and the proofs are given as clean or as the test says; the proof system is given as found.
 - The model's steps come from one real run of TLC, with the rule broken on it, applying nowhere or its search stopped where the test says so.
@@ -193,7 +199,7 @@ No stand-in supplies the approval comparison, a digest, a record, the result, a 
 - A guard that cannot be checked.
 - A change of the guard item, its cases or a cited item, an item added or gone, and an approval record that cannot be read, is a link or is edited by hand.
 - A change of the words while this guard itself is checked, after it is loaded, and two commands running at once.
-- A binding that fails or is stopped at the time limit, and a kept fault whose patch does not apply.
+- A binding that fails or is stopped before completion, and a kept fault whose patch does not apply.
 - The printed count of guards that pass, and a status other than 0 over a guard that passes.
 
 ## Sinks
