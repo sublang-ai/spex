@@ -35,6 +35,80 @@ Not driven, and so not observed:
 - a host's engine preparation of the staged tree: the command line has no engine, and the rule leaves that preparation to the host;
 - the placement of the installed skill and playbook in the clone's agent folders, which copies the installed files.
 
+### What the [account](account.md) adds
+
+This revision changes nothing the guard checks. It compares the guard with [environments-72](../../../specs/packages/environments.md#environments-72). The guard has work outstanding.
+
+#### Outstanding
+
+- “Never stores” applies when bytes first stand under the digest. A bad write erased by the copy check can look exactly like rejection before storage. The guard cannot compare the bytes hashed, written to a temporary and renamed into place.
+- Another install, a writer or collection can change a shared entry after the missing list, before the copy read or after it. The guard cannot tell whose write it was, whether the copy met bad bytes or which entry removal took.
+- Two missing paths can share one digest. A good first response can fill it before a bad second response arrives. Rejection of that second response, naming its path and installing nothing are unchecked.
+- The manifest, support files, translations, other packages and other lock orders are missing. A later fetch can stop an earlier package's copy. Storage, installation, the first failure named and removal of just the damage encountered go unchecked there.
+- Cached answers, archive checksum failure versus a bad member, former copies, partial seeds, provider changes, built-in omission and Git can change which bytes arrive and which earlier writes survive. The guard misses rejection, naming, removal and recovery on those routes.
+- Input edits, competing swaps, reuse and repair can change which lock governs, whether copying starts and whether an old tree survives. A refusal at placement can follow a successful swap. The guard cannot tell which files were newly installed on those paths.
+- It cannot follow bytes from staging through callbacks or an extra cross-device copy to the installed tree, or distinguish a failed read or write from a known mismatch followed by failed removal. The final digest, removal and file-specific refusal are unchecked there.
+
+**Questions for the person** (as read, no run has shown it)
+
+- If removal throws before the digest error, the damaged entry can remain and the command can report only a storage problem. What must be removed and reported then? If another writer repaired the path after the read, must removal take that replacement or only the damaged entry?
+- A changed temporary or staged file can reach its destination without another digest comparison. Which changes by outside writers or non-engine callbacks must the installer withstand? Which lock governs if a caller changes its inputs or supplies a lock and disk version that do not correspond? The rule expressly excepts host preparation for its engine.
+- Does “fetch it again” require a new request, or can a verified former copy, cache or another install supply it?
+- When several files differ, must the refusal name the first failure encountered? May it name more than one?
+
+#### Gaps in the evidence
+
+- The driver appends bytes. It never substitutes equal-length bytes with file times preserved. It records neither the requests (including the retry) nor whether archive or raw bytes served. `kept` cannot tell a good entry from absence after partial failure.
+- The stand-in shows no deployed registry, proxy or mirror choices. The driver catches a command refusal without observing process exit. Two names fail the binding before judgment. This note has no evidence of removal on both Windows and other hosts.
+- No case follows a failed skill fetch with a retry that tests retention of the playbook, combines a bad fetch with stored damage, alters both downloads or plants damage before the first install. The model allows all four.
+- With several differences, the model predicts the first failure but the rule translations can accept another name, even one never reached. The second install at [guard.yaml](../../environments-73/guard.yaml#L108) omits `other: []` though the rule checks it. All three translations disclose one drafter.
+
+#### Where the entries go
+
+“In the model” below names what the guard holds today. “Outstanding” names what still belongs in the model. Only the two unconfirmed guarantees below are open. Source names use the account's directories. For O3, O4 and O38, read the ranges ending at 505 in the account through the last line of `requests.ts`, 503 here.
+
+**In the model**
+
+- H1, H2, I1, I2, O1, O9, R5 share one starting point for `install`, a current registry lock, a fresh target and the sequence's home. The two paths have distinct digests and a fixed order. The driver supplies these constants.
+- H3, O15–O17, I4, R4 give `altered` for the one provider. An altered archive falls back to raw files. The same choice of altered files controls both answers. Only the resulting good or bad fetch enters the model.
+- H4, I3, O11, O13, O19, R1 keep absence, matching bytes or other bytes per followed file. Presence skips fetching even for damaged bytes. A failed fetch leaves earlier successful insertions in place. `alter` can write at either digest between calls, even on a miss.
+- H5, I7, O20, O21, O26, O35, R2 keep the result of copying in order. After acquisition the first bad copy fails and loses its entry, leaving later damage for another call. `failed`, `named`, `installed`, `other` and `kept` describe the command's end in the fresh clone and home.
+
+**Outstanding where paths meet**
+
+- H1, H2, I1, I2, O1–O4, O6, O7, O9, R5 meet at the library install. Install can take a current lock directly. Update resolves again, add and remove first change the proposed requests, and a host supplies the lock and version separately. Keep the root, home, live checks, source, prior Git and cache work, saved versions and actual selection. Serialization sorts files but parsing retains their order. Search details drop out once those results are fixed (`settle.ts:390–410,495–551`, `lock.ts:69–75,145–159`, `install.ts:194–207,610–622`).
+- O8, O36–O38, T2, T4 share O7's input changes. Initialization can publish requests alone or also a lock. Edits can replace requests, and restoration can rewrite or unlink either input without undoing store or tree changes. Keep absence, conflicts and what was read before each write. Direct unversioned lock saves bypass the writer (`settle.ts:414–437`, `lock.ts:173–177`, `files.ts:353–359,420–426`).
+- H5, I7, O9, O10, O12, O29 share the reuse decision. Record text, standing files and the verified installed manifest can avoid copying without rehashing other files. Reduced reuse comes **after** acquisition and omission, so store writes survive. Repair can leave an old tree on failure (`install-record.ts:139–163`, `requirements.ts:16–28`, `install.ts:651–690`, [DR-251](../../../specs/decisions/251-installs-copy-from-the-store.md#consequences)).
+- H4, I2, I3, O11, O13, O34 share the current and former lookup. Current presence wins unread. A bad former copy counts as missing. A good one goes through O19 and can still serve after current damage is removed. Collection uses its own selection, retains unexpected adoption failures and can remove former, current and aged temporary files (`store.ts:98–112,147–195`).
+- H3, I4, O15, O31, R4 share version answers. Listing and command completion can update the per-origin cache. A matching checksum can admit an inventory that stops even a fully stored install. Archives share a checksum location across origins. Keep provider order, eligibility and actual replies. A returned format mismatch can advance, a client format error stops (`install.ts:224–303,332–364,478–489`, `registry.ts:175–180,373–375`).
+- I5, O14, O32, O33, T7 share local material with resolution and registry calls. Shipped data can override a validated record, then a file read prefers current bytes. Direct seeding rereads missing files before saving the record. Seed or provider failure can leave a prefix, changing the next provider's missing list and archive threshold. Exhaustion can omit the built-in (`builtins.ts:64–80,126–170,379–405`, `install.ts:342–369,393–405,490–494`).
+- O16, O17, O18, I6 meet O13, O14 and O32 at O19 only for the digest check. A bad cached archive is discarded, a bad download checksum permits raw fallback and a matching archive with a wrong inventory fails before member insertion. Git checks the commit, export and whole capture before inserting the original missing list. Raw responses go straight to insertion in turn, even for a repeated digest. Keep each stopping path and earlier writes (`install.ts:289–321,370–385,492–515`, `git-source.ts:151–178`).
+- O19, O20, O35, T3, T7, T8, R1, R2 share paths without the target writer. Keep the call and home, supplied array at hash and write, both presence checks, temporary and rename, intervening cache and store changes, and each I/O result. Copy writes its local buffer but removes by pathname. Removal errors can escape before the path-specific error (`store.ts:72–90,126–136`, `files.ts:450–453,514–530`, `install.ts:705–709,723–728`, `settle.ts:347–385,414–416`).
+- O21, O22, O24, R5 share requirements and preparation with reuse. A preparation error can abort staging where in-place preparation logs it. All packages are acquired before staging. Keep package and file order, staged validation, requirements, confinement, host failure and callback timing. Staged validation checks release structure without comparing every digest again. The engine's own transformations are excepted (`install.ts:466–472,531–548,628–648,671–718`).
+- H6, O25–O27, T1, T4–T6, R3 distinguish the separate swap and placement intervals under the target writer. Keep busy and ownership outcomes, independent input writers, the initial inode, competing stages, changes in place, the two moves, extra copy, restoration and actual commit. A later call can lose the swap or reuse the winner. Placement checks versions and standing names first. Both writer calls check before creating an absent parent and check under the writer even when the parent already stands (`install-record.ts:50–74`, `install.ts:639–642,717–776`, `settle.ts:555–573`, `exports.ts:1295–1305`, `files.ts:278–305`).
+
+For R3, this copy has `@openclaw/fs-safe` 0.26.13. Its `dist/file-lock-sync.js:353–355` acquires the lock for the callback. Neither call wraps acquisition of package bytes or copying out of the store.
+
+**Left out**
+
+- O5 converts only empty selections. Its writes count with O7 and T2 (`reformat.ts:20–28,33–60`).
+- O23 prepares an existing tree without copying from the store. Later changes seen by reuse count with O10 and T6 (`install.ts:801–822`).
+- O28, O30, O39–O41 and independent O29 reads return inspection, location or attribution results. They reserve no entry and fix no later install choice. O27 keeps the current-state check, O31 the notice writes and O10 the manifest read (`current.ts:55–95`, `list.ts:88–118,136`, `exports.ts:1456–1495`, `export.ts:274–283`, `store.ts:63–69`).
+- Live paths have no locked files to copy (`lock.ts:157`, `install.ts:622`). Agent-folder copies and discovery names are outside the installed tree. Placement can still change the command result.
+
+**Open**
+
+- R2 supplies no durability guarantee after interruption. Which stored or installed bytes survive, including whether a removed file stays gone, is unchecked.
+- R5 supplies no evidence of which hosts isolate staging and caller-owned inputs. The guard cannot establish which locked bytes reach publication in those hosts. The changes themselves remain outstanding.
+
+#### What the cases and faults show
+
+The [driver](binding.mjs#L114-L137) packs the release, resolves the lock and checks order and digests. Its [final reads](binding.mjs#L211-L224) cannot show a temporary breach. Compare [the model's first failure and the rule's choice of name](../../environments-73/translations/a.tla#L59-L98) with the [retry step](../../environments-73/guard.yaml#L78-L88). The latter asks only for both files installed.
+
+The [historical defect](../../../docs/guard-candidates/defects.md#L30) is the altered stored file installed without checking it again. Both file kinds have refusal cases. The forbidden installation uses the skill. `unchecked-copy` restores that omission, `altered-kept` leaves the damage, `quiet-refetch` retries silently and `crlf-stored` rewrites stored bytes after copying. `unverified-store` drops **both** checks, so it cannot isolate a bad insertion later removed. The [historical control](../../../docs/guard-candidates/reference.md#L31) also replaced links with copies. The guard observes neither link identity nor edits through an installed path. The [writer intervening within one call](../../../docs/guard-candidates/evaluation.md#L49) and an overtaken install remain outstanding where they change which bytes land.
+
+No probe brings the ordinary tests into this guard. The environment contract tests describe [independent copies, archive disagreement and collection](../../../src/lib/environment/environment-contract.integration.test.ts#L840-L945), [removal and the retry request](../../../src/lib/environment/environment-contract.integration.test.ts#L1020-L1028), [cache reuse and fallback](../../../src/lib/environment/environment-contract.integration.test.ts#L1326-L1344) and [competing installs and placement](../../../src/lib/environment/environment-contract.integration.test.ts#L1626-L1676). Other tests cover [seed repair, support bytes and omission](../../../src/lib/environment/seed.integration.test.ts#L120-L175), [process exit and retry](../../../src/package-registry.integration.test.ts#L470-L490) and [offline reuse](../../../src/package-registry.integration.test.ts#L526-L557). These are readings of the tests only.
+
 ## The code the rule depends on
 
 The declaration's `code` names four files; the rest of `src` is copied and built, but is not that code.
