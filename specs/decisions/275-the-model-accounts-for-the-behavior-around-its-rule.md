@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-25); revised (2026-12-25).
+Accepted (2026-12-25); revised (2026-12-26).
 Amends [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md).
 
 ## Context
@@ -135,6 +135,20 @@ Spex has one small model for each rule and no standing description that the mode
 - An outstanding difference is no difference left open.
   Nobody has chosen to leave it, the revision claims nothing about whether what remains is enough, and the skill tells the person that the guard has work outstanding.
 
+### What a guard teaches about its rule goes into the spec
+
+- What guarding a rule teaches about the rule itself is written as items.
+  A requirement the rule's wording did not state becomes its wording, or an item of its own.
+  A history that no case speaks of becomes a case of the guard item ([DR-256](256-what-a-guard-models-and-observes.md)): two operations that overlap, for instance, become a permitted case with both credits counted and a forbidden one with a credit left out.
+  A person decides which requirements are meant.
+  What the code does today is a reason to ask and no requirement by itself.
+- A spec package carries that to another project as the items it already carries, linted, cited and approved like any other.
+  A package holds nothing else for guards: no note, model, proof, driver, kept fault or record, and its format gives a guard no place.
+- What is true of one implementation only stays in that project's account and review note: a mechanism, what it promises, where a difference arose.
+  A project that guards a placed rule describes the behavior around it from its own code, as for any rule.
+- An author passes on only what they require of every implementation.
+  A hint that requires nothing has no place in a package.
+
 ## Consequences
 
 - A guard is no longer drafted from one rule and the code alone.
@@ -157,7 +171,14 @@ Spex has one small model for each rule and no standing description that the mode
 - The reader and the kept account stay the way the skill applies this decision for now.
   The other guards are reviewed under it in stages, and one whose model already holds its differences keeps its model.
   What an account costs to keep in step is not known.
-- What an account does not lead an agent to see, a person's case or a package's guard note can still name ([DR-276](276-guard-notes-travel-as-a-skill-of-the-package.md)).
+- What an account does not lead an agent to see, the rule's wording or a person's case can still name.
+  In an earlier round on the defect that no draft reached with the account, 12 of 12 drafts given a rule that states the property could express the overlap, 3 of them given that rule alone, against 0 of 3 given the rule as first written [[1]].
+  That rule was written knowing the defect, no guard was finished from those drafts, and no round compares items with prose notes.
+- A project that takes up a changed guard item brings its guard in agreement with the new cases: fresh translations, proofs and approval, and a kept fault for a new forbidden case.
+  Code that fails a case keeps the guard from passing, and only an effect the rule forbids shows the rule broken [[guards-23](../packages/guards.md#guards-23)].
+- Knowledge that requires nothing no longer reaches other projects: why a tempting check does not settle a history, what would make the history harmless, and which settings were never run.
+  Prose notes in a package carried it, and on that one defect 3 of 3 drafts with the note would probably run into the defect, by a blind judge's reading, against 0 of 3 without it [[1]].
+  They are withdrawn because they bind no one and Spex can check nothing they say.
 
 ## References
 
