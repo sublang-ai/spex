@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=1c161dea10a327024feb925bd49e4592a03a77990f54680a6e519316c8293f16 own=299d7e53a366a6b126820054959449b2bd5ca3d5f64cf335294d341d87123b93 -->
+<!-- skill-atlas:source sha256=9fe130f5de41ded4a31a43ef2da273aff6326c2f1f4332e612156bd33bd55123 own=a94096a357893cf335647230552aa9f2c78734caae54bd51a61e4b78df0ab8d4 -->
 > 本文件是 `reader-prompt.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # Reader 提示词
@@ -16,7 +16,7 @@
 | `<project>` | 项目的根目录 |
 | `<account>` | [行为描述](account.zh-CN.md)的路径，并注明 `new` 或 `extend it` |
 
-不要给 Reader 别的任何东西：不给用例、声明、守卫文件、审查说明、对候选规则的研究或包中的笔记，也不透露你预期什么。
+不要给 Reader 别的任何东西：不给用例、声明、守卫文件、审查说明或对候选规则的研究，也不透露你预期什么。
 
 ## 描述规则周围的行为
 

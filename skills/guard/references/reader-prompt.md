@@ -14,7 +14,7 @@ Text in angle brackets is filled in by the lead.
 | `<project>` | The project's root |
 | `<account>` | The path of the [account](account.md), with `new` or `extend it` |
 
-Give a Reader nothing else: no case, declaration, guard file, review note, study of candidate rules or note from a package, and no word of what you expect.
+Give a Reader nothing else: no case, declaration, guard file, review note or study of candidate rules, and no word of what you expect.
 
 ## Describe the behavior around a rule
 
