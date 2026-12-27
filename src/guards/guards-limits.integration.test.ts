@@ -2,11 +2,11 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-32, guards-33), DR-244 and DR-252: `spex
+ * Guards package (guards-32, guards-33, guards-58), DR-244 and DR-252: `spex
  * verify` on variants of the fixture project of
  * `guards-fixture.test.ts` in which one thing reaches the time limit:
  * the model's check, the run of TLC that judges the code's records,
- * and a command of the binding. Each scenario waits for the limit, so
+ * a binding command and the copy’s process. Each waits for the limit, so
  * they are kept in a file of their own, apart from the suites whose
  * runs would slow the others they wait beside.
  */
@@ -18,11 +18,20 @@ import {
   B,
   PROOF_B_FILE,
   BINDING_YAML,
+  CASES_ON_CODE,
   CODE,
+  CODE_OK,
   DECLARATION,
+  FAULT_FILE,
+  GETS,
   GUARD_FILE,
   GUARD_YAML,
+  MODULE,
   NOT_REPRODUCED_REASON,
+  OTHER_FAULT,
+  OTHER_FAULT_FILE,
+  RECORDS_OK,
+  SLOW_EXIT,
   SRC,
   TRANSLATION_A,
   lineOf,
@@ -31,6 +40,17 @@ import {
   useFixture,
   withinLimit,
 } from "./guards-fixture.test.js";
+import {
+  CASES_LINES,
+  PMODULE,
+  causes,
+  forbiddenCase,
+  plimit,
+  probesWithinLimit,
+  replay,
+  sequence,
+  take,
+} from "./guards-probes-fixture.test.js";
 
 useFixture();
 
@@ -132,6 +152,70 @@ describe("spex verify: what reaches the time limit", { concurrency: 3 }, () => {
     );
     assert.equal(ran.lines.at(-1), `  Does not pass — only one translation; the result is Inconclusive; kept fault grants-twice not caught; ${NOT_REPRODUCED_REASON}`);
     assert.equal(ran.code, 1);
+  });
+
+  it("a timeout after the module finished leaves all its sequences standing", async () => {
+    const { ran, seconds } = await withinLimit(
+      (limit) => ({ [MODULE]: SLOW_EXIT, [GUARD_FILE]: swap(GUARD_YAML, "seconds: 60", `seconds: ${limit}`) }),
+      /TLC was stopped after/,
+    );
+    assert.equal(lineOf(ran.lines, "  On the code:"), CODE_OK, ran.stdout);
+    assert.deepEqual(under(ran.lines, "  On the code:"), [CASES_ON_CODE, RECORDS_OK]);
+    assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
+    assert.equal(under(ran.lines, "  Result:")[0], `    a timeout: not done after ${seconds} seconds`);
+    assert.equal(ran.lines.at(-1), "  Does not pass — the result is Inconclusive");
+    assert.equal(ran.code, 1);
+  });
+
+  it("the tests still expose a violation after the module finishes and times out on exit", async () => {
+    const grant = sequence("3", "TestGrant", [take("ann", true, "ann", []), take("bob", true, "ann", ["bob"])]);
+    const { ran, seconds } = await probesWithinLimit(
+      (limit) => replay({ "4711.jsonl": CASES_LINES + grant }, { [PMODULE]: SLOW_EXIT, ...plimit(limit) }),
+      /TLC was stopped after/,
+    );
+    assert.equal(lineOf(ran.lines, "  On the code:"), CODE_OK, ran.stdout);
+    assert.ok(ran.lines.includes("    the project's tests ran with the probes on: 3 sequences of records, each whole"), ran.stdout);
+    assert.match(lineOf(ran.lines, "    164 records"), /in 58 sequences: 163 matched, 1 gave an effect the rule forbids/);
+    assert.deepEqual(forbiddenCase(ran.lines), [
+      `  Forbidden case "${GETS}": the code as it stands does this`,
+      '    "TestGrant" (4711.jsonl, seq "3")',
+    ]);
+    assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Violated on the code");
+    assert.deepEqual(causes(ran.lines), [`    a timeout: not done after ${seconds} seconds`]);
+    assert.equal(ran.code, 1);
+  });
+
+  it("a kept fault that times out after completion is explained by the steps tested", async () => {
+    const { ran, seconds, elapsed } = await withinLimit(
+      (limit) => ({
+        [FAULT_FILE]: null,
+        [OTHER_FAULT_FILE]: OTHER_FAULT,
+        [MODULE]: swap(SLOW_EXIT, '"utf8") ===', '"utf8") !=='),
+        [GUARD_FILE]: swap(GUARD_YAML, "seconds: 60", `seconds: ${limit}`),
+      }),
+      /TLC was stopped after/,
+    );
+    assert.ok(elapsed >= seconds * 1000, ran.stdout);
+    assert.ok(!ran.stdout.includes("a timeout:"), ran.stdout);
+    assert.equal(
+      lineOf(ran.lines, "  Kept fault"),
+      "  Kept fault last-waiting: not caught — the code gave no effect the rule forbids in 52 steps tested; 3 did not give the model's effect",
+    );
+  });
+
+  it("a runner that reports a binding failure and times out on exit leaves both causes", async () => {
+    const { ran, seconds } = await withinLimit(
+      (limit) => ({
+        [MODULE]: swap(SLOW_EXIT, "leave(state.lock);", 'throw new Error("no way out");'),
+        [GUARD_FILE]: swap(GUARD_YAML, "seconds: 60", `seconds: ${limit}`),
+      }),
+      /TLC was stopped after/,
+    );
+    assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive", ran.stdout);
+    assert.deepEqual(under(ran.lines, "  Result:").slice(0, 2), [
+      "    a failing binding: leave threw: no way out",
+      `    a timeout: not done after ${seconds} seconds`,
+    ]);
   });
 
   it("a command that does not end in the time limit is a timeout", async () => {

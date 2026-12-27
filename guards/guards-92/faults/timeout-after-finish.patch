@@ -1,0 +1,14 @@
+Ignore the copy's timeout once the runner has written its completion line.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -631,7 +631,7 @@
+       if (ran.timedOut) {
+         const timeout: Short = { kind: "timeout", seconds: limits.seconds, what: { kind: "module-failed", ended: "timeout" } };
+         if (incomplete) short.push(timeout);
+-        else exitTimeout = timeout;
++        else if (!finished) exitTimeout = timeout;
+       } else if (incomplete) {
+         const status = ran.code === null ? "" : ` (status ${ran.code})`;
+         short.push({

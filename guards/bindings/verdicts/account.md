@@ -107,11 +107,11 @@ On the project copy or after O20 applies a change, run commands in declaration o
 
 ### O15 Drive cases and model steps
 
-When a module exists, start one child with the ordered calls. Watch resolved project modules outside the copy except installed dependencies. Load the driver, start a fresh state per sequence, cause calls in order and validate effects, then attempt optional cleanup even after a call failure. Report completed sequences by position, then completion before process exit. Outside loads, driver errors, missing completion or timeout can leave only earlier observations. Read parseable messages, retaining observed positions and reported problems. The parent checks for timeout or early end only if it reads neither completion nor a reported problem. The timer can fire after completion is written and before the parent sees exit. A driver problem skips tests. Without a module go directly to O16.
+When a module exists, start one child with the ordered calls. Watch resolved project modules outside the copy except installed dependencies. Load the driver, start a fresh state per sequence, cause calls in order and validate effects, then attempt optional cleanup even after a call failure. Report completed sequences by position, then completion before process exit. Retain observed positions and any reported driver error or outside load. Without any of those problems or a completion line, report a timeout if the process reached its limit and an early end otherwise. On the project copy a timeout during exit adds a cause even after completion or a reported problem. On a fault copy only a timeout that prevented completion can explain an uncaught fault. Without a module go directly to O16.
 
 ### O16 Run tests and collect probes
 
-With a test command and no driver problem, supply the copy's separate records destination. Keep start failure, time, status, timeout and remaining-process information. If started, read output even after an unsuccessful ending. Read regular line streams in name order, skip empty lines, record stray entries, reject cut-off or malformed lines, validate typed values and retain additional values only from accepted records. Group placed lines and keep the contiguous readable prefix after a single valid start at zero. Missing or duplicate positions, bad entries, extra starts, material after an end or absent end leave a broken sequence. A directory read error handled as an operating-system failure resets the probe collection and retains the cause. Optionally retain raw lines. No tests leaves only driver observations.
+Run the test command if declared and either no module ran or it completed every sequence, even if stopped at the limit during exit. Supply the copy's separate records destination. Keep start failure, time, status, timeout and remaining-process information. If started, read output even after an unsuccessful ending. Read regular line streams in name order, skip empty lines, record stray entries, reject cut-off or malformed lines, validate typed values and retain additional values only from accepted records. Group placed lines and keep the contiguous readable prefix after a single valid start at zero. Missing or duplicate positions, bad entries, extra starts, material after an end or absent end leave a broken sequence. A directory read error handled as an operating-system failure resets the probe collection and retains the cause. Optionally retain raw lines. No tests leaves only driver observations.
 
 ### O17 Judge observations
 
@@ -328,8 +328,8 @@ Source locations below are relative to the project root. Unprefixed TypeScript n
 - O12 — verify.ts 1574–1581, 1650–1761
 - O13 — verify.ts 494–501, 530–572, 675–679, copy.ts 240–371, files.ts 499–518
 - O14 — verify.ts 428–442, 573–589, 1981–1986
-- O15 — runner.ts 85–154, 164–212, verify.ts 592–636
-- O16 — verify.ts 640–679, records.ts 208–346, 376–465
+- O15 — runner.ts 85–154, 164–212, verify.ts 593–643, 1784–1790
+- O16 — verify.ts 645–682, records.ts 208–346, 376–465
 - O17 — verify.ts 810–920, records.ts 38–42, 474–535, harness.ts 385–418, checks.ts 844–927
 - O18 — verify.ts 952–1190, 1761–1779, records.ts 568–647
 - O19 — verify.ts 1740–1751, 1781–1796, record.ts 267–282
