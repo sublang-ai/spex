@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+foreign remove <tmp>/spex/trial-tKGdGZ
+after check disk=A lock=true
+simulated foreign=true ageMinutes=11
+rival replace=true disk=B lock=false
+before resume disk=B lock=false
+resumed replace=true disk=absent exists=false

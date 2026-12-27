@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+== c3 — 2026-12-26T04:12:55.546Z, node v25.5.0
+outside program: substituted 20 ms after the guard's block was printed; report.json already written: false
+spex verify exit: 0
+  stdout: Proofs: accepted — the proof system 342a744 proved, for any values, that each model keeps the rule and b agrees with a
+  stdout: Result: Rule proved, code validated
+  stdout: Passes
+  stdout: 1 of 1 guards pass.
+the person's folder still stands (same inode): true
+  removed from it: []
+  changed in it: ["report.json"]
+  added to it: []
+  left as it was: false
+  report.json now begins: "{\n  \"format\": 1,\n  \"spex\": \"5.0.0\",\n  \"guard\": \"lock-9\",\n  \"passes\": true,\n  \"result\": \"Ru"

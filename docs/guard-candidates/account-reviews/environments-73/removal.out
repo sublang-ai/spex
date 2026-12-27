@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+<tmp>/removal-FenUFv
+skills/greet/SKILL.md locked e9a1663e8258c81853497e3c34ddd46de6eb02a67d80d851d48c772a5b16d9a9
+before 92bf1dcdd32965f1c267c064d83acebdb8de52c090bbb42f259e058d87540e1a
+exit 1  spex install: cannot write the Spex home — make the folder writable, then retry
+ named false
+library repeat EACCES rm at key true
+store 92bf1dcdd32965f1c267c064d83acebdb8de52c090bbb42f259e058d87540e1a installed absent disk lock unchanged true

@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+generated free <tmp>/tmp/generated-rCm2BM
+reader <tmp>/tmp/generated-rCm2BM/.spex/skills/mine READER [ 'SKILL.md', 'personal.txt' ]
+report {"changed":true,"claude":[],"skipped":[{"name":"kit","folder":".claude/skills"}]}
+after mine ABSENT  agent [ 'kit' ]

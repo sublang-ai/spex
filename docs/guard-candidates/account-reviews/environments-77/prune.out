@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+prune placed <tmp>/tmp/prune-y1Iw9z
+prior { format: 2, skills: [ 'kit' ] }
+callback before rmSync(join(dir, name), { recursive: true }); exists true marked true
+reader <tmp>/tmp/prune-y1Iw9z/.claude/skills/kit READER [ 'SKILL.md', 'personal.txt' ]
+report {"changed":true,"claude":[{"name":"kit","folder":".claude/skills","action":"removed"}],"skipped":[]}
+after kit ABSENT  agent []
+prune absent <tmp>/tmp/prune-uiNMRD
+prior { format: 2, skills: [ 'kit' ] }
+callback before rmSync(join(dir, name), { recursive: true }); exists false marked false
+reader <tmp>/tmp/prune-uiNMRD/.claude/skills/kit READER [ 'SKILL.md', 'personal.txt' ]
+report {"changed":true,"claude":[{"name":"kit","folder":".claude/skills","action":"removed"}],"skipped":[]}
+after kit ABSENT  agent []

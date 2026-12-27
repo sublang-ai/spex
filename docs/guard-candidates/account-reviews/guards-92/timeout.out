@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+<tmp>/attempt-xLgqj0
+approve status 0
+{
+  kind: 'found',
+  program: '<tmp>/tlapm/bin/tlapm',
+  version: '342a744',
+  stdlib: '<tmp>/tlapm/lib/tlapm/stdlib',
+  solvers: [
+    'Isabelle (Isabelle2025)',
+    'zenon (zenon version 0.8.4 [a268] 2017-11-14)',
+    'Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf)',
+    'LS4 (unknown)'
+  ],
+  pinned: false,
+  variable: 'SPEX_TLAPM'
+}
+runner 1 pid 42506 ms 10006 code null signal SIGKILL last {"kind":"finished"}
+runner 2 pid 46506 ms 176 code 0 signal null last {"kind":"finished"}
+
+lock-9 — checks the rule lock-3:
+  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
+  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
+  Approval: approved
+  Check record: written, commit guards/lock-9/checked.json
+  Cases, without the code: each of 2 translations allows the 2 permitted cases and forbids the 1 forbidden case
+  Translations against each other: 2 translations, in agreement at every step TLC reached
+  On the model: TLC 2.19 checked every state the model of translation a reaches: 13 states, 52 steps; the rule applied at 24 steps
+    TLC's own estimate of the chance it missed a state: 1.4E-16
+  Proofs: accepted — the proof system 342a744 proved, for any values, that each model keeps the rule and b agrees with a
+  On the code: 52 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+    the 2 permitted cases went as their steps state
+    156 records in 55 sequences: 156 matched, 0 not judged; the rule applied at 76; they reached 52 of the model's 52 steps
+  Result: Rule proved, code validated
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 342a744 and its solvers are sound: not checked
+             the module reports every event truly and in order: checked in part, by each kept fault
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+    Spex 5.0.0, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 342a744 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    no Git revision, copied files sha256 6c3bd1860e4c
+    limits: 10 seconds for each run of a tool and each command
+  Kept fault grants-twice: caught at step 2 of the permitted case "a second taker waits"
+    1. take who=ann -> granted=true holder=ann waiting={}
+    2. take who=bob
+       the model gives granted=false holder=ann waiting={bob}
+       the code gave   granted=true holder=ann waiting={bob}
+       forbidden by the rule
+  Forbidden case "a second taker gets the lock": reproduced by kept fault grants-twice
+    grants-twice: the module, the forbidden case "a second taker gets the lock"
+  Passes
+passes = true reasons = []
