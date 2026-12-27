@@ -169,8 +169,12 @@ Spex has one small model for each rule and no standing description that the mode
   The finished guard reports a breach where the two repairs of that defect are undone on today's code, and passes on the code as it stands.
   It placed about 150 entries and proposed 21 cases, 2 of which were added, the other differences named as outstanding.
 - The reader and the kept account stay the way the skill applies this decision for now.
-  The other guards are reviewed under it in stages, and one whose model already holds its differences keeps its model.
-  What an account costs to keep in step is not known.
+  A guard whose model already holds its differences keeps its model.
+- The 25 other guards of Spex and of that project were then reviewed against an account, with nothing they check changed [[1]].
+  Of 93 claims that the code can break a rule, each run and then challenged by a second worker, 30 stand, 44 depend on how the rule is read, 17 are weaker than claimed and 2 do not stand.
+  No review without an account was made for comparison.
+  The reader, the lead's comparison and the writing took about 360,000 tokens for a guard on average, with GPT-6.3 Astra at Medium effort.
+- What an account costs to keep in step is not known.
 - What an account does not lead an agent to see, the rule's wording or a person's case can still name.
   In an earlier round on the defect that no draft reached with the account, 12 of 12 drafts given a rule that states the property could express the overlap, 3 of them given that rule alone, against 0 of 3 given the rule as first written [[1]].
   That rule was written knowing the defect, no guard was finished from those drafts, and no round compares items with prose notes.
