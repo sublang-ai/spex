@@ -478,6 +478,8 @@ type CopyRun =
       /** What ended the module's process before every sequence was
        * caused. */
       short: Short[];
+      /** A timeout after the runner reported completion or a problem. */
+      exitTimeout: Extract<Cause, { kind: "timeout" }> | null;
       /** The test command, or null where it was not run. */
       tests: TestsRan | null;
       /** The lines the tests wrote, or null where none were read. */
@@ -591,6 +593,7 @@ async function runCopy(
     // The module's sequences, where the binding has a module.
     const observed = new Map<number, Fields[]>();
     const short: Short[] = [];
+    let exitTimeout: Extract<Cause, { kind: "timeout" }> | null = null;
     if (binding.module) {
       const job: Job = {
         root: realpathSync.native(guard.root),
@@ -622,18 +625,20 @@ async function runCopy(
         else if (line.kind === "ended") short.push({ kind: "binding", cause: told(line.cause), what: { kind: "module-failed", ended: "error" } });
         else if (line.kind === "finished") finished = true;
       }
-      // The runner writes "finished" before it exits: the limit applies
-      // to the process until it has ended (guards-12).
-      if (short.length === 0) {
-        if (ran.timedOut) short.push({ kind: "timeout", seconds: limits.seconds, what: { kind: "module-failed", ended: "timeout" } });
-        else if (!finished) {
-          const status = ran.code === null ? "" : ` (status ${ran.code})`;
-          short.push({
-            kind: "binding",
-            cause: told(`the process ended before every sequence was caused${status}${becauseOf(ran.failed ?? ran.errors)}`),
-            what: { kind: "module-failed", ...(ran.failed !== null ? { ended: "not-started" } : endedWith(ran.code)) },
-          });
-        }
+      // The limit covers exit too, but only an early stop prevents
+      // tests (guards-12) or explains an uncaught fault (guards-24).
+      const incomplete = !finished && short.length === 0;
+      if (ran.timedOut) {
+        const timeout: Short = { kind: "timeout", seconds: limits.seconds, what: { kind: "module-failed", ended: "timeout" } };
+        if (incomplete) short.push(timeout);
+        else exitTimeout = timeout;
+      } else if (incomplete) {
+        const status = ran.code === null ? "" : ` (status ${ran.code})`;
+        short.push({
+          kind: "binding",
+          cause: told(`the process ended before every sequence was caused${status}${becauseOf(ran.failed ?? ran.errors)}`),
+          what: { kind: "module-failed", ...(ran.failed !== null ? { ended: "not-started" } : endedWith(ran.code)) },
+        });
       }
     }
 
@@ -674,7 +679,7 @@ async function runCopy(
         if (unread === null && shop.keep !== null) keepLines(copy.records, shop.keep, fault === null ? "lines" : `lines-${fault.name}`);
       }
     }
-    return done({ kind: "done", observed, short, tests, read, unread, book });
+    return done({ kind: "done", observed, short, exitTimeout, tests, read, unread, book });
   } finally {
     removeCopy(copy);
   }
@@ -1777,7 +1782,12 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
         cases: new Map(assessed.reproduced.map(({ label, sequence }) => [label, sequence])),
       };
       if (assessed.notRepeated !== null) causes.push(assessed.notRepeated);
-      causes.push(...copied.run.short, ...assessed.causes);
+      const { short, exitTimeout } = copied.run;
+      // Under Result, a timeout follows a binding failure and precedes
+      // an outside load (guards-26).
+      causes.push(...short.filter((cause) => cause.kind !== "outside"));
+      if (exitTimeout) causes.push(exitTimeout);
+      causes.push(...short.filter((cause) => cause.kind === "outside"), ...assessed.causes);
     }
 
     // The kept faults' inputs as loaded for step 1 and copied for step
