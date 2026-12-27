@@ -1297,7 +1297,9 @@ An open entry does not stop the guard from passing, and `spex verify` does not m
 Read the open entries before you rely on the guard.
 Where keeping something would make the guard too large to run on every change, the agent shows you the cost and asks before it leaves it open.
 
-If the rule came with a spec package, the package may hold its author's [guard notes](packages.md#guard-notes), which the agent reads once it has placed the account of your own code.
+If the work reveals a requirement the rule leaves unstated, the agent proposes wording to you, just as it proposes a case for a difference the model keeps.
+The rule and the guard item's cases [travel with the spec](packages.md#what-guarding-a-rule-teaches-you).
+Details specific to your code stay in your project's account and review note.
 
 ## Strengthen an existing guard
 

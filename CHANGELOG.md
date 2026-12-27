@@ -23,12 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `guard` skill 6.0.3 looks up a line of a report in
   `references/results.md` by the words the line prints and reads only the
   section it leads to, no longer the whole file.
-- The `guard` skill 6.1.0 has a separate agent describe the behavior
+- The `guard` skill 7.0.0 has a separate agent describe the behavior
   around the rule from the code before it writes the declaration, and
   keeps that account in `account.md` in the binding's folder. The review
   note says where each entry went and what the guard leaves open, and the
-  agent tells you the latter when it finishes. The skill also reads the
-  guard notes a spec package brings and writes yours on request.
+  agent tells you the latter when it finishes. It proposes wording for
+  requirements the rule leaves unstated and cases for differences the
+  model keeps. Only the spec items carry those lessons to other projects.
 - The scaffold's `meta.md` keeps a spec package's `Intent` to three
   sentences on what the package is for, and its `map.md` summary to one
   (meta-23), with shared terms in a list opening `External Behavior`.

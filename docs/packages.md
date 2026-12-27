@@ -689,52 +689,14 @@ applet route. Their installed files provide no execution isolation.
   requests a different folder for that name, change its `path` to the
   exported folder before publishing this copy.
 
-#### Guard notes
+#### What guarding a rule teaches you
 
-If you [guard](guards.md) a rule of your spec, you can pass on what that
-taught you to projects that guard the same rule on their own code.
-A guard note says which differences between histories can change the
-rule's outcome, why, when one would not matter, what shows it, and what
-your guard leaves open. The guard itself stays in your project.
-
-Ask your agent to write a note with the `guard` skill. Keep the notes in
-a skill folder named `guard-notes`, one file for each guard item you
-choose to write about:
-
-```text
-notes/guard-notes/
-  SKILL.md       name: guard-notes
-  widgets-3.md   the note for guard item widgets-3
-```
-
-1. Export it with the spec. Give the package its own description, since a
-   first export otherwise takes the skill's:
-
-   ```sh
-   spex export my-org/widgets --spec specs/packages/widgets.md \
-     --skill notes/guard-notes --description "Widgets and their rules"
-   ```
-
-2. In `spex-packages/my-org/widgets/meta.yaml`, remove
-   `- skills/guard-notes` from `main`, and check `description` there and
-   in `README.md`. The notes are then installed with the package and
-   placed in no agent's skill folder. Later exports keep that `main`.
-3. Check the release. The files listed include the notes:
-
-   ```sh
-   spex publish my-org/widgets --dry-run
-   ```
-
-After you edit a note, pass `--skill notes/guard-notes` again. Export
-finds a skill by itself only in `.claude/skills/` and `.agents/skills/`.
-Spex does not check that a note is named after an item of your spec.
-
-A project that installs the package finds the notes in
-`.spex/packages/my-org/widgets/skills/guard-notes/`, or in the
-package's own folder where it is taken from a path. Neither `spex add`
-nor `spex list` mentions them. The `guard` skill looks there by itself
-when it guards a rule of the placed spec, and says so where that
-folder holds another version than the spec's first line names.
+If [guarding a rule](guards.md) reveals a requirement that applies to
+every implementation, put it in the rule's wording. Put histories that
+distinguish a pass from a breach in the guard item's permitted and
+forbidden cases. The package carries both in its spec like any other
+items. Keep details specific to your code in your project's account
+and review note.
 
 ### `spex migrate`
 

@@ -4518,7 +4518,7 @@ describe('the repository\'s skills', () => {
     assert.match(zhGuide, /`Passes`.*未满足/);
   });
 
-  test('guard accounts for the behavior around its rule and reads and writes guard notes (agent-skills-14)', () => {
+  test('guard accounts for the behavior around its rule (agent-skills-14)', () => {
     const guard = byName('guard');
     const source = fs.readFileSync(guard.file, 'utf8');
     const [items, declaration, translations, , binding, sixth] = guard.steps.map((st) => stepText(guard, st));
@@ -4529,7 +4529,7 @@ describe('the repository\'s skills', () => {
       const end = text.indexOf('\n## ', at + 1);
       return text.slice(at, end < 0 ? undefined : end);
     };
-    const [account, reader, notes, evidence, instep] = ['account.md', 'reader-prompt.md', 'notes.md', 'evidence.md', 'in-step.md'].map(reference);
+    const [account, reader, evidence, instep] = ['account.md', 'reader-prompt.md', 'evidence.md', 'in-step.md'].map(reference);
     const holds = (text, rules) => {
       for (const [rule, pattern] of rules) assert.match(text, pattern, rule);
     };
@@ -4540,14 +4540,15 @@ describe('the repository\'s skills', () => {
     }, 0);
 
     // The six steps.
-    inOrder(items, ['[keep its first line](references/notes.md#read-a-note) before you change the file', 'inspect the guards: run `spex guard read`']);
+    assert.match(items, /inspect the guards: run `spex guard read`/);
     inOrder(declaration, ['Before you write any of the declaration, read [references/account.md](references/account.md)', '[references/reader-prompt.md](references/reader-prompt.md)', 'Now read the code that does what the rule speaks of',
-      'check it against the code you read', '[Place every entry of the account](references/account.md#place-every-entry) and record its place in `review.md`', '(references/account.md#what-a-shared-operation-may-forget)', 'Only then [read a guard note](references/notes.md#read-a-note)', 'Then write:']);
+      'check it against the code you read', '[Place every entry of the account](references/account.md#place-every-entry) and record its place in `review.md`', '(references/account.md#what-a-shared-operation-may-forget)', 'Then write:']);
     assert.match(declaration, /Take no more than its entry in the account promises/);
     assert.match(translations, /^Show no Drafter the guard file, the account, the review note, another translation or your own view of the answer\.$/m);
     assert.match(binding, /\[Validate each difference the model keeps\]\(references\/account\.md#validate-each-difference-kept\), on each supported configuration that behaves differently in it/);
     assert.match(binding, /\[the account's part of the note\]\(references\/account\.md#record-it-in-the-review-note\) up to date/);
     assert.match(sixth, /tell them each entry or difference it leaves open, with the part of the rule the guard leaves unchecked/);
+    assert.ok(sixth.includes('Where this work showed that the rule leaves a requirement unstated, propose wording for it to the person, just as you propose a case for a difference the model keeps. Write nothing else for other projects.'));
     assert.match(source, /What \[the account\]\(references\/account\.md#place-every-entry\) leaves open is neither: it is a limit you tell the person, and the guard is finished with it/);
 
     // The Reader and the account.
@@ -4564,7 +4565,7 @@ describe('the repository\'s skills', () => {
     }
     holds(reader, [
       ['the text of each item the rule cites', /and the text of each item it cites/],
-      ['nothing else given', /Give a Reader nothing else: no case, declaration, guard file, review note, study of candidate rules or note from a package/],
+      ['nothing else given', /Give a Reader nothing else: no case, declaration, guard file, review note or study of candidate rules/],
       ['no verdict', /Say nowhere whether the code keeps the rule/],
       ['no project history', /no project history and nothing under `guards\/` except an existing account\. Change no file but the account/],
       ['from what is held', /From what is held, find every place in the project that reaches it/],
@@ -4645,27 +4646,6 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /\[keep the account in step\]\(account\.md#keep-it-in-step\)[^\n]*Where there is no account, have a Reader write one[^\n]*Where an entry must be in the model and no approved case speaks of it, keep it in the model, propose the case to the person and record in the review note that none speaks of it yet/);
     assert.match(evidence, /Check the boundary first, against \[the account\]\(account\.md\), and have a Reader write one where there is none\. Place each entry the review note does not/);
 
-    // The guard notes.
-    const read = section(notes, 'Read a note');
-    inOrder(read, ['Before Step 1 changes the spec file, read its first line', '`<!-- Placed by Spex from <org>/<pkg> <version>; … -->`',
-      '`.spex/packages/<org>/<pkg>/`', '`source.path`', 'Where it is missing, or `version` in its `meta.yaml` differs from the first line\'s, run `spex install`, which can place the spec anew, and read the first line again',
-      'Read no note until you have placed the entries of [the account](account.md#place-every-entry)', 'attribute nothing in the notes to this rule', '`skills/guard-notes/<guard item ID>.md`',
-      'Take each difference the note names as one more history to [place](account.md#place-every-entry)', 'Leave one out only as you would any other history, on what this project\'s account shows: the guarantee the note says would make it not matter, or another the author did not think of', 'name the note by package, version and item', 'Show a note to no Reader and no Drafter']);
-    assert.match(notes, /It is no evidence about any code, requires no event, excuses no omission and settles no case/);
-    assert.match(source.split('## Later changes')[1], /^- When the person asks for what this guard taught to travel with the spec's package, \[write a guard note\]\(references\/notes\.md#write-a-note\)\.$/m);
-    holds(section(notes, 'Write a note'), [
-      ['on request, for a finished guard', /Write one when the person asks, for a guard that is finished, and settle its wording with them/],
-      ['the differences, those left open included', /each difference between histories that can change the rule's outcome, a difference this guard leaves open included/],
-      ['what would make one not matter', /what an implementation would have to guarantee for it not to matter/],
-      ['product terms', /name a mechanism of this project only as an example/],
-      ['what stays out', /Put in no declaration, translation, proof, driver, kept fault or record, and do not restate the model/],
-      ['the skill', /a folder named `guard-notes`, with a `SKILL\.md` whose `name` is `guard-notes`/],
-      ['the export', /`spex export <org>\/<pkg> --spec <the spec file> --skill <that folder>`/],
-      ['out of main', /remove `skills\/guard-notes` from `main`/],
-      ['the description', /check `description`, and the same text in `README\.md`/],
-      ['the dry run', /`spex publish <org>\/<pkg> --dry-run` checks the release/],
-    ]);
-
     // The same in the zh-CN translations.
     const zh = fs.readFileSync(path.join(guard.dir, 'SKILL.zh-CN.md'), 'utf8');
     const part = (from, to) => {
@@ -4676,21 +4656,21 @@ describe('the repository\'s skills', () => {
     const [itemsZh, declarationZh, translationsZh, bindingZh, sixthZh] = [
       ['### 步骤 1：', '### 步骤 2：'], ['### 步骤 2：', '### 步骤 3：'], ['### 步骤 3：', '### 步骤 4：'], ['### 步骤 5：', '### 步骤 6：'], ['### 步骤 6：', '## 让守卫跟上变更'],
     ].map(([from, to]) => part(from, to));
-    const [accountZh, readerZh, notesZh, evidenceZh, instepZh] = ['account.zh-CN.md', 'reader-prompt.zh-CN.md', 'notes.zh-CN.md', 'evidence.zh-CN.md', 'in-step.zh-CN.md'].map(reference);
+    const [accountZh, readerZh, evidenceZh, instepZh] = ['account.zh-CN.md', 'reader-prompt.zh-CN.md', 'evidence.zh-CN.md', 'in-step.zh-CN.md'].map(reference);
 
-    inOrder(itemsZh, ['先[记下它的第一行](references/notes.zh-CN.md#阅读笔记)', '先检查各个守卫：在项目根目录运行 `spex guard read`']);
+    assert.match(itemsZh, /先检查各个守卫：在项目根目录运行 `spex guard read`/);
     inOrder(declarationZh, ['在编写声明的任何部分之前，先阅读 [references/account.zh-CN.md](references/account.zh-CN.md)', '[references/reader-prompt.zh-CN.md](references/reader-prompt.zh-CN.md)', '现在阅读做着规则所谈之事的代码',
-      '对照你读到的代码核实它', '[确定每个描述项的归处](references/account.zh-CN.md#确定每个描述项的归处)，并记入 `review.md`', '(references/account.zh-CN.md#共用的操作可以忽略什么)', '这之后才[阅读守卫笔记](references/notes.zh-CN.md#阅读笔记)', '然后写出：']);
+      '对照你读到的代码核实它', '[确定每个描述项的归处](references/account.zh-CN.md#确定每个描述项的归处)，并记入 `review.md`', '(references/account.zh-CN.md#共用的操作可以忽略什么)', '然后写出：']);
     assert.match(declarationZh, /不要取用超出它在行为描述中的描述项所承诺的东西/);
     assert.match(translationsZh, /^不要向任何 Drafter 展示守卫文件、行为描述、审查说明、其他转译或你自己对答案的看法。$/m);
     assert.match(bindingZh, /\[验证模型保留的每项区别\]\(references\/account\.zh-CN\.md#验证保留的每项区别\)，在支持的配置中，凡是在这项区别上行为不同的，每种都要验证/);
     assert.match(bindingZh, /更新\[说明中关于行为描述的部分\]\(references\/account\.zh-CN\.md#记入审查说明\)/);
     assert.match(sixthZh, /告诉他们其中留为未决的每个描述项或区别，以及守卫因此没有检查规则的哪一部分/);
+    assert.ok(sixthZh.includes('如果这次工作发现规则的措辞遗漏了某项要求，就向用户提议如何表述这项要求，如同为模型保留的区别提议用例一样。除此之外，不要为其他项目编写任何内容。'));
     holds(zh, [
       ['zh-CN an open entry holds nothing back', /\[行为描述\]\(references\/account\.zh-CN\.md#确定每个描述项的归处\)中留为未决的部分不属于这两者：它是你要告诉用户的一处局限，守卫带着它照样完成/],
       ['zh-CN the Reader outside the model', /^\| Reader \| [^\n]*编写行为描述[^\n]*\| 一个全新的子代理，在编写声明之前运行，不参与模型的任何工作 \|$/m],
       ['zh-CN the fallback without subagents', /^没有子代理时，也由你亲自[^\n]*编写行为描述，在考虑声明之前写好，并在最终报告中说明它不是由独立的 Reader 编写的。$/m],
-      ['zh-CN a guard note on request', /^- 用户要求让这个守卫带来的经验随规格的包一起传播时，\[编写守卫笔记\]\(references\/notes\.zh-CN\.md#编写笔记\)。$/m],
     ]);
 
     const fenced = (text) => /^```markdown\n[\s\S]*?^```$/m.exec(text)[0];
@@ -4702,7 +4682,7 @@ describe('the repository\'s skills', () => {
     }
     holds(readerZh, [
       ['zh-CN the text of each item the rule cites', /以及它引用的每个条目的全文/],
-      ['zh-CN nothing else given', /不要给 Reader 别的任何东西：不给用例、声明、守卫文件、审查说明、对候选规则的研究或包中的笔记/],
+      ['zh-CN nothing else given', /不要给 Reader 别的任何东西：不给用例、声明、守卫文件、审查说明或对候选规则的研究/],
       ['zh-CN a correction without the answer', /指名该描述项以及要在代码中重读的位置，绝不说它应当写什么/],
     ]);
     holds(accountZh, [
@@ -4766,24 +4746,6 @@ describe('the repository\'s skills', () => {
     ]);
     assert.match(instepZh, /\[让行为描述跟上变更\]\(account\.zh-CN\.md#让行为描述跟上变更\)[^\n]*没有行为描述时，按步骤 2 让 Reader 编写一份[^\n]*就把它留在模型中，向用户提议这个用例，并在审查说明中记下还没有用例谈到它/);
     assert.match(evidenceZh, /先对照\[行为描述\]\(account\.zh-CN\.md\)检查规则所依赖的代码范围，没有行为描述时让 Reader 编写一份。对审查说明中没有归处的每个描述项，确定它的归处/);
-
-    inOrder(section(notesZh, '阅读笔记'), ['在步骤 1 改动规格文件之前，先读它的第一行', '`<!-- Placed by Spex from <org>/<pkg> <version>; … -->`',
-      '`.spex/packages/<org>/<pkg>/`', '`source.path`', '与第一行指名的版本不同，就运行 `spex install`，然后再读一遍第一行，因为安装可能会重新放置规格',
-      '确定[行为描述](account.zh-CN.md#确定每个描述项的归处)各项的归处之前，不要阅读任何笔记', '不要把笔记中的任何内容当作针对这条规则的', '`skills/guard-notes/<guard item ID>.md`',
-      '当作又一段需要[确定归处](account.zh-CN.md#确定每个描述项的归处)的历程', '与其他历程一样，只有依据本项目的行为描述所显示的保证，才可以不纳入这项区别。可以是笔记说能使这项区别无关紧要的保证，也可以是作者没有想到的另一项保证', '用包、版本和条目指名这份笔记', '不要向任何 Reader 或 Drafter 展示笔记']);
-    assert.match(notesZh, /它不是关于任何代码的证据，不要求任何事件，不为任何遗漏开脱，也不裁定任何用例/);
-    holds(section(notesZh, '编写笔记'), [
-      ['zh-CN on request, for a finished guard', /用户提出要求时，为已完成的守卫编写笔记，并与用户一起确定措辞/],
-      ['zh-CN the differences, those left open included', /各段历程之间能改变规则结果的每项区别，包括这个守卫留为未决的区别/],
-      ['zh-CN what would make one not matter', /实现必须保证什么，才能使它无关紧要/],
-      ['zh-CN product terms', /只把本项目的某个机制当作例子提及/],
-      ['zh-CN what stays out', /不要放入声明、转译、证明、驱动模块、留存缺陷或记录，也不要复述模型/],
-      ['zh-CN the skill', /名为 `guard-notes` 的文件夹中，其中有一个 `SKILL\.md`，它的 `name` 是 `guard-notes`/],
-      ['zh-CN the export', /`spex export <org>\/<pkg> --spec <the spec file> --skill <that folder>`/],
-      ['zh-CN out of main', /从 `main` 中删去 `skills\/guard-notes`/],
-      ['zh-CN the description', /检查 `description` 以及 `README\.md` 中的同一段文本/],
-      ['zh-CN the dry run', /`spex publish <org>\/<pkg> --dry-run` 检查该发布版本/],
-    ]);
   });
 
   test('guard-candidates includes discovery from project evidence (agent-skills-20)', () => {

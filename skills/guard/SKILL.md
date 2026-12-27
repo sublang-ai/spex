@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with guard bundle, guard read, guard tools, verify --full, --output and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "6.1.1"
+  version: "7.0.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -99,7 +99,6 @@ If what the rule means is disputed, [settle it with the person](#a-disputed-guar
 
 ### Step 1: Write the items with the person
 
-Where the rule's spec was placed from a package, [keep its first line](references/notes.md#read-a-note) before you change the file.
 Before splitting or editing an item or changing a shared file, inspect the guards: run `spex guard read` from the project root and keep what it prints in a file outside the project.
 It prints one entry for every guard as JSON, read as `spex verify` loads a guard, and it checks nothing.
 
@@ -144,7 +143,7 @@ The account lists these operations and what keeps them apart: check it against t
 The model says what that code does, as far as the rule depends on it, so the declaration is written from the code:
 
 - Model as events the steps the code takes that the rule depends on: each place where it reads or changes what the rule speaks of, or what decides what it does next. Model only the operations and state needed to distinguish a permitted outcome from a breach.
-- [Place every entry of the account](references/account.md#place-every-entry) and record its place in `review.md`. Where two paths share one modeled operation, [keep or account for what differs between them](references/account.md#what-a-shared-operation-may-forget). Only then [read a guard note](references/notes.md#read-a-note) the rule's package brought, and place what it names.
+- [Place every entry of the account](references/account.md#place-every-entry) and record its place in `review.md`. Where two paths share one modeled operation, [keep or account for what differs between them](references/account.md#what-a-shared-operation-may-forget).
 - [Check that the model can show a breach](references/evidence.md#check-that-the-model-can-show-a-breach) and that a module can drive all its steps in the time limit.
 - A call that takes several such steps is several events; where calls can overlap, each event names its call. If a rule holds throughout a call, model the changes that could break it during the call.
 - A way a step can end that the code does not choose, as a network failure, is a param of the event.
@@ -336,6 +335,7 @@ Tell the person those results came from the check record. Still check the curren
 Then tell the person what it found: each case in plain words with its kind, each kept fault tried in this run with its outcome and, if caught, the sequence that caught it and any forbidden cases it reproduced, or, for kept faults taken from the check record, only what the record holds of them, the result with its counts, and every one of the report's `assumes` lines.
 Of the parts that ran, say which is which: TLC checked the model completely at the declared values; the proof system proved, for any values, that each model keeps the rule and that the translations agree; the code was validated against the model on every step of the model at the declared values, each from one sequence, or on the sequences the project's tests recorded, of which the report says how much of the model they reached.
 `Rule proved, code validated` is no proof about the code: the code can still break the rule in a run no test made. Never say that the code or the guard is verified, valid or proved. Show the person the shared review note and tell them each entry or difference it leaves open, with the part of the rule the guard leaves unchecked.
+Where this work showed that the rule leaves a requirement unstated, propose wording for it to the person, just as you propose a case for a difference the model keeps. Write nothing else for other projects.
 For a fault that restores the expected state before return and was tried in this run, identify the forbidden intermediate effect in the recorded sequence that caught it.
 
 When only approval is missing, or approval and what Spex found of a broken rule or case, show the person the whole guard item, the whole rule and the full text of every item either cites directly.
@@ -365,7 +365,6 @@ This part stands apart from the six steps. Never run `spex approve` when bringin
 After a change to an item, a translation, the code a rule depends on, a probe, a test, a helper, a kept fault or the binding, read [references/later-changes.md](references/later-changes.md) and follow it.
 
 - A second guard on the same interface reuses the binding: start at Step 1 with a new rule and name the same binding in its guard file.
-- When the person asks for what this guard taught to travel with the spec's package, [write a guard note](references/notes.md#write-a-note).
 
 ## Rules that hold throughout
 
