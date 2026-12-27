@@ -5,8 +5,8 @@
 
 ## Status
 
-The `guard` skill and its items are changed, and one guard is finished under the change (2026-12-25).
-The other guards are being reviewed in stages.
+Done (2026-12-27).
+The `guard` skill and its items are changed, one guard is finished under the change, and every other guard is reviewed against its account.
 
 ## Intent
 
@@ -21,14 +21,14 @@ Review each other guard against a fresh account before rebuilding anything in it
 - [x] The `guard` skill has an account written before the declaration, places every entry and validates each difference kept [[agent-skills-29](../packages/agent-skills.md#agent-skills-29)] [[agent-skills-30](../packages/agent-skills.md#agent-skills-30)] [[agent-skills-31](../packages/agent-skills.md#agent-skills-31)] [[agent-skills-32](../packages/agent-skills.md#agent-skills-32)].
 - [x] The skill proposes wording for an unstated requirement and cases for differences the model keeps [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
 - [x] One guard finished with the changed skill fails on the revision of its code that holds a repaired defect and passes on the repaired one.
-- [ ] Each existing guard of this repository has an account and a review note that places its entries.
+- [x] Each existing guard of this repository has an account and a review note that places its entries.
 
 ## Tasks
 
 1. [x] Change the skill, its translations, its items and tests, and the guides.
 2. [x] Finish one guard with the changed skill on a rule whose repaired defect the earlier guard missed, and replay it on the defective and the repaired revision.
    - Correct the skill where the run shows it wrong or unclear, and measure a changed instruction before keeping it.
-3. [ ] Review this repository's guards against their accounts, one binding per commit, each in a commit apart from any change to the code, starting with `scaffold-41`.
+3. [x] Review this repository's guards against their accounts, one binding per commit, each in a commit apart from any change to the code, starting with `scaffold-41`.
 4. [x] Withdraw the separate package guidance and update the skill, tests and guides so that what applies across projects travels in the rule and the guard item's cases.
 
 ## Verification
