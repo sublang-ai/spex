@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+late free <tmp>/tmp/late-RjCAw2
+callback before const hadTarget = standing(target); exists false marked false
+reader <tmp>/tmp/late-RjCAw2/.claude/skills/kit READER [ 'SKILL.md', 'personal.txt' ]
+report {"changed":true,"claude":[{"name":"kit","folder":".claude/skills","action":"placed"}],"skipped":[]}
+after kit [ '.spex-placed', 'SKILL.md' ] Placed from the package. agent [ '.spex-exports.json', 'kit' ]

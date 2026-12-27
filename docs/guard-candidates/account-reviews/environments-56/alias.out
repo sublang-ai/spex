@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+<tmp>/project
+install exit 0
+Wrote spex.lock
+Using zeta/kit 1.0.0 from folder zeta
+  Placed spec in specs/packages/kit.md (original)
+locked zeta/kit spec present=true
+packages -> ../.spex/skills
+<!-- Placed by Spex from zeta/kit 1.0.0; an edit makes this file yours. -->
+record zeta/kit
+install exit 0
+Updated spex.lock: spex.yaml changed
+Using acme/kit 1.0.0 from folder acme
+  Placed spec in specs/packages/kit.md (original)
+Using zeta/kit 1.0.0 from folder zeta
+  spec not placed — acme/kit claims specs/packages/kit.md. If you no longer need it, run spex remove acme/kit
+locked acme/kit spec present=true
+locked zeta/kit spec present=true
+packages -> ../.spex/skills
+<!-- Placed by Spex from acme/kit 1.0.0; an edit makes this file yours. -->
+record acme/kit

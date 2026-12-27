@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+== h3-lines — 2026-12-26T04:13:54.032Z, node v25.5.0
+spex verify exit: 1
+  stdout: Proofs: accepted — the proof system 342a744 proved, for any values, that each model keeps the rule and b agrees with a
+  stdout: Result: Rule proved, code validated
+  stdout: Passes
+  stdout: 1 of 1 guards pass.
+  stderr: spex verify: --output <tmp>/runs/h3-lines-dqzVk6/keep: lock-10/report.json: <tmp>/runs/h3-lines-dqzVk6/keep/lock-10 was not kept by spex verify
+the person's folder still stands (same inode): true
+  removed from it: []
+  changed in it: []
+  added to it: ["lines-grants-twice/","proofs-a/","proofs-b/","records/","records-grants-twice/","sequences-grants-twice.txt","sequences.txt","statements/"]
+  left as it was: false
+  lines/ now holds: ["95263.jsonl","poem.txt"]

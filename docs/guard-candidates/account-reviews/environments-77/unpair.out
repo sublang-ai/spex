@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+unpair placed <tmp>/tmp/unpair-Y3IOJn
+prior { format: 2, skills: [ 'kit' ] }
+callback before rmSync(join(dir, name), { recursive: true, force: true }); exists true marked true
+reader <tmp>/tmp/unpair-Y3IOJn/.claude/skills/kit READER [ 'SKILL.md', 'personal.txt' ]
+removed [ 'kit', 'kit' ]
+after kit ABSENT  agent []
+unpair absent <tmp>/tmp/unpair-iE0O3Z
+prior { format: 2, skills: [ 'kit' ] }
+callback before rmSync(join(dir, name), { recursive: true, force: true }); exists false marked false
+reader <tmp>/tmp/unpair-iE0O3Z/.claude/skills/kit READER [ 'SKILL.md', 'personal.txt' ]
+removed [ 'kit', 'kit' ]
+after kit ABSENT  agent []

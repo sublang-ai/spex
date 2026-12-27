@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+<tmp>/tmp/hard-Bq3Uoy/project
+before="<!-- Placed by Spex from acme/kit 1.0.0; an edit makes this file yours. -->\n\n# kit\n\nMy saved edit.\n" record=false physical=<tmp>/tmp/hard-Bq3Uoy/project/specs/packages/kit.md
+same inode=true
+Wrote spex.lock
+Nothing added yet — spex add <org>/<pkg>  exit=0
+after="<!-- Placed by Spex from acme/kit 1.0.0; an edit makes this file yours. -->\n\n# kit\n\nMy saved edit.\nspex.yaml text eol=lf\nspex.lock text eol=lf\nspecs/packages/*.md text eol=lf\n"
+appended="spex.yaml text eol=lf\nspex.lock text eol=lf\nspecs/packages/*.md text eol=lf\n"
+record=absent

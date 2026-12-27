@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+== h3-proofs — 2026-12-26T04:13:28.584Z, node v25.5.0
+outside program: substituted once statements/ stood; left aside: ["cases","compare","form-a","form-b","model","records","records-grants-twice","sequences-grants-twice.txt","sequences.txt","spex-verify.txt","statements"]
+spex verify exit: 1
+  stdout: Proofs: accepted — the proof system 342a744 proved, for any values, that each model keeps the rule and b agrees with a
+  stdout: Result: Rule proved, code validated
+  stdout: Passes
+  stdout: 1 of 1 guards pass.
+  stderr: spex verify: --output <tmp>/runs/h3-proofs-WpokFl/keep: lock-9/report.json: <tmp>/runs/h3-proofs-WpokFl/keep/lock-9 was not kept by spex verify
+the person's folder still stands (same inode): true
+  removed from it: []
+  changed in it: []
+  added to it: ["proofs-b/"]
+  left as it was: false
+  proofs-a/ now holds: ["letter.txt","parse","prove"]
