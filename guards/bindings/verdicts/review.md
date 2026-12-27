@@ -80,8 +80,14 @@ Both translations keep the standing and approved words and take the five conditi
 In `approved, the copy times out after reporting completion`, the lock's module waits in the exit handler on the project copy alone.
 The [probe](tools.mjs) reads the real `runProcess` answer and the runner's file before returning that answer to the verifier.
 It sees a timeout and one line per scheduled sequence followed by `finished`. The records match and the patched lock runs to exit and reproduces the forbidden take.
-Only `result` falls short. A pass in the report or status 0 would give the forbidden step of “an incomplete result passes”.
-[The integration test](../../../src/guards/guards-limits.integration.test.ts) checks the timeout cause and the counts of the sequences still judged. Of the verdict, the probe records only whether the guard passes.
+Only `result` falls short. The verifier keeps the observations and reports `Inconclusive` with the timeout.
+With [timeout-after-finish](../../guards-92/faults/timeout-after-finish.patch) restored, the verifier overlooks that timeout, reports `Rule proved, code validated` and passes. The probe independently establishes why that result was unearned.
+With [inconclusive-passes](../../guards-92/faults/inconclusive-passes.patch), the verifier reports `Inconclusive` and passes anyway.
+Both reproduce “an incomplete result passes” because the probe records only whether the guard passes for the same `short = {result}`.
+
+The [integration tests](../../../src/guards/guards-limits.integration.test.ts) also check what the verdict probe leaves out.
+After completion the tests of a mixed binding still run and a violation in their records outranks the timeout. A completed fault copy keeps its step counts as the explanation for an uncaught fault.
+A project runner that reports a binding failure and then times out leaves both causes.
 
 #### Outstanding
 
