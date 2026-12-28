@@ -4032,13 +4032,13 @@ describe('the repository\'s skills', () => {
     assert.match(reference('results.md'), /\| `translation <name>: the rule applies at no step of a permitted case` \|[^\n]*Where the same translation fails a permitted case in which the rule applies, that failure is the cause: settle it[^\n]*Otherwise add, with the person, a permitted case in which the rule applies \|/);
     assert.match(reference('results.zh-CN.md'), /\| `translation <name>: the rule applies at no step of a permitted case` \|[^\n]*如果同一份转译使某个规则在其中适用的允许用例失败，原因就是那个失败[^\n]*否则，与用户一起添加一个规则在其中适用的允许用例 \|/);
     // A model without end breaks the form of a translation: its Drafter corrects it, and no limit is raised.
-    const endless = 'The model must reach finitely many states at the declared values';
+    const endless = 'The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.';
     assert.match(reference('results.md'), /^- \*\*TLC reached the time limit\.\*\*[^\n]*whether a model has no end[^\n]*Have the Drafter of that translation[^\n]*\[correct its form\]\(drafter-prompt\.md#correct-a-translations-form\), and do not raise the limit for it\./m);
     assert.match(reference('results.zh-CN.md'), /^- \*\*TLC 到了时间限制。\*\*[^\n]*是不是没有尽头[^\n]*的 Drafter \[改正它的形式\]\(drafter-prompt\.zh-CN\.md#改正转译的形式\)，不要为此提高时间限制。/m);
-    assert.ok(reference('translation-form.md').includes(endless), 'the sentence the correction quotes is one of the form');
+    assert.ok(reference('translation-form.md').includes(` judge the rule. ${endless}\n`), 'the correction quotes a whole sentence of the form');
     // The link leads to this section alone, so what to quote stands in it.
-    assert.ok(reference('drafter-prompt.md').split("## Correct a translation's form\n")[1].includes(`\nFor a model that has no end, \`<cause>\` is the line that says TLC was stopped and, after it, this sentence of the format: \`${endless}\`.\n`));
-    assert.ok(reference('drafter-prompt.zh-CN.md').split('## 改正转译的形式\n')[1].includes(`\n对于没有尽头的模型，\`<cause>\` 是说明 TLC 被停止的那一行，其后加上格式中的这句话：\`${endless}\`。\n`));
+    assert.ok(reference('drafter-prompt.md').split("## Correct a translation's form\n")[1].includes(`\nFor a model that has no end, \`<cause>\` is the line that says TLC was stopped and, after it, this sentence of the format: \`${endless}\`\n`));
+    assert.ok(reference('drafter-prompt.zh-CN.md').split('## 改正转译的形式\n')[1].includes(`\n对于没有尽头的模型，\`<cause>\` 是说明 TLC 被停止的那一行，其后加上格式中的这句话：\`${endless}\`\n`));
     assert.match(reference('drafter-prompt.md'), /^Sent to the Drafter of a translation that `spex verify` cannot check, or whose model has no end\.$/m);
     assert.match(reference('drafter-prompt.zh-CN.md'), /^发给其转译无法被 `spex verify` 检查，或者其模型没有尽头的那个 Drafter。$/m);
     // A timeout that names nothing is told apart by the code's line and what is printed with it: after a failing
