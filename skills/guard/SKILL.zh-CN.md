@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=4cb0b2482070c24ff4eb0c96e8089918be613990526b5039a0aac45f9f80410b own=cc0efb90ac683ca2030643d6d148b1c5db3448f652d0cd459ebfa2922f600786 -->
+<!-- skill-atlas:source sha256=4035e20d8e686bd3778e095a3e31eb6a8708095219c3ebb4d56bacf26d603ea0 own=af7d1831b5b2abf841a2f204a2717c46c3caf7c98350ad06a6c3b27625f3885b -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -88,7 +88,7 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 
 [references/formats.zh-CN.md](references/formats.zh-CN.md) 给出条目、声明、守卫文件和 Spex 记录的形式，并以一个守卫为例从头走了一遍。
 在步骤 1 之前先读它。
-[references/module-probes-faults.zh-CN.md](references/module-probes-faults.zh-CN.md) 给出步骤 5 编写的文件的形式和编写它们的规则。
+[references/module-and-faults.zh-CN.md](references/module-and-faults.zh-CN.md) 给出步骤 5 编写的文件的形式和编写它们的规则；绑定有探针时，探针的形式和规则见 [references/probes.zh-CN.md](references/probes.zh-CN.md)。
 [references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 和 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md) 供 Drafter 和 Prover 阅读，只有由你亲自起草或证明，或者必须内联提供它们时，你才读。
 [references/results.zh-CN.md](references/results.zh-CN.md) 解释报告中的各行，供查阅本文件和其他参考文件都没有说明如何处理的行。
 查这样的一行时，用它打印的文字（不含名称和数字）在 results.md 中搜索，然后阅读搜到的内容和其中指明的小节。
@@ -260,7 +260,7 @@ Spex 报告其中任何一种时，阅读 [references/broken-rule.zh-CN.md](refe
 
 在编写任何证明之前先运行代码。如果代码与模型不符，模型或代码就必须改变，为旧模型编写的证明也就白费了。
 
-先把 [references/module-probes-faults.zh-CN.md](references/module-probes-faults.zh-CN.md) 从头到尾读完，直到最后一行：它给出模块、探针各行、留存缺陷和审查说明的形式，并各有一种绑定的例子，也给出编写它们的规则，本步骤不再重复这些规则。
+先把 [references/module-and-faults.zh-CN.md](references/module-and-faults.zh-CN.md) 从头到尾读完，直到最后一行：它给出模块、留存缺陷和审查说明的形式，也给出编写它们的规则，本步骤不再重复这些规则。
 声明各键的形式见 [references/formats.zh-CN.md](references/formats.zh-CN.md#声明bindingyaml)。
 
 选择能在规则应当成立时揭示违规的证据。[记录选择理由并核实各来源提供的证据](references/evidence.zh-CN.md)，包括用户要求的探针。
@@ -269,7 +269,7 @@ Spex 报告其中任何一种时，阅读 [references/broken-rule.zh-CN.md](refe
 逐一改变规则点名的每个字段以及其他会影响结果的字段，每次只改一个，其余保持相同。如果字段缺失也有影响，就试试缺失时的情况。布置外部改动时，只改变规则所比较的内容：重写文件时，保持它的名称、长度和各项时间不变，这样就能看到较省事的比较会失败。
 对明文规定的例外，既要测试条件成立的情况，也要测试条件不成立的情况。与用户一起加入一个依赖该例外的允许用例。
 如果调用可以重叠且顺序有影响，试一段同一实例上两个不同的调用都尚未完成的历程。
-如果需要在[调用期间执行外部操作](references/module-probes-faults.zh-CN.md#调用期间执行外部操作)，且模块能控制顺序，就通过已有的接口在一个事件中暂停真实调用，在另一个事件中放行。
+如果需要在[调用期间执行外部操作](references/module-and-faults.zh-CN.md#调用期间执行外部操作)，且模块能控制顺序，就通过已有的接口在一个事件中暂停真实调用，在另一个事件中放行。
 
 | 证据 | 何时使用 |
 | --- | --- |
@@ -282,14 +282,14 @@ Spex 报告其中任何一种时，阅读 [references/broken-rule.zh-CN.md](refe
 构建和测试可以生成新的产物和测试数据。
 绝不使用命令或模块改写复制来的项目输入文件或撤销留存缺陷。
 
-1. **模块。** 如果采用驱动方式，就按[它的形式](references/module-probes-faults.zh-CN.md#模块bindingmjs)编写模块 `guards/bindings/<binding>/binding.mjs`。
-2. **探针。** 如果采用探针，就按[探针](references/module-probes-faults.zh-CN.md#探针)一节所述，选定每个探针在哪里看到它的事件，再编写探针和它的序列。
-3. **用例。** 有模块时，由模块驱动每个用例。只有探针时，为每个允许的用例指明哪个测试的序列以它的各步开头，必要时编写该测试；并为每个禁止的用例准备一个测试，它的序列在留存缺陷的副本上以该用例的各步开头。如果某项具体风险只有在比最短路径更长的序列上才会出现，就加上这样的序列。检查[两种不同的操作会不会都算作演练了同一个用例](references/module-probes-faults.zh-CN.md#用例在哪里看到)。
+1. **模块。** 如果采用驱动方式，就按[它的形式](references/module-and-faults.zh-CN.md#模块bindingmjs)编写模块 `guards/bindings/<binding>/binding.mjs`。
+2. **探针。** 如果采用探针，先把 [references/probes.zh-CN.md](references/probes.zh-CN.md) 从头到尾读完，直到最后一行：它给出探针各行的形式和编写探针的规则。选定每个探针在哪里看到它的事件，再编写探针和它的序列。
+3. **用例。** 有模块时，由模块驱动每个用例。只有探针时，为每个允许的用例指明哪个测试的序列以它的各步开头，必要时编写该测试；并为每个禁止的用例准备一个测试，它的序列在留存缺陷的副本上以该用例的各步开头。如果某项具体风险只有在比最短路径更长的序列上才会出现，就加上这样的序列。检查[两种不同的操作会不会都算作演练了同一个用例](references/module-and-faults.zh-CN.md#用例在哪里看到)。
 4. **声明。** 不要在 `files` 中列出构建产物。绑定只有模块时，省略 `probes` 和 `tests`。
-   绑定有探针时，在 `probes` 中列出[每个属于探针的文件](references/module-probes-faults.zh-CN.md#哪些文件是探针)，其中绑定文件夹外的要由 `files` 涵盖。在 `tests` 中写下运行测试套件中能到达这些事件的最小部分的命令。
+   绑定有探针时，在 `probes` 中列出[每个属于探针的文件](references/probes.zh-CN.md#哪些文件是探针)，其中绑定文件夹外的要由 `files` 涵盖。在 `tests` 中写下运行测试套件中能到达这些事件的最小部分的命令。
    在 `sinks` 中写下各个汇点，即项目代码借以产生受守卫效果的文本，例如执行该效果的调用。在 `files` 的文件中逐一搜索每个汇点。含有某个汇点、且规则依赖于它的文件列入 `code`；在搜索过的文件中，含有汇点的测试逐个文件列入 `apart`，并在审查说明中写明每个为何另列。只要还有别的被复制文件含有汇点，Spex 就认定守卫无法检查。在合适的地方把探针放在汇点处，这样测试走到的每个调用方都能被观测到。
-5. **留存缺陷。** 按[它的形式](references/module-probes-faults.zh-CN.md#留存缺陷)，为每个禁止的用例编写一个再现它的 `guards/<guard>/faults/<name>.patch`。只在副本上植入或恢复缺陷。绝不为了让缺陷能再现而改动项目自身的代码。优先选择一个致因缺陷。逐一尝试撤去每个独立改动，检查缺陷是否仍能再现相应的用例、是否仍检验预期的观测点。如果某个改动只有与另一个改动一起才有可见的效果，就把这当作模型的一个问题：它缺少能让每个改动单独显现的时刻，这正是步骤 2 所检查的。加入这个时刻，或者在补丁说明中解释为什么必须组合使用，以及为什么不存在这样的时刻。能抓住组合在一起的缺陷，并不说明能单独抓住每个部分。如果规则在整个调用期间都必须成立，而最终状态可能掩盖违规，就选择一个在调用期间破坏规则、又在返回前恢复预期状态的缺陷。
-6. **审查说明。** 编写或复用 `guards/bindings/<binding>/review.md`，写全[参考文件](references/module-probes-faults.zh-CN.md#绑定的审查说明)要求的内容，并更新[说明中关于行为描述的部分](references/account.zh-CN.md#记入审查说明)。对应关系改变时，更新说明。
+5. **留存缺陷。** 按[它的形式](references/module-and-faults.zh-CN.md#留存缺陷)，为每个禁止的用例编写一个再现它的 `guards/<guard>/faults/<name>.patch`。只在副本上植入或恢复缺陷。绝不为了让缺陷能再现而改动项目自身的代码。优先选择一个致因缺陷。逐一尝试撤去每个独立改动，检查缺陷是否仍能再现相应的用例、是否仍检验预期的观测点。如果某个改动只有与另一个改动一起才有可见的效果，就把这当作模型的一个问题：它缺少能让每个改动单独显现的时刻，这正是步骤 2 所检查的。加入这个时刻，或者在补丁说明中解释为什么必须组合使用，以及为什么不存在这样的时刻。能抓住组合在一起的缺陷，并不说明能单独抓住每个部分。如果规则在整个调用期间都必须成立，而最终状态可能掩盖违规，就选择一个在调用期间破坏规则、又在返回前恢复预期状态的缺陷。
+6. **审查说明。** 编写或复用 `guards/bindings/<binding>/review.md`，写全[参考文件](references/module-and-faults.zh-CN.md#绑定的审查说明)要求的内容，并更新[说明中关于行为描述的部分](references/account.zh-CN.md#记入审查说明)。对应关系改变时，更新说明。
 7. **第一次检查。** 运行 `spex verify <guard>`。如果构建或导入普遍失败，先检查未改动代码的副本，再调查各个缺陷。只修正声明中的 `files`、`commands` 或 `tests`，或修正绑定的模块，然后再次运行。若问题出在项目自身的代码或构建配置中，就报告给用户。只有用户在本次对话中要求修复这个问题，才能单独修复。绝不为了修复这类问题而改写缺陷。保留每个缺陷的实际结果，包括 `not tried` 和 `not caught`。对不完整的序列或被拒的行，修补探针，绝不让探针报告模型所预期的东西。把不是模型效果的记录告诉用户。绝不改转译。
 
 只有当副本进程的主线程加载了副本之外的项目文件时，`spex verify` 才会指出该文件。
@@ -381,4 +381,4 @@ Spex 报告其中任何一种时，阅读 [references/broken-rule.zh-CN.md](refe
 ## 自定义
 
 `reader-prompt.md` 是告诉 Reader 的内容，`drafter-prompt.md` 是告诉每个 Drafter 的内容，`prover-prompt.md` 是告诉每个 Prover 的内容；编辑它们，可以改变行为描述、转译或证明的编写方式。
-`formats.md`、`translation-form.md`、`proof-form.md`、`results.md` 以及 `module-probes-faults.md` 中的形式，描述的是 `spex` 读取的文件和它打印的报告，所以只有在 `spex` 变化时才改它们。编辑 `module-probes-faults.md` 中的规则，可以改变步骤 5 编写这些文件的方式。
+`formats.md`、`translation-form.md`、`proof-form.md`、`results.md` 以及 `module-and-faults.md` 和 `probes.md` 中的形式，描述的是 `spex` 读取的文件和它打印的报告，所以只有在 `spex` 变化时才改它们。编辑后两个文件中的规则，可以改变步骤 5 编写这些文件的方式。

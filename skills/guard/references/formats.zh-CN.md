@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=5736245c1bfc140f6fd9d10a45f729033f18fe42af4cd89de838e452f495c64a own=c25e98b0694ffe117bdd9ce4845f6d14eebf8f4be4fa68b5dbb1425c6073a3fb -->
+<!-- skill-atlas:source sha256=e3b8f54a952ee19d965f7aa2fd0057b09e800c246b299f389e793fdc5988f270 own=a949999377827bdb59f5ad6d2c0af1ebacff4bcc7e97a8e36c319b8d44787ba5 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -9,7 +9,7 @@
 守卫是 `spex verify` 执行的一个测试条目，连同 `guards/<its ID>/` 下说明如何执行的文件。
 这个条目是**守卫条目**，`guard.yaml` 是**守卫文件**，**规则**是守卫检查的那一个行为条目。
 本文件从头到尾以一个守卫为例：Spex 自己的第一个守卫 `environments-56`，它检查一次安装放进项目的规格，在之后的安装带来另一个包的同名规格时，仍保有它的路径。
-步骤 5 编写的文件的形式见 [module-probes-faults.zh-CN.md](module-probes-faults.zh-CN.md)，其中有这个守卫的模块和一个留存缺陷。
+步骤 5 编写的文件的形式见 [module-and-faults.zh-CN.md](module-and-faults.zh-CN.md) 和 [probes.zh-CN.md](probes.zh-CN.md)，前者有这个守卫的模块和一个留存缺陷。
 它的转译和证明没有给出：[translation-form.zh-CN.md](translation-form.zh-CN.md) 和 [proof-form.zh-CN.md](proof-form.zh-CN.md) 用一条虚构的规则代替，这样这个守卫的任何 Drafter 都不会读到它的转译。
 
 ## 目录
@@ -46,7 +46,7 @@
 - 直接位于 `guards/` 下、除 `bindings` 之外的每个文件夹都是一个守卫。没有 `guard.yaml` 的文件夹会被报告为 `Cannot be checked — guards/<name>/guard.yaml: not found`，所以不要在那里放别的文件夹。
 - 守卫的文件夹只放 `guard.yaml`、`translations/`、`proofs/`、`faults/`、`approval.json` 和 `checked.json`，不放别的东西。`translations/` 只放 `<name>.tla` 文件，`proofs/` 只放 `<name>_proofs.tla` 文件，`faults/` 只放 `<name>.patch` 文件。除 `.DS_Store` 文件之外，任何其他条目都是错误。
 - 证明文件的 `<name>` 是该守卫某份转译的名字。不对应任何转译的证明文件是错误：`guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`。
-- 绑定的文件夹里有 `binding.yaml`。它可以没有 `binding.mjs`：直到本技能的步骤 5（见[绑定有模块之前](#绑定有模块之前)），以及在绑定只有探针时一直如此（见[探针](module-probes-faults.zh-CN.md#探针)）。绑定文件夹里的文件都不经批准：`spex verify` 在每次运行时检查绑定。
+- 绑定的文件夹里有 `binding.yaml`。它可以没有 `binding.mjs`：直到本技能的步骤 5（见[绑定有模块之前](#绑定有模块之前)），以及在绑定只有探针时一直如此（见[探针](probes.zh-CN.md)）。绑定文件夹里的文件都不经批准：`spex verify` 在每次运行时检查绑定。
 - 守卫、绑定或留存缺陷的名字由字母、数字、`.`、`_` 和 `-` 组成，以字母或数字开头。转译的名字限制更严（见[转译](translation-form.zh-CN.md#转译)）。
 - 两个 YAML 文件都写有 `format: 1`。本文件没有提到的键是错误。
 - 转译、它们的证明文件和留存缺陷按名字顺序读取。名字顺序中的第一份转译，就是其模型被检查、代码对照它接受验证的那一份，也是其他每份转译都要被证明与之一致的那一份。
@@ -137,7 +137,7 @@ When `spex verify` checks installs into a project in which several packages prov
 - `?` 只写一次，写在末尾：`set of package?` 是一个可以缺失的集合。
 - 没有 `int` 这个词，没有映射，没有集合的集合，也没有 `bool` 的集合。
 - 给效果字段留出余地，容纳出错的代码可能返回的东西。返回值超出其声明的类型算作绑定失败，绝不算违反，所以把声明为 `0..100` 的余额弄成 -1 的留存缺陷无法被抓住。探针写下的带有这种值的记录会被拒绝，所以要把范围声明得足够宽，容纳测试所记录的东西。
-- 一步的参数和效果中的值、模块接收和返回的值，以及探针各行中的值，都这样书写。一步和模块只使用已声明的值；探针的行可以带有集合的任意值（见[探针](module-probes-faults.zh-CN.md#探针)）。
+- 一步的参数和效果中的值、模块接收和返回的值，以及探针各行中的值，都这样书写。一步和模块只使用已声明的值；探针的行可以带有集合的任意值（见[探针](probes.zh-CN.md)）。
 - `values` 集合、参数或效果字段的名字是一个小写字母，后跟字母和数字。参数不能叫 `event`。
 - 事件的名字是一个字母，后跟字母、数字和 `_`。
 - 已声明的值是由可打印 ASCII 字符组成的字符串，不为空，两端没有空格，也不是 `none`、`true` 或 `false`。一个值只属于一个集合，只列出一次。
@@ -190,7 +190,7 @@ commands:
 | `files` | 一次运行会复制的项目文件。项目中存在的路径，从根目录算起，用 `/` 书写，每个只列一次，且不含 `node_modules` 或 `.git` 这一段。任何一项都不能是 `guards` 或位于其下，无论是按名字还是经由链接：绑定的文件夹会单独复制，不是被测代码。跟随链接后通到项目之外的路径会被拒绝：`files: '<path>' leads out of the project`。文件夹会整个复制，但不含任何名为 `node_modules`、`.git` 或 `.DS_Store` 的条目 |
 | `code` | 规则所依赖的代码：一个路径列表，每一项是 `files` 中的一项或位于其下的文件或文件夹，写法与 `files` 的一项相同。省略或为空时，取 `files` 中的每个文件。始终排除探针，即使它在所列文件夹中。留存缺陷只改动这些文件；其中某个文件改变时，守卫可能需要跟上变更（[检查记录](#检查记录)）。不被复制的路径会被拒绝：`code: '<path>' is not among the files a run copies` |
 | `commands` | 在副本中依次运行，用来构建它。每条命令是一个词的列表，程序在前，不经 shell 运行，以副本为工作文件夹。第一个词为 `node` 时，运行的是运行 `spex` 的那个 Node。非零退出状态算作绑定失败。每条命令在 `limits.seconds` 秒后被停止，这算作超时。可以省略 |
-| `probes` | 每个探针：一个装着写下一行、或算出一行所含内容的代码的文件，测试调用来引发一个事件并记录它的辅助函数就是这样，只在测试中编译或加载。一个包含一个或多个路径的列表，从根目录算起，用 `/` 书写，每个都是绑定文件夹中或 `files` 之中的一个文件。跟随链接后通到项目之外的路径会被拒绝：`probes: '<path>' leads out of the project`。与 `tests` 同时出现，或者省略（见[探针](module-probes-faults.zh-CN.md#探针)） |
+| `probes` | 每个探针：一个装着写下一行、或算出一行所含内容的代码的文件，测试调用来引发一个事件并记录它的辅助函数就是这样，只在测试中编译或加载。一个包含一个或多个路径的列表，从根目录算起，用 `/` 书写，每个都是绑定文件夹中或 `files` 之中的一个文件。跟随链接后通到项目之外的路径会被拒绝：`probes: '<path>' leads out of the project`。与 `tests` 同时出现，或者省略（见[探针](probes.zh-CN.md)） |
 | `tests` | 在探针开启的情况下运行项目测试的命令，写法与 `commands` 的一项相同。与 `probes` 同时出现，或者省略 |
 | `sinks` | 每个**汇点**：项目代码借以产生规则所守卫效果的一段文本，例如执行该效果的调用。一个包含一个或多个字符串的列表，每个由可打印 ASCII 字符组成，两端没有空格。可以省略 |
 | `apart` | 可以含有汇点、却不是规则所依赖代码的文件，例如汇点的测试。一个路径列表，每个路径的写法与 `code` 中的路径相同。它只让这些文件免于汇点搜索，此外不免除任何检查。只能与 `sinks` 一起出现 |
