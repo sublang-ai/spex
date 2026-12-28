@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=9740169bf1fdecb250b9de41a3d59834d1310d61347453c7616fa7ea443f9d33 own=196546e776d31468aaed9d56cbd229e9323dc4d728e540c2aed54c20d2388d4a -->
+<!-- skill-atlas:source sha256=eb140bffd52ebda63b10c9c13bd3838db75cf407013530af9045a70be0cdcd4e own=15c0b283f94999a62c2f76f423b849b573a8dc2ce5c25d60e593b3c2c3776cdc -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -813,7 +813,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 - **规则在模型的任何一步都不适用。** 声明的值或事件到达不了规则所说的东西。对照代码检查声明；改动它的集合或事件就意味着重新起草转译。
 - **绑定失败。** 什么算绑定失败，见 [module-probes-faults.md](module-probes-faults.zh-CN.md#模块bindingmjs)。有探针时，它还包括：测试命令无法启动，一条被拒绝的行，记录文件夹中有一项不是 `<name>.jsonl` 文件，记录文件夹无法读取（测试删除了它，或使其中某个文件无法读取），以及测试没有写下任何序列。记录文件夹无法读取时，探针的任何一行都不会被读取，连其中读得了的文件里的行也不读，只有模块的记录会被评判：先修好测试、让这个文件夹可以读取，再去判断某个用例是不是没有见到。`the project's files changed while the guard was checked` 表示绑定文件夹中的某个文件或某个探针在守卫加载之后被改动、新增或消失，或者复制的文件在制作某个留存缺陷的副本之前改变了：等没有东西在编辑项目时再次运行。路径经由一个离开项目的链接通向项目之外时，把文件放在项目里。
 - **序列没有重复。** 两个效果都会打印出来，分别为 `first` 和 `again`；TLC 会评判这两条记录，所以上面的结果往往是 `Code differs from the model`。如果那是代码自身的行为而不是模块的，就把它的原因做成一个事件，或者告诉用户这个行为无法这样验证。
-- **测试失败或被停止。** 在 `the tests ended with status <n>[: <cause>]` 和 `the tests were ended before they finished[: <cause>]`（被一个信号结束）中，`<cause>` 是测试命令标准错误的最后一行。它们的记录照样被判定，`a timeout: the tests were not done after <n> seconds` 之前写下的行也一样，除非记录文件夹无法读取。即使每条记录都匹配，结果仍是 `Inconclusive`。
+- **测试失败或被停止。** 在 `the tests ended with status <n>[: <cause>]` 和 `the tests were ended before they finished[: <cause>]`（被一个信号结束）中，`<cause>` 是测试命令标准错误的最后一行。它们的记录照样被判定，`a timeout: the tests were not done after <n> seconds` 之前写下的行也一样，除非记录文件夹无法读取。即使每条记录都匹配，结果仍是 `Inconclusive`。对于这个超时，找出是什么让测试一直没有结束，例如没有在清理时停掉的服务器；如果只是需要时间，就调高 `limits.seconds`，或让命令少跑一些测试。
 - **测试留下了仍在运行的进程。** Spex 在读取记录行之前停止了它们，所以它们还没写的内容都缺失了。Spex 只能看到测试命令进程组里的这类进程，或在 Linux 上环境中带有副本文件夹的进程；在 macOS 上开启了自己会话的进程，以及在 Windows 上的任何这类进程，都看不到。
 
 一个失败的绑定：
@@ -1020,13 +1020,13 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `not caught — the patch does not apply: <cause>` | 它指名的某个文件没有被复制或不是文本，或者某个改动块在哪里都不匹配：代码已经移动了 | 在今天的代码上写一个替代者，再现同样的禁止用例。在让守卫跟上变更时，只有补丁不再能应用的缺陷才可以被替换 |
 | `not caught — the patch changes nothing` | 打上补丁之后，每个被复制的文件都与原来一样 | 写一个能改变代码所做之事的补丁 |
 | `not caught — the binding failed: <cause>` | 带着这个留存缺陷，某条命令或模块失败了 | 如果原因指出某个值超出了它声明的类型，说明声明对出错的代码返回的东西来说太窄了：放宽它，并重新起草转译。若只有这个缺陷导致失败，选一个让代码仍能构建和运行、只改变它做什么的留存缺陷 |
-| `not caught — a timeout: not done after <n> seconds`、`a timeout: the tests were not done after <n> seconds`、`TLC was stopped after <n> seconds while it judged the records`、`TLC ran out of memory while it judged the records` | 带着这个留存缺陷，某条命令、副本的进程、测试命令或 TLC 被停止了 | 选一个不会让代码挂起的留存缺陷 |
+| `not caught — a timeout: not done after <n> seconds`、`a timeout: the tests were not done after <n> seconds`、`TLC was stopped after <n> seconds while it judged the records`、`TLC ran out of memory while it judged the records` | 带着这个留存缺陷，某条命令、副本的进程、测试命令或 TLC 被停止了 | 如果 `Result:` 下也有同样的原因，说明在项目自身代码上的运行同样被停止了：先按[结果为什么是 Inconclusive](#结果为什么是-inconclusive)解决它，缺陷不动，再运行一次。否则选一个不会让代码挂起的留存缺陷 |
 | `not caught — a project file was loaded from outside the copy: <path>` | 带着这个留存缺陷，模块访问了 `files` 没有列出的项目文件 | 把它加进 `files` |
 | `not caught — the translations judge a sequence of records differently: …`、`TLC was stopped after <n> second[s] while it judged the records under translation <name>`、`TLC ran out of memory while it judged the records under translation <name>` | 带着这个留存缺陷，并非每份判定了记录的转译都找到了被禁止的效果：它们对某个序列的判定不同，或者另一份转译的运行在判定它之前被停止了。它们判定不同的序列打印在这一行之下，与 `Result:` 下的一样 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive)下的同样原因 |
 
 对于 `Forbidden case "<label>": reproduced by no kept fault`：
 
-- 如果每个留存缺陷都是 `not tried`，先解决让它们没有被尝试的原因。
+- 如果每个留存缺陷都是 `not tried`，或者本应再现该用例的那个是 `not caught`，先解决其原因。
 - 否则，写一个让代码做该用例说绝不能发生之事的留存缺陷，或者修好本应做到这一点的那个。有模块时，模块会在每个缺陷的副本上引发该用例；只有探针时，必须有一个测试在缺陷的副本上以该用例的各步开头。
 - 仅在带有该缺陷的副本上出现的违规可能在别处抓住这个缺陷，却没有再现这个用例。
 

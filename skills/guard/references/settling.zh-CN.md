@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=e2342315399dfc61f045e976c192dfc65122ef737beb6a15c92040e8eac978d4 own=6d769194ec58a63b4ef213890cf51835517bae48cb933bb561fe3745b888fdf3 -->
+<!-- skill-atlas:source sha256=1532ec4fbedb2a813c1951f09ab4467b375e0f574b16e3cb4b676cfae4f33c9c own=af9d1022948d6d68243b6efd2b40c0becefbb914d6df57b0ef681ace2b48cedc -->
 > 本文件是 `settling.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 裁定一次运行报告的问题
@@ -79,7 +79,7 @@ TLC 找到了一个序列，在它之后，模型给出了一个规则禁止的�
 - `a sequence did not repeat` 表示模块或代码把某些东西从一个序列留到了下一个序列，或者依赖时钟或偶然。把它找出来。
 - `a sequence of records is not whole` 或 `a probe wrote what is no line of the binding` 要由探针来修补；`a permitted case was not seen on the code` 需要一个以该用例开头的测试。
 - `the tests ended with status <n>` 是项目的某个测试失败了：即使每条记录都匹配，结果仍是 `Inconclusive`。展示给用户。
-- 禁止用例之下的 `reproduced by no kept fault`：编写一个再现它的留存缺陷，或者修补本该再现它的那个。如果每个缺陷都是 `not tried`，先弄清原因。
+- 禁止用例之下的 `reproduced by no kept fault`：编写一个再现它的留存缺陷，或者修补本该再现它的那个。如果每个缺陷都是 `not tried`，或者本该再现它的那个是 `not caught`，先解决其原因。
 - `not caught — every violation on this copy was also found on the code as it stands` 表示代码现状已经以同样的方式破坏了规则，所以这次运行无法表明守卫能抓住这个缺陷。保留该缺陷：代码改动后会再次试验它。
 - 如果留存缺陷的结果是 `not caught`，原因是已判定的效果中没有规则禁止的效果，先确认测试是否触发了缺陷。
   - 如果测试没有触发缺陷，就让测试走到能触发缺陷的路径。使用模块时，可以声明缺少的输入值，或与用户一起为最短路径没有覆盖的事件序列添加一个允许用例。也可以改选模块能触发的缺陷，前提是它检验同一个观测点。如果原缺陷用来暴露暂时的违规，替代它的缺陷也必须破坏规则，并在返回前恢复预期状态。

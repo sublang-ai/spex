@@ -77,7 +77,7 @@ After a redraft, compare again in Step 4.
 - `a sequence did not repeat` means the module or the code keeps something from one sequence to the next, or depends on the clock or on chance. Find it.
 - `a sequence of records is not whole` or `a probe wrote what is no line of the binding` is the probe's to mend; `a permitted case was not seen on the code` needs a test that opens with the case.
 - `the tests ended with status <n>` is a test of the project that failed: the result stays `Inconclusive` even where every record matched. Show the person.
-- `reproduced by no kept fault` under a forbidden case: write a kept fault that reproduces it, or mend the one meant to. Where every fault is `not tried`, first see why.
+- `reproduced by no kept fault` under a forbidden case: write a kept fault that reproduces it, or mend the one meant to. Where every fault is `not tried`, or the one meant to is `not caught`, settle the cause first.
 - `not caught — every violation on this copy was also found on the code as it stands` means the code as it stands already breaks the rule in the same way, so this run cannot show that the guard catches this fault. Keep the fault: it is tried again once the code changes.
 - If a kept fault is `not caught` because no judged effect was forbidden, check whether the test triggered the defect.
   - If the test missed the trigger, exercise that path. With a module, declare missing input values or add, with the person, a permitted case for a history the shortest paths miss. Alternatively, choose a fault the module can reach that tests the same observation. If the fault is meant to expose a temporary breach, its replacement must also break the rule and restore the expected state before return.
