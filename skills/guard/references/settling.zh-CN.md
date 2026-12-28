@@ -1,13 +1,30 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=ecc6a2c716d4e6bdd9c506d6c57a01060b2f0c535c3cfd12b3f3d8d7294278e8 own=e26af964674dd7c2f4670b4c7ba6f4b7967922a2f7b47c2d950bf745144505b9 -->
+<!-- skill-atlas:source sha256=99e2ccc39a9adffd5c6e698bd24b581da9e0d010dcb1b787da79cc917037a019 own=21ecf8d8457e70efd4abe5b9db7efe337234dab64feeb488cf89d7edb336f232 -->
 > 本文件是 `settling.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 裁定一次运行报告的问题
 
 技能中[步骤 4](../SKILL.zh-CN.md#步骤-4裁定每一个区分序列) 和[步骤 5](../SKILL.zh-CN.md#步骤-5编写绑定和留存缺陷然后运行代码) 对运行所报告问题的处理。
-一份转译的 `When`、`While` 和 `Shall` 是规则，`Start`、`Legal`、`Effect` 和 `After` 是模型（[七个算子](translation-form.zh-CN.md#七个算子)）。
+一份转译的 `When`、`While` 和 `Shall` 是规则，`Start`、`Legal`、`Effect` 和 `After` 是模型。
+`Start` 是模型的起始状态，`Legal(s, e)` 说明事件 `e` 在状态 `s` 下究竟能否发生，`Effect(s, e)` 是代码在那里给出的唯一效果，`After(s, e)` 是其后的状态。
 规则在 `When(e) /\ While(s, e)` 的那一步适用；在那一步 `Shall(s, e, f)` 为 FALSE 时，规则禁止效果 `f`。
+
+## 转译的形式
+
+本节用于 `spex verify` 无法检查的转译，或者其模型没有尽头的转译。
+把保存着的转译复制到它的 Drafter 的文件夹中，并把下面几行发给这个 Drafter。如果宿主无法让它继续，就给一个全新的 Drafter 新建它自己的文件夹，并把这几行加到[步骤 3](../SKILL.zh-CN.md#步骤-3让转译被起草出来) 的消息中：
+
+```text
+Your translation cannot be checked. Correct its form.
+The file as it was saved: <its folder>/<name>.tla
+Cause: <cause>
+```
+
+`<cause>` 是指名这份转译的每一行 `Cannot be checked`，各自连同打印在它下面的行。
+对于没有尽头的模型，它是说明 TLC 被停止的那一行，其后加上形式中的这句话：`The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.`
+不要给出你对这个原因的任何解读，也不要提出任何建议。
+把改正后的文件原样复制回来，再次运行。
 
 ## 区分序列
 

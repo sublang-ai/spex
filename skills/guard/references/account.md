@@ -11,13 +11,24 @@ It is a description to draft from. Nothing validates it, so check an entry again
 ## Its form
 
 The account is `guards/bindings/<binding>/account.md`. `spex` does not read it.
-Each **entry** has a reference, which is never given to anything else, and is of one of five kinds: **Held** (`H1` and on), **Operations** (`O1`), **Identification** (`I1`), **Together** (`T1`) or **Relied on** (`R1`). It ends with where each entry was read and what the Reader could not follow. [reader-prompt.md](reader-prompt.md) says what each part holds.
+Each **entry** has a reference, which is never given to anything else, and is of one of five kinds: **Held** (`H1` and on), a kind of record or value; **Operations** (`O1`), what an operation reads and changes; **Identification** (`I1`), how an operation finds a record; **Together** (`T1`), which operations can be in progress at once; or **Relied on** (`R1`), a mechanism or party the code relies on. It ends with where each entry was read and what the Reader could not follow.
 
 ## Reuse one or have it written
 
 Look among `guards/bindings/*/account.md` for one that covers what the rule speaks of. Where it is another binding's, name its path in your review note and make no copy.
-Where there is none, or it lacks something the rule speaks of, send a Reader [the prompt](reader-prompt.md). Where the code it describes has changed, [keep it in step](#keep-it-in-step) first.
-Then read the code yourself, and have the Reader correct an entry the code contradicts before you place it.
+Where the code it describes has changed, [keep it in step](#keep-it-in-step) first.
+Where there is none, or it lacks something the rule speaks of, have a Reader write or extend it. Copy [reader-prompt.md](reader-prompt.md), without opening it, into a folder of its own outside the project, and send one fresh subagent this message and nothing else:
+
+```text
+Read <copy>/reader-prompt.md in full and do what it says.
+Project: <the project's root>
+Account: <the account's path>, new
+Rule, with the items it cites:
+<the whole text of each, from its heading>
+```
+
+For an account to extend, write `extend it` in place of `new`. Give a Reader no case, declaration, guard file, review note or study of candidate rules, and no word of what you expect.
+Then read the code yourself, and have the Reader correct an entry the code contradicts before you place it. Continue the Reader, or send a fresh one the message, naming the entry and where in the code to read again, never what it should say.
 
 Where the rule was chosen from a study of the code, such as a list of candidate rules with their histories and possible faults, read what it says of this rule after the account is written. Say in the review note what became of each history and each fault it names.
 

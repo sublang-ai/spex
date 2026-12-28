@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=1228d3786ba4f9b3e1d3ed94dc30cf6c57eb84b9c9b3191ddb948e2e22991315 own=7aef2c43a93c8527a140cec967056833bc7e974c6d2f74f8c1022ba5faedc28d -->
+<!-- skill-atlas:source sha256=3b6a7f3d6645662ceb3b5bc53133fae28c97587c9de3e4d77c8b6f647dc2dc50 own=901727691a477968812782956f8723e1b74e0f8fd5169a5837962efcd655c74e -->
 > 本文件是 `prerequisites.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 前提条件
@@ -47,7 +47,7 @@ TLC 无需检查：`spex verify` 会下载它锁定的那一个 TLC，还没下�
 ## 安装之后
 
 在一条 shell 命令中设置的变量，既到不了你之后的命令，也到不了你的子代理。
-你运行的每一次 `spex verify` 都要带上以绝对路径指名所采用的 `tlapm` 的 `SPEX_TLAPM`，并在 Prover 提示词的 `<tlapm>` 字段中给出同一个路径。
+你运行的每一次 `spex verify` 都要带上以绝对路径指名所采用的 `tlapm` 的 `SPEX_TLAPM`，并在给每个 Prover 的消息中把 `<tlapm>` 填为同一个路径。
 若你安装了 Java，每一次 `spex verify` 也要带上指名其文件夹的 `JAVA_HOME`，因为已设为另一个 Java 的 `JAVA_HOME` 会先于路径被使用。
 告诉用户让以后的运行也能找到它们的那几行，例如在 shell 配置文件中加入 `export SPEX_TLAPM="<folder>/tlapm/bin/tlapm"`；只有在用户要求时才由你添加。
 带上这些变量再运行一次 `spex guard tools`，报告找到的版本。

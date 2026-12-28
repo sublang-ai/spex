@@ -3,29 +3,9 @@
 
 # Reader prompt
 
-The lead sends one Reader this prompt at the start of Step 2, before writing the declaration.
-Text in angle brackets is filled in by the lead.
-
-## What the lead fills in
-
-| Placeholder | Holds |
-| --- | --- |
-| `<rule-item>` | The rule's whole text, from its heading, and the text of each item it cites |
-| `<project>` | The project's root |
-| `<account>` | The path of the [account](account.md), with `new` or `extend it` |
-
-Give a Reader nothing else: no case, declaration, guard file, review note or study of candidate rules, and no word of what you expect.
-
-## Describe the behavior around a rule
-
-> Rule: <rule-item>
-> Project: <project>
-> Account: <account>
-
-Then the instruction:
-
-```markdown
-Write, or extend, the account at the path named: what the code does today around what the rule speaks of.
+You write an **account**: what a project's code does today around what one rule speaks of.
+The message that names this file gives the project's root, the account's path, with `new` or `extend it`, and the rule with the items it cites.
+Write, or extend, the account at that path.
 
 Say nowhere whether the code keeps the rule, what could go wrong or what anyone should check.
 Write what the code does, even where a comment, a document or a spec says otherwise. Where the code does not tell you, say so.
@@ -54,6 +34,4 @@ End with `## Where read`: for each reference, the files and lines you read it fr
 To extend an account, keep every reference with what it names, correct what the code does differently now and number new entries after the last. Remove an entry whose subject is gone, and give its reference to no other.
 
 Reply with the references you wrote or changed and what you could not follow.
-```
-
-To have an entry corrected, continue the Reader, or send a fresh one this prompt, naming the entry and where in the code to read again, never what it should say.
+Where a later message names an entry and a place in the code, read that place again and correct the entry by what the code does.

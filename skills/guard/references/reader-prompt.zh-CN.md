@@ -1,61 +1,39 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=9fe130f5de41ded4a31a43ef2da273aff6326c2f1f4332e612156bd33bd55123 own=a94096a357893cf335647230552aa9f2c78734caae54bd51a61e4b78df0ab8d4 -->
+<!-- skill-atlas:source sha256=a1d9a0ad79e2e7d424da90b6a4dba064d69d33e4bd20f33d50358622718ad619 own=acacecb99f6ea4176e0d2c66622ebd519f14911dadfc12d5b3a3a19ef3cb66fd -->
 > 本文件是 `reader-prompt.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # Reader 提示词
 
-主导者在步骤 2 开始时、编写声明之前，把这个提示词发给一个 Reader。
-尖括号中的文本由主导者填写。
+你编写一份**行为描述**：项目的代码如今围绕一条规则所谈之物做了什么。
+指明本文件的那条消息给出项目的根目录、行为描述的路径（注明 `new` 或 `extend it`），以及规则和它引用的条目。
+在该路径编写或扩充这份行为描述。
 
-## 主导者填写什么
+通篇不说代码是否遵守规则、什么可能出错，或者谁应当检查什么。
+写代码做了什么，即使注释、文档或规格另有说法。代码没有告诉你的，就说明这一点。
+阅读项目的代码和配置，以及代码所依赖之物的文档，但不读任何项目历史，也不读 `guards/` 下除已有行为描述之外的任何东西。除行为描述外，不改动任何文件。
 
-| 占位符 | 内容 |
-| --- | --- |
-| `<rule-item>` | 规则的全文，从其标题开始，以及它引用的每个条目的全文 |
-| `<project>` | 项目的根目录 |
-| `<account>` | [行为描述](account.zh-CN.md)的路径，并注明 `new` 或 `extend it` |
+1. 找出应用在哪里保存规则所谈的每一种记录或值，以及决定一个操作对它们做什么的其他每一种记录或值。
+2. 从所保存的东西出发，找出项目中触及它的每一处，也包括经由共用的辅助函数、通用的保存、批量或删除路径，以及从相关记录传递过来的改动。
+3. 从启动工作的一切出发，例如人、其他程序、定时任务、消息、启动、恢复、导入和维护，一直跟踪到它所触及的东西。
 
-不要给 Reader 别的任何东西：不给用例、声明、守卫文件、审查说明或对候选规则的研究，也不透露你预期什么。
+两种查找发现的每个操作都要描述，不论有多少。看起来相似的两个操作各占一个描述项。
 
-## 描述规则周围的行为
+按以下顺序编写五个部分。每个描述项以一个编号和一个简短的名字开头，例如 `### O3 Cancel an order`。
+- `## Held`，从 `H1` 起：每一种记录或值，连同它的各个部分、它们的取值，以及一条记录凭什么与另一条区分开。
+- `## Operations`，从 `O1` 起：每个操作，连同什么启动它、给它什么、它按先后顺序对所保存之物的每次读取和每次改动，以及它可能结束的每种方式（包括被拒绝和中途停止）和那时保存着什么。凡是另一个操作的改动可能插在中间的地方，都把各步分开。
+- `## Identification`，从 `I1` 起：对一个操作查找的每条记录，它凭什么找到这条记录，是否可能一条都不匹配、匹配一条或匹配多条，以及它取哪一条。
+- `## Together`，从 `T1` 起：哪些操作可能同时作用于同一条记录或同一个值；不可能时，是什么把它们隔开，后来的那个又做什么。先从分组开始：作用于同样的记录、处在同一个工作单元中或受同一种保护的操作共用一个描述项，其中写出它们全部的名字。然后给每个例外一个描述项：在取得保护之前就读取的操作、不取得任何保护的操作、同一操作的第二次运行，以及经由另一条记录触及该记录的操作。
+- `## Relied on`，从 `R1` 起：代码为遵守规则所依赖、而自身并未确立的每个机制或每一方，例如存储、锁、队列、运行时、时钟、生成的标识符、外部服务、调用方，或没有其他写入方。写出：
+  - 它的来源，即写明这一承诺的定义、文档或配置，或者说明你没有找到；
+  - 它在哪些受支持的配置下成立，以及各配置之间承诺有何不同；
+  - 它究竟承诺什么，以及代码把它用在哪些描述项的哪些步骤上；
+  - 它不涵盖什么：其来源排除的条件，以及作用于同样的记录却绕过它的步骤。
 
-> Rule: <rule-item>
-> Project: <project>
-> Account: <account>
+使用用户或操作者懂得的词语。除了在 `## Relied on` 下作为来源以及在最后一部分之外，不写出任何文件、函数或表的名字。
 
-然后是指示：
+以 `## Where read` 结尾：对每个编号，写出你从哪些文件的哪些行读到它，其后写出你没能弄清或没有查找的每件事。
+要扩充一份行为描述，保留每个编号和它所指的东西，改正代码如今做法不同的地方，新的描述项接在最后一个之后编号。删去所谈之物已不存在的描述项，它的编号不再给别的描述项。
 
-```markdown
-Write, or extend, the account at the path named: what the code does today around what the rule speaks of.
-
-Say nowhere whether the code keeps the rule, what could go wrong or what anyone should check.
-Write what the code does, even where a comment, a document or a spec says otherwise. Where the code does not tell you, say so.
-Read the project's code and configuration and the documentation of what the code relies on, but no project history and nothing under `guards/` except an existing account. Change no file but the account.
-
-1. Find where the application holds each kind of record or value the rule speaks of, and each other one that decides what an operation does to those.
-2. From what is held, find every place in the project that reaches it, also through shared helpers, generic saves, bulk or delete paths and changes carried over from related records.
-3. From everything that starts work, such as people, other programs, schedules, messages, start-up, recovery, imports and maintenance, follow it to what it reaches.
-
-Describe every operation either search finds, however many. Give two that look alike an entry each.
-
-Write five parts, in this order. Head each entry with a reference and a short name, such as `### O3 Cancel an order`.
-- `## Held`, `H1` and on: each kind of record or value, with its parts, their values and what makes one record distinct from another.
-- `## Operations`, `O1` and on: each operation, with what starts it, what it is given, each read and each change of what is held in their order, and each way it can end, refusal and stopping partway included, with what is then held. Keep steps separate wherever another operation's change could come between them.
-- `## Identification`, `I1` and on: for each record an operation looks up, by what it finds the record, whether that can match none, one or several, and which it takes.
-- `## Together`, `T1` and on: which operations can be in progress at once on the same record or value and, where they cannot, what keeps them apart and what the later one does. Start from groups: operations that work on the same records, in the same unit of work or under the same protection share an entry that names them all. Then give an entry to each exception: an operation that reads before it takes the protection, one that takes none, a second run of the same operation, and one that reaches the record through another.
-- `## Relied on`, `R1` and on: each mechanism or party the code relies on to keep the rule and does not itself establish, such as storage, locks, queues, the runtime, clocks, generated identifiers, outside services, callers or the absence of other writers. Give:
-  - its source, the definition, documentation or configuration that states the promise, or that you found none;
-  - each supported configuration it holds for, and how the promise differs between them;
-  - exactly what it promises, and to which entries' steps the code applies it;
-  - what it does not cover: the conditions its source excludes, and steps on the same records that bypass it.
-
-Use words a user or operator knows. Name no file, function or table, except as a source under `## Relied on` and in the last part.
-
-End with `## Where read`: for each reference, the files and lines you read it from, and after them each thing you could not follow or did not search.
-To extend an account, keep every reference with what it names, correct what the code does differently now and number new entries after the last. Remove an entry whose subject is gone, and give its reference to no other.
-
-Reply with the references you wrote or changed and what you could not follow.
-```
-
-要改正某个描述项时，让原来的 Reader 继续，或把这个提示词发给一个全新的 Reader，指名该描述项以及要在代码中重读的位置，绝不说它应当写什么。
+在回复中写明你编写或改动了哪些编号，以及你没能弄清什么。
+如果之后的消息指出一个描述项和代码中的一处，就重新阅读那一处，并按代码所做的改正该描述项。

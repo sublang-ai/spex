@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with guard bundle, guard read, guard tools, verify --full, --output and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "7.0.2"
+  version: "7.0.3"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -60,21 +60,26 @@ If a fresh proof check runs without a working TLAPM, the proofs are not accepted
 
 ## Roles
 
-You are the **lead**: you work with the person, read the code, write the items and the guard's files, relay prompts and run the commands.
+You are the **lead**: you work with the person, read the code, write the items and the guard's files, start the other roles and run the commands.
 The **person** is the user you work with: they know the behavior, settle every question about what the rule and the cases mean, and give the approval.
 
-| Role | Does | Run as |
-| --- | --- | --- |
-| Reader | Writes the account, a description of the behavior around the rule, from the rule's item, the items it cites and the code alone | One fresh subagent, before the declaration, which takes no part in the model |
-| Drafter | Drafts one translation from the items, the declaration, the declaration in TLA+, the form of a translation and the declared code alone | A fresh subagent for each translation, two by default, started in the same turn, that sees no other translation |
-| Prover | Writes one translation's proof file from the items, the declaration in TLA+, the translations and the statements Spex generates | One subagent, or one for each translation, which needs no code and is given none |
+| Role | Does | Run as | Reads |
+| --- | --- | --- | --- |
+| Reader | Writes the account, a description of the behavior around the rule, from the rule's item, the items it cites and the code alone | One fresh subagent, before the declaration, which takes no part in the model | [reader-prompt.md](references/reader-prompt.md) |
+| Drafter | Drafts one translation from the items, the declaration, the declaration in TLA+, the form of a translation and the declared code alone | A fresh subagent for each translation, two by default, started in the same turn, that sees no other translation | [drafter-prompt.md](references/drafter-prompt.md) and [translation-form.md](references/translation-form.md) |
+| Prover | Writes one translation's proof file from the items, the declaration in TLA+, the translations and the statements Spex generates | One subagent, or one for each translation, which needs no code and is given none | [prover-prompt.md](references/prover-prompt.md) and [proof-form.md](references/proof-form.md) |
+
+Each role reads these files itself, from copies you make outside the project, and writes its own file.
+You send it only the short message given in the step that starts it.
+Open these files only where you do the role's work yourself, or where a subagent cannot read outside the project and its message must hold the whole text of each in place of the path.
+Where a subagent cannot list a folder, its message names every file of its inputs in place of their folder. Where it cannot write its file, its reply holds the whole file, which you save unchanged.
 
 Without subagents, draft the translations yourself in separate passes, each from the same inputs alone and without rereading an earlier one, and say in your final report that the translations were not independent.
 Say it in each such translation too, as its first line, before its `MODULE` line: `\* Not drafted independently: one agent drafted every translation of this guard.` The line stays with the guard, so a later reader of the guard sees it.
-Without subagents, write the account yourself too, from [references/reader-prompt.md](references/reader-prompt.md) and before you think about the declaration, and say in your final report that no separate Reader wrote it.
+Without subagents, write the account yourself too, before you think about the declaration, and say in your final report that no separate Reader wrote it.
 Without subagents, write the proof files yourself.
 They need no independent author because the proof system checks each proof before Spex accepts it.
-Where you draft or prove yourself, first read [references/translation-form.md](references/translation-form.md) or [references/proof-form.md](references/proof-form.md).
+Where you do a role's work yourself, first read what that role reads.
 
 ## Input
 
@@ -87,7 +92,6 @@ To bring a guard in step with a change to its code, follow [Bringing a guard in 
 [references/formats.md](references/formats.md) gives the form of the items, the declaration, the guard file and Spex's records, with one guard worked through.
 Read it before Step 1.
 [references/module-and-faults.md](references/module-and-faults.md) gives the forms of the files Step 5 writes and the rules for writing them, and [references/probes.md](references/probes.md) those of the probes, where a binding has them.
-[references/translation-form.md](references/translation-form.md) and [references/proof-form.md](references/proof-form.md) are for Drafters and Provers to read, and for you only where you draft or prove yourself or must give them inline.
 [references/results.md](references/results.md) explains the lines of a report, for those that neither this file nor another reference tells you how to handle.
 Look such a line up: search results.md for the words it prints, leaving out names and numbers, then read what you find and the section it names.
 Where a link names a section, read that section alone. The file is long: never read it whole.
@@ -137,7 +141,7 @@ Include guards that share a changed file even if both digests match. If approved
 
 ### Step 2: Read the code and write the declaration and the guard file
 
-Before you write any of the declaration, read [references/account.md](references/account.md) and have a separate Reader describe the behavior around the rule with the prompt in [references/reader-prompt.md](references/reader-prompt.md). Where an account of the subject exists, reuse it as account.md says.
+Before you write any of the declaration, read [references/account.md](references/account.md) and, as it says, reuse an account of the subject or have a separate Reader write one.
 Now read the code that does what the rule speaks of.
 [Compare actual tests with the proposed driver](references/evidence.md#compare-the-sources) before settling the events.
 For a rule about every call, follow each distinct path through wrappers. Identify all relevant writers and where paths converge before the protected effect.
@@ -193,16 +197,25 @@ Now have Spex write the Drafters' inputs.
 Run `spex guard bundle <guard> <folder>`, with a new or empty folder outside the project.
 It writes the items, the declaration's `values` and `events`, the declaration in TLA+, the file `Declaration.tla` that Spex generates from `binding.yaml`, and every declared code file under its path in `code/`, all read-only, and prints the `Facts:` digest. It runs no tool, needs no Java and reads no translation.
 A `cannot be read — <cause>` line names something to correct in the items, the declaration or the guard file first.
-Where Drafters can read files, copy `references/translation-form.md` for them into a folder of its own outside the project, without opening it yourself.
-Then send each Drafter the prompt in [references/drafter-prompt.md](references/drafter-prompt.md), filled in as that file shows, with the name of its translation (`a` and `b` by default, then `c` and so on).
-Give them the same complete inputs in that read-only bundle outside the project where supported, finished before the first Drafter starts. Otherwise include every file of it inline, under its path.
+Copy `references/drafter-prompt.md` and `references/translation-form.md`, without opening them, into a folder of their own outside the project. Make each Drafter a new, empty folder of its own to write in, outside the project too.
+Then send every Drafter this message and nothing else, each with its own name, `a` and `b` by default, then `c` and so on:
+
+```text
+Read <copies>/drafter-prompt.md in full and do what it says.
+Your translation: <name>
+Your inputs: <bundle>
+The form of a translation: <copies>/translation-form.md
+Write it to: <its own folder>/<name>.tla
+```
+
+Give them the same complete inputs in that read-only bundle outside the project where supported, finished before the first Drafter starts. Otherwise include every file of it inline, under its path, with the whole prompt and form.
 Never substitute summaries or excerpts or narrow `code` to fit.
 Show no Drafter the guard file, the account, the review note, another translation or your own view of the answer.
-Ask for disjoint and exhaustive `CASE` arms, with `OTHER` for a fallback and nested `IF` for priority. TLA+ gives no priority to the first true arm. Where overlapping arms give different results, TLC can pass while a proof relying on the first result fails.
 
-Save the TLA+ file of each reply, unchanged, as `guards/<guard>/translations/<name>.tla`, under the name told to its Drafter: the file's line `---- MODULE <name> ----` must name the file.
+Copy each file written, unchanged, to `guards/<guard>/translations/<name>.tla`: its line `---- MODULE <name> ----` must name the file.
 Where the project requires a header on its files, such as license lines, add it as TLA+ comment lines, `\*` and the text, under that line and change nothing else.
 A translation holds printable ASCII characters alone, so a header holds no other character either.
+Then read each translation, and in its Drafter's reply what the items or the code left open. [Check that it holds each difference the model keeps](references/account.md#what-a-shared-operation-may-forget). Where two Drafters chose differently, Spex prints a sequence that tells their translations apart.
 Where you drafted the translations yourself, your final report says the translations were not independent.
 
 ### Step 4: Settle each distinguishing sequence
@@ -214,7 +227,7 @@ Read these lines of the report:
 
 | Line | Next |
 | --- | --- |
-| `Cannot be checked — guards/<guard>/translations/<name>.tla…: <cause>` | Relay that line, with what is printed under it, to that translation's Drafter to correct its form from the cause alone, then run again. One run prints the errors of every translation |
+| `Cannot be checked — guards/<guard>/translations/<name>.tla…: <cause>` | Have that translation's Drafter correct its form from the cause alone, as [references/settling.md](references/settling.md#a-translations-form) says, then run again. One run prints the errors of every translation |
 | `Cannot be checked — <another file, an item, Java or TLC>: <cause>` | Correct what is named, or offer to install what is missing as in [Prerequisites](#prerequisites), then run again |
 | `On the model: Rule broken on the model — …` | Check that the model reads the code and the item right, as [references/settling.md](references/settling.md#a-rule-broken-on-the-model) says |
 | `Cases, without the code: <n> cases, <m> translations, <k> failures` | Check that the case's steps say what its words say and correct the steps where they do not. Then check that each named translation reads the code and the item right at the failed step. Where it does not, move that translation and its proof file, if any, to a fresh folder outside the project, out of the Drafters' inputs. Where it does, keep it and see [what the failure says](references/results.md#why-the-check-of-cases-fails): the code does not do what the case states, so follow [When Spex finds the rule broken](#when-spex-finds-the-rule-broken), or the case and the rule's item disagree, which no change to the code mends, so put the question to the person |
@@ -307,7 +320,7 @@ Never weaken a case, a translation, a proof's statement or the declared values t
 Start once Step 5 shows that the code matches the model. While the rule is broken, on the model or on the code, or a case fails, have no proofs written and go on to [the finish](#the-finish).
 
 Before you have any proof written, corrected or checked again, and whenever a `Proofs:` line says `not accepted`, read [references/proofs.md](references/proofs.md) and follow it.
-It takes the statements from Spex, sends each Prover the prompt in [references/prover-prompt.md](references/prover-prompt.md) and says what to do where a proof is not accepted.
+It takes the statements from Spex, has Provers write the missing proofs and says what to do where a proof is not accepted.
 Where Spex already accepted every proof, in Step 5's last run or from the check record, go on to [the finish](#the-finish), even without TLAPM.
 
 #### The finish

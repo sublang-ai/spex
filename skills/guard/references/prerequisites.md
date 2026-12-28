@@ -45,7 +45,7 @@ Where no person answers, install nothing and say in your output what is missing.
 ## After installing
 
 A variable set in one shell command reaches neither your later commands nor your subagents.
-Pass `SPEX_TLAPM` naming the adopted `tlapm` by its absolute path on every `spex verify` you run, and give the same path in the Prover prompt's `<tlapm>` field.
+Pass `SPEX_TLAPM` naming the adopted `tlapm` by its absolute path on every `spex verify` you run, and give the same path as `<tlapm>` in the message to each Prover.
 Where you installed Java, pass `JAVA_HOME` naming its folder on every `spex verify` too, since a `JAVA_HOME` already set to another Java is used before the path.
 Tell the person the lines that let later runs find them, such as `export SPEX_TLAPM="<folder>/tlapm/bin/tlapm"` in their shell profile; add them yourself only if they ask.
 Run `spex guard tools` again, with those variables, and report the versions found.

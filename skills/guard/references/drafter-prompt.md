@@ -1,56 +1,30 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
 
-# Drafter prompts
+# Drafter prompt
 
-The lead sends every Drafter the same first prompt, in one turn, with a name of its own in it.
-Text in angle brackets is filled in by the lead.
+You draft one **translation**: one TLA+ file that holds a rule and a model of the code the rule depends on.
+The message that names this file gives your translation's name, which is `<name>` below, the folder of your inputs, the form of a translation and the file to write.
 
-## Contents
+## Your inputs
 
-- [What the lead fills in](#what-the-lead-fills-in)
-- [Draft a translation](#draft-a-translation)
-- [Correct a translation's form](#correct-a-translations-form)
-
-## What the lead fills in
-
-| Placeholder | Holds |
+| In the folder | Holds |
 | --- | --- |
-| `<name>` | The translation's name, which is its file's and the one its opening line, `---- MODULE <name> ----`, gives: `a`, `b`, `c` and so on, another for each Drafter |
-| `<bundle>` | The folder `spex guard bundle <guard> <bundle>` wrote in Step 3, which holds every input below but `<format>` |
-| `<rule-item>` | `rule.md`: the rule's whole text, from its heading |
-| `<guard-item>` | `guard-item.md`: the guard item's whole text, from its heading, with every case |
-| `<cited-items>` | Every file of `cited/`: the whole text of every other item those two cite, or `none` where the bundle has no such folder |
-| `<declaration>` | `declaration.yaml`: the `values` and `events` of `binding.yaml` with their comments, and nothing else of that file |
-| `<code>` | The **declared code**: every file under the bundle's `code/`, in full, each under its path. Spex puts there the files the declaration's `code` names, or its `files` where `code` is omitted or empty, without the probes |
-| `<declaration-in-tla>` | `Declaration.tla`: the declaration in TLA+, as [formats.md](formats.md) says |
-| `<format>` | The path of a copy of [translation-form.md](translation-form.md) in a folder of its own outside the project; its whole text where a Drafter cannot read files |
-| `<translation>` | The Drafter's translation as it was saved |
-| `<cause>` | Every `Cannot be checked` line `spex verify` printed that names this translation, each with the lines printed under it |
+| `rule.md` | The rule's whole item |
+| `guard-item.md` | The guard item, with every case |
+| `cited/` | Every other item those two cite; no such folder where they cite none |
+| `declaration.yaml` | The declaration: its `values` and `events`, with their comments |
+| `Declaration.tla` | The declaration in TLA+ |
+| `code/` | The declared code: every file of the code the rule depends on, under its path |
 
-Give a Drafter nothing else: no other code, no guard file, no other translation, and no word of what you expect.
-A Drafter is an independent agent: it drafts from the items, the declaration, the declaration in TLA+, the form of a translation and the declared code alone, and sees no other Drafter's work.
+Where the message holds a file's text in place of its path, that text is the file.
 
-## Draft a translation
+## Draft the translation
 
-Where the host supports it, give the inputs in the read-only bundle outside the project: name every Drafter the path of each file in the same bundle in place of its text, and the path of the same copy of the format. Otherwise quote all the inputs inline, every file of the bundle and the format whole.
-Never substitute summaries or excerpts or narrow `code` to fit.
+Draft your translation in the form supplied, opened by the line `---- MODULE <name> ----`.
+It holds the rule, written in TLA+ clause by clause as its item reads, and the model, which says what the supplied code does at each event, as far as the rule depends on it.
 
-> Rule: <rule-item>
-> Guard item, with its cases: <guard-item>
-> Items they cite: <cited-items>
-> Declaration: <declaration>
-> Declaration in TLA+: <declaration-in-tla>
-> Format: <format>
-> Code the rule depends on: <code>
-
-Then the instruction:
-
-```markdown
-Draft one translation: one TLA+ file in the supplied format, opened by the line `---- MODULE <name> ----`.
-A translation holds the rule, written in TLA+ clause by clause as its item reads, and the model, which says what the supplied code does at each event, as far as the rule depends on it.
-
-Read every supplied input in full, inline or at the path named for it, including the format and every declared code file.
+Read every supplied input in full, including the form and every declared code file.
 Work from these inputs alone. Do not consult files or tests outside these inputs, read project history or look for another translation.
 Take what the rule requires from the items' words, and what each event gives from what the supplied code does, not from how you expect software to behave or from what the rule requires.
 Use the cases to interpret the rule. Preserve what the code does even when that makes a case fail.
@@ -79,28 +53,13 @@ State no theorem, lemma, constant, variable or assumption: a translation only de
 Write the word MODULE only in the opening line, and use only printable ASCII characters, comments included.
 Extend `Declaration` and, where you need them, `Naturals`, `Integers`, `FiniteSets` and `Sequences`, and nothing else.
 
-Reply with the whole TLA+ file in one fenced block.
-After it, list in plain words each point the items or the code left open and what you chose.
-```
+Write the whole file to the path the message gives for it, and no other file. Where you cannot write there, put the whole file in your reply, in one fenced block.
+In your reply list, in plain words, each point the items or the code left open and what you chose.
 
-The lead saves the fenced file unchanged as `<name>.tla`, with any header comment lines the project requires under its line `---- MODULE <name> ----`.
-The points a Drafter lists are for the lead to read: where two Drafters chose differently, `spex verify` will print a sequence that tells their translations apart.
+## Correct its form
 
-## Correct a translation's form
-
-Sent to the Drafter of a translation that `spex verify` cannot check, or whose model has no end.
-Continue the same Drafter where the host allows it; otherwise send a fresh one the first prompt with these two quotes added.
-For a model that has no end, `<cause>` is the line that says TLC was stopped and, after it, this sentence of the format: `The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.`
-
-> Your translation, saved as <name>.tla: <translation>
-> Cause: <cause>
-
-```markdown
-The translation quoted above cannot be checked, for the cause quoted.
-A place in the cause is a line and a column of the file as it was saved; a sequence under it is the events after which the cause was met.
+A message may say that your translation cannot be checked, and give the path of the file as it was saved and the cause. Then draft nothing anew.
+A place in the cause is a line and a column of that file; a sequence under it is the events after which the cause was met.
 Correct the file's form so that it says what you meant, and change nothing else.
 Work from the cause alone: do not read another file of the project or another translation.
-Reply with the whole TLA+ file in one fenced block.
-```
-
-The lead gives the Drafter no reading of the cause and no suggestion of its own.
+Write the corrected file back to that path, or put it whole in your reply where you cannot write there.

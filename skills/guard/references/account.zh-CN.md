@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=73fa0c223ca240f5b0995c27f1b1ac20596b45b84f906e2da47221150d4383df own=fe08346116efbf6d606f35c6aef4430dabaf9022ce5484e145f8e559844e88db -->
+<!-- skill-atlas:source sha256=86956ec50b55976da65919ef47f303bc1d3022be50c9e5fd3bf5302eff871dfa own=73ea8e1341e0fc37f5f44b583938c3bed4964bf2ad0b76ed70eb0ba714fdc22c -->
 > 本文件是 `account.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 规则周围的行为描述
@@ -13,13 +13,24 @@
 ## 行为描述的形式
 
 行为描述保存在 `guards/bindings/<binding>/account.md`。`spex` 不读取它。
-其中每个**描述项**都有一个编号，这个编号绝不再给别的东西。描述项分为五类：**Held**（所保存的东西，从 `H1` 起）、**Operations**（操作，从 `O1` 起）、**Identification**（查找依据，从 `I1` 起）、**Together**（同时进行，从 `T1` 起）和 **Relied on**（所依赖的机制，从 `R1` 起）。末尾写明每个描述项是从哪里读到的，以及 Reader 有哪些没能弄清。各部分写什么，见 [reader-prompt.md](reader-prompt.zh-CN.md)。
+其中每个**描述项**都有一个编号，这个编号绝不再给别的东西。描述项分为五类：**Held**（从 `H1` 起），一类记录或值；**Operations**（从 `O1` 起），一个操作读取和改动什么；**Identification**（从 `I1` 起），一个操作如何找到记录；**Together**（从 `T1` 起），哪些操作可能同时在进行；**Relied on**（从 `R1` 起），代码所依赖的某种机制或某一方。末尾写明每个描述项是从哪里读到的，以及 Reader 有哪些没能弄清。
 
 ## 复用或编写行为描述
 
 在 `guards/bindings/*/account.md` 中寻找一份涵盖规则所谈之物的行为描述。如果它属于另一个绑定，就在你的审查说明中写明它的路径，不要复制。
-如果没有，或者它缺少规则谈到的某样东西，就把[提示词](reader-prompt.zh-CN.md)发给一个 Reader。如果它所描述的代码已经改变，先[让它跟上变更](#让行为描述跟上变更)。
-然后亲自阅读代码。如果某个描述项与代码矛盾，先让 Reader 改正，再确定它的归处。
+如果它所描述的代码已经改变，先[让它跟上变更](#让行为描述跟上变更)。
+如果没有，或者它缺少规则谈到的某样东西，就让一个 Reader 编写或扩充它。把 [reader-prompt.md](reader-prompt.zh-CN.md) 复制到项目外单独的一个文件夹中，不要打开它，再把下面这条消息发给一个全新的子代理，不加别的任何东西：
+
+```text
+Read <copy>/reader-prompt.md in full and do what it says.
+Project: <the project's root>
+Account: <the account's path>, new
+Rule, with the items it cites:
+<the whole text of each, from its heading>
+```
+
+要扩充已有的行为描述时，把 `new` 换成 `extend it`。不要给 Reader 用例、声明、守卫文件、审查说明或对候选规则的研究，也不透露你预期什么。
+然后亲自阅读代码。如果某个描述项与代码矛盾，先让 Reader 改正，再确定它的归处。让原 Reader 继续，或者把这条消息发给一个全新的 Reader，并指出是哪个描述项、要重新阅读代码的哪个位置，绝不说它应该写什么。
 
 如果规则是从对代码的研究中选出的，例如一份附有各自历程和可能缺陷的候选规则清单，就等行为描述写好之后，再读其中关于这条规则的内容。在审查说明中写明其中提到的每段历程和每个缺陷最后如何处理。
 

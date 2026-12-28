@@ -112,6 +112,7 @@ Each skill keeps its adjustable guidance under `references/`.
 | | [`fitting-a-tree.md`](../skills/guard-history/references/fitting-a-tree.md) | How far a past commit's tree may be fitted to today's guard |
 | `guard` | `reader-prompt.md` | What the Reader is told when it describes the behavior around a rule |
 | | `drafter-prompt.md` | What each Drafter is told when it drafts a translation |
+| | `prover-prompt.md` | What each Prover is told when it writes a proof file |
 | | The rules in `module-and-faults.md` and `probes.md` | How step 5 writes the module, probes, kept faults and review note |
 | | `formats.md`, `translation-form.md`, `proof-form.md`, `results.md`, the forms in `module-and-faults.md` and `probes.md` | The files `spex` reads and the report it prints, changed only when `spex` changes |
 
