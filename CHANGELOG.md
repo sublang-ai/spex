@@ -33,8 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `guard` skill 7.0.1 says what to do where a command or the module's
   process reaches the time limit and where a model has no end. It adds no
   permitted case for a rule that applies at no step where a failed case is
-  the cause, and it copies the forms Drafters and Provers are given
-  without reading them.
+  the cause, and where Drafters and Provers can read files it copies
+  their forms without reading them.
 - The scaffold's `meta.md` keeps a spec package's `Intent` to three
   sentences on what the package is for, and its `map.md` summary to one
   (meta-23), with shared terms in a list opening `External Behavior`.

@@ -87,7 +87,7 @@ To bring a guard in step with a change to its code, follow [Bringing a guard in 
 [references/formats.md](references/formats.md) gives the form of the items, the declaration, the guard file and Spex's records, with one guard worked through.
 Read it before Step 1.
 [references/module-probes-faults.md](references/module-probes-faults.md) gives the forms Step 5 writes.
-[references/translation-form.md](references/translation-form.md) and [references/proof-form.md](references/proof-form.md) are for Drafters and Provers to read, and for you only where you draft or prove yourself.
+[references/translation-form.md](references/translation-form.md) and [references/proof-form.md](references/proof-form.md) are for Drafters and Provers to read, and for you only where you draft or prove yourself or must give them inline.
 [references/results.md](references/results.md) explains the lines of a report, for those that neither this file nor another reference tells you how to handle.
 Look such a line up: search results.md for the words it prints, leaving out names and numbers, then read what you find and the section it names.
 Where a link names a section, read that section alone. The file is long: never read it whole.

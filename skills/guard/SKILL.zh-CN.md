@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=e0d54c47fba6eb75a7dd31cdd8852b428faccc72ae43724904de0bfc55dd4fa6 own=113f2e7efcf7070643e96bee3f4ef84113a728d97c0c0cc44e4c64b6a1707795 -->
+<!-- skill-atlas:source sha256=857db96325cb8fe35d246e92122db7db9de039f98e45eebc38da1ea9a20ed093 own=ffd2fb1f6b758ebe8be845cfb7d1665fcdf9a40e38aed90059102054f2a81ce9 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -89,7 +89,7 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 [references/formats.zh-CN.md](references/formats.zh-CN.md) 给出条目、声明、守卫文件和 Spex 记录的形式，并以一个守卫为例从头走了一遍。
 在步骤 1 之前先读它。
 [references/module-probes-faults.zh-CN.md](references/module-probes-faults.zh-CN.md) 给出步骤 5 编写的文件的形式。
-[references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 和 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md) 供 Drafter 和 Prover 阅读，只有由你亲自起草或证明时你才读。
+[references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 和 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md) 供 Drafter 和 Prover 阅读，只有由你亲自起草或证明，或者必须内联提供它们时，你才读。
 [references/results.zh-CN.md](references/results.zh-CN.md) 解释报告中的各行，供查阅本文件和其他参考文件都没有说明如何处理的行。
 查这样的一行时，用它打印的文字（不含名称和数字）在 results.md 中搜索，然后阅读搜到的内容和其中指明的小节。
 链接指明了小节时，只读那一节。这个文件很长，绝不要整份阅读。

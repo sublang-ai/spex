@@ -3804,8 +3804,8 @@ describe('the repository\'s skills', () => {
     assert.match(binding, /^Read \[references\/module-probes-faults\.md\]\(references\/module-probes-faults\.md\) first:/m, 'the fifth step reads the forms it writes');
     keeps(text, 'Where you draft or prove yourself, first read [references/translation-form.md](references/translation-form.md) or [references/proof-form.md](references/proof-form.md).');
     keeps(skillZh, '由你亲自起草或证明时，先读 [references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 或 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md)。');
-    keeps(text, '[references/translation-form.md](references/translation-form.md) and [references/proof-form.md](references/proof-form.md) are for Drafters and Provers to read, and for you only where you draft or prove yourself.');
-    keeps(skillZh, '[references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 和 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md) 供 Drafter 和 Prover 阅读，只有由你亲自起草或证明时你才读。');
+    keeps(text, '[references/translation-form.md](references/translation-form.md) and [references/proof-form.md](references/proof-form.md) are for Drafters and Provers to read, and for you only where you draft or prove yourself or must give them inline.');
+    keeps(skillZh, '[references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 和 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md) 供 Drafter 和 Prover 阅读，只有由你亲自起草或证明，或者必须内联提供它们时，你才读。');
     // The copy is made where the prompts are sent, before the prompt file is opened: a lead told only above read the form.
     assert.match(translations, /\nWhere Drafters can read files, copy `references\/translation-form\.md` for them into a folder of its own outside the project, without opening it yourself\.\nThen send each Drafter the prompt in \[references\/drafter-prompt\.md\]/);
     assert.match(skillZh, /\nDrafter 能读文件时，把 `references\/translation-form\.md` 复制到项目外它自己的一个文件夹中供它们阅读，你自己不要打开它。\n然后[^\n]*\[references\/drafter-prompt\.zh-CN\.md\]/);
