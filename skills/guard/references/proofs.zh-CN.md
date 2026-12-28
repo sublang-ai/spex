@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=92132d3a8173770f6215a1c4f934a00c6a7b7417af13724aaa56f87daceb2de2 own=558426621aabf6da7075709d02a1d1844daa71332ae9ff79ea2ebfb4d0a8e79a -->
+<!-- skill-atlas:source sha256=7864eb7b01dee1d536d3b9e2e9b2ca39a854e99057bfb0371cd78db368882cf5 own=fc7e461e42cc6db03a09f875cb089379169155fd41936dca3730d3c9d0c82274 -->
 > 本文件是 `proofs.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 让证明被写出来
@@ -35,7 +35,8 @@
 `Proofs: accepted — the proof system <v> proved, for any values, …` 表示每个证明文件都被接受。
 `Proofs: not accepted — <reason>` 说明 Spex 为何无法检查证明，或指出第一个未被接受的证明文件及其原因。
 若找不到可用的证明系统，按[证明系统说明](results.zh-CN.md#证明为什么不被接受)在同一主机上检查可执行文件。
-把关于一个证明文件的原因转给它的 Prover，不论是文件的形式有问题，还是证明系统无法证明某一步。
+如果 TLC 的解析器因达到时间限度而被停止，该文件中的证明就还没有尝试过。请用户调高守卫文件中的 `limits.seconds`。
+把关于一个证明文件的其他原因转给它的 Prover，不论是文件的形式有问题，还是证明系统无法证明某一步。
 把保存着的文件复制到它的 Prover 的文件夹中，并把下面几行发给这个 Prover。如果宿主无法让它继续，就给一个全新的 Prover 新建它自己的文件夹，并把这几行加到上面的消息中：
 
 ```text
