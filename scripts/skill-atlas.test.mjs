@@ -4188,10 +4188,17 @@ describe('the repository\'s skills', () => {
       assert.match(reference(file), /overlapping `CASE` arms with different results|给出不同结果的 `CASE` 分支重叠/);
       assert.match(reference(file), /Never edit a translation to make a proof pass|绝不为让证明通过而编辑转译/);
     }
-    // Word for word, the fifth step repeats no sentence of its references.
-    const sentences = (whole, least) => whole.split(/(?<=[.:?])\s+|(?<=[。：？])|\n|\|/).map((s) => s.replace(/^[\s*-]+|\s+$/g, '')).filter((s) => s.length >= least);
-    assert.deepEqual(sentences(binding, 28).filter((s) => `${forms}\n${probes}`.includes(s)), [], 'a rule for writing a file stands in the reference alone');
-    assert.deepEqual(sentences(bindingZh, 12).filter((s) => `${formsZh}\n${probesZh}`.includes(s)), [], 'zh-CN a rule for writing a file stands in the reference alone');
+    // Word for word, the fifth step repeats no sentence of its references: no
+    // long one even within another, and no short one as a whole. A short piece
+    // with no letter is a list's number, and one that ends in no punctuation a
+    // table's cell.
+    const pieces = (whole) => whole.split(/(?<=[.:?])\s+|(?<=[。：？])|\*\*|\n|\|/).map((s) => s.replace(/^[\s*-]+|\s+$/g, ''));
+    const repeated = (step, references, long) => {
+      const theirs = new Set(pieces(references));
+      return pieces(step).filter((s) => (s.length >= long ? references.includes(s) : /\p{L}.*[.:?。：？]$/u.test(s) && theirs.has(s)));
+    };
+    assert.deepEqual(repeated(binding, `${forms}\n${probes}`, 28), [], 'a rule for writing a file stands in the reference alone');
+    assert.deepEqual(repeated(bindingZh, `${formsZh}\n${probesZh}`, 12), [], 'zh-CN a rule for writing a file stands in the reference alone');
     assert.match(forms, /^Keep two lists: the known relevant paths the tests did not exercise, and the paths the observation cannot see\.$/m);
     assert.match(formsZh, /^分成两份清单：测试没有走到的已知相关路径，以及观测点看不到的路径。$/m);
     assert.match(forms, /CLI alone may reach every model step[^\n]*background job untested[\s\S]*writes directly to the file bypasses the probe/);
