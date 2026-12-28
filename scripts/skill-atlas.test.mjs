@@ -3834,6 +3834,7 @@ describe('the repository\'s skills', () => {
         assert.deepEqual([...last.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]), reads.map((name) => `references/${name}${ext}`), `what a ${role} reads`);
       }
     }
+    const rejected = ['Your proof file is not accepted. Complete it.', 'The file as it was saved: <its folder>/<name>_proofs.tla', 'Reason: <reason>'];
     // Each message is asserted whole, so that no input can drop out and nothing of the lead's own come in.
     for (const [file, phrase, lines] of [
       ['SKILL', 'drafter-prompt.md', [
@@ -3857,11 +3858,7 @@ describe('the repository\'s skills', () => {
         'The proof system: <tlapm>',
         'Write it to: <its own folder>/<name>_proofs.tla',
       ]],
-      ['references/proofs', 'Your proof file is not accepted.', [
-        'Your proof file is not accepted. Complete it.',
-        'The file as it was saved: <its folder>/<name>_proofs.tla',
-        'Reason: <reason>',
-      ]],
+      ['references/proofs', rejected[0], rejected],
     ]) {
       for (const ext of ['.md', '.zh-CN.md']) assert.deepEqual(messageLines(path.join(guard.dir, file + ext), phrase), lines, `${file}${ext}: all that is sent`);
     }
@@ -3914,7 +3911,7 @@ describe('the repository\'s skills', () => {
     keeps(skillZh, '然后阅读每份转译，以及它的 Drafter 在回复中所说的条目或代码留下的未定之处。[核对它是否体现了模型所保留的每项区别](references/account.zh-CN.md#共用的操作可以忽略什么)。如果两个 Drafter 的选择不同，Spex 会打印出一个把它们的转译区分开的序列。');
     assert.match(proofs, /^3\. Copy each file written, unchanged, to `guards\/<guard>\/proofs\/<name>_proofs\.tla`, with any header the project requires under its line `---- MODULE <name>_proofs ----`\./m);
     // A proof that is not accepted goes back to its Prover, or to a fresh one, with all that the correction takes.
-    const again = '```text\nYour proof file is not accepted. Complete it.\nThe file as it was saved: <its folder>/<name>_proofs.tla\nReason: <reason>\n```';
+    const again = ['```text', ...rejected, '```'].join('\n');
     keeps(proofs, `Relay a reason about a proof file to its Prover, whether it is the file's form or a step the proof system could not prove.\nCopy the file, as it is saved, into its Prover's folder and send that Prover these lines. Where the host cannot continue it, make a fresh one a folder of its own and add them to the message above:\n\n${again}\n\n\`<reason>\` is the line without its opening words \`Proofs: not accepted — \`. Add no reading of your own: the report does not diagnose the failure.\nWhere the Prover cannot read outside the project, the second line holds the whole file in place of its path.`);
     keeps(reference('proofs.zh-CN.md'), `把关于一个证明文件的原因转给它的 Prover，不论是文件的形式有问题，还是证明系统无法证明某一步。\n把保存着的文件复制到它的 Prover 的文件夹中，并把下面几行发给这个 Prover。如果宿主无法让它继续，就给一个全新的 Prover 新建它自己的文件夹，并把这几行加到上面的消息中：\n\n${again}\n\n\`<reason>\` 是那一行去掉开头的 \`Proofs: not accepted — \`。不要加上你自己的任何解读：报告没有诊断失败的原因。\n如果 Prover 无法读取项目之外的文件，第二行就用文件的全文代替它的路径。`);
     keeps(proofs, '- If the Prover says that the time limit has to rise, have the person raise `limits.seconds` in the guard file.');
