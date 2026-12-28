@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=2372192d8e6046c9dff75c02dce5e66b21d22b87ee0996b5e51a343527c2dba5 own=1a5fbd511c2eb6910edaca87e98ff2390bbf78aee1b674944629809e1c9573c5 -->
+<!-- skill-atlas:source sha256=02a8b9ea2ef06c905d976b51ee1fbc876faaa28aceed422c22e859ee7e23ee69 own=84e871c93ee65746f91322cb7c696a1e77e8948fa1086a939230667b69c7a745 -->
 > 本文件是 `settling.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 裁定一次运行报告的问题
@@ -12,7 +12,7 @@
 
 ## 转译的形式
 
-本节用于 `spex verify` 无法检查的转译，或者其模型没有尽头的转译。
+本节用于 `spex verify` 无法检查的转译、模型没有尽头的转译，以及证明系统无法单独载入的转译。
 把保存着的转译复制到它的 Drafter 的文件夹中，并把下面几行发给这个 Drafter。如果宿主无法让它继续，就给一个全新的 Drafter 新建它自己的文件夹，并把这几行加到[步骤 3](../SKILL.zh-CN.md#步骤-3让转译被起草出来) 的消息中：
 
 ```text
@@ -23,6 +23,7 @@ Cause: <cause>
 
 `<cause>` 是指名这份转译的每一行 `Cannot be checked`，各自连同打印在它下面的行。
 对于没有尽头的模型，它是说明 TLC 被停止的那一行，其后加上形式中的这句话：`The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.`
+对于证明系统无法单独载入的转译，它只是那个载入错误。
 不要给出你对这个原因的任何解读，也不要提出任何建议。
 如果 Drafter 无法读取项目之外的文件，第二行就用文件的全文代替它的路径。
 把改正后的文件原样复制回来，再次运行。

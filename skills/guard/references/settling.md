@@ -10,7 +10,7 @@ The rule applies at a step where `When(e) /\ While(s, e)`, and it forbids an eff
 
 ## A translation's form
 
-This is for a translation that `spex verify` cannot check, or whose model has no end.
+This is for a translation that `spex verify` cannot check, whose model has no end, or that the proof system cannot load on its own.
 Copy the translation, as it is saved, into its Drafter's folder and send that Drafter these lines. Where the host cannot continue it, make a fresh one a folder of its own and add them to the message of [Step 3](../SKILL.md#step-3-have-the-translations-drafted):
 
 ```text
@@ -21,6 +21,7 @@ Cause: <cause>
 
 `<cause>` is every `Cannot be checked` line that names this translation, each with the lines printed under it.
 For a model that has no end, it is the line that says TLC was stopped and, after it, this sentence of the form: `The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.`
+For a translation that the proof system cannot load on its own, it is that load error alone.
 Give no reading of the cause and no suggestion of your own.
 Where the Drafter cannot read outside the project, the second line holds the whole file in place of its path.
 Copy the corrected file back, unchanged, and run again.
