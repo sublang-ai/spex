@@ -4058,8 +4058,10 @@ describe('the repository\'s skills', () => {
     // A server is run by what needs it: the tests run once the module's process has ended.
     assert.match(reference('results.md'), /What never ends by itself, as a server, is no command: where the module's events need it, `start` and `stop` run it; where the tests do, their own setup and teardown, since the tests run once the module's process has ended\./);
     assert.match(reference('results.zh-CN.md'), /自己不会结束的东西（如服务器）不该是命令：模块的事件需要它时，由 `start` 和 `stop` 启动和停止；测试需要它时，由测试自己的准备和清理来做，因为测试在模块的进程结束之后才运行。/);
-    keeps(reference('formats.md'), "- A process a command starts is stopped when that command ends: start what the module's sequences need in its `start` and what the tests need in their own setup, never in `commands`.");
-    keeps(reference('formats.zh-CN.md'), '- 某条命令启动的进程在该命令结束时被停止：模块的序列需要的东西在模块的 `start` 中启动，测试需要的在测试自己的准备中启动，绝不要在 `commands` 中启动。');
+    keeps(reference('formats.md'), "- A process a command starts is stopped when that command ends: never start one in `commands` for later. Start and end what the module's sequences need in its `start` and `stop`, and what the tests need in their own setup and teardown.");
+    keeps(reference('formats.zh-CN.md'), '- 某条命令启动的进程在该命令结束时被停止：绝不要在 `commands` 中启动留待后用的进程。模块的序列需要的，在模块的 `start` 和 `stop` 中启动和结束；测试需要的，在测试自己的准备和清理中启动和结束。');
+    assert.match(reference('formats.md'), /^- A process that has left the group of the one that started it, [^\n]* Where the code or a test starts one, end it in the module's `stop` or the tests' teardown, and after a timeout check that none is left\.$/m);
+    assert.match(reference('formats.zh-CN.md'), /^- 通过开启自己的会话而离开了启动者所在进程组的进程，[^\n]*如果代码或某个测试会启动这样的进程，就在模块的 `stop` 或测试的清理中结束它，并在超时之后检查没有留下这样的进程。$/m);
     assert.match(sequence, /Have two translations or more in agreement[^\n]*do not offer the guard/);
     assert.match(sequence, /Do Step 5 in full and run again: Spex then runs the code even while the rule is broken on the model or a case fails\.[^\n]*A forbidden case needs no kept fault yet where the report says `the code as it stands does this`/);
     assert.match(sequence, /Show the person what Spex found, as Spex found it: the shortest sequence in plain words[^\n]*whether Spex ran it on the code or found it on the model alone/);

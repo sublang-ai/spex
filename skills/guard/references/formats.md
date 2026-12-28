@@ -389,8 +389,8 @@ A case states an effect, the model gives one, the rule judges one, and a run obs
 - A step states only what the case's words speak of: the example's `providing` lists only the packages its cases name.
 - An effect field a step leaves out is not compared: a permitted case's step may then give any value of it, and a forbidden case's last step forbids every declared effect that agrees with the fields it does state.
 - At the time limit the run of the tool, the command or the copy's process is stopped, and every process it started with it. That is a timeout.
-- A process a command starts is stopped when that command ends: start what the module's sequences need in its `start` and what the tests need in their own setup, never in `commands`.
-- A process that has left the group of the one that started it, by starting a session of its own, is not stopped on macOS, at the time limit or at any other time. On Linux it is stopped only while an entry of its environment holds the path of the copy's own fresh folder, as the temp-folder variables it is given do. Where the code starts one, end it in the module's `stop`, and after a timeout check that none is left.
+- A process a command starts is stopped when that command ends: never start one in `commands` for later. Start and end what the module's sequences need in its `start` and `stop`, and what the tests need in their own setup and teardown.
+- A process that has left the group of the one that started it, by starting a session of its own, is not stopped on macOS, at the time limit or at any other time. On Linux it is stopped only while an entry of its environment holds the path of the copy's own fresh folder, as the temp-folder variables it is given do. Where the code or a test starts one, end it in the module's `stop` or the tests' teardown, and after a timeout check that none is left.
 
 **Choosing the limit.**
 Give `limits.seconds` room for the slowest of them: the build, one run of TLC, the proof system on one proof file, the process that causes every step of the model on the copy, or the test command.
