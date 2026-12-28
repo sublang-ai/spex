@@ -24,6 +24,7 @@ For shared files, use Step 1's read-only inspection and report other affected gu
 Read the changed code, then revise what the change requires, and only that:
 
 - You may revise the declaration, the case steps in the guard file, the translations, the proofs, the module, the probes and the project's tests.
+- Before you revise the module, a probe or a kept fault, read [module-and-faults.md](module-and-faults.md) through to its last line, and for a probe [probes.md](probes.md) too. They give the rules for writing them. The first also says [what the review note holds](module-and-faults.md#the-bindings-review-note).
 - You also [keep the account in step](account.md#keep-it-in-step), a new operation on the subject included, and place each new or changed entry in the review note. Where there is no account, have a Reader write one as in Step 2. Where an entry must be in the model and no approved case speaks of it, keep it in the model, propose the case to the person and record in the review note that none speaks of it yet.
 - Where the model must change, have fresh independent Drafters redraft the translations as in Step 3, check the code as in Step 5, then have the proofs written again as in Step 6.
 - Change no item, no file of the code any rule depends on, and no approval record, of this guard or any other.

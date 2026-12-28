@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=573d837c2a0edbad9c5490fea9e00bb500eb78f77cb1c5dad5d502381b6df988 own=27324a21a1edd427e252735245556372ab4bb18999cc703e88831460137a92a7 -->
+<!-- skill-atlas:source sha256=fdc9dbe82e7b2df3183de9799ce635ed11994571aa9f046b4ad60ed42767ac04 own=6219db096737ced65f5021a3f7764c73625f5eee74c346254fb77df13c78bd0b -->
 > 本文件是 `in-step.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 让守卫跟上变更
@@ -26,6 +26,7 @@
 阅读变更后的代码，然后修订变更所要求的东西，仅此而已：
 
 - 你可以修订声明、守卫文件中的用例各步、各份转译、证明、模块、探针和项目的测试。
+- 修订模块、探针或留存缺陷之前，先把 [module-and-faults.zh-CN.md](module-and-faults.zh-CN.md) 从头到尾读完，直到最后一行；修订探针时，还要读完 [probes.zh-CN.md](probes.zh-CN.md)。编写它们的规则就在其中。前一份还写明了[审查说明要写什么](module-and-faults.zh-CN.md#绑定的审查说明)。
 - 你还要[让行为描述跟上变更](account.zh-CN.md#让行为描述跟上变更)，包括为针对规则所谈之物的新操作添加描述项，并在审查说明中写明每个新增或改动的描述项的归处。没有行为描述时，按步骤 2 让 Reader 编写一份。如果某个描述项必须在模型中，而没有已批准的用例谈到它，就把它留在模型中，向用户提议这个用例，并在审查说明中记下还没有用例谈到它。
 - 如果模型必须改变，由全新的独立 Drafter 按步骤 3 重新起草各份转译，按步骤 5 检查代码，再按步骤 6 重新编写证明。
 - 不改任何条目、任何规则所依赖代码的任何文件，也不改任何批准记录，无论是这个守卫的还是别的守卫的。

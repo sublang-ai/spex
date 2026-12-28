@@ -1265,7 +1265,7 @@ TLA+ gives the first true arm no priority, even if TLC passed.
 If a translation relies on that priority, the same evidence and [redraft limit](#when-to-redraft) apply.
 Otherwise the agent declares more values so that TLC searches further or has the proof completed. It changes no statement, assumption or translation to make a proof pass.
 It plants faults only on copies and never changes your project's own code to make a fault reproducible.
-The review note lists paths the tests miss and what the model leaves open, and the agent tells you the latter when it finishes.
+The review note lists paths the tests miss and what the model leaves open. When it finishes, the agent gives you the note's path and tells you both, with the part of the rule left unchecked.
 If Spex finds the rule broken, the agent finishes the guard all the same, shows you the shortest sequence, says whether Spex ran it on your code or found it on the model alone, and asks for your approval.
 Your approval covers the rule and the cases, not the finding.
 That guard fails `spex verify`, in CI too, until the code changes. Commit it now or with the fix. Once the code is fixed, ask your agent to finish the guard. A finding the model shows too stays in the report until the agent has updated the model, even after Spex ran it on your code: the result is then `Code differs from the model`. One found on your code alone goes, but leaves kept faults to write.
@@ -1377,4 +1377,4 @@ Your tests can take different paths with and without a fault.
 On your code, a test that opens with a forbidden case can identify a violation, but no test has to open with it and a mismatch with that case adds no `Case failed` line.
 A sequence that is not whole, a line that does not match the declaration, a permitted case no sequence opens with, and tests that end with another status than `0` each leave the result `Inconclusive`, unless a higher one was found.
 The tests' records are what was tested: the result says nothing of a run your tests did not make.
-The `guard` skill's `references/module-probes-faults.md` gives a probe in JavaScript and in Python.
+The `guard` skill's `references/probes.md` gives a probe in JavaScript and in Python.
