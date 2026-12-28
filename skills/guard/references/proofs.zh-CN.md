@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=93931832ff284d17c50a40ff5e79658d546a2c6360784b5414c1b014fa666210 own=cfefa9d3be2fd89de9a7add5f9c64ea27c05e7005d16f21435f804a2055eeaec -->
+<!-- skill-atlas:source sha256=92132d3a8173770f6215a1c4f934a00c6a7b7417af13724aaa56f87daceb2de2 own=558426621aabf6da7075709d02a1d1844daa71332ae9ff79ea2ebfb4d0a8e79a -->
 > 本文件是 `proofs.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 让证明被写出来
@@ -60,7 +60,7 @@ Reason: <reason>
 - 即使 TLC 的检查通过，也要在失败的证明义务处检查是否有给出不同结果的 `CASE` 分支重叠。如果转译依赖分支优先级，报告这些分支和输入，按步骤 4 找出误读的证据，并遵守步骤 3 重新起草的次数限制。
 - 如果陈述在 TLC 没有搜索的值上为假，依据 Prover 给出的状态和事件，为它指出的集合声明更多的值，按该集合的顺序列出。回到步骤 4，让 TLC 搜索得更远，然后按步骤 5 再次检查代码。
 - 如果证明缺了一步，让 Prover 补完整。
-- 如果 Prover 说时间限度需要调高，就请用户调高守卫文件中的 `limits.seconds`。
+- 如果证明系统因达到时间限度而被停止，并且 Prover 说它的证明已经无法再加快，就请用户调高守卫文件中的 `limits.seconds`。
 
 增加已声明的值不会改变 TLA+ 形式的声明，所以转译不必因此重新起草。
 绝不要为了让证明通过而改变陈述、假定或转译，也绝不要为此减少已声明的值。

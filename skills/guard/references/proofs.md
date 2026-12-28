@@ -58,7 +58,7 @@ If only the proof file triggers the error, send it to its Prover. If the source 
 - At the failed obligation, check for overlapping `CASE` arms with different results, even if TLC passed. If the translation relies on arm priority, report the arms and input. Follow Step 4 for evidence of a misreading and Step 3 for the redraft limit.
 - If the statement is false at values TLC did not search, take the Prover's state and event and declare more values of the sets it names, listed in the set's order. Return to Step 4 so that TLC searches further, then check the code again as in Step 5.
 - If the proof lacks a step, have the proof completed.
-- If the Prover says that the time limit has to rise, have the person raise `limits.seconds` in the guard file.
+- If the proof system was stopped at the time limit and the Prover says that its proofs can be made no faster, have the person raise `limits.seconds` in the guard file.
 
 Adding declared values leaves the declaration in TLA+ as it was, so the translations need not be drafted again for it.
 Change no statement, assumption or translation to make a proof pass, and never declare fewer values for it.

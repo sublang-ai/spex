@@ -65,5 +65,5 @@ Otherwise correct the file or complete the proof, and write it back to that path
 | `<file>: it does not extend SpexStatements_<name>, the statements it proves` | The file must extend `SpexStatements_<name>` |
 | `<file>:<line>:<col>: <why>; a proof file holds only definitions of new names, and theorems and lemmas with their proofs` | Take out what `<why>` names |
 | `<file>:<line>:<col>: <the parser's message>` | TLC's parser refuses the file at that place |
-| `<file>: the proof system was stopped after <n> seconds` | The proofs took longer than the guard's time limit: split them into smaller steps, or say that the limit has to rise |
+| `<file>: the proof system was stopped after <n> seconds` | The proofs took longer than the guard's time limit: make them faster, for example by splitting a slow step into smaller ones. If they can be made no faster, say so: the limit then has to rise |
 | `<file>: the proof system did not accept it: …` | The words after the colon are the proof system's own. For `Expr.Anon: Recursive`, say which file fails to load on its own: a translation is its Drafter's to correct, your proof file yours |

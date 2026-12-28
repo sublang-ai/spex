@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=11a07a011d7f05e0401f1bfd0b72378481a0b2ca34311984ca053e870db0c997 own=b22d0e954d2b3c6e74546037f0e4d7f05a9e94ec4ffb76ad554d2e1e8704e82b -->
+<!-- skill-atlas:source sha256=1bd13314534371c9746c539ced40372f11bddf1d9f9ae4bcd07877450660249b own=cf014708ae54dfcc17a6662a22235f98ca0e39bbfc3ee14b6b11e32b708c63f1 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -581,7 +581,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `<p>:<line>:<col>: it states an assumption or an axiom; a proof file holds only definitions of new names, and theorems and lemmas with their proofs`，以及 `it declares a constant`、`it declares a name it does not define`、`it instantiates a module`、`it holds a USE or a HIDE` 之后的同样说法 | 文件里有证明文件不允许有的东西 | 转告 Prover：除了 TLA+ 形式的声明所假定的，不能再假定任何东西 |
 | `<p>:<line>:<col>: it holds the character U+<hex>: …`、`<p>:<line>:<col>: a comment opened by (*{ …`、`<p>: the word MODULE stands once in the file, …` | 这个文件的文本不是证明文件的形式 | 把它转给 Prover |
 | `<p>:<line>:<col>: <the parser's message>`、`<p>: <the parser's message>`、`<p>: in the module <Module>: <the parser's message>` | TLC 的解析器拒绝了这个文件 | 把它转给 Prover |
-| `<p>: TLC's parser was stopped after <n> seconds …`、`<p>: the proof system was stopped after <n> seconds` | 超时 | 让 Prover 把证明拆成更小的步骤，或者与用户一起调高 `limits.seconds` |
+| `<p>: TLC's parser was stopped after <n> seconds …`、`<p>: the proof system was stopped after <n> seconds` | 超时 | 把它转给 Prover。如果它说它的证明已经无法再加快，就请用户调高 `limits.seconds` |
 | `the proof system could not start: <cause>`、`<p>: the proof system did not accept it: …` | 证明系统没有运行或没有证明全部证明义务 | 带上 `--output` 再次运行。阅读 `proofs-<n>/prove` 中的 `<n>_proofs.tlapm`。若出现 `Expr.Anon: Recursive`，按步骤 6 确定文件。单独载入即失败的转译交由其 Drafter 修正形式。证明文件交给其 Prover。工具故障报告给用户。 |
 
 其中一些打印出来的样子：

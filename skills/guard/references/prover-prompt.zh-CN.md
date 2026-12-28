@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=575d798b94496c694ee2adf9850e57ac998fbf911f2958abd8a5eae073950885 own=f088ecaa78f6a5f546fd51fa64d446c8ab96e5fb6d1b549783a94a4bdeeccdb6 -->
+<!-- skill-atlas:source sha256=b0424e5d50e5074ff2b0e28a0de029f2d99212e7e0e574a775dff76393acf1e8 own=51dae9af093232ae947d23a90c959bdcc633462af96cd009955493ac280e0ddc -->
 > 本文件是 `prover-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Prover 提示词
@@ -67,5 +67,5 @@ Spex 的陈述只依赖 TLA+ 形式的声明对其集合所作的假定。要对
 | `<file>: it does not extend SpexStatements_<name>, the statements it proves` | 文件必须扩展 `SpexStatements_<name>` |
 | `<file>:<line>:<col>: <why>; a proof file holds only definitions of new names, and theorems and lemmas with their proofs` | 去掉 `<why>` 指出的东西 |
 | `<file>:<line>:<col>: <the parser's message>` | TLC 的解析器在那个位置拒绝了该文件 |
-| `<file>: the proof system was stopped after <n> seconds` | 证明所用的时间超过了守卫的时间限度：把它们拆成更小的步骤，或者说明这个限度需要调高 |
+| `<file>: the proof system was stopped after <n> seconds` | 证明所用的时间超过了守卫的时间限度：让它们更快，例如把慢的步骤拆成更小的几步。如果已经无法再加快，就说明这一点：这时限度需要调高 |
 | `<file>: the proof system did not accept it: …` | 冒号后面是证明系统自己的话。若出现 `Expr.Anon: Recursive`，说明哪个文件单独载入就会失败：转译由它的 Drafter 改正，证明文件由你改正 |

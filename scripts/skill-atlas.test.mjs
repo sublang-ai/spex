@@ -3914,8 +3914,17 @@ describe('the repository\'s skills', () => {
     const again = ['```text', ...rejected, '```'].join('\n');
     keeps(proofs, `Relay a reason about a proof file to its Prover, whether it is the file's form or a step the proof system could not prove.\nCopy the file, as it is saved, into its Prover's folder and send that Prover these lines. Where the host cannot continue it, make a fresh one a folder of its own and add them to the message above:\n\n${again}\n\n\`<reason>\` is the line without its opening words \`Proofs: not accepted — \`. Add no reading of your own: the report does not diagnose the failure.\nWhere the Prover cannot read outside the project, the second line holds the whole file in place of its path.`);
     keeps(reference('proofs.zh-CN.md'), `把关于一个证明文件的原因转给它的 Prover，不论是文件的形式有问题，还是证明系统无法证明某一步。\n把保存着的文件复制到它的 Prover 的文件夹中，并把下面几行发给这个 Prover。如果宿主无法让它继续，就给一个全新的 Prover 新建它自己的文件夹，并把这几行加到上面的消息中：\n\n${again}\n\n\`<reason>\` 是那一行去掉开头的 \`Proofs: not accepted — \`。不要加上你自己的任何解读：报告没有诊断失败的原因。\n如果 Prover 无法读取项目之外的文件，第二行就用文件的全文代替它的路径。`);
-    keeps(proofs, '- If the Prover says that the time limit has to rise, have the person raise `limits.seconds` in the guard file.');
-    keeps(reference('proofs.zh-CN.md'), '- 如果 Prover 说时间限度需要调高，就请用户调高守卫文件中的 `limits.seconds`。');
+    // The person raises the time limit, and only for proofs that can be made no faster.
+    for (const [file, line] of [
+      ['prover-prompt.md', "| `<file>: the proof system was stopped after <n> seconds` | The proofs took longer than the guard's time limit: make them faster, for example by splitting a slow step into smaller ones. If they can be made no faster, say so: the limit then has to rise |"],
+      ['prover-prompt.zh-CN.md', '| `<file>: the proof system was stopped after <n> seconds` | 证明所用的时间超过了守卫的时间限度：让它们更快，例如把慢的步骤拆成更小的几步。如果已经无法再加快，就说明这一点：这时限度需要调高 |'],
+      ['proofs.md', '- If the proof system was stopped at the time limit and the Prover says that its proofs can be made no faster, have the person raise `limits.seconds` in the guard file.'],
+      ['proofs.zh-CN.md', '- 如果证明系统因达到时间限度而被停止，并且 Prover 说它的证明已经无法再加快，就请用户调高守卫文件中的 `limits.seconds`。'],
+      ['results.md', "| `<p>: TLC's parser was stopped after <n> seconds …`, `<p>: the proof system was stopped after <n> seconds` | A timeout | Relay it to the Prover. If it says that its proofs can be made no faster, have the person raise `limits.seconds` |"],
+      ['results.zh-CN.md', "| `<p>: TLC's parser was stopped after <n> seconds …`、`<p>: the proof system was stopped after <n> seconds` | 超时 | 把它转给 Prover。如果它说它的证明已经无法再加快，就请用户调高 `limits.seconds` |"],
+    ]) {
+      keeps(reference(file), line);
+    }
     assert.match(reference('proofs.zh-CN.md'), /^3\. 把写好的每个文件原样复制到 `guards\/<guard>\/proofs\/<name>_proofs\.tla`，项目要求的文件头加在它的 `---- MODULE <name>_proofs ----` 那一行之下。/m);
     // Each prompt speaks to its role alone, and its translation keeps every code span.
     for (const name of ['reader-prompt', 'drafter-prompt', 'prover-prompt']) {
