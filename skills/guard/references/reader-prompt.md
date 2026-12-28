@@ -35,3 +35,4 @@ To extend an account, keep every reference with what it names, correct what the 
 
 Reply with the references you wrote or changed and what you could not follow.
 Where a later message names an entry and a place in the code, read that place again and correct the entry by what the code does.
+Where you cannot write the account at its path, put the whole of it in your reply, in one fenced block, each time you write, extend or correct it.

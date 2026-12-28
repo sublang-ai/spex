@@ -4763,6 +4763,7 @@ describe('the repository\'s skills', () => {
       ['where each was read', /End with `## Where read`: for each reference, the files and lines you read it from, and after them each thing you could not follow or did not search\./],
       ['references kept', /keep every reference with what it names[^\n]*give its reference to no other/],
       ['a correction by the code', /Where a later message names an entry and a place in the code, read that place again and correct the entry by what the code does/],
+      ['the whole account in the reply', /\nWhere you cannot write the account at its path, put the whole of it in your reply, in one fenced block, each time you write, extend or correct it\.\n$/],
     ]);
     holds(account, [
       ['what the account is', /It says what the code does, right or wrong, and requires nothing\. An entry becomes a spec item only where the person decides/],
@@ -4882,6 +4883,7 @@ describe('the repository\'s skills', () => {
       ['zh-CN where each was read', /以 `## Where read` 结尾：对每个编号，写出你从哪些文件的哪些行读到它，其后写出你没能弄清或没有查找的每件事。/],
       ['zh-CN references kept', /保留每个编号和它所指的东西[^\n]*它的编号不再给别的描述项/],
       ['zh-CN a correction by the code', /如果之后的消息指出一个描述项和代码中的一处，就重新阅读那一处，并按代码所做的改正该描述项/],
+      ['zh-CN the whole account in the reply', /\n如果你无法把行为描述写到它的路径，那么每次编写、扩充或改正它时，都把它的全文放在回复中的一个围栏代码块里。\n$/],
     ]);
     holds(accountZh, [
       ['zh-CN what the account is', /它说的是代码做了什么，不论对错，不提出任何要求。只有在用户认定/],

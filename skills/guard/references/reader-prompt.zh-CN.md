@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=a1d9a0ad79e2e7d424da90b6a4dba064d69d33e4bd20f33d50358622718ad619 own=acacecb99f6ea4176e0d2c66622ebd519f14911dadfc12d5b3a3a19ef3cb66fd -->
+<!-- skill-atlas:source sha256=15b96fb25a636585370ade05257b5f7819e5e3da5b5162eefad83ac49c85c7a6 own=6fc50dc686a11fa70d8bef7cbd10e844093bbe578419e3a8a0b406bccb869532 -->
 > 本文件是 `reader-prompt.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # Reader 提示词
@@ -37,3 +37,4 @@
 
 在回复中写明你编写或改动了哪些编号，以及你没能弄清什么。
 如果之后的消息指出一个描述项和代码中的一处，就重新阅读那一处，并按代码所做的改正该描述项。
+如果你无法把行为描述写到它的路径，那么每次编写、扩充或改正它时，都把它的全文放在回复中的一个围栏代码块里。
