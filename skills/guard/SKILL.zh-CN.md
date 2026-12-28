@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 guard bundle、guard read、guard tools、verify --full、--output 和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "7.0.2"
+  version: "7.0.3"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=4035e20d8e686bd3778e095a3e31eb6a8708095219c3ebb4d56bacf26d603ea0 own=af7d1831b5b2abf841a2f204a2717c46c3caf7c98350ad06a6c3b27625f3885b -->
+<!-- skill-atlas:source sha256=77063e8925481434c5dbd2e65c84b21d8c541df6c72cf627fe394da287ab185c own=d322d8cc8fb204b6d4b87191b9afb9cfd2064d1bc04245d93e9860bcbc582b9a -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -62,21 +62,27 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 
 ## 角色
 
-你是**主导者**：你与用户协作，阅读代码，编写条目和守卫的文件，转发提示词并运行命令。
+你是**主导者**：你与用户协作，阅读代码，编写条目和守卫的文件，启动其他角色并运行命令。
 **用户**就是与你协作的人：他们了解该行为，裁定每一个关于规则和用例含义的问题，并给出批准。
 
-| 角色 | 职责 | 运行方式 |
-| --- | --- | --- |
-| Reader | 仅依据规则的条目、它引用的条目和代码编写行为描述，即描述规则周围的行为 | 一个全新的子代理，在编写声明之前运行，不参与模型的任何工作 |
-| Drafter | 仅依据条目、声明、TLA+ 形式的声明、转译的形式和声明的代码起草一份转译 | 每份转译一个全新的子代理，默认两个，在同一轮次中启动，不看其他转译 |
-| Prover | 依据条目、TLA+ 形式的声明、各份转译和 Spex 生成的陈述，编写一份转译的证明文件 | 一个子代理，或者每份转译一个子代理，它不需要代码，也不给它代码 |
+| 角色 | 职责 | 运行方式 | 阅读 |
+| --- | --- | --- | --- |
+| Reader | 仅依据规则的条目、它引用的条目和代码编写行为描述，即描述规则周围的行为 | 一个全新的子代理，在编写声明之前运行，不参与模型的任何工作 | [reader-prompt.md](references/reader-prompt.zh-CN.md) |
+| Drafter | 仅依据条目、声明、TLA+ 形式的声明、转译的形式和声明的代码起草一份转译 | 每份转译一个全新的子代理，默认两个，在同一轮次中启动，不看其他转译 | [drafter-prompt.md](references/drafter-prompt.zh-CN.md) 和 [translation-form.md](references/translation-form.zh-CN.md) |
+| Prover | 依据条目、TLA+ 形式的声明、各份转译和 Spex 生成的陈述，编写一份转译的证明文件 | 一个子代理，或者每份转译一个子代理，它不需要代码，也不给它代码 | [prover-prompt.md](references/prover-prompt.zh-CN.md) 和 [proof-form.md](references/proof-form.zh-CN.md) |
+
+这些文件由各角色自己阅读，读的是你复制到项目之外的副本；各角色也自己写出自己的文件。
+你只向它发送启动它的那一步所给的短消息。
+只有在两种情况下你才打开这些文件：由你亲自做该角色的工作，或者子代理无法读取项目之外的文件。
+在给后一种子代理的每条消息中，项目之外的路径都换成那个文件的全文，或那个文件夹中每个文件的全文，各写在自己的路径之下：这些文件、它的输入和退回给它的文件都是如此。
+如果子代理无法列出文件夹的内容，就在给它的消息中用输入中每个文件的路径代替它们的文件夹。如果它无法写出自己的文件，它的回复中就有整个文件，由你原样保存。
 
 没有子代理时，由你亲自分几遍起草转译，每一遍都仅依据同样的输入，且不重读先前的转译，并在最终报告中说明这些转译并不独立。
 在每份这样的转译中也要说明这一点，作为它的第一行，放在它的 `MODULE` 那一行之前：`\* Not drafted independently: one agent drafted every translation of this guard.` 这一行随守卫保留，所以守卫日后的读者能看到它。
-没有子代理时，也由你亲自依据 [references/reader-prompt.zh-CN.md](references/reader-prompt.zh-CN.md) 编写行为描述，在考虑声明之前写好，并在最终报告中说明它不是由独立的 Reader 编写的。
+没有子代理时，也由你亲自编写行为描述，在考虑声明之前写好，并在最终报告中说明它不是由独立的 Reader 编写的。
 没有子代理时，由你亲自编写证明文件。
 Spex 接受每份证明之前都要由证明系统检查，因此不需要独立的作者。
-由你亲自起草或证明时，先读 [references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 或 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md)。
+由你亲自做某个角色的工作时，先阅读该角色所读的文件。
 
 ## 输入
 
@@ -89,7 +95,6 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 [references/formats.zh-CN.md](references/formats.zh-CN.md) 给出条目、声明、守卫文件和 Spex 记录的形式，并以一个守卫为例从头走了一遍。
 在步骤 1 之前先读它。
 [references/module-and-faults.zh-CN.md](references/module-and-faults.zh-CN.md) 给出步骤 5 编写的文件的形式和编写它们的规则；绑定有探针时，探针的形式和规则见 [references/probes.zh-CN.md](references/probes.zh-CN.md)。
-[references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 和 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md) 供 Drafter 和 Prover 阅读，只有由你亲自起草或证明，或者必须内联提供它们时，你才读。
 [references/results.zh-CN.md](references/results.zh-CN.md) 解释报告中的各行，供查阅本文件和其他参考文件都没有说明如何处理的行。
 查这样的一行时，用它打印的文字（不含名称和数字）在 results.md 中搜索，然后阅读搜到的内容和其中指明的小节。
 链接指明了小节时，只读那一节。这个文件很长，绝不要整份阅读。
@@ -139,7 +144,7 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 
 ### 步骤 2：阅读代码，编写声明和守卫文件
 
-在编写声明的任何部分之前，先阅读 [references/account.zh-CN.md](references/account.zh-CN.md)，并用 [references/reader-prompt.zh-CN.md](references/reader-prompt.zh-CN.md) 中的提示词让一个独立的 Reader 描述规则周围的行为。如果规则所谈之物已有行为描述，就按 account.md 所述复用它。
+在编写声明的任何部分之前，先阅读 [references/account.zh-CN.md](references/account.zh-CN.md)，并按其中所述复用规则所谈之物已有的行为描述，或让一个独立的 Reader 编写一份。
 现在阅读做着规则所谈之事的代码。
 确定事件之前，[比较实际测试与拟用的驱动模块](references/evidence.zh-CN.md#比较证据来源)。
 如果规则涵盖每一次调用，穿过封装层跟踪每条不同的路径。找出所有相关的写入方，以及各路径在受保护的效果发生之前的会合点。
@@ -195,16 +200,25 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 运行 `spex guard bundle <guard> <folder>`，用一个项目之外的新文件夹或空文件夹。
 它写出条目、声明的 `values` 和 `events`、TLA+ 形式的声明（即 Spex 从 `binding.yaml` 生成的文件 `Declaration.tla`），并在 `code/` 中各自的路径下写出声明的每个代码文件，全部只读，同时打印 `Facts:` 摘要。它不运行任何工具，不需要 Java，也不读取转译。
 `cannot be read — <cause>` 行指出了条目、声明或守卫文件中要先改正的东西。
-Drafter 能读文件时，把 `references/translation-form.md` 复制到项目外它自己的一个文件夹中供它们阅读，你自己不要打开它。
-然后把 [references/drafter-prompt.zh-CN.md](references/drafter-prompt.zh-CN.md) 中的提示词按该文件所示填好后发给每一个 Drafter，并带上它那份转译的名字（默认为 `a`、`b`，再依次用 `c` 等）。
-如果宿主支持，就让每个 Drafter 读取项目外这个只读文件包中同样的完整输入，文件包要在第一个 Drafter 启动前准备完毕。否则，在提示词中按各自的路径直接给出其中的每个文件。
+把 `references/drafter-prompt.md` 和 `references/translation-form.md` 复制到项目外单独的一个文件夹中，不要打开它们。再给每个 Drafter 新建一个它自己的空文件夹供它写入，同样在项目之外。
+然后把下面这条消息发给每一个 Drafter，不加别的任何东西，各用自己的名字，默认为 `a`、`b`，再依次用 `c` 等：
+
+```text
+Read <copies>/drafter-prompt.md in full and do what it says.
+Your translation: <name>
+Your inputs: <bundle>
+The form of a translation: <copies>/translation-form.md
+Write it to: <its own folder>/<name>.tla
+```
+
+如果宿主支持，就让每个 Drafter 读取项目外这个只读文件包中同样的完整输入，文件包要在第一个 Drafter 启动前准备完毕。否则，在消息中按各自的路径直接给出其中的每个文件，连同提示词和形式的全文。
 绝不用摘要或节选代替，也不为适应篇幅而缩小 `code` 的范围。
 不要向任何 Drafter 展示守卫文件、行为描述、审查说明、其他转译或你自己对答案的看法。
-要求 `CASE` 的各分支互斥且覆盖所有输入。默认分支用 `OTHER`，优先级用嵌套的 `IF`。TLA+ 不给第一个条件为真的分支优先权。如果重叠分支给出不同结果，TLC 的检查可能通过，而依赖第一个结果的证明却可能失败。
 
-把每个回复中的 TLA+ 文件原样保存为 `guards/<guard>/translations/<name>.tla`，用告诉它的 Drafter 的那个名字：文件中 `---- MODULE <name> ----` 那一行必须写着文件的名字。
+把写好的每个文件原样复制到 `guards/<guard>/translations/<name>.tla`：其中 `---- MODULE <name> ----` 那一行必须写着文件的名字。
 如果项目要求文件带有文件头，例如许可证行，就把它作为 TLA+ 注释行（`\*` 加上文本）加在那一行之下，其他一概不改。
 转译只含可打印的 ASCII 字符，所以文件头也不含其他任何字符。
+然后阅读每份转译，以及它的 Drafter 在回复中所说的条目或代码留下的未定之处。[核对它是否体现了模型所保留的每项区别](references/account.zh-CN.md#共用的操作可以忽略什么)。如果两个 Drafter 的选择不同，Spex 会打印出一个把它们的转译区分开的序列。
 如果转译是你亲自起草的，你的最终报告要说明这些转译并不独立。
 
 ### 步骤 4：裁定每一个区分序列
@@ -216,7 +230,7 @@ Drafter 能读文件时，把 `references/translation-form.md` 复制到项目�
 
 | 行 | 下一步 |
 | --- | --- |
-| `Cannot be checked — guards/<guard>/translations/<name>.tla…: <cause>` | 把这一行连同它下面打印的内容转给该转译的 Drafter，让它仅凭这个原因改正形式，然后再运行。一次运行会打印每份转译的错误 |
+| `Cannot be checked — guards/<guard>/translations/<name>.tla…: <cause>` | 让该转译的 Drafter 按 [references/settling.md](references/settling.zh-CN.md#转译的形式) 所述，仅凭这个原因改正形式，然后再运行。一次运行会打印每份转译的错误 |
 | `Cannot be checked — <another file, an item, Java or TLC>: <cause>` | 改正被指出的东西，或按[前提条件](#前提条件)所述提议安装缺少的东西，然后再运行 |
 | `On the model: Rule broken on the model — …` | 按 [references/settling.zh-CN.md](references/settling.zh-CN.md#模型上规则被破坏) 所述核查模型对代码和条目的解读是否正确 |
 | `Cases, without the code: <n> cases, <m> translations, <k> failures` | 核查用例的各步是否与它的文字相符，不符就改正各步。再核查被指出的每份转译在失败的那一步对代码和条目的解读是否正确。如果不正确，把该转译和已有的证明文件移到项目外的新文件夹中，不交给 Drafter。如果正确，保留它，并查看[这个失败说明了什么](references/results.zh-CN.md#用例检查为什么失败)：要么代码没有做到用例所写的事，按[Spex 发现规则被破坏时](#spex-发现规则被破坏时)处理；要么用例与规则的条目不一致，改动代码无法解决，把问题交给用户裁定 |
@@ -309,7 +323,7 @@ Spex 报告其中任何一种时，阅读 [references/broken-rule.zh-CN.md](refe
 步骤 5 表明代码与模型相符后，再开始这一步。只要规则在模型上或代码上被破坏，或有用例失败，就不要让代理编写证明，直接进入[收尾](#收尾)。
 
 在让代理编写、改正或重新检查任何证明之前，以及每当 `Proofs:` 行显示 `not accepted` 时，阅读 [references/proofs.zh-CN.md](references/proofs.zh-CN.md) 并照做。
-它从 Spex 取得陈述，把 [references/prover-prompt.zh-CN.md](references/prover-prompt.zh-CN.md) 中的提示词发给每个 Prover，并说明证明未被接受时怎么办。
+它从 Spex 取得陈述，让 Prover 写出缺少的证明，并说明证明未被接受时怎么办。
 如果 Spex 已经在步骤 5 最后一次运行中或从检查记录接受了每个证明，就进入[收尾](#收尾)，即使没有 TLAPM。
 
 #### 收尾

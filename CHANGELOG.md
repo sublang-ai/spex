@@ -42,6 +42,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `references/module-and-faults.md` with the rest. When it finishes, the
   agent gives you the path of the review note and tells you itself what
   the guard does not check, with the part of the rule left unchecked.
+- The `guard` skill 7.0.3 has the agents that describe the behavior,
+  draft a translation or write a proof read their own instructions and
+  write their own file. The agent you work with sends each a message of a
+  few lines, where it used to copy out the whole prompt and then the file
+  sent back, and reads about an eighth less to draft a guard.
 - The scaffold's `meta.md` keeps a spec package's `Intent` to three
   sentences on what the package is for, and its `map.md` summary to one
   (meta-23), with shared terms in a list opening `External Behavior`.

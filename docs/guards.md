@@ -1135,7 +1135,7 @@ Facts: feff4416f622d2ea1bf1b979ef42fa6b251e6f681ec449a788bdabdbbd574487
 ```
 
 The first line gives the folder's full path, shortened here.
-This is all a drafter is given but the form of a translation, which the skill adds.
+The skill adds the drafter's instructions and the form of a translation, and gives a drafter nothing else.
 The command works with or without translations, so a redraft needs no special run.
 
 `Facts:` is one digest of what a translation may rest on: the items, the declaration in TLA+, the comments of `values` and `events`, and the code.

@@ -4,8 +4,27 @@
 # Settling what a run reports
 
 The procedures of [Step 4](../SKILL.md#step-4-settle-each-distinguishing-sequence) and [Step 5](../SKILL.md#step-5-write-the-binding-and-the-kept-faults-then-run-the-code) in the skill for what a run reports.
-A translation's `When`, `While` and `Shall` are the rule, and its `Start`, `Legal`, `Effect` and `After` are the model ([the seven operators](translation-form.md#the-seven-operators)).
+A translation's `When`, `While` and `Shall` are the rule, and its `Start`, `Legal`, `Effect` and `After` are the model.
+`Start` is the state it starts in, `Legal(s, e)` says whether the event `e` can happen in the state `s` at all, `Effect(s, e)` is the one effect the code gives there and `After(s, e)` the state after it.
 The rule applies at a step where `When(e) /\ While(s, e)`, and it forbids an effect `f` there where `Shall(s, e, f)` is FALSE.
+
+## A translation's form
+
+This is for a translation that `spex verify` cannot check, whose model has no end, or that the proof system cannot load on its own.
+Copy the translation, as it is saved, into its Drafter's folder and send that Drafter these lines. Where the host cannot continue it, make a fresh one a folder of its own and add them to the message of [Step 3](../SKILL.md#step-3-have-the-translations-drafted):
+
+```text
+Your translation cannot be checked. Correct its form.
+The file as it was saved: <its folder>/<name>.tla
+Cause: <cause>
+```
+
+`<cause>` is every `Cannot be checked` line that names this translation, each with the lines printed under it.
+For a model that has no end, it is the line that says TLC was stopped and, after it, this sentence of the form: `The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.`
+For a translation that the proof system cannot load on its own, it is that load error alone.
+Give no reading of the cause and no suggestion of your own.
+Where the Drafter cannot read outside the project, the second line holds the whole file in place of its path.
+Copy the corrected file back, unchanged, and run again.
 
 ## A distinguishing sequence
 
