@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=6b8ee6a0351098619ffe667df7dbf56e32bdffed6c9bb82853da07927f9de8a2 own=c1fe0f9c38bd798133a916ee667cc16f1b6ca7bd0a35d67fd792460e6fc418a3 -->
+<!-- skill-atlas:source sha256=9740169bf1fdecb250b9de41a3d59834d1310d61347453c7616fa7ea443f9d33 own=196546e776d31468aaed9d56cbd229e9323dc4d728e540c2aed54c20d2388d4a -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -807,7 +807,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 - **TLC 到了时间限制。** 如果它是在比较各份转译、检查模型或列出模型的步骤时被停止的（`the translations were not compared: TLC was stopped after <n> seconds`、`a timeout: TLC was stopped after <n> seconds while it checked the model`、`… while it listed the model's steps`），先问某个模型是不是没有尽头：随每个事件增长的状态（如计数或日志）会给出这样的模型。让那份转译（被检查或被列出步骤的是模型时，是第一份转译）的 Drafter [改正它的形式](drafter-prompt.zh-CN.md#改正转译的形式)，不要为此提高时间限制。否则，声明更少的值，或调高 `limits.seconds`。在 `… while it evaluated the cases` 或 `… while it judged the records` 时被停止的运行走的是给定的步骤，所以没有尽头的模型解释不了它：声明更少的值，或调高 `limits.seconds`。在评判记录时被停止的运行一条记录也没有评判，其后的运行也没有。
 - **TLC 内存不足。** `TLC ran out of memory while it judged the records` 是某次运行需要的内存超过了 Java 给它的，例如一个有一百万条记录的序列。让测试写下更短的序列，或者与用户一起给 Java 更多内存。
-- **某条命令或模块的进程被停止。** 对于 `a timeout: not done after <n> seconds`，`On the code:` 一行说明是哪一个。`not validated`，后面不带原因：绑定的某条 `commands` 没有结束。让它少做一些，或调高 `limits.seconds`；自己不会结束的东西（如服务器）应放在模块的 `start` 中。`<k> of <n> steps tested`：模块的进程在引发完每个序列之前被停止，有测试时测试也没有运行。找出一直没有完成的事件、`start` 或 `stop`；如果它们各自只是需要时间，就调高 `limits.seconds`，或声明更少的值。每一步都测试过：已经发现的仍然成立，是某个东西在进程退出时拖住了它，退出处理函数就可能这样。因同一个超时而未被抓住的留存缺陷，会随它一起解决。
+- **某条命令或模块的进程被停止。** 对于 `a timeout: not done after <n> seconds`，由 `On the code:` 一行和一同打印的其他原因说明是哪一个。`not validated`，后面不带原因：绑定的某条 `commands` 没有结束。让它少做一些，或调高 `limits.seconds`。自己不会结束的东西（如服务器）不该是命令：模块的事件需要它时，由 `start` 和 `stop` 启动和停止；测试需要它时，由测试自己的准备和清理来做，因为测试在模块的进程结束之后才运行。每一步都测试过，或者与超时一同打印了 `a failing binding: …` 或 `a project file loaded from outside the copy: …`：进程已经不再引发序列，是某个东西在它退出时拖住了它，退出处理函数就可能这样。已经发现的仍然成立，另一个原因也要处理。否则，`<k> of <n> steps tested`：进程在引发完每个序列之前被停止，有测试时测试也没有运行。找出一直没有完成的事件、`start` 或 `stop`；如果它们各自只是需要时间，就调高 `limits.seconds`，或声明更少的值。因同一个超时而未被抓住的留存缺陷，会随它一起解决。
 - **另一份转译的运行。** 每份转译都评判了记录时，超时或内存不足的那一行以 `… under translation <name>` 结尾。做法与第一份转译的运行一样。对于那次运行没有评判的序列，第一份转译在其中找到的东西不被采用。
 - **各份转译对一个记录序列的评判不同。** 这次运行没有从检查记录中取用已被接受的证明，所以各份转译只在声明的值下比较过，而记录中有不在其中的值：于是每份转译都评判了这些记录。这一行指出该序列和每份转译的回答，序列打印在它之下，直到各份转译分歧的那条记录。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。按[区分序列](#区分序列)中的做法处理；可以声明范围外的那个值，让 TLC 在该值下比较各份转译。
 - **规则在模型的任何一步都不适用。** 声明的值或事件到达不了规则所说的东西。对照代码检查声明；改动它的集合或事件就意味着重新起草转译。
