@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=924c66bc4d9fbe23c1c9da063be0fa110c7faa8a27413797e5d6f2311921a514 own=7d427a8fe0ee3a912a6f7ebf9c837244845f7fe68de6582e7b9dc1b2481189d4 -->
+<!-- skill-atlas:source sha256=6b8ee6a0351098619ffe667df7dbf56e32bdffed6c9bb82853da07927f9de8a2 own=c1fe0f9c38bd798133a916ee667cc16f1b6ca7bd0a35d67fd792460e6fc418a3 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -363,7 +363,7 @@ lock-9
 | `step <n> is forbidden: the model gives <effect>` | 在必须被允许的一步上，这份转译的规则禁止了它自己模型的效果 | 按模型所述，代码做了规则禁止的事。同上。如果规则禁止的正是这一步自己写明的效果，则用例与条目不一致：交给用户裁定 |
 | `the rule does not apply at step <n>` | 在禁止用例的最后一步，这份转译的规则不适用 | 用例与规则的条目不一致，改动代码无法解决。交给用户裁定：改动用例，或改写条目 |
 | `step <n> is not forbidden: the rule allows <effect> and <k> more` | 这份转译允许了禁止用例说绝不能发生的事：某种与最后一步写明的字段一致的已声明效果 | 先检查这一步是否写明了用例的文字谈到的每个字段：省略的字段代表它的所有值。然后同上：用例与条目不一致 |
-| `translation <name>: the rule applies at no step of a permitted case` | 在那份转译之下，没有哪个允许的用例展示规则在起作用 | 与用户一起添加一个规则在其中适用的允许用例 |
+| `translation <name>: the rule applies at no step of a permitted case` | 那份转译所允许的允许用例中，没有哪个展示规则在起作用 | 如果同一份转译使某个规则在其中适用的允许用例失败，原因就是那个失败：按它自己的那一行处理，这一行会随之消失。否则，与用户一起添加一个规则在其中适用的允许用例 |
 
 绝不要为了让某个用例成立而编辑转译。
 列出失败的报告也可能同时打印一个区分序列：先移走每份误读依据的转译及其证明并再次运行，然后再处理它（见[区分序列](#区分序列)）。
@@ -805,8 +805,9 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 有三种原因各有自己的一节：`the check of cases without the code failed` 见[用例检查为什么失败](#用例检查为什么失败)，`the translations differ` 见[区分序列](#区分序列)，`the proofs were not accepted: <reason>` 见[证明为什么不被接受](#证明为什么不被接受)。
 这一行没有说的是这些：
 
-- **TLC 到了时间限制。** 如果它是在比较各份转译、检查模型或列出模型的步骤时被停止的（`the translations were not compared: TLC was stopped after <n> seconds`、`a timeout: TLC was stopped after <n> seconds while it checked the model`、`… while it listed the model's steps`），先问某个模型是不是没有尽头：随每个事件增长的状态（如计数或日志）会给出这样的模型。把这一点转告那份转译的 Drafter（被检查或被列出步骤的是模型时，是第一份转译），不要为此提高时间限制。否则，声明更少的值，或调高 `limits.seconds`。在 `… while it evaluated the cases` 或 `… while it judged the records` 时被停止的运行走的是给定的步骤，所以没有尽头的模型解释不了它：声明更少的值，或调高 `limits.seconds`。在评判记录时被停止的运行一条记录也没有评判，其后的运行也没有。
+- **TLC 到了时间限制。** 如果它是在比较各份转译、检查模型或列出模型的步骤时被停止的（`the translations were not compared: TLC was stopped after <n> seconds`、`a timeout: TLC was stopped after <n> seconds while it checked the model`、`… while it listed the model's steps`），先问某个模型是不是没有尽头：随每个事件增长的状态（如计数或日志）会给出这样的模型。让那份转译（被检查或被列出步骤的是模型时，是第一份转译）的 Drafter [改正它的形式](drafter-prompt.zh-CN.md#改正转译的形式)，不要为此提高时间限制。否则，声明更少的值，或调高 `limits.seconds`。在 `… while it evaluated the cases` 或 `… while it judged the records` 时被停止的运行走的是给定的步骤，所以没有尽头的模型解释不了它：声明更少的值，或调高 `limits.seconds`。在评判记录时被停止的运行一条记录也没有评判，其后的运行也没有。
 - **TLC 内存不足。** `TLC ran out of memory while it judged the records` 是某次运行需要的内存超过了 Java 给它的，例如一个有一百万条记录的序列。让测试写下更短的序列，或者与用户一起给 Java 更多内存。
+- **某条命令或模块的进程被停止。** 对于 `a timeout: not done after <n> seconds`，`On the code:` 一行说明是哪一个。`not validated`，后面不带原因：绑定的某条 `commands` 没有结束。让它少做一些，或调高 `limits.seconds`；自己不会结束的东西（如服务器）应放在模块的 `start` 中。`<k> of <n> steps tested`：模块的进程在引发完每个序列之前被停止，有测试时测试也没有运行。找出一直没有完成的事件、`start` 或 `stop`；如果它们各自只是需要时间，就调高 `limits.seconds`，或声明更少的值。每一步都测试过：已经发现的仍然成立，是某个东西在进程退出时拖住了它，退出处理函数就可能这样。因同一个超时而未被抓住的留存缺陷，会随它一起解决。
 - **另一份转译的运行。** 每份转译都评判了记录时，超时或内存不足的那一行以 `… under translation <name>` 结尾。做法与第一份转译的运行一样。对于那次运行没有评判的序列，第一份转译在其中找到的东西不被采用。
 - **各份转译对一个记录序列的评判不同。** 这次运行没有从检查记录中取用已被接受的证明，所以各份转译只在声明的值下比较过，而记录中有不在其中的值：于是每份转译都评判了这些记录。这一行指出该序列和每份转译的回答，序列打印在它之下，直到各份转译分歧的那条记录。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。按[区分序列](#区分序列)中的做法处理；可以声明范围外的那个值，让 TLC 在该值下比较各份转译。
 - **规则在模型的任何一步都不适用。** 声明的值或事件到达不了规则所说的东西。对照代码检查声明；改动它的集合或事件就意味着重新起草转译。

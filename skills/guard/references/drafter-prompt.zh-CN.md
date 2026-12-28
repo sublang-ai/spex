@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=dfda1813c3d7486338a126c688fafdc9e5511524bb71a468fc54b78bec564246 own=d14faf60c9f42ead60338d16a8a6f61b5e769d203711ee0e9d9ca35b91f355b6 -->
+<!-- skill-atlas:source sha256=53da6ffef0c4a85db5e2531276231386f294978b86a2bba869c7cf92d191f415 own=21b955b780fb8bd382768d33fc9809de060e3887185a99c78cf477262d96647f -->
 > 本文件是 `drafter-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Drafter 提示词
@@ -90,8 +90,9 @@ Drafter 列出的各点是给主导者看的：如果两个 Drafter 的选择不
 
 ## 改正转译的形式
 
-发给其转译无法被 `spex verify` 检查的那个 Drafter。
+发给其转译无法被 `spex verify` 检查，或者其模型没有尽头的那个 Drafter。
 如果宿主允许，就让同一个 Drafter 继续；否则给一个全新的 Drafter 发送第一个提示词，并加上这两段引用。
+对于没有尽头的模型，`<cause>` 是说明 TLC 被停止的那一行，其后加上格式中的这句话：`The model must reach finitely many states at the declared values`。
 
 > Your translation, saved as <name>.tla: <translation>
 > Cause: <cause>

@@ -3804,6 +3804,11 @@ describe('the repository\'s skills', () => {
     assert.match(binding, /^Read \[references\/module-probes-faults\.md\]\(references\/module-probes-faults\.md\) first:/m, 'the fifth step reads the forms it writes');
     keeps(text, 'Where you draft or prove yourself, first read [references/translation-form.md](references/translation-form.md) or [references/proof-form.md](references/proof-form.md).');
     keeps(skillZh, '由你亲自起草或证明时，先读 [references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 或 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md)。');
+    keeps(text, '[references/translation-form.md](references/translation-form.md) and [references/proof-form.md](references/proof-form.md) are for Drafters and Provers to read, and for you only where you draft or prove yourself.');
+    keeps(skillZh, '[references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 和 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md) 供 Drafter 和 Prover 阅读，只有由你亲自起草或证明时你才读。');
+    // The copy is made where the prompts are sent, before the prompt file is opened: a lead told only above read the form.
+    assert.match(translations, /\nWhere Drafters can read files, copy `references\/translation-form\.md` for them into a folder of its own outside the project, without opening it yourself\.\nThen send each Drafter the prompt in \[references\/drafter-prompt\.md\]/);
+    assert.match(skillZh, /\nDrafter 能读文件时，把 `references\/translation-form\.md` 复制到项目外它自己的一个文件夹中供它们阅读，你自己不要打开它。\n然后[^\n]*\[references\/drafter-prompt\.zh-CN\.md\]/);
     assert.match(reference('drafter-prompt.md'), /`<format>` \| The path of a copy of \[translation-form\.md\]\(translation-form\.md\) in a folder of its own outside the project/);
     assert.match(reference('prover-prompt.md'), /`<proof-form>` \| The path of a copy of \[proof-form\.md\]\(proof-form\.md\) outside the project/);
     assert.match(reference('drafter-prompt.zh-CN.md'), /`<format>` \| \[translation-form\.md\]\(translation-form\.zh-CN\.md\) 的一份副本的路径，副本单独放在项目外的一个文件夹中/);
@@ -4024,6 +4029,21 @@ describe('the repository\'s skills', () => {
     assert.match(reference('results.md'), /\| `the rule does not apply at step <n>` \|[^\n]*The case and the rule's item disagree, which no change to the code mends/);
     assert.match(reference('results.zh-CN.md'), /\| `at step <n> the model gives <effect>` \|[^\n]*按模型所述，代码没有做到用例所写的事/);
     assert.match(reference('results.zh-CN.md'), /\| `the rule does not apply at step <n>` \|[^\n]*用例与规则的条目不一致，改动代码无法解决/);
+    assert.match(reference('results.md'), /\| `translation <name>: the rule applies at no step of a permitted case` \|[^\n]*Where the same translation fails a permitted case in which the rule applies, that failure is the cause: settle it[^\n]*Otherwise add, with the person, a permitted case in which the rule applies \|/);
+    assert.match(reference('results.zh-CN.md'), /\| `translation <name>: the rule applies at no step of a permitted case` \|[^\n]*如果同一份转译使某个规则在其中适用的允许用例失败，原因就是那个失败[^\n]*否则，与用户一起添加一个规则在其中适用的允许用例 \|/);
+    // A model without end breaks the form of a translation: its Drafter corrects it, and no limit is raised.
+    const endless = 'The model must reach finitely many states at the declared values';
+    assert.match(reference('results.md'), /^- \*\*TLC reached the time limit\.\*\*[^\n]*whether a model has no end[^\n]*Have the Drafter of that translation[^\n]*\[correct its form\]\(drafter-prompt\.md#correct-a-translations-form\), and do not raise the limit for it\./m);
+    assert.match(reference('results.zh-CN.md'), /^- \*\*TLC 到了时间限制。\*\*[^\n]*是不是没有尽头[^\n]*的 Drafter \[改正它的形式\]\(drafter-prompt\.zh-CN\.md#改正转译的形式\)，不要为此提高时间限制。/m);
+    assert.ok(reference('translation-form.md').includes(endless), 'the sentence the correction quotes is one of the form');
+    // The link leads to this section alone, so what to quote stands in it.
+    assert.ok(reference('drafter-prompt.md').split("## Correct a translation's form\n")[1].includes(`\nFor a model that has no end, \`<cause>\` is the line that says TLC was stopped and, after it, this sentence of the format: \`${endless}\`.\n`));
+    assert.ok(reference('drafter-prompt.zh-CN.md').split('## 改正转译的形式\n')[1].includes(`\n对于没有尽头的模型，\`<cause>\` 是说明 TLC 被停止的那一行，其后加上格式中的这句话：\`${endless}\`。\n`));
+    assert.match(reference('drafter-prompt.md'), /^Sent to the Drafter of a translation that `spex verify` cannot check, or whose model has no end\.$/m);
+    assert.match(reference('drafter-prompt.zh-CN.md'), /^发给其转译无法被 `spex verify` 检查，或者其模型没有尽头的那个 Drafter。$/m);
+    // A timeout that names nothing is told apart by the code's line.
+    assert.match(reference('results.md'), /^- \*\*A command or the module's process was stopped\.\*\* For `a timeout: not done after <n> seconds` the `On the code:` line tells which\. `not validated`, [^\n]*`commands` did not end[^\n]*`<k> of <n> steps tested`: the module's process was stopped [^\n]*never settles[^\n]*Every step tested: what was found stands[^\n]*A kept fault not caught for the same timeout is settled with it\.$/m);
+    assert.match(reference('results.zh-CN.md'), /^- \*\*某条命令或模块的进程被停止。\*\* 对于 `a timeout: not done after <n> seconds`，`On the code:` 一行说明是哪一个。`not validated`，[^\n]*`commands` 没有结束[^\n]*`<k> of <n> steps tested`：模块的进程[^\n]*被停止[^\n]*一直没有完成[^\n]*每一步都测试过：已经发现的仍然成立[^\n]*因同一个超时而未被抓住的留存缺陷，会随它一起解决。$/m);
     assert.match(sequence, /Have two translations or more in agreement[^\n]*do not offer the guard/);
     assert.match(sequence, /Do Step 5 in full and run again: Spex then runs the code even while the rule is broken on the model or a case fails\.[^\n]*A forbidden case needs no kept fault yet where the report says `the code as it stands does this`/);
     assert.match(sequence, /Show the person what Spex found, as Spex found it: the shortest sequence in plain words[^\n]*whether Spex ran it on the code or found it on the model alone/);

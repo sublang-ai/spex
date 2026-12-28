@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 guard bundle、guard read、guard tools、verify --full、--output 和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "7.0.0"
+  version: "7.0.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=3fe79c7ff17d5257a847c8ba58acfe8ff6ca8d0d1264757ee1849c0462e3b6ab own=0495db14cba6b3a3832a560e9309f7e349438d6f900babb76b1cff37c8fbc226 -->
+<!-- skill-atlas:source sha256=e0d54c47fba6eb75a7dd31cdd8852b428faccc72ae43724904de0bfc55dd4fa6 own=113f2e7efcf7070643e96bee3f4ef84113a728d97c0c0cc44e4c64b6a1707795 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -88,7 +88,8 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 
 [references/formats.zh-CN.md](references/formats.zh-CN.md) 给出条目、声明、守卫文件和 Spex 记录的形式，并以一个守卫为例从头走了一遍。
 在步骤 1 之前先读它。
-[references/module-probes-faults.zh-CN.md](references/module-probes-faults.zh-CN.md) 给出步骤 5 编写的文件的形式，Drafter 和 Prover 拿到的是 [references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 和 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md)。
+[references/module-probes-faults.zh-CN.md](references/module-probes-faults.zh-CN.md) 给出步骤 5 编写的文件的形式。
+[references/translation-form.zh-CN.md](references/translation-form.zh-CN.md) 和 [references/proof-form.zh-CN.md](references/proof-form.zh-CN.md) 供 Drafter 和 Prover 阅读，只有由你亲自起草或证明时你才读。
 [references/results.zh-CN.md](references/results.zh-CN.md) 解释报告中的各行，供查阅本文件和其他参考文件都没有说明如何处理的行。
 查这样的一行时，用它打印的文字（不含名称和数字）在 results.md 中搜索，然后阅读搜到的内容和其中指明的小节。
 链接指明了小节时，只读那一节。这个文件很长，绝不要整份阅读。
@@ -194,6 +195,7 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 运行 `spex guard bundle <guard> <folder>`，用一个项目之外的新文件夹或空文件夹。
 它写出条目、声明的 `values` 和 `events`、TLA+ 形式的声明（即 Spex 从 `binding.yaml` 生成的文件 `Declaration.tla`），并在 `code/` 中各自的路径下写出声明的每个代码文件，全部只读，同时打印 `Facts:` 摘要。它不运行任何工具，不需要 Java，也不读取转译。
 `cannot be read — <cause>` 行指出了条目、声明或守卫文件中要先改正的东西。
+Drafter 能读文件时，把 `references/translation-form.md` 复制到项目外它自己的一个文件夹中供它们阅读，你自己不要打开它。
 然后把 [references/drafter-prompt.zh-CN.md](references/drafter-prompt.zh-CN.md) 中的提示词按该文件所示填好后发给每一个 Drafter，并带上它那份转译的名字（默认为 `a`、`b`，再依次用 `c` 等）。
 如果宿主支持，就让每个 Drafter 读取项目外这个只读文件包中同样的完整输入，文件包要在第一个 Drafter 启动前准备完毕。否则，在提示词中按各自的路径直接给出其中的每个文件。
 绝不用摘要或节选代替，也不为适应篇幅而缩小 `code` 的范围。
