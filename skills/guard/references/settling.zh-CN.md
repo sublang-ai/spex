@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=99e2ccc39a9adffd5c6e698bd24b581da9e0d010dcb1b787da79cc917037a019 own=21ecf8d8457e70efd4abe5b9db7efe337234dab64feeb488cf89d7edb336f232 -->
+<!-- skill-atlas:source sha256=2372192d8e6046c9dff75c02dce5e66b21d22b87ee0996b5e51a343527c2dba5 own=1a5fbd511c2eb6910edaca87e98ff2390bbf78aee1b674944629809e1c9573c5 -->
 > 本文件是 `settling.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 裁定一次运行报告的问题
@@ -24,6 +24,7 @@ Cause: <cause>
 `<cause>` 是指名这份转译的每一行 `Cannot be checked`，各自连同打印在它下面的行。
 对于没有尽头的模型，它是说明 TLC 被停止的那一行，其后加上形式中的这句话：`The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.`
 不要给出你对这个原因的任何解读，也不要提出任何建议。
+如果 Drafter 无法读取项目之外的文件，第二行就用文件的全文代替它的路径。
 把改正后的文件原样复制回来，再次运行。
 
 ## 区分序列

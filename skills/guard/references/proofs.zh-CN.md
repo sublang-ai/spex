@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=48a852104f45cddaa88b78515e61e92e962ffeb76b9350a0939ef0adf145ad3a own=ffa6793b00b3f06ce5fe4f31d063f9f2923c81a4bddf5b7354c5ba6a5ffb6e3b -->
+<!-- skill-atlas:source sha256=742f3d0fe900569d7602030cd36d2d2367a95264ee27c0c6b5042c7f8cc50006 own=08fb5b525ea7fcd66c75a875494639a889c323a2334159d79c34577f96912ac1 -->
 > 本文件是 `proofs.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 让证明被写出来
@@ -24,7 +24,7 @@
    Write it to: <its own folder>/<name>_proofs.tla
    ```
 
-   这是给按名字顺序第一份转译的消息。对其他每一份，第三行是 `Prove: RuleProved, and AgreementProved with <first>`，其中指明第一份的名字。`<tlapm>` 是 `SPEX_TLAPM` 中的路径，没有时为 `none`。不要给 Prover 代码，也不要给通向代码的路径。可以由一个 Prover 编写所有证明文件，也可以由多个并行工作。
+   这是给按名字顺序第一份转译的消息。对其他每一份，第三行是 `Prove: RuleProved, and AgreementProved with <first>`，其中指明第一份的名字。`<tlapm>` 是 `SPEX_TLAPM` 中的路径，没有时为 `none`。不要给 Prover 代码，也不要给通向代码的路径。可以由一个 Prover 编写所有证明文件，也可以由多个并行工作。如果 Prover 无法读取项目之外的文件，就在消息中按各自的路径直接给出 `<folder>` 中的每个文件，连同提示词和形式的全文。
 3. 把写好的每个文件原样复制到 `guards/<guard>/proofs/<name>_proofs.tla`，项目要求的文件头加在它的 `---- MODULE <name>_proofs ----` 那一行之下。如果 Prover 没有给出证明而是报告了问题，按下文处理。
 4. 如果证明没有变化，就阅读步骤 5 最后一次运行的 `Proofs:` 行；若显示 `Not run again:`，即使没有 TLAPM 也进入[收尾](../SKILL.zh-CN.md#收尾)。
    添加或更正证明后，运行 `spex verify <guard>`，并阅读它的 `Proofs:` 行。
@@ -45,6 +45,7 @@ Reason: <reason>
 ```
 
 `<reason>` 是那一行去掉开头的 `Proofs: not accepted — `。不要加上你自己的任何解读：报告没有诊断失败的原因。
+如果 Prover 无法读取项目之外的文件，第二行就用文件的全文代替它的路径。
 
 若原先通过的证明步骤失败，区分报告中的超时与未能证明的步骤。仅凭其中任何一种现象都不能断定原因是机器负载。保存报告、工具版本以及保留下来的 `proofs-<n>/prove/<n>_proofs.tlapm`（如有）。
 建议在正常负载下保持输入不变，用 `spex verify --full --output <fresh-folder> <guard>` 重新检查一次，指定项目外的新文件夹。

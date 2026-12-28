@@ -22,7 +22,7 @@ The statements rest only on what the declaration in TLA+ assumes of its sets, so
    Write it to: <its own folder>/<name>_proofs.tla
    ```
 
-   This is for the first translation in name order. For every other one the third line is `Prove: RuleProved, and AgreementProved with <first>`, which names the first. `<tlapm>` is the path `SPEX_TLAPM` holds, or `none`. Give a Prover no code and no path into the code. One can write every proof file, or several can work in parallel.
+   This is for the first translation in name order. For every other one the third line is `Prove: RuleProved, and AgreementProved with <first>`, which names the first. `<tlapm>` is the path `SPEX_TLAPM` holds, or `none`. Give a Prover no code and no path into the code. One can write every proof file, or several can work in parallel. Where a Prover cannot read outside the project, include every file of `<folder>` inline, under its path, with the whole prompt and form.
 3. Copy each file written, unchanged, to `guards/<guard>/proofs/<name>_proofs.tla`, with any header the project requires under its line `---- MODULE <name>_proofs ----`. If a Prover reports a problem instead of a proof, follow the guidance below.
 4. If no proof changed, read the `Proofs:` line of Step 5's last run, or go on to [the finish](../SKILL.md#the-finish) for `Not run again:` even without TLAPM.
    After adding or correcting proofs, run `spex verify <guard>` and read its `Proofs:` line.
@@ -43,6 +43,7 @@ Reason: <reason>
 ```
 
 `<reason>` is the line without its opening words `Proofs: not accepted — `. Add no reading of your own: the report does not diagnose the failure.
+Where the Prover cannot read outside the project, the second line holds the whole file in place of its path.
 
 If a previously accepted step fails, distinguish a reported timeout from an unproved step. Neither alone establishes that load was the cause. Save the report, tool versions and, if kept, `proofs-<n>/prove/<n>_proofs.tlapm`.
 Suggest one fresh check under ordinary load on unchanged inputs with `spex verify --full --output <fresh-folder> <guard>`, naming a new folder outside the project.

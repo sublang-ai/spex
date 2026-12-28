@@ -22,6 +22,7 @@ Cause: <cause>
 `<cause>` is every `Cannot be checked` line that names this translation, each with the lines printed under it.
 For a model that has no end, it is the line that says TLC was stopped and, after it, this sentence of the form: `The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.`
 Give no reading of the cause and no suggestion of your own.
+Where the Drafter cannot read outside the project, the second line holds the whole file in place of its path.
 Copy the corrected file back, unchanged, and run again.
 
 ## A distinguishing sequence

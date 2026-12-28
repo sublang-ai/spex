@@ -71,7 +71,8 @@ The **person** is the user you work with: they know the behavior, settle every q
 
 Each role reads these files itself, from copies you make outside the project, and writes its own file.
 You send it only the short message given in the step that starts it.
-Open these files only where you do the role's work yourself, or where a subagent cannot read outside the project and its message must hold the whole text of each in place of the path.
+Open these files only where you do the role's work yourself, or where a subagent cannot read outside the project.
+Each message to such a subagent holds, in place of a path outside the project, the whole text of the file, or of every file of the folder, each under its path: these files, its inputs and a file sent back to it.
 Where a subagent cannot list a folder, its message names every file of its inputs in place of their folder. Where it cannot write its file, its reply holds the whole file, which you save unchanged.
 
 Without subagents, draft the translations yourself in separate passes, each from the same inputs alone and without rereading an earlier one, and say in your final report that the translations were not independent.

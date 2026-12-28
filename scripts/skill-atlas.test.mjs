@@ -3824,8 +3824,8 @@ describe('the repository\'s skills', () => {
     const naming = (step) => step.split('\n').filter((line) => /\breferences\/probes\b/.test(line));
     assert.deepEqual(naming(binding).map((line) => /^(?:2\. \*\*The probes\.\*\* If using probes, | {3}Where the binding has probes, )/.test(line)), [true, true], 'only what the fifth step asks of a binding with probes names their reference');
     // Each role reads its own prompt and form from copies the lead makes unread, and writes its own file.
-    keeps(text, "Each role reads these files itself, from copies you make outside the project, and writes its own file.\nYou send it only the short message given in the step that starts it.\nOpen these files only where you do the role's work yourself, or where a subagent cannot read outside the project and its message must hold the whole text of each in place of the path.\nWhere a subagent cannot list a folder, its message names every file of its inputs in place of their folder. Where it cannot write its file, its reply holds the whole file, which you save unchanged.");
-    keeps(skillZh, '这些文件由各角色自己阅读，读的是你复制到项目之外的副本；各角色也自己写出自己的文件。\n你只向它发送启动它的那一步所给的短消息。\n只有在两种情况下你才打开这些文件：由你亲自做该角色的工作，或者子代理无法读取项目之外的文件，因而给它的消息必须用每个文件的全文代替路径。\n如果子代理无法列出文件夹的内容，就在给它的消息中用输入中每个文件的路径代替它们的文件夹。如果它无法写出自己的文件，它的回复中就有整个文件，由你原样保存。');
+    keeps(text, "Each role reads these files itself, from copies you make outside the project, and writes its own file.\nYou send it only the short message given in the step that starts it.\nOpen these files only where you do the role's work yourself, or where a subagent cannot read outside the project.\nEach message to such a subagent holds, in place of a path outside the project, the whole text of the file, or of every file of the folder, each under its path: these files, its inputs and a file sent back to it.\nWhere a subagent cannot list a folder, its message names every file of its inputs in place of their folder. Where it cannot write its file, its reply holds the whole file, which you save unchanged.");
+    keeps(skillZh, '这些文件由各角色自己阅读，读的是你复制到项目之外的副本；各角色也自己写出自己的文件。\n你只向它发送启动它的那一步所给的短消息。\n只有在两种情况下你才打开这些文件：由你亲自做该角色的工作，或者子代理无法读取项目之外的文件。\n在给后一种子代理的每条消息中，项目之外的路径都换成那个文件的全文，或那个文件夹中每个文件的全文，各写在自己的路径之下：这些文件、它的输入和退回给它的文件都是如此。\n如果子代理无法列出文件夹的内容，就在给它的消息中用输入中每个文件的路径代替它们的文件夹。如果它无法写出自己的文件，它的回复中就有整个文件，由你原样保存。');
     keeps(text, "Where you do a role's work yourself, first read what that role reads.");
     keeps(skillZh, '由你亲自做某个角色的工作时，先阅读该角色所读的文件。');
     for (const [role, ...reads] of [['Reader', 'reader-prompt'], ['Drafter', 'drafter-prompt', 'translation-form'], ['Prover', 'prover-prompt', 'proof-form']]) {
@@ -3870,6 +3870,15 @@ describe('the repository\'s skills', () => {
     assert.match(skillZh, /\n把 `references\/drafter-prompt\.md` 和 `references\/translation-form\.md` 复制到项目外单独的一个文件夹中，不要打开它们。再给每个 Drafter 新建一个它自己的空文件夹供它写入，同样在项目之外。\n然后把下面这条消息发给每一个 Drafter，不加别的任何东西，各用自己的名字，默认为 `a`、`b`，再依次用 `c` 等：\n\n```text\n/);
     assert.match(proofs, /^2\. Copy \[prover-prompt\.md\]\(prover-prompt\.md\) and \[proof-form\.md\]\(proof-form\.md\), without opening them, into a folder of their own outside the project\. Make each Prover a new, empty folder of its own to write in, outside the project too\. For each missing proof file send a Prover this message and nothing else:\n\n {3}```text\n/m);
     assert.match(reference('proofs.zh-CN.md'), /^2\. 把 \[prover-prompt\.md\]\(prover-prompt\.zh-CN\.md\) 和 \[proof-form\.md\]\(proof-form\.zh-CN\.md\) 复制到项目外单独的一个文件夹中，不要打开它们。再给每个 Prover 新建一个它自己的空文件夹供它写入，同样在项目之外。对每个缺少的证明文件，把下面这条消息发给一个 Prover，不加别的任何东西：\n\n {3}```text\n/m);
+    // Where a role cannot read outside the project, what it needs stands in the message, at the start and when its file is sent back.
+    for (const [file, sentence] of [
+      ['SKILL.md', 'Otherwise include every file of it inline, under its path, with the whole prompt and form.'],
+      ['SKILL.zh-CN.md', '否则，在消息中按各自的路径直接给出其中的每个文件，连同提示词和形式的全文。'],
+      ['references/proofs.md', 'Where a Prover cannot read outside the project, include every file of `<folder>` inline, under its path, with the whole prompt and form.'],
+      ['references/proofs.zh-CN.md', '如果 Prover 无法读取项目之外的文件，就在消息中按各自的路径直接给出 `<folder>` 中的每个文件，连同提示词和形式的全文。'],
+    ]) {
+      assert.ok(fs.readFileSync(path.join(guard.dir, file), 'utf8').includes(sentence), `${file}: ${sentence}`);
+    }
     // A lead told that a role's file says what something is opened the file, so what it needs from there stands in its own reading.
     for (const [ext, operators] of [
       ['.md', '`Start` is the state it starts in, `Legal(s, e)` says whether the event `e` can happen in the state `s` at all, `Effect(s, e)` is the one effect the code gives there and `After(s, e)` the state after it.'],
@@ -3895,6 +3904,10 @@ describe('the repository\'s skills', () => {
     keeps(translations, "Then read each translation, and in its Drafter's reply what the items or the code left open. [Check that it holds each difference the model keeps](references/account.md#what-a-shared-operation-may-forget). Where two Drafters chose differently, Spex prints a sequence that tells their translations apart.");
     keeps(skillZh, '然后阅读每份转译，以及它的 Drafter 在回复中所说的条目或代码留下的未定之处。[核对它是否体现了模型所保留的每项区别](references/account.zh-CN.md#共用的操作可以忽略什么)。如果两个 Drafter 的选择不同，Spex 会打印出一个把它们的转译区分开的序列。');
     assert.match(proofs, /^3\. Copy each file written, unchanged, to `guards\/<guard>\/proofs\/<name>_proofs\.tla`, with any header the project requires under its line `---- MODULE <name>_proofs ----`\./m);
+    // A proof that is not accepted goes back to its Prover, or to a fresh one, with all that the correction takes.
+    const again = '```text\nYour proof file is not accepted. Complete it.\nThe file as it was saved: <its folder>/<name>_proofs.tla\nReason: <reason>\n```';
+    keeps(proofs, `Relay a reason about a proof file to its Prover, whether it is the file's form or a step the proof system could not prove.\nCopy the file, as it is saved, into its Prover's folder and send that Prover these lines. Where the host cannot continue it, make a fresh one a folder of its own and add them to the message above:\n\n${again}\n\n\`<reason>\` is the line without its opening words \`Proofs: not accepted — \`. Add no reading of your own: the report does not diagnose the failure.\nWhere the Prover cannot read outside the project, the second line holds the whole file in place of its path.`);
+    keeps(reference('proofs.zh-CN.md'), `把关于一个证明文件的原因转给它的 Prover，不论是文件的形式有问题，还是证明系统无法证明某一步。\n把保存着的文件复制到它的 Prover 的文件夹中，并把下面几行发给这个 Prover。如果宿主无法让它继续，就给一个全新的 Prover 新建它自己的文件夹，并把这几行加到上面的消息中：\n\n${again}\n\n\`<reason>\` 是那一行去掉开头的 \`Proofs: not accepted — \`。不要加上你自己的任何解读：报告没有诊断失败的原因。\n如果 Prover 无法读取项目之外的文件，第二行就用文件的全文代替它的路径。`);
     assert.match(reference('proofs.zh-CN.md'), /^3\. 把写好的每个文件原样复制到 `guards\/<guard>\/proofs\/<name>_proofs\.tla`，项目要求的文件头加在它的 `---- MODULE <name>_proofs ----` 那一行之下。/m);
     // Each prompt speaks to its role alone, and its translation keeps every code span.
     for (const name of ['reader-prompt', 'drafter-prompt', 'prover-prompt']) {
@@ -4151,10 +4164,10 @@ describe('the repository\'s skills', () => {
     // The links lead to this section alone, so all that the correction takes stands in it.
     const correction = part(reference('settling.md'), "## A translation's form", '## A distinguishing sequence');
     keeps(correction, "This is for a translation that `spex verify` cannot check, or whose model has no end.\nCopy the translation, as it is saved, into its Drafter's folder and send that Drafter these lines. Where the host cannot continue it, make a fresh one a folder of its own and add them to the message of [Step 3](../SKILL.md#step-3-have-the-translations-drafted):");
-    keeps(correction, `\`<cause>\` is every \`Cannot be checked\` line that names this translation, each with the lines printed under it.\nFor a model that has no end, it is the line that says TLC was stopped and, after it, this sentence of the form: \`${endless}\`\nGive no reading of the cause and no suggestion of your own.\nCopy the corrected file back, unchanged, and run again.`);
+    keeps(correction, `\`<cause>\` is every \`Cannot be checked\` line that names this translation, each with the lines printed under it.\nFor a model that has no end, it is the line that says TLC was stopped and, after it, this sentence of the form: \`${endless}\`\nGive no reading of the cause and no suggestion of your own.\nWhere the Drafter cannot read outside the project, the second line holds the whole file in place of its path.\nCopy the corrected file back, unchanged, and run again.`);
     const correctionZh = part(reference('settling.zh-CN.md'), '## 转译的形式', '## 区分序列');
     keeps(correctionZh, '本节用于 `spex verify` 无法检查的转译，或者其模型没有尽头的转译。\n把保存着的转译复制到它的 Drafter 的文件夹中，并把下面几行发给这个 Drafter。如果宿主无法让它继续，就给一个全新的 Drafter 新建它自己的文件夹，并把这几行加到[步骤 3](../SKILL.zh-CN.md#步骤-3让转译被起草出来) 的消息中：');
-    keeps(correctionZh, `\`<cause>\` 是指名这份转译的每一行 \`Cannot be checked\`，各自连同打印在它下面的行。\n对于没有尽头的模型，它是说明 TLC 被停止的那一行，其后加上形式中的这句话：\`${endless}\`\n不要给出你对这个原因的任何解读，也不要提出任何建议。\n把改正后的文件原样复制回来，再次运行。`);
+    keeps(correctionZh, `\`<cause>\` 是指名这份转译的每一行 \`Cannot be checked\`，各自连同打印在它下面的行。\n对于没有尽头的模型，它是说明 TLC 被停止的那一行，其后加上形式中的这句话：\`${endless}\`\n不要给出你对这个原因的任何解读，也不要提出任何建议。\n如果 Drafter 无法读取项目之外的文件，第二行就用文件的全文代替它的路径。\n把改正后的文件原样复制回来，再次运行。`);
     // Each line that names a translation the run cannot check leads there.
     assert.match(fourth, /^\| `Cannot be checked — guards\/<guard>\/translations\/<name>\.tla…: <cause>` \| Have that translation's Drafter correct its form from the cause alone, as \[references\/settling\.md\]\(references\/settling\.md#a-translations-form\) says, then run again\. One run prints the errors of every translation \|$/m);
     assert.match(skillZh, /^\| `Cannot be checked — guards\/<guard>\/translations\/<name>\.tla…: <cause>` \| 让该转译的 Drafter 按 \[references\/settling\.md\]\(references\/settling\.zh-CN\.md#转译的形式\) 所述，仅凭这个原因改正形式，然后再运行。一次运行会打印每份转译的错误 \|$/m);
