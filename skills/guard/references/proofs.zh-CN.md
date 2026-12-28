@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=7864eb7b01dee1d536d3b9e2e9b2ca39a854e99057bfb0371cd78db368882cf5 own=fc7e461e42cc6db03a09f875cb089379169155fd41936dca3730d3c9d0c82274 -->
+<!-- skill-atlas:source sha256=d5cbd396901c21186ec487c430b8e8a16b17f63ea9a8803dc703d60c07f41d9f own=32e50c7037f5de0047f6017fb38fff8d8b0f0e7dfc7daed9631b4a7a9254aa50 -->
 > 本文件是 `proofs.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 让证明被写出来
@@ -36,7 +36,8 @@
 `Proofs: not accepted — <reason>` 说明 Spex 为何无法检查证明，或指出第一个未被接受的证明文件及其原因。
 若找不到可用的证明系统，按[证明系统说明](results.zh-CN.md#证明为什么不被接受)在同一主机上检查可执行文件。
 如果 TLC 的解析器因达到时间限度而被停止，该文件中的证明就还没有尝试过。请用户调高守卫文件中的 `limits.seconds`。
-把关于一个证明文件的其他原因转给它的 Prover，不论是文件的形式有问题，还是证明系统无法证明某一步。
+如果原因是 `the proof system did not accept it: …`、`TLC's parser ended with status <n>…`、`TLC's parser was ended before it finished…` 或 `what TLC's parser wrote of it cannot be read: …`，出问题的可能是工具而不是文件。先[查清是哪一个](results.zh-CN.md#证明为什么不被接受)，再把原因发给别人；工具出了故障就报告给用户。
+如果原因是文件的形式有问题、文件缺少某个证明、证明系统无法证明某一步或某个陈述，或者证明到了时间限度，就把它转给该文件的 Prover。
 把保存着的文件复制到它的 Prover 的文件夹中，并把下面几行发给这个 Prover。如果宿主无法让它继续，就给一个全新的 Prover 新建它自己的文件夹，并把这几行加到上面的消息中：
 
 ```text

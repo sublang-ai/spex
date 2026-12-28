@@ -34,7 +34,8 @@ A fresh proof check needs TLAPM. If the run reports no proof system, offer to in
 `Proofs: not accepted — <reason>` explains why Spex could not check the proofs or names the first proof file not accepted and why.
 For a discovery failure, follow [the proof system guidance](results.md#why-the-proofs-are-not-accepted) to check the executable on the same host.
 If TLC's parser was stopped at the time limit, the file's proofs were not tried yet. Have the person raise `limits.seconds` in the guard file.
-Relay any other reason about a proof file to its Prover, whether it is the file's form or a step the proof system could not prove.
+If the reason is `the proof system did not accept it: …`, `TLC's parser ended with status <n>…`, `TLC's parser was ended before it finished…` or `what TLC's parser wrote of it cannot be read: …`, the tool may be at fault and not the file. [Find out which](results.md#why-the-proofs-are-not-accepted) before you send the reason to anyone, and report a failed tool to the person.
+Relay a reason to the file's Prover where it is about the file's form, a proof it lacks, a step or statement the proof system could not prove, or proofs that reached the time limit.
 Copy the file, as it is saved, into its Prover's folder and send that Prover these lines. Where the host cannot continue it, make a fresh one a folder of its own and add them to the message above:
 
 ```text

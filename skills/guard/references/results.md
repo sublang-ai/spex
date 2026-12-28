@@ -580,8 +580,9 @@ Never edit a translation to make a proof pass.
 | `<p>:<line>:<col>: it holds the character U+<hex>: …`, `<p>:<line>:<col>: a comment opened by (*{ …`, `<p>: the word MODULE stands once in the file, …` | The file's text is not of a proof file's form | Relay it to the Prover |
 | `<p>:<line>:<col>: <the parser's message>`, `<p>: <the parser's message>`, `<p>: in the module <Module>: <the parser's message>` | TLC's parser refuses the file | Relay it to the Prover |
 | `<p>: TLC's parser was stopped after <n> seconds while it read the file` | A timeout before the proofs in the file were tried, so faster proofs do not help | Have the person raise `limits.seconds` |
+| `<p>: TLC's parser ended with status <n>…`, `<p>: TLC's parser was ended before it finished…`, `<p>: what TLC's parser wrote of it cannot be read: …` | TLC's parser failed, without refusing the file | Run again with `--output` and show the person what the parser printed, in `proofs-<n>/parse` |
 | `<p>: the proof system was stopped after <n> seconds` | A timeout of the proofs | Relay it to the Prover. If it says that its proofs can be made no faster, have the person raise `limits.seconds` |
-| `the proof system could not start: <cause>`, `<p>: the proof system did not accept it: …` | The proof system did not run or did not prove every obligation | Run again with `--output`. Read `<n>_proofs.tlapm` in `proofs-<n>/prove`. For `Expr.Anon: Recursive`, isolate the file as in Step 6. A translation that fails to load alone goes to its Drafter for form correction. A proof file goes to its Prover. Report a tool failure to the person. |
+| `the proof system could not start: <cause>`, `<p>: the proof system did not accept it: …` | The proof system did not run, failed or did not prove every obligation. The file named may not be at fault | Run again with `--output`. Read `<n>_proofs.tlapm` in `proofs-<n>/prove`. For `Expr.Anon: Recursive`, isolate the file as in Step 6. A translation that fails to load alone goes to its Drafter for form correction. A fault of the proof file goes to its Prover. Report a tool failure to the person. |
 
 Some of these, as printed:
 
