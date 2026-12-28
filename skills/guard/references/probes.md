@@ -23,7 +23,6 @@ It changes nothing the code does, and reads each effect from the code itself, ne
 
 Start with an existing boundary where the effect can be observed when the rule applies. If no such boundary sees it, use an existing log that does. If neither sees it, add instrumentation compiled only into tests.
 Record actual inputs and effects where they take effect, including refusals or failures the model distinguishes. For overlapping events, preserve the order they take effect when the rule depends on it.
-For a claim about every change to a resource, explain how you checked that the observation covers all relevant writers. Record any paths that can bypass it and limit the claim accordingly.
 
 ## Which files are probes
 
@@ -84,7 +83,7 @@ A sequence that is not whole is named in the report with why, as `place 2 is mis
 A line that cannot be read, or that does not match the declaration, is **refused**, named by its file and line ([results.md](results.md#why-a-result-is-inconclusive)); it spoils its own sequence from its place on, and no other.
 Name a sequence by its test: the report names it as `"<test>" (<file>, seq "<seq>")`.
 
-Consecutive numbers show only that the records are continuous. To report that something did not happen, observe the whole of an actual, bounded attempt at every point the effect could occur.
+Consecutive numbers show only that the records are continuous. They cannot show that [something did not happen](module-and-faults.md#how-the-cases-are-seen).
 
 ## A probe in ten lines
 

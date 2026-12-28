@@ -164,6 +164,9 @@ If the rule or case distinguishes these actions, use separate events such as `ed
 Check that an edit alone can neither satisfy a permitted replacement case nor reproduce a forbidden one on a kept fault's copy.
 To add an event or param, return to Step 2 to revise the declaration and have all translations drafted again in Step 3.
 
+To report that something did not happen, observe the whole of an actual, bounded attempt at every point the effect could occur.
+For example, an empty queue when a refused request returns does not show that no notification was sent: a consumer may already have taken it.
+
 ## Kept faults
 
 A kept fault is a unified diff as `git diff` writes it, in `guards/<guard>/faults/<name>.patch`.
@@ -242,7 +245,8 @@ A probe on `save` could see a write from either caller, but a recovery routine t
 With probes alone, account for the steps of the model the tests do not reach: those the code cannot bring about, those that differ only in history the code does not keep, and those left untried.
 
 Show where the paths through different entry points meet before the effect, any paths that bypass the observation and what enforces serialization where claimed. For a rule about every call, account for every writer.
+For a claim about every change to a resource, explain how you checked that the observation covers all relevant writers. Record any paths that can bypass it and limit the claim accordingly.
 For a param that is a reply, record the one a service actually sent and observe a subsequent attempt separately. Let `After` carry the reply forward where the rule depends on it.
-To claim no write during an attempt, show what began and ended that attempt and how you observed all writes throughout.
+To claim that something, such as a write, did not happen during an attempt, show what began and ended that attempt and how you observed the whole of it.
 
 If an existing binding lacks a note, write it. Independent Drafters receive only their usual inputs. The CLI needs no note to load or check a guard.

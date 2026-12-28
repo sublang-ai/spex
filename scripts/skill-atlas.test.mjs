@@ -3728,9 +3728,11 @@ describe('the repository\'s skills', () => {
     // sixth ends with what a finished guard's report shows.
     const finish = proofs.slice(proofs.indexOf('#### The finish'));
     assert.ok(finish.length > 100 && finish.length < proofs.length, 'the sixth step ends with the finish');
-    // The fifth step leaves the rules for writing its files to two references,
-    // so it is asserted on with them and with what settles its run.
-    const check = `${binding}\n${reference('module-and-faults.md')}\n${reference('probes.md')}\n${reference('settling.md')}\n${finish}`;
+    // The fifth step leaves the rules for writing its files to two references.
+    // It is asserted on as an agent whose binding has a module alone reads it:
+    // with the first of them and with what settles its run. What it asks of
+    // probes is asserted on the second.
+    const check = `${binding}\n${reference('module-and-faults.md')}\n${reference('settling.md')}\n${finish}`;
     assert.match(binding, /Run the code before any proof is written\./);
     assert.match(binding, /every translation needs its proofs`[^\n]*That is expected: go on to Step 6/);
     assert.doesNotMatch(binding, /--output/, 'the fifth step keeps no run for the statements, which the sixth takes from the bundle');
@@ -3942,13 +3944,12 @@ describe('the repository\'s skills', () => {
     const formatZh = reference('formats.zh-CN.md');
     const translationForm = reference('translation-form.md');
     const translationFormZh = reference('translation-form.zh-CN.md');
-    // What every binding needs stands apart from what only one with probes does.
+    // What every binding needs stands apart from what only one with probes does,
+    // so each rule is asserted on the one it belongs to.
     const forms = reference('module-and-faults.md');
     const formsZh = reference('module-and-faults.zh-CN.md');
     const probes = reference('probes.md');
     const probesZh = reference('probes.zh-CN.md');
-    const stepFive = `${forms}\n${probes}`;
-    const stepFiveZh = `${formsZh}\n${probesZh}`;
     for (const guidance of [items, format]) {
       assert.match(guidance, /model, translation, proof, TLC or TLA\+[^\n]*only if it names something the project's own users know/);
       assert.match(guidance, /Never refer to this guard's own model, translations or proofs/);
@@ -4189,15 +4190,15 @@ describe('the repository\'s skills', () => {
     }
     // Word for word, the fifth step repeats no sentence of its references.
     const sentences = (whole, least) => whole.split(/(?<=[.:?])\s+|(?<=[。：？])|\n|\|/).map((s) => s.replace(/^[\s*-]+|\s+$/g, '')).filter((s) => s.length >= least);
-    assert.deepEqual(sentences(binding, 28).filter((s) => stepFive.includes(s)), [], 'a rule for writing a file stands in the reference alone');
-    assert.deepEqual(sentences(bindingZh, 12).filter((s) => stepFiveZh.includes(s)), [], 'zh-CN a rule for writing a file stands in the reference alone');
-    assert.match(stepFive, /^Keep two lists: the known relevant paths the tests did not exercise, and the paths the observation cannot see\.$/m);
-    assert.match(stepFiveZh, /^分成两份清单：测试没有走到的已知相关路径，以及观测点看不到的路径。$/m);
-    assert.match(stepFive, /CLI alone may reach every model step[^\n]*background job untested[\s\S]*writes directly to the file bypasses the probe/);
-    assert.match(stepFiveZh, /测试只经过 CLI[^\n]*模型的每一步[^\n]*没有测试后台任务[\s\S]*直接写文件[^\n]*绕过探针/);
+    assert.deepEqual(sentences(binding, 28).filter((s) => `${forms}\n${probes}`.includes(s)), [], 'a rule for writing a file stands in the reference alone');
+    assert.deepEqual(sentences(bindingZh, 12).filter((s) => `${formsZh}\n${probesZh}`.includes(s)), [], 'zh-CN a rule for writing a file stands in the reference alone');
+    assert.match(forms, /^Keep two lists: the known relevant paths the tests did not exercise, and the paths the observation cannot see\.$/m);
+    assert.match(formsZh, /^分成两份清单：测试没有走到的已知相关路径，以及观测点看不到的路径。$/m);
+    assert.match(forms, /CLI alone may reach every model step[^\n]*background job untested[\s\S]*writes directly to the file bypasses the probe/);
+    assert.match(formsZh, /测试只经过 CLI[^\n]*模型的每一步[^\n]*没有测试后台任务[\s\S]*直接写文件[^\n]*绕过探针/);
     assert.match(check, /or lacks only what \[the broken rule\]\(#when-spex-finds-the-rule-broken\) keeps from it/);
     assert.match(binding, /Plant or restore defects only on copies\. Never change the project's own code to make a fault reproducible\./);
-    assert.match(stepFive, /^To plant a defect:\n\n1\. Make independent copies of the files outside the project\. Edit only the copies\.$/m);
+    assert.match(forms, /^To plant a defect:\n\n1\. Make independent copies of the files outside the project\. Edit only the copies\.$/m);
     for (const file of ['formats.md', 'formats.zh-CN.md', 'module-and-faults.md', 'module-and-faults.zh-CN.md']) assert.doesNotMatch(reference(file), /git apply -R/);
     assert.match(check, /Accept `Not run again:[^`]+` in place of the cases, comparison, model and proof lines/);
     assert.match(check, /Tell the person those results came from the check record\. Still check the current result, kept faults and forbidden cases/);
@@ -4257,17 +4258,20 @@ describe('the repository\'s skills', () => {
     assert.match(check, /order matters[^\n]*two distinct calls outstanding on the same instance/);
     assert.match(check, /references\/module-and-faults\.md#an-outside-action-during-a-call/);
     assert.match(guardZh, /references\/module-and-faults\.zh-CN\.md#调用期间执行外部操作/);
-    assert.match(stepFive, /### An outside action during a call[\s\S]*existing `confirm` argument\.\s+Never add a hook to project code/);
-    assert.match(stepFive, /install promise and a release function in the sequence's state[^\n]*staging signal or the call to settle[^\n]*modeled failure as a declared effect[^\n]*unexpected error throw as a failing binding/);
-    assert.match(stepFive, /`create` writes[^\n]*reads them back while the install is paused[\s\S]*`finish` releases the wait, awaits the install and reads the destination/);
-    assert.match(stepFive, /`stop\(state\)`[^\n]*release any pending call and wait for it to settle, ignoring its rejection[^\n]*even if a handler failed/);
-    assert.match(stepFive, /Spex drives `stage` then `finish`[^\n]*shortest path[\s\S]*add a permitted case with the person/);
-    assert.match(stepFiveZh, /### 调用期间执行外部操作[\s\S]*模块控制已有的 `confirm` 参数。\s+绝不在项目代码中添加钩子/);
-    assert.match(stepFiveZh, /序列的状态中保存安装的 promise[^\n]*暂存完成的信号或调用结束[^\n]*失败作为已声明的效果返回[^\n]*意外错误抛出，按绑定失败处理/);
-    assert.match(stepFiveZh, /`create` 在安装暂停期间[^\n]*写到目标路径[^\n]*再读回来[\s\S]*`finish` 放行，等待安装结束，再读取目标文件/);
-    assert.match(stepFiveZh, /`stop\(state\)`[^\n]*放行[^\n]*等它结束再清理[^\n]*忽略该调用的拒绝[^\n]*处理函数失败/);
-    assert.match(stepFiveZh, /Spex[^\n]*最短路径是 `stage` 后紧接 `finish`[\s\S]*和用户一起添加一个允许用例/);
-    assert.match(check, /Consecutive numbers show only that the records are continuous[^\n]*whole of an actual, bounded attempt at every point the effect could occur/);
+    assert.match(forms, /### An outside action during a call[\s\S]*existing `confirm` argument\.\s+Never add a hook to project code/);
+    assert.match(forms, /install promise and a release function in the sequence's state[^\n]*staging signal or the call to settle[^\n]*modeled failure as a declared effect[^\n]*unexpected error throw as a failing binding/);
+    assert.match(forms, /`create` writes[^\n]*reads them back while the install is paused[\s\S]*`finish` releases the wait, awaits the install and reads the destination/);
+    assert.match(forms, /`stop\(state\)`[^\n]*release any pending call and wait for it to settle, ignoring its rejection[^\n]*even if a handler failed/);
+    assert.match(forms, /Spex drives `stage` then `finish`[^\n]*shortest path[\s\S]*add a permitted case with the person/);
+    assert.match(formsZh, /### 调用期间执行外部操作[\s\S]*模块控制已有的 `confirm` 参数。\s+绝不在项目代码中添加钩子/);
+    assert.match(formsZh, /序列的状态中保存安装的 promise[^\n]*暂存完成的信号或调用结束[^\n]*失败作为已声明的效果返回[^\n]*意外错误抛出，按绑定失败处理/);
+    assert.match(formsZh, /`create` 在安装暂停期间[^\n]*写到目标路径[^\n]*再读回来[\s\S]*`finish` 放行，等待安装结束，再读取目标文件/);
+    assert.match(formsZh, /`stop\(state\)`[^\n]*放行[^\n]*等它结束再清理[^\n]*忽略该调用的拒绝[^\n]*处理函数失败/);
+    assert.match(formsZh, /Spex[^\n]*最短路径是 `stage` 后紧接 `finish`[\s\S]*和用户一起添加一个允许用例/);
+    assert.match(check, /^To report that something did not happen, observe the whole of an actual, bounded attempt at every point the effect could occur\.\nFor example, an empty queue when a refused request returns does not show that no notification was sent/m, 'an absence shown by the whole attempt, with a module alone too');
+    assert.match(formsZh, /^要报告某事没有发生，必须在一次确实发生且有明确起止的尝试中，全程观测所有可能产生该效果的位置。\n例如，被拒的请求返回时队列为空，并不说明没有发出通知/m, 'zh-CN an absence shown by the whole attempt, with a module alone too');
+    assert.match(probes, /^Consecutive numbers show only that the records are continuous\. They cannot show that \[something did not happen\]\(module-and-faults\.md#how-the-cases-are-seen\)\.$/m);
+    assert.match(probesZh, /^连续的编号只能说明记录连续，不能说明\[某事没有发生\]\(module-and-faults\.zh-CN\.md#用例在哪里看到\)。$/m);
     assert.match(check, /Before the first driver run, declare any build `commands`[^\n]*clean copy builds from source[^\n]*Never rely on an old `dist`/);
     for (const guidance of [check, reference('formats.md')]) {
       assert.match(guidance, /Use `commands` only to build from the copy's sources and `tests` to run the project's tests with probes/);
@@ -4281,37 +4285,38 @@ describe('the repository\'s skills', () => {
       assert.match(guidance, /Make a separate fix only if the person asked in this conversation to fix that problem/);
     }
     assert.match(check, /project's own code or build configuration fails, report it to the person/);
-    assert.match(stepFive, /One fault may reproduce several forbidden cases/);
+    assert.match(forms, /One fault may reproduce several forbidden cases/);
     assert.match(binding, /Prefer one causal defect[^\n]*removing each independent change in turn and check whether the fault still reproduces its cases and tests the intended observation[^\n]*necessary combination in the patch description[^\n]*catching each part alone/);
     // The references name the item by its number.
     assert.match(binding, /^5\. \*\*The kept faults\.\*\*/m);
     assert.match(bindingZh, /^5\. \*\*留存缺陷。\*\*/m);
     assert.match(check, /Trace each `Effect` and `After` branch to the implementation and `When`, `While` and `Shall` to the item[^\n]*distinctions the model preserves[^\n]*plausible wrong decision/);
-    assert.match(stepFive, /where the paths through different entry points meet before the effect, any paths that bypass the observation and what enforces serialization where claimed\. For a rule about every call, account for every writer\./);
-    assert.match(stepFiveZh, /从不同入口出发的路径在效果发生之前在哪里会合、哪些路径绕过观测点，以及声称调用串行时保证串行的机制。如果规则涵盖每一次调用，就说明每个写入方。/);
+    assert.match(forms, /where the paths through different entry points meet before the effect, any paths that bypass the observation and what enforces serialization where claimed\. For a rule about every call, account for every writer\./);
+    assert.match(formsZh, /从不同入口出发的路径在效果发生之前在哪里会合、哪些路径绕过观测点，以及声称调用串行时保证串行的机制。如果规则涵盖每一次调用，就说明每个写入方。/);
     assert.match(check, /real call's final result[^\n]*representative inputs[^\n]*read the effect from the implementation or the resource/, 'the module measures the actual result for representative inputs');
     assert.match(check, /input prepared by the test, use its real producer or check the fields the call uses against that producer/, 'prepared inputs come from or are checked against their real producer');
     assert.match(check, /test-only probes when the implementation chooses an action or order/, 'probes observe an action or order chosen by the implementation');
     assert.match(check, /\| Probes \|[^\n]*ordinary tests reach a sequence the module cannot faithfully drive/, 'probes can capture histories only ordinary tests can reach faithfully');
     assert.match(check, /Use both when ordinary tests add histories of the same events and effects/, 'ordinary tests can add probe sequences to module coverage');
     assert.match(check, /Write or reuse `guards\/bindings\/<binding>\/review\.md`/, 'a shared note records where each event is observed');
-    assert.match(stepFiveZh, /对于每个已声明的事件，说明由谁执行，指出执行它的代码或对应的外部操作，并写明每个参数的来源和读取时刻。/, 'zh-CN each param beside the event that takes it');
+    assert.match(formsZh, /对于每个已声明的事件，说明由谁执行，指出执行它的代码或对应的外部操作，并写明每个参数的来源和读取时刻。/, 'zh-CN each param beside the event that takes it');
     assert.match(check, /who performs it, point to the implementation or outside action, and name the source of each param and when it is read[^\n]*what it prepares[^\n]*Name each party the code calls and what the model takes from it[^\n]*what the test reads, where and when it reads it[^\n]*why it can reveal a breach/, 'the note identifies actors, their actions, setup, called parties, measurements, timing and rationale');
     assert.match(check, /every change to a resource[^\n]*covers all relevant writers[^\n]*paths that can bypass it and limit the claim/, 'a claim about every change accounts for all relevant writers and bypass paths');
+    assert.match(formsZh, /某项资源的每一次变化[^\n]*覆盖了所有相关的写入路径[^\n]*可能绕过观测点的路径，据此限定能作出的判断/, 'zh-CN a claim about every change accounts for all relevant writers and bypass paths');
     assert.match(check, /guard-specific reason under that guard's name in this shared note/, 'guard-specific reasons are identified in the shared note');
     assert.match(check, /Update it when the mapping changes/, 'the note tracks changes to the event mapping');
     assert.match(check, /If an existing binding lacks a note, write it/, 'a missing binding note is written');
     assert.match(binding, /If the rule holds throughout a call and the final state can hide a breach, choose a fault that breaks the rule during the call and restores the expected state before return\./, 'the fault can expose a temporary breach');
     assert.match(bindingZh, /如果规则在整个调用期间都必须成立，而最终状态可能掩盖违规，就选择一个在调用期间破坏规则、又在返回前恢复预期状态的缺陷。/, 'zh-CN the fault can expose a temporary breach');
-    assert.match(check, /^\| When a probe is on \| when `SPEX_RECORDS` is set and not empty; otherwise it writes nothing/m, 'a probe writes nothing unless SPEX_RECORDS is set');
-    assert.match(stepFive, /^It changes nothing the code does, and reads each effect from the code itself, never from what the test expects\.$/m);
-    assert.match(stepFiveZh, /^它不改变代码所做的任何事，并从代码本身读取每个效果，绝不取自测试的预期。$/m);
-    assert.match(stepFive, /existing boundary where the effect can be observed[^\n]*existing log that does[^\n]*instrumentation compiled only into tests/);
-    assert.match(stepFiveZh, /观测到效果的现有边界[^\n]*现有日志[^\n]*只编译进测试的观测代码/);
-    assert.match(stepFive, /^- Keep the sequence with the instance it is about, so that tests that run at once never write into one sequence\.$/m);
-    assert.match(stepFiveZh, /^- 让序列跟着它所关于的那个实例，这样同时运行的测试绝不会写进同一个序列。$/m);
-    assert.match(stepFive, /^With probes alone, account for the steps of the model the tests do not reach:/m);
-    assert.match(stepFiveZh, /^如果只用探针，就对测试未到达的模型步骤作出交代：/m);
+    assert.match(probes, /^\| When a probe is on \| when `SPEX_RECORDS` is set and not empty; otherwise it writes nothing/m, 'a probe writes nothing unless SPEX_RECORDS is set');
+    assert.match(probes, /^It changes nothing the code does, and reads each effect from the code itself, never from what the test expects\.$/m);
+    assert.match(probesZh, /^它不改变代码所做的任何事，并从代码本身读取每个效果，绝不取自测试的预期。$/m);
+    assert.match(probes, /existing boundary where the effect can be observed[^\n]*existing log that does[^\n]*instrumentation compiled only into tests/);
+    assert.match(probesZh, /观测到效果的现有边界[^\n]*现有日志[^\n]*只编译进测试的观测代码/);
+    assert.match(probes, /^- Keep the sequence with the instance it is about, so that tests that run at once never write into one sequence\.$/m);
+    assert.match(probesZh, /^- 让序列跟着它所关于的那个实例，这样同时运行的测试绝不会写进同一个序列。$/m);
+    assert.match(forms, /^With probes alone, account for the steps of the model the tests do not reach:/m);
+    assert.match(formsZh, /^如果只用探针，就对测试未到达的模型步骤作出交代：/m);
     assert.match(check, /With probes alone, name the test whose sequence opens with each permitted case's steps, or write it, and for each forbidden case a test whose sequence, on a kept fault's copy, opens with its steps/, 'with probes alone, a test opens with each permitted case and, on a kept fault\'s copy, with each forbidden case');
     assert.match(binding, /Check whether \[two different actions could count toward the same case\]\(references\/module-and-faults\.md#how-the-cases-are-seen\)/);
     assert.match(bindingZh, /检查\[两种不同的操作会不会都算作演练了同一个用例\]\(references\/module-and-faults\.zh-CN\.md#用例在哪里看到\)/);
@@ -4324,25 +4329,25 @@ describe('the repository\'s skills', () => {
     assert.match(check, /`tests`/, 'and the key tests');
     assert.match(binding, /list under `probes` \[each file that is one\]\(references\/probes\.md#which-files-are-probes\), and cover those outside the binding's folder with `files`/);
     assert.match(bindingZh, /在 `probes` 中列出\[每个属于探针的文件\]\(references\/probes\.zh-CN\.md#哪些文件是探针\)，其中绑定文件夹外的要由 `files` 涵盖/);
-    assert.match(stepFive, /\bEvery file whose code writes a line or works out what one holds is a probe, and the declaration names each: a helper the tests call to cause an event and record it is one\b/, 'every file that writes a line or works out what one holds is a probe');
+    assert.match(probes, /\bEvery file whose code writes a line or works out what one holds is a probe, and the declaration names each: a helper the tests call to cause an event and record it is one\b/, 'every file that writes a line or works out what one holds is a probe');
     assert.match(check, /For a module alone, omit both `probes` and `tests`/);
     assert.match(guardZh, /绑定只有模块时，省略 `probes` 和 `tests`/);
     assert.match(probes, /^Trace each recorded field[^\n]*imports[^\n]*callers that pass observed values[^\n]*Map built files back to their sources/m);
-    assert.match(stepFive, /Stop at the code under test/);
-    assert.match(stepFive, /`probes`[^\n]*compiled or loaded only in tests/);
-    assert.match(stepFive, /Never list a file the product loads[^\n]*excludes probes from the code the rule depends on/);
+    assert.match(probes, /Stop at the code under test/);
+    assert.match(probes, /`probes`[^\n]*compiled or loaded only in tests/);
+    assert.match(probes, /Never list a file the product loads[^\n]*excludes probes from the code the rule depends on/);
     assert.match(probesZh, /^追溯记录中的每个字段[^\n]*直接和间接导入[^\n]*调用探针并传入观测值[^\n]*找到对应的源文件/m);
-    assert.match(stepFiveZh, /追溯到被测代码就停下/);
-    assert.match(stepFiveZh, /`probes`[^\n]*只能在测试中编译或加载/);
-    assert.match(stepFiveZh, /绝不把产品加载的文件列入 `probes`[^\n]*排除在规则所依赖的代码之外/);
-    for (const guidance of [stepFive, stepFiveZh]) {
+    assert.match(probesZh, /追溯到被测代码就停下/);
+    assert.match(probesZh, /`probes`[^\n]*只能在测试中编译或加载/);
+    assert.match(probesZh, /绝不把产品加载的文件列入 `probes`[^\n]*排除在规则所依赖的代码之外/);
+    for (const guidance of [probes, probesZh]) {
       assert.match(guidance, /`dist\/observe\.js`[^\n]*`queue`/);
       assert.match(guidance, /`test\/observe\.ts`[^\n]*`probes`[^\n]*`files`/);
     }
-    assert.match(stepFive, /passes its return value to the probe as `granted`, list that test too/);
-    assert.match(stepFiveZh, /把返回值作为 `granted` 传给探针，也要列出该测试文件/);
-    assert.match(stepFive, /only calls the probe with `who` stays out of `probes`/);
-    assert.match(stepFiveZh, /只用 `who` 调用探针的测试不列入 `probes`/);
+    assert.match(probes, /passes its return value to the probe as `granted`, list that test too/);
+    assert.match(probesZh, /把返回值作为 `granted` 传给探针，也要列出该测试文件/);
+    assert.match(probes, /only calls the probe with `who` stays out of `probes`/);
+    assert.match(probesZh, /只用 `who` 调用探针的测试不列入 `probes`/);
     assert.match(check, /For every forbidden case, write `guards\/<guard>\/faults\/<name>\.patch` that reproduces it/, 'a kept fault for every forbidden case reproduces it');
     assert.match(check, /Each path it names is a file of the code the rule depends on[^\n]*\band no probe, by its path, through a link or by a name that differs only in case: a kept fault plants a defect in the code a run copies, never in the binding, a probe or an installed dependency\b/, 'a kept fault changes the code the rule depends on and no probe');
     assert.match(check, /\bMend a probe\b[^\n]*\bnever make a probe report what the model expects\b/, 'a probe is mended, never made to report what the model expects');
