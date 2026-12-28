@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=924c66bc4d9fbe23c1c9da063be0fa110c7faa8a27413797e5d6f2311921a514 own=7d427a8fe0ee3a912a6f7ebf9c837244845f7fe68de6582e7b9dc1b2481189d4 -->
+<!-- skill-atlas:source sha256=611b682bda1e7176b25dc5ad0133ec9ce57825adece1946ac92b847e1fa66c5e own=f79ac0a81067449e80e85daa27adab58cff26bb2d0e400ea62199ddd7b8ebe70 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -363,7 +363,7 @@ lock-9
 | `step <n> is forbidden: the model gives <effect>` | 在必须被允许的一步上，这份转译的规则禁止了它自己模型的效果 | 按模型所述，代码做了规则禁止的事。同上。如果规则禁止的正是这一步自己写明的效果，则用例与条目不一致：交给用户裁定 |
 | `the rule does not apply at step <n>` | 在禁止用例的最后一步，这份转译的规则不适用 | 用例与规则的条目不一致，改动代码无法解决。交给用户裁定：改动用例，或改写条目 |
 | `step <n> is not forbidden: the rule allows <effect> and <k> more` | 这份转译允许了禁止用例说绝不能发生的事：某种与最后一步写明的字段一致的已声明效果 | 先检查这一步是否写明了用例的文字谈到的每个字段：省略的字段代表它的所有值。然后同上：用例与条目不一致 |
-| `translation <name>: the rule applies at no step of a permitted case` | 在那份转译之下，没有哪个允许的用例展示规则在起作用 | 与用户一起添加一个规则在其中适用的允许用例 |
+| `translation <name>: the rule applies at no step of a permitted case` | 那份转译所允许的允许用例中，没有哪个展示规则在起作用 | 如果同一份转译使某个规则在其中适用的允许用例失败，原因就是那个失败：按它自己的那一行处理，这一行会随之消失。否则，与用户一起添加一个规则在其中适用的允许用例 |
 
 绝不要为了让某个用例成立而编辑转译。
 列出失败的报告也可能同时打印一个区分序列：先移走每份误读依据的转译及其证明并再次运行，然后再处理它（见[区分序列](#区分序列)）。
@@ -805,14 +805,15 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 有三种原因各有自己的一节：`the check of cases without the code failed` 见[用例检查为什么失败](#用例检查为什么失败)，`the translations differ` 见[区分序列](#区分序列)，`the proofs were not accepted: <reason>` 见[证明为什么不被接受](#证明为什么不被接受)。
 这一行没有说的是这些：
 
-- **TLC 到了时间限制。** 如果它是在比较各份转译、检查模型或列出模型的步骤时被停止的（`the translations were not compared: TLC was stopped after <n> seconds`、`a timeout: TLC was stopped after <n> seconds while it checked the model`、`… while it listed the model's steps`），先问某个模型是不是没有尽头：随每个事件增长的状态（如计数或日志）会给出这样的模型。把这一点转告那份转译的 Drafter（被检查或被列出步骤的是模型时，是第一份转译），不要为此提高时间限制。否则，声明更少的值，或调高 `limits.seconds`。在 `… while it evaluated the cases` 或 `… while it judged the records` 时被停止的运行走的是给定的步骤，所以没有尽头的模型解释不了它：声明更少的值，或调高 `limits.seconds`。在评判记录时被停止的运行一条记录也没有评判，其后的运行也没有。
+- **TLC 到了时间限制。** 如果它是在比较各份转译、检查模型或列出模型的步骤时被停止的（`the translations were not compared: TLC was stopped after <n> seconds`、`a timeout: TLC was stopped after <n> seconds while it checked the model`、`… while it listed the model's steps`），先问某个模型是不是没有尽头：随每个事件增长的状态（如计数或日志）会给出这样的模型。让那份转译（被检查或被列出步骤的是模型时，是第一份转译）的 Drafter [改正它的形式](drafter-prompt.zh-CN.md#改正转译的形式)，不要为此提高时间限制。否则，声明更少的值，或调高 `limits.seconds`。在 `… while it evaluated the cases` 或 `… while it judged the records` 时被停止的运行走的是给定的步骤，所以没有尽头的模型解释不了它：声明更少的值，或调高 `limits.seconds`。在评判记录时被停止的运行一条记录也没有评判，其后的运行也没有。
 - **TLC 内存不足。** `TLC ran out of memory while it judged the records` 是某次运行需要的内存超过了 Java 给它的，例如一个有一百万条记录的序列。让测试写下更短的序列，或者与用户一起给 Java 更多内存。
+- **某条命令或模块的进程被停止。** 对于 `a timeout: not done after <n> seconds`，由 `On the code:` 一行和一同打印的其他原因说明是哪一个。`not validated`，后面不带原因：绑定的某条 `commands` 没有结束。让它少做一些，或调高 `limits.seconds`。自己不会结束的东西（如服务器）不该是命令：模块的事件需要它时，由 `start` 和 `stop` 启动和停止；测试需要它时，由测试自己的准备和清理来做，因为测试在模块的进程结束之后才运行。每一步都测试过，或者与超时一同打印了 `a failing binding: …` 或 `a project file loaded from outside the copy: …`：进程已经不再引发序列，是某个东西在它退出时拖住了它，退出处理函数就可能这样。已经发现的仍然成立，另一个原因也要处理。否则，`<k> of <n> steps tested`：进程在引发完每个序列之前被停止，有测试时测试也没有运行。找出一直没有完成的事件、`start` 或 `stop`；一步都没有测试过时，也可能是模块一直没有加载完。如果它们各自只是需要时间，就调高 `limits.seconds`，或声明更少的值。因同一个超时而未被抓住的留存缺陷，会随它一起解决。
 - **另一份转译的运行。** 每份转译都评判了记录时，超时或内存不足的那一行以 `… under translation <name>` 结尾。做法与第一份转译的运行一样。对于那次运行没有评判的序列，第一份转译在其中找到的东西不被采用。
 - **各份转译对一个记录序列的评判不同。** 这次运行没有从检查记录中取用已被接受的证明，所以各份转译只在声明的值下比较过，而记录中有不在其中的值：于是每份转译都评判了这些记录。这一行指出该序列和每份转译的回答，序列打印在它之下，直到各份转译分歧的那条记录。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。按[区分序列](#区分序列)中的做法处理；可以声明范围外的那个值，让 TLC 在该值下比较各份转译。
 - **规则在模型的任何一步都不适用。** 声明的值或事件到达不了规则所说的东西。对照代码检查声明；改动它的集合或事件就意味着重新起草转译。
 - **绑定失败。** 什么算绑定失败，见 [module-probes-faults.md](module-probes-faults.zh-CN.md#模块bindingmjs)。有探针时，它还包括：测试命令无法启动，一条被拒绝的行，记录文件夹中有一项不是 `<name>.jsonl` 文件，记录文件夹无法读取（测试删除了它，或使其中某个文件无法读取），以及测试没有写下任何序列。记录文件夹无法读取时，探针的任何一行都不会被读取，连其中读得了的文件里的行也不读，只有模块的记录会被评判：先修好测试、让这个文件夹可以读取，再去判断某个用例是不是没有见到。`the project's files changed while the guard was checked` 表示绑定文件夹中的某个文件或某个探针在守卫加载之后被改动、新增或消失，或者复制的文件在制作某个留存缺陷的副本之前改变了：等没有东西在编辑项目时再次运行。路径经由一个离开项目的链接通向项目之外时，把文件放在项目里。
 - **序列没有重复。** 两个效果都会打印出来，分别为 `first` 和 `again`；TLC 会评判这两条记录，所以上面的结果往往是 `Code differs from the model`。如果那是代码自身的行为而不是模块的，就把它的原因做成一个事件，或者告诉用户这个行为无法这样验证。
-- **测试失败或被停止。** 在 `the tests ended with status <n>[: <cause>]` 和 `the tests were ended before they finished[: <cause>]`（被一个信号结束）中，`<cause>` 是测试命令标准错误的最后一行。它们的记录照样被判定，`a timeout: the tests were not done after <n> seconds` 之前写下的行也一样，除非记录文件夹无法读取。即使每条记录都匹配，结果仍是 `Inconclusive`。
+- **测试失败或被停止。** 在 `the tests ended with status <n>[: <cause>]` 和 `the tests were ended before they finished[: <cause>]`（被一个信号结束）中，`<cause>` 是测试命令标准错误的最后一行。它们的记录照样被判定，`a timeout: the tests were not done after <n> seconds` 之前写下的行也一样，除非记录文件夹无法读取。即使每条记录都匹配，结果仍是 `Inconclusive`。对于这个超时，找出是什么让测试一直没有结束，例如没有在清理时停掉的服务器；如果只是需要时间，就调高 `limits.seconds`，或让命令少跑一些测试。
 - **测试留下了仍在运行的进程。** Spex 在读取记录行之前停止了它们，所以它们还没写的内容都缺失了。Spex 只能看到测试命令进程组里的这类进程，或在 Linux 上环境中带有副本文件夹的进程；在 macOS 上开启了自己会话的进程，以及在 Windows 上的任何这类进程，都看不到。
 
 一个失败的绑定：
@@ -1019,13 +1020,13 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `not caught — the patch does not apply: <cause>` | 它指名的某个文件没有被复制或不是文本，或者某个改动块在哪里都不匹配：代码已经移动了 | 在今天的代码上写一个替代者，再现同样的禁止用例。在让守卫跟上变更时，只有补丁不再能应用的缺陷才可以被替换 |
 | `not caught — the patch changes nothing` | 打上补丁之后，每个被复制的文件都与原来一样 | 写一个能改变代码所做之事的补丁 |
 | `not caught — the binding failed: <cause>` | 带着这个留存缺陷，某条命令或模块失败了 | 如果原因指出某个值超出了它声明的类型，说明声明对出错的代码返回的东西来说太窄了：放宽它，并重新起草转译。若只有这个缺陷导致失败，选一个让代码仍能构建和运行、只改变它做什么的留存缺陷 |
-| `not caught — a timeout: not done after <n> seconds`、`a timeout: the tests were not done after <n> seconds`、`TLC was stopped after <n> seconds while it judged the records`、`TLC ran out of memory while it judged the records` | 带着这个留存缺陷，某条命令、副本的进程、测试命令或 TLC 被停止了 | 选一个不会让代码挂起的留存缺陷 |
+| `not caught — a timeout: not done after <n> seconds`、`a timeout: the tests were not done after <n> seconds`、`TLC was stopped after <n> seconds while it judged the records`、`TLC ran out of memory while it judged the records` | 带着这个留存缺陷，某条命令、副本的进程、测试命令或 TLC 被停止了 | 如果 `Result:` 下也有同样的原因，说明在项目自身代码上的运行同样被停止了：先按[结果为什么是 Inconclusive](#结果为什么是-inconclusive)解决它，缺陷不动，再运行一次。否则选一个不会让代码挂起的留存缺陷 |
 | `not caught — a project file was loaded from outside the copy: <path>` | 带着这个留存缺陷，模块访问了 `files` 没有列出的项目文件 | 把它加进 `files` |
 | `not caught — the translations judge a sequence of records differently: …`、`TLC was stopped after <n> second[s] while it judged the records under translation <name>`、`TLC ran out of memory while it judged the records under translation <name>` | 带着这个留存缺陷，并非每份判定了记录的转译都找到了被禁止的效果：它们对某个序列的判定不同，或者另一份转译的运行在判定它之前被停止了。它们判定不同的序列打印在这一行之下，与 `Result:` 下的一样 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive)下的同样原因 |
 
 对于 `Forbidden case "<label>": reproduced by no kept fault`：
 
-- 如果每个留存缺陷都是 `not tried`，先解决让它们没有被尝试的原因。
+- 如果每个留存缺陷都是 `not tried`，或者本应再现该用例的那个是 `not caught`，先解决其原因。
 - 否则，写一个让代码做该用例说绝不能发生之事的留存缺陷，或者修好本应做到这一点的那个。有模块时，模块会在每个缺陷的副本上引发该用例；只有探针时，必须有一个测试在缺陷的副本上以该用例的各步开头。
 - 仅在带有该缺陷的副本上出现的违规可能在别处抓住这个缺陷，却没有再现这个用例。
 

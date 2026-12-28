@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with guard bundle, guard read, guard tools, verify --full, --output and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "7.0.0"
+  version: "7.0.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -86,7 +86,8 @@ To bring a guard in step with a change to its code, follow [Bringing a guard in 
 
 [references/formats.md](references/formats.md) gives the form of the items, the declaration, the guard file and Spex's records, with one guard worked through.
 Read it before Step 1.
-[references/module-probes-faults.md](references/module-probes-faults.md) gives the forms Step 5 writes, and Drafters and Provers are given [references/translation-form.md](references/translation-form.md) and [references/proof-form.md](references/proof-form.md).
+[references/module-probes-faults.md](references/module-probes-faults.md) gives the forms Step 5 writes.
+[references/translation-form.md](references/translation-form.md) and [references/proof-form.md](references/proof-form.md) are for Drafters and Provers to read, and for you only where you draft or prove yourself or must give them inline.
 [references/results.md](references/results.md) explains the lines of a report, for those that neither this file nor another reference tells you how to handle.
 Look such a line up: search results.md for the words it prints, leaving out names and numbers, then read what you find and the section it names.
 Where a link names a section, read that section alone. The file is long: never read it whole.
@@ -192,6 +193,7 @@ Now have Spex write the Drafters' inputs.
 Run `spex guard bundle <guard> <folder>`, with a new or empty folder outside the project.
 It writes the items, the declaration's `values` and `events`, the declaration in TLA+, the file `Declaration.tla` that Spex generates from `binding.yaml`, and every declared code file under its path in `code/`, all read-only, and prints the `Facts:` digest. It runs no tool, needs no Java and reads no translation.
 A `cannot be read — <cause>` line names something to correct in the items, the declaration or the guard file first.
+Where Drafters can read files, copy `references/translation-form.md` for them into a folder of its own outside the project, without opening it yourself.
 Then send each Drafter the prompt in [references/drafter-prompt.md](references/drafter-prompt.md), filled in as that file shows, with the name of its translation (`a` and `b` by default, then `c` and so on).
 Give them the same complete inputs in that read-only bundle outside the project where supported, finished before the first Drafter starts. Otherwise include every file of it inline, under its path.
 Never substitute summaries or excerpts or narrow `code` to fit.

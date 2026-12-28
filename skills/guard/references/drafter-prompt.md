@@ -88,8 +88,9 @@ The points a Drafter lists are for the lead to read: where two Drafters chose di
 
 ## Correct a translation's form
 
-Sent to the Drafter of a translation that `spex verify` cannot check.
+Sent to the Drafter of a translation that `spex verify` cannot check, or whose model has no end.
 Continue the same Drafter where the host allows it; otherwise send a fresh one the first prompt with these two quotes added.
+For a model that has no end, `<cause>` is the line that says TLC was stopped and, after it, this sentence of the format: `The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.`
 
 > Your translation, saved as <name>.tla: <translation>
 > Cause: <cause>
