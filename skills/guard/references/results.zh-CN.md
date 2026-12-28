@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=611b682bda1e7176b25dc5ad0133ec9ce57825adece1946ac92b847e1fa66c5e own=f79ac0a81067449e80e85daa27adab58cff26bb2d0e400ea62199ddd7b8ebe70 -->
+<!-- skill-atlas:source sha256=72f376a0ad8d85dafb145a6883c102dd284f2fc695cd17d2b3caaa4f6ff0ac93 own=06f105358ece2bc21dbb9e108a9cdbd801c7187a90c2e24419e5d98bfc9c6ecf -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -1008,7 +1008,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 有时两项检查各自都足以保证规则成立。
 如果只有组合改动才能暴露被禁止的效果，就在副本上植入这些改动，把它们合为一个留存缺陷。
-在补丁说明中解释每处改动为何必要（步骤 5 第 7 项）。
+在补丁说明中解释每处改动为何必要（步骤 5 第 5 项）。
 绝不在项目本身禁用检查。植入缺陷时保持探针不变。
 
 | `Kept fault <name>:` 之后打印的内容 | 含义 | 接下来做什么 |

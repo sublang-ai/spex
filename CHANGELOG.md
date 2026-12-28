@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   It adds no permitted case for a rule that applies at no step where a
   failed case is the cause, and where Drafters and Provers can read files
   it copies their forms without reading them.
+- The `guard` skill 7.0.2 states once, in
+  `references/module-probes-faults.md`, how to write a module, probes,
+  kept faults and the review note, which step 5 repeated. When it
+  finishes, the agent gives you the path of the review note and tells you
+  itself what the guard does not check, with the part of the rule left
+  unchecked.
 - The scaffold's `meta.md` keeps a spec package's `Intent` to three
   sentences on what the package is for, and its `map.md` summary to one
   (meta-23), with shared terms in a list opening `External Behavior`.

@@ -3,7 +3,7 @@
 
 # The module, probes, kept faults and review note
 
-The forms of what Step 5 of the skill writes, as `spex verify` reads them: a binding's module and probes, a guard's kept faults and the binding's review note.
+The forms of what Step 5 of the skill writes, as `spex verify` reads them, and the rules for writing it: a binding's module and probes, a guard's kept faults and the binding's review note.
 The examples come from the worked guard of [formats.md](formats.md), `environments-56`, and, for probes, from the made-up lock of [translation-form.md](translation-form.md#an-example).
 
 ## Contents
@@ -14,9 +14,6 @@ The examples come from the worked guard of [formats.md](formats.md), `environmen
 - [The binding's review note](#the-bindings-review-note)
 
 ## The module: binding.mjs
-
-Use the module when it can reach the relevant states through a real interface and observe a breach when the rule applies.
-For a rule about a final result, read the actual return value or resource after the call. Prepare inputs through their real producer or check the fields the call relies on against that producer.
 
 The example's module, `guards/bindings/installs/binding.mjs`, in outline, without the two helpers that write a package's release and read whose copy stands:
 
@@ -149,14 +146,22 @@ If the implementation chooses the order, run a real test with a controllable dep
 
 ## The probes
 
-Use **probes** for effects whose timing or order the implementation controls, or histories the project's tests reach that the module cannot reproduce faithfully.
-Record the effect where it becomes observable, including any modeled refusal or failure. To cover every writer to a resource, record the relevant changes in the order they take effect and identify any path that can bypass the observation.
-A probe is a small file in the code's language, compiled or loaded only in tests, that writes one line for each event the code completes.
+A **probe** is a small file in the code's language, compiled or loaded only in tests, that writes one line for each event the code completes.
+It changes nothing the code does, and reads each effect from the code itself, never from what the test expects.
+
+### Where a probe sees an event
+
+Start with an existing boundary where the effect can be observed when the rule applies. If no such boundary sees it, use an existing log that does. If neither sees it, add instrumentation compiled only into tests.
+Record actual inputs and effects where they take effect, including refusals or failures the model distinguishes. For overlapping events, preserve the order they take effect when the rule depends on it.
+For a claim about every change to a resource, explain how you checked that the observation covers all relevant writers. Record any paths that can bypass it and limit the claim accordingly.
+
+### Which files are probes
+
 Every file whose code writes a line or works out what one holds is a probe, and the declaration names each: a helper the tests call to cause an event and record it is one.
 A test that only calls the probes, with the values each event is caused with, is none; a test that gives a probe what the code returned, or causes an event other than through a probe, is one.
 So keep the code's instance inside the helper, and the tests stay free to change.
 
-Where the binding has probes, trace each recorded field through the files the probe imports directly or indirectly and the callers that pass observed values to the probe.
+Where the binding has probes, trace each recorded field through the files the probe imports directly or indirectly and the callers that pass observed values to the probe. Map built files back to their sources.
 Stop at the code under test. A value the product computes is the effect you observe.
 Every source file listed under `probes` must be compiled or loaded only in tests.
 Never list a file the product loads. Spex excludes probes from the code the rule depends on.
@@ -166,8 +171,9 @@ If the build compiles that helper from `test/observe.ts`, list `test/observe.ts`
 If a test calls `take` and passes its return value to the probe as `granted`, list that test too.
 A test that only calls the probe with `who` stays out of `probes`.
 
+### How the cases are seen
+
 `spex verify` runs the project's tests on the copy with the probes on, reads the lines they wrote and has TLC walk each **sequence of records** through the model.
-Use both the module and probes when the project's tests supply additional histories of the same events and effects.
 The module drives the cases and model steps. TLC checks each sequence from its own start and the report identifies its source.
 
 | `binding.mjs` | `tests` | The binding has | Permitted cases are seen |
@@ -205,6 +211,7 @@ To add an event or param, return to Step 2 to revise the declaration and have al
 - The order of lines in a file is not read: `seq` and `n` alone place a line.
 - A value is written as in [Types and values](formats.md#types-and-values), but a value of a `values` set may be any string that can be a value, not only a declared one: printable ASCII, not empty, no space at either end, and none of `none`, `true` and `false`. A whole number stays in its declared range.
 - A start stands where a test makes the code fresh, in the state the model starts in; the end in the test's tear-down.
+- Keep the sequence with the instance it is about, so that tests that run at once never write into one sequence.
 
 ### Where the lines go
 
@@ -224,6 +231,8 @@ It is **whole** where place 0 holds its one start, its highest place its one end
 A sequence that is not whole is named in the report with why, as `place 2 is missing` or `it has no end`; its records before the first gap are judged, none where it has no start, and the result is `Inconclusive` unless a higher one was found.
 A line that cannot be read, or that does not match the declaration, is **refused**, named by its file and line ([results.md](results.md#why-a-result-is-inconclusive)); it spoils its own sequence from its place on, and no other.
 Name a sequence by its test: the report names it as `"<test>" (<file>, seq "<seq>")`.
+
+Consecutive numbers show only that the records are continuous. To report that something did not happen, observe the whole of an actual, bounded attempt at every point the effect could occur.
 
 ### A probe in ten lines
 
@@ -340,6 +349,16 @@ The first test also opens with the forbidden case's steps, so on the copy with t
 A kept fault is a unified diff as `git diff` writes it, in `guards/<guard>/faults/<name>.patch`.
 A guard needs a kept fault for every forbidden case: one that **reproduces** the case, so that on its copy the code does what the case says must never happen and the rule forbids it there. One fault may reproduce several forbidden cases.
 
+A kept fault must leave the code building and the binding working: it changes what the code does, not whether it runs.
+It must make the code give an effect the rule forbids, with the declared values, at a step of the model or of a case, or at a record the tests write.
+A kept fault that only makes the code differ from the model, in a way the rule does not forbid, is not caught.
+On each copy Spex checks the sequence the module causes for the forbidden case and every test sequence that opens with its steps.
+Every step must give the values of all the fields it states, and TLC must say `"forbidden"` at the case's last step under every translation that judges the sequence.
+If the project's own code does this, the report says `the code as it stands does this` and names the first such sequence. No fault gets credit for that case.
+Otherwise the report names each fault that reproduces the case through a violation absent from the project's own code, with its first such sequence, or says `reproduced by no kept fault` (see [results.md](results.md#kept-faults-and-forbidden-cases)).
+
+The patch itself:
+
 - Its paths are from the root. Each path it names is a file of the code the rule depends on: one of the binding's `files` or under one of them, and, where the declaration names `code`, one of its paths or under one, with no `node_modules` or `.git` part, and no probe, by its path, through a link or by a name that differs only in case: a kept fault plants a defect in the code a run copies, never in the binding, a probe or an installed dependency.
 - Any other path is an error when the guard loads: `Cannot be checked — guards/<guard>/faults/<name>.patch: <path> is not among the binding's files`, `… <path> is not among the code the rule depends on`, or, for a probe, `… <path> is a probe of the binding; a kept fault changes the code, never the binding`.
 - It changes text files that exist. A patch that is no unified diff, that adds, removes or renames a file, or whose hunk has more lines than its header's counts say, is an error when the guard loads, naming the file and, unless it holds no change at all, the line.
@@ -377,8 +396,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
      else claims.set(path, source);
 ```
 
-Plant or restore defects only on copies.
-Never change the project's own code to make a fault reproducible.
+To plant a defect:
 
 1. Make independent copies of the files outside the project. Edit only the copies.
 2. Compare each original with its edited copy. Save the unified diff in `guards/<guard>/faults/<name>.patch`, using `--- a/<path>` and `+++ b/<path>` with the same project-relative path.
@@ -390,32 +408,21 @@ Where the clone does not hold that commit, as a shallow clone may not, or the pa
 A patch that applies at other lines than it states needs no change.
 Without Git, write the diff by hand in the form above.
 
-Prefer one defect. Try removing each independent change and check whether the fault still reproduces its cases and tests the intended observation.
-For example, two checks may independently reject the same duplicate grant. If both must fail, explain why in the patch description.
-Catching the combination shows the observation detects the combined failure. It says nothing about either change in isolation.
-
-A kept fault must leave the code building and the binding working: it changes what the code does, not whether it runs.
-It must make the code give an effect the rule forbids, with the declared values, at a step of the model or of a case, or at a record the tests write.
-A kept fault that only makes the code differ from the model, in a way the rule does not forbid, is not caught.
-On each copy Spex checks the sequence the module causes for the forbidden case and every test sequence that opens with its steps.
-Every step must give the values of all the fields it states, and TLC must say `"forbidden"` at the case's last step under every translation that judges the sequence.
-If the project's own code does this, the report says `the code as it stands does this` and names the first such sequence. No fault gets credit for that case.
-Otherwise the report names each fault that reproduces the case through a violation absent from the project's own code, with its first such sequence, or says `reproduced by no kept fault` (see [results.md](results.md#kept-faults-and-forbidden-cases)).
-Where a rule holds throughout a call and a breach can disappear before return, choose a fault that breaks the rule during the call and restores the expected state before return. Locate the forbidden intermediate effect in the sequence that caught it.
-
 ## The binding's review note
 
-At Step 5, write or reuse `guards/bindings/<binding>/review.md`. Name the actor and source of each declared event, including outside actions that prepare state. Name each party the code calls and what the model takes from it. Identify where and when the test reads the actual effect and why that observation can expose a breach. Put any guard-specific reason under that guard's name in the shared note.
-Trace each `Effect` and `After` branch to the code and each rule operator to its clause. Show which distinctions the model needs to expose a plausible wrong decision.
+The note is `guards/bindings/<binding>/review.md`. For each declared event, identify who performs it, point to the implementation or outside action, and name the source of each param and when it is read. For setup, say what it prepares. Name each party the code calls and what the model takes from it. For an observation, say what the test reads, where and when it reads it and why it can reveal a breach. Put any guard-specific reason under that guard's name in this shared note.
+Trace each `Effect` and `After` branch to the implementation and `When`, `While` and `Shall` to the item. Say which distinctions the model preserves and name a plausible wrong decision each observation would expose.
 Under the guard's name, give each entry of the account its place or the reason it is left out, each path folded into another what is kept or what shows nothing is lost, and each open entry or difference, as [the account](account.md#record-it-in-the-review-note) says.
+Say why each path under `apart` holds a sink and is no code the rule depends on.
 
-List untested paths separately from paths the observation cannot see.
+Keep two lists: the known relevant paths the tests did not exercise, and the paths the observation cannot see.
 Suppose the CLI and a background job both call `save`.
 Tests through the CLI alone may reach every model step while leaving the background job untested.
 A probe on `save` could see a write from either caller, but a recovery routine that writes directly to the file bypasses the probe even if the tests run it.
+With probes alone, account for the steps of the model the tests do not reach: those the code cannot bring about, those that differ only in history the code does not keep, and those left untried.
 
-For a rule about every call, show where the paths through different entry points meet before the effect. Account for every writer, paths that bypass the observation and what prevents overlapping calls if they cannot happen.
-Name the source of each param and when it is read. For example, record the reply a service actually sent and observe a subsequent attempt separately. Let `After` carry the reply forward where the rule depends on it.
-To claim no write during an attempt, show what began and ended that attempt and how you observed all writes throughout. Consecutive record numbers cannot reveal a write that never reached the probe.
+Show where the paths through different entry points meet before the effect, any paths that bypass the observation and what enforces serialization where claimed. For a rule about every call, account for every writer.
+For a param that is a reply, record the one a service actually sent and observe a subsequent attempt separately. Let `After` carry the reply forward where the rule depends on it.
+To claim no write during an attempt, show what began and ended that attempt and how you observed all writes throughout.
 
-Keep the note current when the mapping changes. Independent Drafters receive only their usual inputs. For a binding without a note, write it. The CLI needs no note to load or check a guard.
+If an existing binding lacks a note, write it. Independent Drafters receive only their usual inputs. The CLI needs no note to load or check a guard.

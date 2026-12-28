@@ -1006,7 +1006,7 @@ Leave the early stop, the check for uncommitted files and the probe intact.
 
 Sometimes two checks each enforce the rule on their own.
 If only a combination exposes the forbidden effect, plant it on a copy and keep it as one fault.
-Explain why each change is needed in the patch description (Step 5, item 7).
+Explain why each change is needed in the patch description (Step 5, item 5).
 Never disable a check in the project itself. Leave the probe intact when planting the fault.
 
 | Printed after `Kept fault <name>:` | Means | Do next |
