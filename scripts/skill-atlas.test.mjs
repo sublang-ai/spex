@@ -3886,6 +3886,15 @@ describe('the repository\'s skills', () => {
     ]) {
       keeps(reference(`settling${ext}`), operators);
     }
+    // The one place where the lead does a role's work beside its subagents: an account's entries after a small change.
+    const ownEntries = [
+      "- Correct the entries the change touches and add one for each new operation on the subject. Where you write them yourself, first read [reader-prompt.md](reader-prompt.md), then look from what is held and from what starts work, as the Reader does. Where the change is wide, have a Reader extend the account.",
+      '- 改正变更涉及的描述项，并为针对规则所谈之物的每个新操作添加一个描述项。如果由你自己来写，先阅读 [reader-prompt.md](reader-prompt.zh-CN.md)，再像 Reader 那样，从所保存的东西查起，也从启动工作的东西查起；如果变更范围很大，就让 Reader 扩充行为描述。',
+    ];
+    for (const [i, [ext, heading]] of [['.md', '## Keep it in step'], ['.zh-CN.md', '## 让行为描述跟上变更']].entries()) {
+      const account = reference(`account${ext}`);
+      keeps(account.slice(account.indexOf(`\n${heading}\n`)), ownEntries[i]);
+    }
     const prompts = /\]\((?:reader|drafter|prover)-prompt\./;
     const roleFiles = /\]\((?:(?:reader|drafter|prover)-prompt|(?:translation|proof)-form)\./;
     for (const [name, files] of [
@@ -3893,7 +3902,7 @@ describe('the repository\'s skills', () => {
       ...['formats', 'probes', 'results'].map((each) => [each, prompts]), // these say which form holds an example or a name's rule
     ]) {
       for (const ext of ['.md', '.zh-CN.md']) {
-        for (const line of reference(name + ext).split('\n').filter((each) => files.test(each))) {
+        for (const line of reference(name + ext).split('\n').filter((each) => files.test(each) && !ownEntries.includes(each))) {
           assert.match(line, ext === '.md' ? /, without opening (?:it|them), / : /，不要打开它/, `${name}${ext}: ${line.slice(0, 80)}`);
         }
       }
@@ -3908,6 +3917,8 @@ describe('the repository\'s skills', () => {
     const again = '```text\nYour proof file is not accepted. Complete it.\nThe file as it was saved: <its folder>/<name>_proofs.tla\nReason: <reason>\n```';
     keeps(proofs, `Relay a reason about a proof file to its Prover, whether it is the file's form or a step the proof system could not prove.\nCopy the file, as it is saved, into its Prover's folder and send that Prover these lines. Where the host cannot continue it, make a fresh one a folder of its own and add them to the message above:\n\n${again}\n\n\`<reason>\` is the line without its opening words \`Proofs: not accepted — \`. Add no reading of your own: the report does not diagnose the failure.\nWhere the Prover cannot read outside the project, the second line holds the whole file in place of its path.`);
     keeps(reference('proofs.zh-CN.md'), `把关于一个证明文件的原因转给它的 Prover，不论是文件的形式有问题，还是证明系统无法证明某一步。\n把保存着的文件复制到它的 Prover 的文件夹中，并把下面几行发给这个 Prover。如果宿主无法让它继续，就给一个全新的 Prover 新建它自己的文件夹，并把这几行加到上面的消息中：\n\n${again}\n\n\`<reason>\` 是那一行去掉开头的 \`Proofs: not accepted — \`。不要加上你自己的任何解读：报告没有诊断失败的原因。\n如果 Prover 无法读取项目之外的文件，第二行就用文件的全文代替它的路径。`);
+    keeps(proofs, '- If the Prover says that the time limit has to rise, have the person raise `limits.seconds` in the guard file.');
+    keeps(reference('proofs.zh-CN.md'), '- 如果 Prover 说时间限度需要调高，就请用户调高守卫文件中的 `limits.seconds`。');
     assert.match(reference('proofs.zh-CN.md'), /^3\. 把写好的每个文件原样复制到 `guards\/<guard>\/proofs\/<name>_proofs\.tla`，项目要求的文件头加在它的 `---- MODULE <name>_proofs ----` 那一行之下。/m);
     // Each prompt speaks to its role alone, and its translation keeps every code span.
     for (const name of ['reader-prompt', 'drafter-prompt', 'prover-prompt']) {

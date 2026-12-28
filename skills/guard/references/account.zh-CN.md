@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=86956ec50b55976da65919ef47f303bc1d3022be50c9e5fd3bf5302eff871dfa own=73ea8e1341e0fc37f5f44b583938c3bed4964bf2ad0b76ed70eb0ba714fdc22c -->
+<!-- skill-atlas:source sha256=3f6bae0b13f1c7820eb8977d3f3a38cb7d32b4462871659e3164df7937643468 own=13fa797f025abb27683b5a912baf7d4364de035c53b49c520c086b2d576bd0e1 -->
 > 本文件是 `account.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 规则周围的行为描述
@@ -109,7 +109,7 @@ Rule, with the items it cites:
 
 当代码改变、规则的适用范围改变，或你继续完善一个守卫时：
 
-- 改正变更涉及的描述项，并为针对规则所谈之物的每个新操作添加一个描述项。像 Reader 那样，从所保存的东西查起，也从启动工作的东西查起；如果变更范围很大，就让 Reader 扩充行为描述。
+- 改正变更涉及的描述项，并为针对规则所谈之物的每个新操作添加一个描述项。如果由你自己来写，先阅读 [reader-prompt.md](reader-prompt.zh-CN.md)，再像 Reader 那样，从所保存的东西查起，也从启动工作的东西查起；如果变更范围很大，就让 Reader 扩充行为描述。
 - 确定每个新增或改动的描述项的归处。
 - 对每一处依据已改变内容作出的并入和归处，重新核查一遍，即使所涉描述项读起来与以前一样：两条未变的路径共用一个操作的理由，可能因为一个新的写入方或一项改变的配置而不再成立。
 - 检查证据是否仍能到达保留的每项区别。

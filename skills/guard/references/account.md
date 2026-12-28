@@ -107,7 +107,7 @@ Outstanding is not open: nobody chose to leave it. Claim nothing about whether w
 
 When the code changes, when the rule's reach changes, and when you resume a guard:
 
-- Correct the entries the change touches and add one for each new operation on the subject. Look from what is held and from what starts work, as the Reader does, or have a Reader extend the account where the change is wide.
+- Correct the entries the change touches and add one for each new operation on the subject. Where you write them yourself, first read [reader-prompt.md](reader-prompt.md), then look from what is held and from what starts work, as the Reader does. Where the change is wide, have a Reader extend the account.
 - Place each new or changed entry.
 - Go again through each folding and each place that rested on what changed, also where the entries it names read as before: a new writer or a changed configuration can undo the reason two unchanged paths shared an operation.
 - Check that the evidence still reaches each difference kept.
