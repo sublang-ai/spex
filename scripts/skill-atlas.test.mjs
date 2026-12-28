@@ -3776,9 +3776,10 @@ describe('the repository\'s skills', () => {
     // from its heading to the next section.
     const sixthZhAt = skillZh.indexOf('### 步骤 6：');
     const sixthZh = skillZh.slice(sixthZhAt, skillZh.indexOf('\n## ', sixthZhAt));
+    // Without the reference for probes: a binding with a module alone never
+    // opens it, so no rule asserted on here may stand there alone.
     const guardZh = [
       ['module-and-faults.zh-CN.md', '### 步骤 6：让证明被写出来，然后收尾'],
-      ['probes.zh-CN.md', '### 步骤 6：让证明被写出来，然后收尾'],
       ['settling.zh-CN.md', '#### Spex 发现规则被破坏时'],
       ['broken-rule.zh-CN.md', '#### 对保证有争议'],
       ['proofs.zh-CN.md', '#### 收尾'],
@@ -4233,6 +4234,8 @@ describe('the repository\'s skills', () => {
     }
     assert.doesNotMatch(text, ALL_UNDIGESTED, 'SKILL.md: the same');
     assert.doesNotMatch(guardZh, ALL_UNDIGESTED_ZH, 'SKILL.zh-CN.md: the same');
+    assert.doesNotMatch(probes, ALL_UNDIGESTED, 'probes.md: the same');
+    assert.doesNotMatch(probesZh, ALL_UNDIGESTED_ZH, 'probes.zh-CN.md: the same');
     for (const file of ['references/later-changes.zh-CN.md', 'references/formats.zh-CN.md', 'references/results.zh-CN.md']) {
       const zh = fs.readFileSync(path.join(guard.dir, file), 'utf8');
       assert.match(zh, /检查记录各项摘要之外的测试或辅助文件/, `${file}: a test or helper outside the recorded digests`);
@@ -4338,7 +4341,7 @@ describe('the repository\'s skills', () => {
     assert.match(bindingZh, /在 `probes` 中列出\[每个属于探针的文件\]\(references\/probes\.zh-CN\.md#哪些文件是探针\)，其中绑定文件夹外的要由 `files` 涵盖/);
     assert.match(probes, /\bEvery file whose code writes a line or works out what one holds is a probe, and the declaration names each: a helper the tests call to cause an event and record it is one\b/, 'every file that writes a line or works out what one holds is a probe');
     assert.match(check, /For a module alone, omit both `probes` and `tests`/);
-    assert.match(guardZh, /绑定只有模块时，省略 `probes` 和 `tests`/);
+    assert.match(bindingZh, /绑定只有模块时，省略 `probes` 和 `tests`/);
     assert.match(probes, /^Trace each recorded field[^\n]*imports[^\n]*callers that pass observed values[^\n]*Map built files back to their sources/m);
     assert.match(probes, /Stop at the code under test/);
     assert.match(probes, /`probes`[^\n]*compiled or loaded only in tests/);
