@@ -3903,6 +3903,12 @@ describe('the repository\'s skills', () => {
       assert.doesNotMatch(promptZh, /主导者/, `zh-CN ${name} holds nothing for the lead`);
       const spans = (whole) => [...whole.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]).sort();
       assert.deepEqual(spans(promptZh), spans(prompt), `${name}: the zh-CN translation keeps every code span`);
+      // Line by line it has as many sentences, so that neither language loses an instruction the other keeps.
+      const shape = (whole, stop) => whole.split('\n').map((line) => {
+        const [mark] = /^\s*(?:#+ |- |\d+\. |\| )?/.exec(line);
+        return `${mark}${line.slice(mark.length).replace(/`[^`\n]+`/g, '').match(stop)?.length ?? 0}`;
+      });
+      assert.deepEqual(shape(promptZh, /。/g), shape(prompt, /\.(?=\s|$)/g), `${name}: the zh-CN translation gives every sentence in its line`);
     }
     const broken = part(text, '#### When Spex finds the rule broken', '#### A disputed guarantee');
     keeps(broken, "This is what a guard is for: `Rule broken on the model`, `Violated on the code` or a failed case.\nWhere Spex reports one, read [references/broken-rule.md](references/broken-rule.md) and follow it: it checks what the finding rests on, finishes the guard and shows the person what Spex found.");
@@ -3999,22 +4005,27 @@ describe('the repository\'s skills', () => {
         /Read every supplied input in full, including the form and every declared code file/,
         /Work from these inputs alone\. Do not consult files or tests outside these inputs, read project history or look for another translation/,
         /Preserve what the code does even when that makes a case fail/,
+        /Where the items or the code leave something open, choose what you find most faithful to them and go on; do not ask/,
+        /A set is a type, not a list of who takes part: give the same answers whatever other values a set holds, and keep who or what takes part in the state/,
         /Avoid `RECURSIVE`[^\n]*TLC[^\n]*TLAPM[^\n]*full input domain/,
         /`CASE` arms disjoint and exhaustive[^\n]*no priority[^\n]*different results[^\n]*TLC can pass[^\n]*proof[^\n]*fails/,
         /`\[\] OTHER ->` for a fallback[^\n]*priority[^\n]*nested `IF/,
         /^Write the whole file to the path the message gives for it, and no other file\. Where you cannot write there, put the whole file in your reply, in one fenced block\.\nIn your reply list, in plain words, each point the items or the code left open and what you chose\.$/m,
-        /^A message may say that your translation cannot be checked, and give the path of the file as it was saved and the cause\. Then draft nothing anew\.$/m,
+        /^A message may say that your translation cannot be checked, and give the path of the file as it was saved and the cause\. Then draft nothing anew\.\nA place in the cause is a line and a column of that file; a sequence under it is the events after which the cause was met\.$/m,
         /^Work from the cause alone: do not read another file of the project or another translation\.\nWrite the corrected file back to that path/m,
       ]],
       ['drafter-prompt.zh-CN.md', [
         /完整阅读所给的每项输入，包括形式和每个声明的代码文件/,
         /只依据这些输入工作。不要查阅这些输入之外的文件或测试，不要阅读项目历史，也不要寻找另一份转译/,
         /即使这会使某个用例失败，也要保留代码所做的事/,
+        /它包含规则，按其条目的读法用 TLA\+ 逐个分句写出；/,
+        /规则要求什么，取自条目的文字；/,
+        /集合是一个类型，而不是参与者的名单：无论一个集合还含有哪些其他值，都给出相同的回答；谁或什么参与其中，要放在状态里/,
         /避免 `RECURSIVE`。TLC[^\n]*TLAPM[^\n]*完整的输入范围/,
         /`CASE` 的各分支互斥且覆盖所有输入。[^\n]*优先权。[^\n]*不同结果，TLC 的检查可能通过，[^\n]*证明却会失败/,
         /默认分支用 `\[\] OTHER ->`。[^\n]*优先[^\n]*嵌套的 `IF/,
         /^把整个文件写到消息为它给出的路径，不写其他任何文件。如果你无法写到那里，就把整个文件放在回复中的一个围栏代码块里。\n在回复中用平实的话列出条目或代码留下的每个未定之处，以及你作了什么选择。$/m,
-        /^消息可能会说你的转译无法被检查，并给出保存着的文件的路径和原因。这时不要重新起草任何内容。$/m,
+        /^消息可能会说你的转译无法被检查，并给出保存着的文件的路径和原因。这时不要重新起草任何内容。\n原因中的位置是该文件的行号和列号；/m,
         /^只依据这个原因工作：不要阅读项目的其他文件或另一份转译。\n把改正后的文件写回那个路径/m,
       ]],
     ]) {
@@ -4749,7 +4760,7 @@ describe('the repository\'s skills', () => {
       ['from what is held', /From what is held, find every place in the project that reaches it/],
       ['from what starts work', /From everything that starts work[^\n]*follow it to what it reaches/],
       ['every operation', /Describe every operation either search finds, however many/],
-      ['where each was read', /End with `## Where read`[^\n]*each thing you could not follow/],
+      ['where each was read', /End with `## Where read`: for each reference, the files and lines you read it from, and after them each thing you could not follow or did not search\./],
       ['references kept', /keep every reference with what it names[^\n]*give its reference to no other/],
       ['a correction by the code', /Where a later message names an entry and a place in the code, read that place again and correct the entry by what the code does/],
     ]);
@@ -4757,6 +4768,8 @@ describe('the repository\'s skills', () => {
       ['what the account is', /It says what the code does, right or wrong, and requires nothing\. An entry becomes a spec item only where the person decides/],
       ['where it is kept', /The account is `guards\/bindings\/<binding>\/account\.md`/],
       ['one reused', /Where it is another binding's, name its path in your review note and make no copy/],
+      ['one written or extended', /Where there is none, or it lacks something the rule speaks of, have a Reader write or extend it\./],
+      ['the message to extend one', /^For an account to extend, write `extend it` in place of `new`\./m],
       ['the copy made unread where the message is sent', /Copy \[reader-prompt\.md\]\(reader-prompt\.md\), without opening it, into a folder of its own outside the project, and send one fresh subagent this message and nothing else:\n\n```text\n/],
       ['nothing else given', /Give a Reader no case, declaration, guard file, review note or study of candidate rules, and no word of what you expect\./],
       ['one corrected before it is placed', /have the Reader correct an entry the code contradicts before you place it/],
@@ -4857,12 +4870,16 @@ describe('the repository\'s skills', () => {
 
     for (const [kind, letter] of [['Held', 'H'], ['Operations', 'O'], ['Identification', 'I'], ['Together', 'T'], ['Relied on', 'R']]) {
       assert.ok(new RegExp(`\\*\\*${kind}\\*\\*（[^）]*从 \`${letter}1\` 起）`).test(section(accountZh, '行为描述的形式')), `the zh-CN account holds ${kind}`);
+      assert.ok(readerZh.includes(`- \`## ${kind}\`，从 \`${letter}1\` 起：`), `the zh-CN Reader writes ${kind}`);
       assert.ok(section(accountZh, '确定每个描述项的归处').includes(`\n- **${kind}。** `), `zh-CN what decides the place of ${kind}`);
     }
     holds(readerZh, [
       ['zh-CN no verdict', /通篇不说代码是否遵守规则/],
       ['zh-CN no project history', /不读任何项目历史，也不读 `guards\/` 下除已有行为描述之外的任何东西。除行为描述外，不改动任何文件/],
+      ['zh-CN from what is held', /从所保存的东西出发，找出项目中触及它的每一处/],
+      ['zh-CN from what starts work', /从启动工作的一切出发[^\n]*一直跟踪到它所触及的东西/],
       ['zh-CN every operation', /两种查找发现的每个操作都要描述，不论有多少/],
+      ['zh-CN where each was read', /以 `## Where read` 结尾：对每个编号，写出你从哪些文件的哪些行读到它，其后写出你没能弄清或没有查找的每件事。/],
       ['zh-CN references kept', /保留每个编号和它所指的东西[^\n]*它的编号不再给别的描述项/],
       ['zh-CN a correction by the code', /如果之后的消息指出一个描述项和代码中的一处，就重新阅读那一处，并按代码所做的改正该描述项/],
     ]);
@@ -4870,6 +4887,8 @@ describe('the repository\'s skills', () => {
       ['zh-CN what the account is', /它说的是代码做了什么，不论对错，不提出任何要求。只有在用户认定/],
       ['zh-CN where it is kept', /行为描述保存在 `guards\/bindings\/<binding>\/account\.md`/],
       ['zh-CN one reused', /如果它属于另一个绑定，就在你的审查说明中写明它的路径，不要复制/],
+      ['zh-CN one written or extended', /如果没有，或者它缺少规则谈到的某样东西，就让一个 Reader 编写或扩充它。/],
+      ['zh-CN the message to extend one', /^要扩充已有的行为描述时，把 `new` 换成 `extend it`。/m],
       ['zh-CN the copy made unread where the message is sent', /把 \[reader-prompt\.md\]\(reader-prompt\.zh-CN\.md\) 复制到项目外单独的一个文件夹中，不要打开它，再把下面这条消息发给一个全新的子代理，不加别的任何东西：\n\n```text\n/],
       ['zh-CN nothing else given', /不要给 Reader 用例、声明、守卫文件、审查说明或对候选规则的研究，也不透露你预期什么。/],
       ['zh-CN one corrected before it is placed', /如果某个描述项与代码矛盾，先让 Reader 改正，再确定它的归处/],
