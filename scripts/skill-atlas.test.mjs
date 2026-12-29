@@ -4397,9 +4397,13 @@ describe('the repository\'s skills', () => {
     keeps(declarationZh, '- 在这份声明的 `sinks` 之下，写明各个汇点，即项目代码借以产生受守卫效果的文本，例如执行该效果的调用。在 `files` 的文件中逐一搜索每个汇点。在含有汇点的这些文件中，规则所依赖的列入 `code`，测试则逐个文件列入 `apart`，并在审查说明中写明每个为何另列；');
     keeps(declarationZh, '声明的 `commands`、`probes` 和 `tests`，以及模块和探针，都留到步骤 5。\n没有它们，`spex verify` 也能加载守卫。');
     keeps(bindingZh, '   在 `files` 中每增加一个文件，都像步骤 2 那样在其中搜索各个汇点。如果声明还没有写明汇点，就先补上。');
+    // The declaration shown is that of the file it names, its sinks included.
+    const uncommented = (yaml) => yaml.split('\n').filter((line) => line && !/^ *#/.test(line)).join('\n');
+    const installs = uncommented(fs.readFileSync(path.join(REPO, 'guards', 'bindings', 'installs', 'binding.yaml'), 'utf8'));
+    assert.match(installs, /^sinks: \[.+\]$/m, 'the declaration it names has sinks');
     for (const name of ['formats.md', 'formats.zh-CN.md']) {
-      const shown = reference(name).split('```yaml\n').map((rest) => rest.split('```')[0]).filter((yaml) => /^events:$/m.test(yaml) && /^code:$/m.test(yaml));
-      assert.ok(shown.length > 0 && shown.every((yaml) => /^sinks: \[.+\]$/m.test(yaml)), `${name}: the declaration it shows names its sinks`);
+      const shown = /`guards\/bindings\/installs\/binding\.yaml`.*\n\n```yaml\n([^]*?)```/.exec(reference(name))?.[1] ?? '';
+      assert.equal(uncommented(shown), installs, `${name}: the declaration it shows is that of the file it names, comments aside`);
     }
     assert.match(check, /Say why each path under `apart` holds a sink and is no code the rule depends on/, 'the review note says why each path is apart');
     assert.match(proofs, /`RuleProved`/, 'naming RuleProved');
