@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=fdc9dbe82e7b2df3183de9799ce635ed11994571aa9f046b4ad60ed42767ac04 own=6219db096737ced65f5021a3f7764c73625f5eee74c346254fb77df13c78bd0b -->
+<!-- skill-atlas:source sha256=00a27eb0b3210dd7d76ade4eda71a0661537e50df7721d848eae68885f50728a own=ca1dc40d93e8b93b19d157cba7caedc5e53515c4bb4959601908cc82b7735bd1 -->
 > 本文件是 `in-step.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 让守卫跟上变更
@@ -20,13 +20,20 @@
 1. 按[前提条件](../SKILL.zh-CN.md#前提条件)检查 CLI：`spex verify --help` 列出 `--full` 和 `--output`，`spex guard --help` 列出带 `--provers` 的 `bundle`、`read` 和 `tools`。若缺少任何一个，把它连同 `spex --version` 的输出一起报告，就此停止，不要切换构建。
 2. 记下 `HEAD` 指名的提交，以及 `git status --porcelain --untracked-files=all` 列出的每个路径，并在项目之外为其中每个文件保留一份副本。
 3. 如果其中有对代码的改动，请用户先把它提交，这样你的修订就是一个单独的提交。然后重新记下这两项。若无人回答，就让那处改动保持未提交，不放进你的提交，并在报告中说明。
+4. 阅读变更后的代码，看它要求修订什么。编写下面任何一样之前，先读它的规则：
+
+   | 要编写的 | 先读 |
+   | --- | --- |
+   | 模块或留存缺陷 | [module-and-faults.zh-CN.md](module-and-faults.zh-CN.md)，从头到尾读完，直到最后一行。它还写明了[审查说明要写什么](module-and-faults.zh-CN.md#绑定的审查说明) |
+   | 探针 | 上一行的文件和 [probes.zh-CN.md](probes.zh-CN.md) |
+   | 行为描述 | [让行为描述跟上变更](account.zh-CN.md#让行为描述跟上变更)；自己编写描述项时，还有 [reader-prompt.zh-CN.md](reader-prompt.zh-CN.md) |
+   | 转译 | [redrafting.zh-CN.md](redrafting.zh-CN.md) |
 
 涉及共用文件时，按步骤 1 只读检查，报告其他受影响的守卫。只验证自己的守卫。
 
-阅读变更后的代码，然后修订变更所要求的东西，仅此而已：
+然后修订变更所要求的东西，仅此而已：
 
 - 你可以修订声明、守卫文件中的用例各步、各份转译、证明、模块、探针和项目的测试。
-- 修订模块、探针或留存缺陷之前，先把 [module-and-faults.zh-CN.md](module-and-faults.zh-CN.md) 从头到尾读完，直到最后一行；修订探针时，还要读完 [probes.zh-CN.md](probes.zh-CN.md)。编写它们的规则就在其中。前一份还写明了[审查说明要写什么](module-and-faults.zh-CN.md#绑定的审查说明)。
 - 你还要[让行为描述跟上变更](account.zh-CN.md#让行为描述跟上变更)，包括为针对规则所谈之物的新操作添加描述项，并在审查说明中写明每个新增或改动的描述项的归处。没有行为描述时，按步骤 2 让 Reader 编写一份。如果某个描述项必须在模型中，而没有已批准的用例谈到它，就把它留在模型中，向用户提议这个用例，并在审查说明中记下还没有用例谈到它。
 - 如果模型必须改变，由全新的独立 Drafter 按步骤 3 重新起草各份转译，按步骤 5 检查代码，再按步骤 6 重新编写证明。
 - 不改任何条目、任何规则所依赖代码的任何文件，也不改任何批准记录，无论是这个守卫的还是别的守卫的。

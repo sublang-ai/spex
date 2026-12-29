@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=4c4ba33bfe4778c52de50df81f907ccda57730d469668feb252feb64e40b8a01 own=ebe35364002b41bd2223b0d864830c112172dd3ade84443b12a99117cb7eba06 -->
+<!-- skill-atlas:source sha256=6c28dcc2c99ff591f15451d5f290427cdbb00f90b6c1b2f6b4050842ff98b070 own=c134ac29783cf38f7e235112baa2600d8bf47b16cd0541c665bb871e5538b29e -->
 > 本文件是 `redrafting.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 让转译重新起草
@@ -12,7 +12,8 @@
 每次重新起草前，把 `spex guard bundle` 现在打印的 `Facts:` 摘要与上一次为这个守卫交给 Drafter 的文件包所打印的摘要比较。
 摘要相同即输入不变。Spex 计入声明的代码本身，声明的集合、事件、字段和注释，以及条目（含用例的文字）。
 `guard.yaml` 中的步骤和已声明的值不计入摘要。
-不知道上一次的摘要时，按输入不变处理。
+某次的摘要没有记下时，从加入那次草稿的提交重新算出它，`git log -- guards/<guard>/translations` 会列出这个提交：把该提交导出到项目外的一个新文件夹，在其中运行 `spex guard bundle <guard> <folder>`，写到另一个新文件夹。
+这样也得不到摘要时，按输入不变处理。
 
 输入不变时，步骤 3 只允许重新起草一次。换个结果、问题或引文都不会多一次机会。
 由原 Drafter 改正形式、编写证明或重新运行检查都不消耗这一次机会，也不会让它恢复。

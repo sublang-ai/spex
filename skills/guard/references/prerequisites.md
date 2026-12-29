@@ -15,7 +15,8 @@ Check the tools once, before Step 1, from the project's root. Change and fetch n
 `spex guard tools` finds Java, TLC and the proof system as `spex verify` would, and fetches nothing.
 Each line gives the version found and where it was found, or `none` with the cause `spex verify` would give.
 Where no `spex` runs yet, Java and the proof system wait: say so, and run the command once the person has agreed to fetch Spex.
-Where the `Proof system:` line reads `none`, the agent's shell may lack the person's profile: run `SPEX_TLAPM=<file> spex guard tools` for `~/.local/tlapm/bin/tlapm`, for each `~/.local/tlapm.*/tlapm/bin/tlapm` this skill unpacked earlier and for the absolute path of `command -v tlapm`, and offer to use one whose line gives a version.
+Where the `Proof system:` line reads `none`, the agent's shell may lack the person's profile, or `SPEX_TLAPM` may name a file that is gone: run `SPEX_TLAPM=<file> spex guard tools` for `~/.local/tlapm/bin/tlapm`, for each `~/.local/tlapm.*/tlapm/bin/tlapm` this skill unpacked earlier, for the absolute path of `command -v tlapm` and for any other copy you know of, and offer to use one whose line gives a version.
+Where no person answers, use that one and say so: it installs nothing.
 TLC needs no check: `spex verify` downloads the one it pins, as the `TLC:` line says where it is not there yet, and `SPEX_TLC_JAR` serves a machine that cannot reach it.
 The tools can change after this look, and `spex verify` decides: where its report later names Java or the proof system although the command found it, follow that line in results.md, under [A guard that cannot be checked](results.md#a-guard-that-cannot-be-checked) for Java and [Why the proofs are not accepted](results.md#why-the-proofs-are-not-accepted) for the proof system.
 

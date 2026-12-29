@@ -161,7 +161,8 @@ lock-9
   Cannot be checked — binding.yaml: sinks: src/admin.mjs holds 'lock.holder =' outside the code the rule depends on — list it under code, or under apart
 ```
 
-So code that reaches the guarded effect outside the code the rule depends on cannot slip past the guard.
+So code in a copied file that reaches the guarded effect by one of these texts, outside the code the rule depends on, cannot slip past the guard.
+A writer in a file the run does not copy goes unseen, as does one that reaches the effect through other text: list under `files` the folders where a new writer could appear.
 Settle it by listing the file under `code` where the rule depends on it, which widens what is guarded, or under `apart` where it is a test of the sink, with the reason in the binding's review note.
 Dropping a sink narrows the search: the `guard` skill never does it to settle the error.
 Code that reaches the effect without a sink's text stays unseen.
@@ -1050,6 +1051,7 @@ After the first draft or a draft from changed inputs, the skill allows at most o
 If another redraft would be needed, the agent keeps the drafts, reports the finding, any sequence and its reading of the code or item to you and stops.
 
 The agent tells changed inputs from unchanged ones by the `Facts:` digest [`spex guard bundle`](#bundles-for-the-drafting-agents) prints.
+Where the digest of earlier drafts was not noted, it works it out from the commit that added them.
 
 For example, suppose a difference reveals a missing event.
 Adding it to the declaration gives the drafters new information.

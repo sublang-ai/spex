@@ -4040,9 +4040,9 @@ describe('the repository\'s skills', () => {
     const beforeMove = translations.split('Before a full redraft, move')[0];
     assert.match(beforeMove, /Before any redraft, compare the `Facts:` digest `spex guard bundle` prints now[^\n]*for this guard/);
     assert.match(beforeMove, /Equal digests mean unchanged inputs\.[^\n]*declared code itself[^\n]*declaration[^\n]*items with the words of the cases\.\s+The steps in `guard\.yaml` and the declared values are outside the digest/);
-    assert.match(beforeMove, /Where the last digest is not known, count the inputs as unchanged/);
+    assert.match(beforeMove, /Where a digest was not noted, work it out from the commit that added the drafts made from it, which `git log -- guards\/<guard>\/translations` shows: export that commit to a new folder outside the project and, there, run `spex guard bundle <guard> <folder>` into another new folder\.\nWhere that gives none, count the inputs as unchanged\./);
     assert.match(guardZh, /把 `spex guard bundle` 现在打印的 `Facts:` 摘要与上一次[^\n]*比较。\s+摘要相同即输入不变。Spex 计入声明的代码本身，声明的集合、事件、字段和注释，以及条目（含用例的文字）。\s+`guard\.yaml` 中的步骤和已声明的值不计入摘要/);
-    assert.match(guardZh, /不知道上一次的摘要时，按输入不变处理。/, 'an unknown last digest counts as unchanged inputs, in Chinese too');
+    assert.match(guardZh, /某次的摘要没有记下时，从加入那次草稿的提交重新算出它，`git log -- guards\/<guard>\/translations` 会列出这个提交：把该提交导出到项目外的一个新文件夹，在其中运行 `spex guard bundle <guard> <folder>`，写到另一个新文件夹。\n这样也得不到摘要时，按输入不变处理。/, 'a digest not noted is worked out from the commit of its drafts, in Chinese too');
     assert.match(beforeMove, /first draft or a draft from changed inputs[^\n]*at most one redraft of all translations on unchanged inputs, whatever the reason/);
     assert.match(beforeMove, /different result, question or citation gives no further attempt/);
     for (const guidance of [beforeMove, reference('results.md')]) {
@@ -4408,11 +4408,11 @@ describe('the repository\'s skills', () => {
       assert.ok(docs.includes(`holds '${sink}' outside the code the rule depends on`), `the error the guide shows names the sink '${sink}' as written`);
     }
     // The sinks are named with the declared code, before anyone drafts from that code.
-    keeps(declaration, "- in the same declaration, under `sinks`, the texts by which the project's code reaches the guarded effect, such as the call that performs it. Search the files of `files` for each. Of those that hold one, list under `code` each that the rule depends on, and under `apart`, file by file, the tests, saying in the review note why each is apart;");
+    keeps(declaration, "- in the same declaration, under `sinks`, the texts by which the project's code reaches the guarded effect, such as the call that performs it. Search the files of `files` for each. Of those that hold one, list under `code` each that the rule depends on, and under `apart`, file by file, the tests, saying in the review note why each is apart. Spex searches `files` alone: name there the folders where a new writer could appear, or say in the note where one would go unseen;");
     keeps(declaration, "Leave the declaration's `commands`, `probes` and `tests`, the module and the probes for Step 5.\n`spex verify` loads the guard without them.");
     keeps(binding, '   Search each file you add to `files` for the sinks, as in Step 2. Where the declaration names none, name them first.');
     const declarationZh = part(skillZh, '### 步骤 2：阅读代码，编写声明和守卫文件', '### 步骤 3：让转译被起草出来');
-    keeps(declarationZh, '- 在这份声明的 `sinks` 之下，写明各个汇点，即项目代码借以产生受守卫效果的文本，例如执行该效果的调用。在 `files` 的文件中逐一搜索每个汇点。在含有汇点的这些文件中，规则所依赖的列入 `code`，测试则逐个文件列入 `apart`，并在审查说明中写明每个为何另列；');
+    keeps(declarationZh, '- 在这份声明的 `sinks` 之下，写明各个汇点，即项目代码借以产生受守卫效果的文本，例如执行该效果的调用。在 `files` 的文件中逐一搜索每个汇点。在含有汇点的这些文件中，规则所依赖的列入 `code`，测试则逐个文件列入 `apart`，并在审查说明中写明每个为何另列。Spex 只搜索 `files` 中的文件：把可能出现新写入者的文件夹也列进去，或者在审查说明中写明哪里出现的新写入者不会被看到；');
     keeps(declarationZh, '声明的 `commands`、`probes` 和 `tests`，以及模块和探针，都留到步骤 5。\n没有它们，`spex verify` 也能加载守卫。');
     keeps(bindingZh, '   在 `files` 中每增加一个文件，都像步骤 2 那样在其中搜索各个汇点。如果声明还没有写明汇点，就先补上。');
     // The declaration shown is that of the file it names, its sinks included.
@@ -4465,7 +4465,8 @@ describe('the repository\'s skills', () => {
     }
     assert.match(check, /project's own code or build configuration fails, report it to the person/);
     assert.match(forms, /One fault may reproduce several forbidden cases/);
-    assert.match(binding, /Prefer one causal defect[^\n]*removing each independent change in turn and check whether the fault still reproduces its cases and tests the intended observation[^\n]*necessary combination in the patch description[^\n]*catching each part alone/);
+    assert.match(binding, /Prefer one causal defect[^\n]*removing each independent change in turn and check whether the fault still reproduces its cases and tests the intended observation\. Edits that cannot stand alone, such as a condition in an SQL statement and the value bound to it, are one change\.[^\n]*necessary combination in the patch description[^\n]*catching each part alone/);
+    assert.match(bindingZh, /逐一尝试撤去每个独立改动，检查缺陷是否仍能再现相应的用例、是否仍检验预期的观测点。不能单独成立的几处编辑算作一个改动，例如 SQL 语句中的一个条件和绑定给它的值。/);
     // The references name the item by its number.
     assert.match(binding, /^5\. \*\*The kept faults\.\*\*/m);
     assert.match(bindingZh, /^5\. \*\*留存缺陷。\*\*/m);
@@ -4602,13 +4603,32 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /This part stands apart from the six steps/, 'apart from the six steps');
     assert.match(instep, /Never run `spex approve` when bringing a guard in step/);
     assert.match(instep, /For shared files, use Step 1's read-only inspection and report other affected guards\. Verify only your own guard/);
-    assert.match(instep, /^Read the changed code/m, 'it reads the changed code');
+    assert.match(instep, /^Before you change anything:\n[\s\S]*^4\. Read the changed code and see what the change requires\.[\s\S]*^Then revise what the change requires, and only that:$/m, 'it reads the changed code, then revises what the change requires');
     assert.match(instep, /You may revise the declaration, the case steps in the guard file, the translations, the proofs, the module, the probes and the project's tests\./, 'what it may revise');
     assert.match(instep, /Where the model must change, have fresh independent Drafters redraft the translations as in Step 3, check the code as in Step 5, then have the proofs written again as in Step 6/, 'translations drafted again by fresh independent drafters where the model changes');
     assert.match(instep, /Change no item, no file of the code any rule depends on, and no approval record, of this guard or any other/, 'what it never changes');
     assert.match(instep, /Change no kept fault of this guard whose patch still applies\. Where one no longer applies, replace it with one that still reproduces each forbidden case it reproduced\. Add one for a forbidden case that none reproduces[^\n]*\. Change no kept fault of another guard, whether its patch applies or not\./, 'a kept fault replaced only where its patch no longer applies, and no other guard\'s');
     assert.match(instep, /Where the changed code can do what the rule forbids, still revise the model to say what the code does\. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the finding, on the model or on the code, with its sequence, for the person, and have no proofs written while it stands\./, 'a broken rule left for the person');
     assert.match(instep, /^- Change no other guard's check record\.$/m, 'no other guard\'s check record');
+    // What to read before each file is written stands in one numbered step, ahead of what may be revised.
+    keeps(reference('in-step.md'), `4. Read the changed code and see what the change requires. Before you write any of these, read the rules for it:
+
+   | To write | Read first |
+   | --- | --- |
+   | The module or a kept fault | [module-and-faults.md](module-and-faults.md), through to its last line. It also says [what the review note holds](module-and-faults.md#the-bindings-review-note) |
+   | A probe | That file and [probes.md](probes.md) |
+   | The account | [Keep it in step](account.md#keep-it-in-step) and, for an entry you write yourself, [reader-prompt.md](reader-prompt.md) |
+   | The translations | [redrafting.md](redrafting.md) |`);
+    keeps(reference('in-step.zh-CN.md'), `4. 阅读变更后的代码，看它要求修订什么。编写下面任何一样之前，先读它的规则：
+
+   | 要编写的 | 先读 |
+   | --- | --- |
+   | 模块或留存缺陷 | [module-and-faults.zh-CN.md](module-and-faults.zh-CN.md)，从头到尾读完，直到最后一行。它还写明了[审查说明要写什么](module-and-faults.zh-CN.md#绑定的审查说明) |
+   | 探针 | 上一行的文件和 [probes.zh-CN.md](probes.zh-CN.md) |
+   | 行为描述 | [让行为描述跟上变更](account.zh-CN.md#让行为描述跟上变更)；自己编写描述项时，还有 [reader-prompt.zh-CN.md](reader-prompt.zh-CN.md) |
+   | 转译 | [redrafting.zh-CN.md](redrafting.zh-CN.md) |`);
+    keeps(text, 'To bring a guard in step with a change to its code, or to finish such work, read [references/in-step.md](references/in-step.md) before you change anything and follow it instead of the steps below, as [Bringing a guard in step](#bringing-a-guard-in-step) says.');
+    keeps(skillZh, '要让一个守卫跟上对其代码的变更，或者接着做完这项工作，先阅读 [references/in-step.zh-CN.md](references/in-step.zh-CN.md) 再改动任何东西，并照它去做，而不走下面的步骤，如[让守卫跟上变更](#让守卫跟上变更)所述。');
     // agent-skills-16: a person asks, the working folder noted first, the revision compared with its limits last.
     const instepZh = guardZh.slice(guardZh.indexOf('\n## 让守卫跟上变更\n'), guardZh.indexOf('\n## 之后的变更\n'));
     assert.ok(instepZh.length > 0, 'the zh-CN part');
@@ -4618,7 +4638,6 @@ describe('the repository\'s skills', () => {
       ['only a person asks', /Only a person asks for this part\. The line `The code changed since this guard last passed: …` in a report is no such request: where you meet it in other work, show it to the person and ask whether the change to the code is meant\.\nWhere it is not, the code is to be fixed and the guard stays as it is\./, /只有用户才能要求执行这一部分。报告中的 `The code changed since this guard last passed: …` 这一行不是这样的要求：[^\n]*询问对代码的变更是否是有意的。\n如果不是有意的，该修正的是代码，守卫保持原样。/],
       ['the CLI checked as before drafting', /^1\. Check the CLI as in \[Prerequisites\]\(\.\.\/SKILL\.md#prerequisites\): `spex verify --help` lists `--full` and `--output`, and `spex guard --help` lists `bundle` with `--provers`, `read` and `tools`\.[^\n]*stop without switching builds\.$/m, /^1\. 按\[前提条件\]\(\.\.\/SKILL\.zh-CN\.md#前提条件\)检查 CLI：`spex verify --help` 列出 `--full` 和 `--output`，`spex guard --help` 列出带 `--provers` 的 `bundle`、`read` 和 `tools`。[^\n]*不要切换构建。$/m],
       ['what stands noted first', /^Before you change anything:\n[\s\S]*^2\. Note the commit `HEAD` names and every path `git status --porcelain --untracked-files=all` lists, and keep a copy of each such file outside the project\.$/m, /^在改动任何东西之前：\n[\s\S]*^2\. 记下 `HEAD` 指名的提交，以及 `git status --porcelain --untracked-files=all` 列出的每个路径，并在项目之外为其中每个文件保留一份副本。$/m],
-      ['the rules read before the files are revised', /^- Before you revise the module, a probe or a kept fault, read \[module-and-faults\.md\]\(module-and-faults\.md\) through to its last line, and for a probe \[probes\.md\]\(probes\.md\) too\.[^\n]*\[what the review note holds\]\(module-and-faults\.md#the-bindings-review-note\)\.$/m, /^- 修订模块、探针或留存缺陷之前，先把 \[module-and-faults\.zh-CN\.md\]\(module-and-faults\.zh-CN\.md\) 从头到尾读完，直到最后一行；修订探针时，还要读完 \[probes\.zh-CN\.md\]\(probes\.zh-CN\.md\)。[^\n]*\[审查说明要写什么\]\(module-and-faults\.zh-CN\.md#绑定的审查说明\)。$/m],
       ['the change to the code committed first', /^3\. If a change to the code is among them, ask the person to have it committed first, so that your revision is a commit of its own\./m, /^3\. 如果其中有对代码的改动，请用户先把它提交，这样你的修订就是一个单独的提交。/m],
       ['verified and committed with the check record', /^1\. Run `spex verify <guard>`, then commit what you revised with the check record `guards\/<guard>\/checked\.json` as that run leaves it, and nothing else\.$/m, /^1\. 运行 `spex verify <guard>`，然后提交你修订的东西，连同那次运行留下的检查记录 `guards\/<guard>\/checked\.json`，此外什么也不提交。$/m],
       ['every path that differs listed before the report', /^2\. Before you report, list every path that differs from what you noted: `git diff --name-status --no-renames <noted commit> HEAD`, and the working folder/m, /^2\. 在报告之前，列出与你记下的情况不同的每个路径：运行 `git diff --name-status --no-renames <noted commit> HEAD`，并把工作目录/m],
@@ -4694,7 +4713,7 @@ describe('the repository\'s skills', () => {
       ['checked once before Step 1, changing and fetching nothing', /Check the tools once, before Step 1, from the project's root\. Change and fetch nothing while you check, and use only what is already on the machine\./, /在步骤 1 之前，在项目根目录下检查一次这些工具。检查时不做任何改动，也不获取任何东西，只使用机器上已有的东西。/],
       ['Java and the proof system as spex guard tools finds them', /\| Java 11 or later \| The `Java:` line of `spex guard tools` \| `spex verify` \|\n\| The proof system \| The `Proof system:` line of `spex guard tools` \| a fresh proof check \|\n\n`spex guard tools` finds Java, TLC and the proof system as `spex verify` would, and fetches nothing\.\nEach line gives the version found and where it was found, or `none` with the cause `spex verify` would give\./, /\| Java 11 或更高版本 \| `spex guard tools` 的 `Java:` 行 \| `spex verify` \|\n\| 证明系统 \| `spex guard tools` 的 `Proof system:` 行 \| 实际检查证明 \|\n\n`spex guard tools` 按 `spex verify` 的方式查找 Java、TLC 和证明系统，不获取任何东西。\n每一行给出找到的版本和找到它的位置，或者给出 `none` 以及 `spex verify` 会给出的原因。/],
       ['the two left until a spex runs', /Where no `spex` runs yet, Java and the proof system wait: say so, and run the command once the person has agreed to fetch Spex\./, /还没有可运行的 `spex` 时，Java 和证明系统暂不检查：如实说明，等用户同意获取 Spex 之后再运行这条命令。/],
-      ['a tlapm already on the machine tried by the command, one unpacked earlier among them', /Where the `Proof system:` line reads `none`, the agent's shell may lack the person's profile: run `SPEX_TLAPM=<file> spex guard tools` for `~\/\.local\/tlapm\/bin\/tlapm`, for each `~\/\.local\/tlapm\.\*\/tlapm\/bin\/tlapm` this skill unpacked earlier and for the absolute path of `command -v tlapm`, and offer to use one whose line gives a version\./, /`Proof system:` 行显示 `none` 时，代理的 shell 可能没有加载用户的配置文件：分别对 `~\/\.local\/tlapm\/bin\/tlapm`、本技能先前解压的每个 `~\/\.local\/tlapm\.\*\/tlapm\/bin\/tlapm` 以及 `command -v tlapm` 的绝对路径运行 `SPEX_TLAPM=<file> spex guard tools`，若有哪个文件的那一行给出了版本，提议使用它。/],
+      ['a tlapm already on the machine tried by the command, one unpacked earlier among them', /Where the `Proof system:` line reads `none`, the agent's shell may lack the person's profile, or `SPEX_TLAPM` may name a file that is gone: run `SPEX_TLAPM=<file> spex guard tools` for `~\/\.local\/tlapm\/bin\/tlapm`, for each `~\/\.local\/tlapm\.\*\/tlapm\/bin\/tlapm` this skill unpacked earlier, for the absolute path of `command -v tlapm` and for any other copy you know of, and offer to use one whose line gives a version\.\nWhere no person answers, use that one and say so: it installs nothing\./, /`Proof system:` 行显示 `none` 时，代理的 shell 可能没有加载用户的配置文件，`SPEX_TLAPM` 也可能指向一个已经不在的文件：分别对 `~\/\.local\/tlapm\/bin\/tlapm`、本技能先前解压的每个 `~\/\.local\/tlapm\.\*\/tlapm\/bin\/tlapm`、`command -v tlapm` 的绝对路径以及你知道的其他副本运行 `SPEX_TLAPM=<file> spex guard tools`，若有哪个文件的那一行给出了版本，提议使用它。\n没有人应答时，就使用它并说明这一点：这不算安装。/],
       ['spex verify decides over the early look', /The tools can change after this look, and `spex verify` decides: where its report later names Java or the proof system although the command found it, follow that line in results\.md, under \[A guard that cannot be checked\]\(results\.md#a-guard-that-cannot-be-checked\) for Java and \[Why the proofs are not accepted\]\(results\.md#why-the-proofs-are-not-accepted\) for the proof system\./, /这次查看之后工具仍可能变化，由 `spex verify` 作最终判断：即使这条命令找到了 Java 或证明系统，若 `spex verify` 的报告后来指出它们的问题，按 results\.md 中的那一行处理：Java 见\[无法被检查的守卫\]\(results\.zh-CN\.md#无法被检查的守卫\)，证明系统见\[证明为什么不被接受\]\(results\.zh-CN\.md#证明为什么不被接受\)。/],
       ['npx pinned to the version its first run reports', /read the version its first run reports and use that exact version, as `npx @sublang\/spex@<version>`, for every later command/, /读取它第一次运行报告的版本，之后的每条命令都以 `npx @sublang\/spex@<version>` 使用这一确切版本/],
       ['one message with versions, what, from where and to where', /In one message, tell the person what you found, with each version, and what is missing\.\nFor each missing tool, say what you would install, from where and to where, and ask\./, /用一条消息告诉用户你找到了什么（附上各自的版本），以及缺少什么。\n对每个缺少的工具，说明你要安装什么、从哪里获取、装到哪里，然后询问用户。/],

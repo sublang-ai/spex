@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=3b6a7f3d6645662ceb3b5bc53133fae28c97587c9de3e4d77c8b6f647dc2dc50 own=901727691a477968812782956f8723e1b74e0f8fd5169a5837962efcd655c74e -->
+<!-- skill-atlas:source sha256=4c19ecebe77459db59cc95869b6fa03d77d411135c0252304b9c406833dce5df own=d41c20c82bca0def360d374101f248899c1a1fbb41807481fed69f7923adc013 -->
 > 本文件是 `prerequisites.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 前提条件
@@ -17,7 +17,8 @@
 `spex guard tools` 按 `spex verify` 的方式查找 Java、TLC 和证明系统，不获取任何东西。
 每一行给出找到的版本和找到它的位置，或者给出 `none` 以及 `spex verify` 会给出的原因。
 还没有可运行的 `spex` 时，Java 和证明系统暂不检查：如实说明，等用户同意获取 Spex 之后再运行这条命令。
-`Proof system:` 行显示 `none` 时，代理的 shell 可能没有加载用户的配置文件：分别对 `~/.local/tlapm/bin/tlapm`、本技能先前解压的每个 `~/.local/tlapm.*/tlapm/bin/tlapm` 以及 `command -v tlapm` 的绝对路径运行 `SPEX_TLAPM=<file> spex guard tools`，若有哪个文件的那一行给出了版本，提议使用它。
+`Proof system:` 行显示 `none` 时，代理的 shell 可能没有加载用户的配置文件，`SPEX_TLAPM` 也可能指向一个已经不在的文件：分别对 `~/.local/tlapm/bin/tlapm`、本技能先前解压的每个 `~/.local/tlapm.*/tlapm/bin/tlapm`、`command -v tlapm` 的绝对路径以及你知道的其他副本运行 `SPEX_TLAPM=<file> spex guard tools`，若有哪个文件的那一行给出了版本，提议使用它。
+没有人应答时，就使用它并说明这一点：这不算安装。
 TLC 无需检查：`spex verify` 会下载它锁定的那一个 TLC，还没下载时 `TLC:` 行会说明这一点；在连不上下载地址的机器上，可用 `SPEX_TLC_JAR`。
 这次查看之后工具仍可能变化，由 `spex verify` 作最终判断：即使这条命令找到了 Java 或证明系统，若 `spex verify` 的报告后来指出它们的问题，按 results.md 中的那一行处理：Java 见[无法被检查的守卫](results.zh-CN.md#无法被检查的守卫)，证明系统见[证明为什么不被接受](results.zh-CN.md#证明为什么不被接受)。
 

@@ -10,7 +10,8 @@ What [Step 3](../SKILL.md#step-3-have-the-translations-drafted) in the skill ask
 Before any redraft, compare the `Facts:` digest `spex guard bundle` prints now with the one it printed for the bundle the Drafters last received for this guard.
 Equal digests mean unchanged inputs. Spex counts the declared code itself, the declaration's sets, events, fields and comments and the items with the words of the cases.
 The steps in `guard.yaml` and the declared values are outside the digest.
-Where the last digest is not known, count the inputs as unchanged.
+Where a digest was not noted, work it out from the commit that added the drafts made from it, which `git log -- guards/<guard>/translations` shows: export that commit to a new folder outside the project and, there, run `spex guard bundle <guard> <folder>` into another new folder.
+Where that gives none, count the inputs as unchanged.
 
 On unchanged inputs Step 3 allows one redraft. A different result, question or citation gives no further attempt.
 A form correction by the original Drafter, proof work or a rerun neither uses nor renews that one redraft.
