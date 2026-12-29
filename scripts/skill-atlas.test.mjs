@@ -4603,7 +4603,7 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /This part stands apart from the six steps/, 'apart from the six steps');
     assert.match(instep, /Never run `spex approve` when bringing a guard in step/);
     assert.match(instep, /For shared files, use Step 1's read-only inspection and report other affected guards\. Verify only your own guard/);
-    assert.match(instep, /^Before you change anything:\n[\s\S]*^4\. Read the changed code and see what the change requires\.[\s\S]*^Then revise what the change requires, and only that:$/m, 'it reads the changed code, then revises what the change requires');
+    assert.match(instep, /^Before you change anything:\n[\s\S]*^5\. Read the changed code and see what the change requires\.[\s\S]*^Then revise what the change requires, and only that:$/m, 'it reads the changed code, then revises what the change requires');
     assert.match(instep, /You may revise the declaration, the case steps in the guard file, the translations, the proofs, the module, the probes and the project's tests\./, 'what it may revise');
     assert.match(instep, /Where the model must change, have fresh independent Drafters redraft the translations as in Step 3, check the code as in Step 5, then have the proofs written again as in Step 6/, 'translations drafted again by fresh independent drafters where the model changes');
     assert.match(instep, /Change no item, no file of the code any rule depends on, and no approval record, of this guard or any other/, 'what it never changes');
@@ -4611,7 +4611,7 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /Where the changed code can do what the rule forbids, still revise the model to say what the code does\. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the finding, on the model or on the code, with its sequence, for the person, and have no proofs written while it stands\./, 'a broken rule left for the person');
     assert.match(instep, /^- Change no other guard's check record\.$/m, 'no other guard\'s check record');
     // What to read before each file is written stands in one numbered step, ahead of what may be revised.
-    keeps(reference('in-step.md'), `4. Read the changed code and see what the change requires. Before you write any of these, read the rules for it:
+    keeps(reference('in-step.md'), `5. Read the changed code and see what the change requires. Before you write any of these, read the rules for it:
 
    | To write | Read first |
    | --- | --- |
@@ -4619,7 +4619,7 @@ describe('the repository\'s skills', () => {
    | A probe | That file and [probes.md](probes.md) |
    | The account | [Keep it in step](account.md#keep-it-in-step) and, for an entry you write yourself, [reader-prompt.md](reader-prompt.md) |
    | The translations | [redrafting.md](redrafting.md) |`);
-    keeps(reference('in-step.zh-CN.md'), `4. 阅读变更后的代码，看它要求修订什么。编写下面任何一样之前，先读它的规则：
+    keeps(reference('in-step.zh-CN.md'), `5. 阅读变更后的代码，看它要求修订什么。编写下面任何一样之前，先读它的规则：
 
    | 要编写的 | 先读 |
    | --- | --- |
@@ -4658,8 +4658,9 @@ describe('the repository\'s skills', () => {
       ['the CLI checked as before drafting', /^1\. Check the CLI as in \[Prerequisites\]\(\.\.\/SKILL\.md#prerequisites\): `spex verify --help` lists `--full` and `--output`, and `spex guard --help` lists `bundle` with `--provers`, `read` and `tools`\.[^\n]*stop without switching builds\.$/m, /^1\. 按\[前提条件\]\(\.\.\/SKILL\.zh-CN\.md#前提条件\)检查 CLI：`spex verify --help` 列出 `--full` 和 `--output`，`spex guard --help` 列出带 `--provers` 的 `bundle`、`read` 和 `tools`。[^\n]*不要切换构建。$/m],
       ['what stands noted first', /^Before you change anything:\n[\s\S]*^2\. Note the commit `HEAD` names and every path `git status --porcelain --untracked-files=all` lists, and keep a copy of each such file outside the project\.$/m, /^在改动任何东西之前：\n[\s\S]*^2\. 记下 `HEAD` 指名的提交，以及 `git status --porcelain --untracked-files=all` 列出的每个路径，并在项目之外为其中每个文件保留一份副本。$/m],
       ['the change to the code committed first', /^3\. If a change to the code is among them, ask the person to have it committed first, so that your revision is a commit of its own\./m, /^3\. 如果其中有对代码的改动，请用户先把它提交，这样你的修订就是一个单独的提交。/m],
+      ['work taken over compared with where it began', /^4\. Where you take over work another session began, go by what it noted before it changed anything, not by your own note, and count its changes as yours\. Where it noted nothing, go by the last commit before its work\. Where you cannot tell whose a change is, leave it and name it in your report\.$/m, /^4\. 接手另一个会话做了一半的工作时，以它改动任何东西之前记下的为准，而不以你自己记下的为准，它的改动也算作你的。它什么都没有记下时，以它动手之前的最后一个提交为准。分不清某处改动是谁的时，保持原样，并在报告中指出。$/m],
       ['verified and committed with the check record', /^1\. Run `spex verify <guard>`, then commit what you revised with the check record `guards\/<guard>\/checked\.json` as that run leaves it, and nothing else\.$/m, /^1\. 运行 `spex verify <guard>`，然后提交你修订的东西，连同那次运行留下的检查记录 `guards\/<guard>\/checked\.json`，此外什么也不提交。$/m],
-      ['every path that differs listed before the report', /^2\. Before you report, list every path that differs from what you noted: `git diff --name-status --no-renames <noted commit> HEAD`, and the working folder/m, /^2\. 在报告之前，列出与你记下的情况不同的每个路径：运行 `git diff --name-status --no-renames <noted commit> HEAD`，并把工作目录/m],
+      ['every path that differs listed before the report', /^2\. Before you report, list every path that differs from what was noted: `git diff --name-status --no-renames <noted commit> HEAD`, and the working folder/m, /^2\. 在报告之前，列出与当初记下的情况不同的每个路径：运行 `git diff --name-status --no-renames <noted commit> HEAD`，并把工作目录/m],
       ['each path checked against the limits', /^3\. Read what changed in each path you changed, and put back what its row names\. Leave what others changed as it is\.\n\n   \| Path \| Put back \|\n[\s\S]*\n\n   `spex guard read` gives the paths[^\n]*Each binding's `code` names the code its rules depend on/m, /^3\. 你改过的每个路径，都看清里面改了什么，再把它那一行写明的东西恢复原状。别人改动的东西保持不动。\n\n   \| 路径 \| 要恢复的 \|\n[\s\S]*\n\n   `spex guard read` 给出[^\n]*每个绑定的 `code` 指名其规则所依赖的代码/m],
       ['what goes beyond the limits put back and reported', /^4\. If you put anything back, repeat from 1\.\n5\. Report what you revised, the guard's result, what you put back, and what is left for the person\.$/m, /^4\. 如果恢复了任何东西，从第 1 步重来。\n5\. 报告你修订了什么、守卫的结果、你恢复了什么，以及还有什么留给用户。$/m],
       ['a question asked, and no answer guessed', /^- Where a question needs the person, ask it as in Step 1, recommending no answer\. Where no person answers, guess no answer and do not wait: commit what you revised so far, and say in your output what is left for the person\.$/m, /^- 如果某个问题需要用户回答，按步骤 1 提问，不推荐任何答案。没有人回答时，不要猜测答案，也不要等待：提交你已修订的内容，并在输出中说明还有什么留给用户。$/m],

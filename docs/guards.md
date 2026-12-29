@@ -885,6 +885,7 @@ The agent reads the changed code and revises what the change requires, and only 
 
 It runs `spex verify <guard>` for that guard only, and commits its revision with the check record that run leaves, apart from your change to the code.
 Before it reports, it compares every path it changed with these limits and puts back what goes beyond them.
+Where it takes over work another session began, it does so for that session's changes too.
 Where a shared file serves other guards too, an account among them, it names the ones affected.
 
 Where the changed code can do what the rule forbids, the agent still revises the model to say what the code does.

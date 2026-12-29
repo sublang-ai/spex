@@ -60,7 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   once that it repeated.
 - The `guard` skill 7.0.7 names in one step what to read before it
   writes a file of a guard it brings in step, and has a table of what to
-  put back for each kind of path. A smaller model often missed both. The
+  put back for each kind of path. A smaller model often missed both. It
+  checks work it takes over from where the earlier session began. The
   skill also lists under `files` the folders where a new writer could
   appear, counts edits that cannot stand alone as one change of a kept
   fault, and uses another `tlapm` on the machine where `SPEX_TLAPM`

@@ -18,7 +18,8 @@ Before you change anything:
 1. Check the CLI as in [Prerequisites](../SKILL.md#prerequisites): `spex verify --help` lists `--full` and `--output`, and `spex guard --help` lists `bundle` with `--provers`, `read` and `tools`. If anything is missing, report it with the output of `spex --version` and stop without switching builds.
 2. Note the commit `HEAD` names and every path `git status --porcelain --untracked-files=all` lists, and keep a copy of each such file outside the project.
 3. If a change to the code is among them, ask the person to have it committed first, so that your revision is a commit of its own. Then note both again. Where no person answers, leave that change uncommitted and out of your commit, and say so in your report.
-4. Read the changed code and see what the change requires. Before you write any of these, read the rules for it:
+4. Where you take over work another session began, go by what it noted before it changed anything, not by your own note, and count its changes as yours. Where it noted nothing, go by the last commit before its work. Where you cannot tell whose a change is, leave it and name it in your report.
+5. Read the changed code and see what the change requires. Before you write any of these, read the rules for it:
 
    | To write | Read first |
    | --- | --- |
@@ -44,7 +45,7 @@ Then revise what the change requires, and only that:
 Then finish:
 
 1. Run `spex verify <guard>`, then commit what you revised with the check record `guards/<guard>/checked.json` as that run leaves it, and nothing else.
-2. Before you report, list every path that differs from what you noted: `git diff --name-status --no-renames <noted commit> HEAD`, and the working folder against the paths and copies you kept.
+2. Before you report, list every path that differs from what was noted: `git diff --name-status --no-renames <noted commit> HEAD`, and the working folder against the paths and copies kept.
 3. Read what changed in each path you changed, and put back what its row names. Leave what others changed as it is.
 
    | Path | Put back |

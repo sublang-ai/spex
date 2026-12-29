@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=4128b4c4bea525609c1bf9a6072db2db145e5e7db58b13228298c3c91849a66d own=3879e71510760443e5f968d315a8c2a9ad3b380e5b9d5f912934f5fe06370bdd -->
+<!-- skill-atlas:source sha256=5894eea2e24d2ab7b27fb5f4b87ced12e5a0de787b05d853000e9ae163b95149 own=85f9c2bd7fd9848d062439d76cfe3f11e6aae6ccb8abca7e56c346e2a20b9d54 -->
 > 本文件是 `in-step.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 让守卫跟上变更
@@ -20,7 +20,8 @@
 1. 按[前提条件](../SKILL.zh-CN.md#前提条件)检查 CLI：`spex verify --help` 列出 `--full` 和 `--output`，`spex guard --help` 列出带 `--provers` 的 `bundle`、`read` 和 `tools`。若缺少任何一个，把它连同 `spex --version` 的输出一起报告，就此停止，不要切换构建。
 2. 记下 `HEAD` 指名的提交，以及 `git status --porcelain --untracked-files=all` 列出的每个路径，并在项目之外为其中每个文件保留一份副本。
 3. 如果其中有对代码的改动，请用户先把它提交，这样你的修订就是一个单独的提交。然后重新记下这两项。若无人回答，就让那处改动保持未提交，不放进你的提交，并在报告中说明。
-4. 阅读变更后的代码，看它要求修订什么。编写下面任何一样之前，先读它的规则：
+4. 接手另一个会话做了一半的工作时，以它改动任何东西之前记下的为准，而不以你自己记下的为准，它的改动也算作你的。它什么都没有记下时，以它动手之前的最后一个提交为准。分不清某处改动是谁的时，保持原样，并在报告中指出。
+5. 阅读变更后的代码，看它要求修订什么。编写下面任何一样之前，先读它的规则：
 
    | 要编写的 | 先读 |
    | --- | --- |
@@ -46,7 +47,7 @@
 然后收尾：
 
 1. 运行 `spex verify <guard>`，然后提交你修订的东西，连同那次运行留下的检查记录 `guards/<guard>/checked.json`，此外什么也不提交。
-2. 在报告之前，列出与你记下的情况不同的每个路径：运行 `git diff --name-status --no-renames <noted commit> HEAD`，并把工作目录与你保留的路径和副本相比较。
+2. 在报告之前，列出与当初记下的情况不同的每个路径：运行 `git diff --name-status --no-renames <noted commit> HEAD`，并把工作目录与当初保留的路径和副本相比较。
 3. 你改过的每个路径，都看清里面改了什么，再把它那一行写明的东西恢复原状。别人改动的东西保持不动。
 
    | 路径 | 要恢复的 |
