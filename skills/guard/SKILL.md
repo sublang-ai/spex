@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with guard bundle, guard read, guard tools, verify --full, --output and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "7.0.4"
+  version: "7.0.5"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -346,8 +346,9 @@ Of the parts that ran, say which is which: TLC checked the model completely at t
 Give the person the path of the shared review note, to read before they approve. Tell them yourself what the guard does not check, and limit your claim accordingly:
 
 - from the note's two lists, the paths that matter: those the tests did not exercise and those the observation cannot see;
-- each entry or difference the note leaves open, with the part of the rule the guard then leaves unchecked, in the rule's own words: “Payments from two queues are not told apart, so the guard does not check that an order is paid only once where both queues pay it.”
+- each entry or difference the note leaves open.
 
+Put both in whole sentences that say what the rule requires and where the guard does not check it: “The guard does not check that an order is paid only once where two queues pay it”, not “payments from two queues”.
 Where this work showed that the rule leaves a requirement unstated, propose wording for it to the person, just as you propose a case for a difference the model keeps. Write nothing else for other projects.
 For a fault that restores the expected state before return and was tried in this run, identify the forbidden intermediate effect in the recorded sequence that caught it.
 

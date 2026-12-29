@@ -1265,7 +1265,7 @@ TLA+ gives the first true arm no priority, even if TLC passed.
 If a translation relies on that priority, the same evidence and [redraft limit](#when-to-redraft) apply.
 Otherwise the agent declares more values so that TLC searches further or has the proof completed. It changes no statement, assumption or translation to make a proof pass.
 It plants faults only on copies and never changes your project's own code to make a fault reproducible.
-The review note lists paths the tests miss and what the model leaves open. When it finishes, the agent gives you the note's path and tells you both, with the part of the rule left unchecked.
+The review note lists paths the tests miss and what the model leaves open. When it finishes, the agent gives you the note's path and tells you both, saying what the rule requires and where the guard does not check it.
 If Spex finds the rule broken, the agent finishes the guard all the same, shows you the shortest sequence, says whether Spex ran it on your code or found it on the model alone, and asks for your approval.
 Your approval covers the rule and the cases, not the finding.
 That guard fails `spex verify`, in CI too, until the code changes. Commit it now or with the fix. Once the code is fixed, ask your agent to finish the guard. A finding the model shows too stays in the report until the agent has updated the model, even after Spex ran it on your code: the result is then `Code differs from the model`. One found on your code alone goes, but leaves kept faults to write.
