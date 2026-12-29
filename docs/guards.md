@@ -1050,7 +1050,6 @@ After the first draft or a draft from changed inputs, the skill allows at most o
 If another redraft would be needed, the agent keeps the drafts, reports the finding, any sequence and its reading of the code or item to you and stops.
 
 The agent tells changed inputs from unchanged ones by the `Facts:` digest [`spex guard bundle`](#bundles-for-the-drafting-agents) prints.
-Where the digest of earlier drafts was not noted, it works it out from the commit that added them.
 
 For example, suppose a difference reveals a missing event.
 Adding it to the declaration gives the drafters new information.

@@ -4040,9 +4040,9 @@ describe('the repository\'s skills', () => {
     const beforeMove = translations.split('Before a full redraft, move')[0];
     assert.match(beforeMove, /Before any redraft, compare the `Facts:` digest `spex guard bundle` prints now[^\n]*for this guard/);
     assert.match(beforeMove, /Equal digests mean unchanged inputs\.[^\n]*declared code itself[^\n]*declaration[^\n]*items with the words of the cases\.\s+The steps in `guard\.yaml` and the declared values are outside the digest/);
-    assert.match(beforeMove, /Where a digest was not noted, work it out from the commit that added the drafts made from it, which `git log -- guards\/<guard>\/translations` shows: export that commit to a new folder outside the project and, there, run `spex guard bundle <guard> <folder>` into another new folder\.\nWhere that gives none, count the inputs as unchanged\./);
+    assert.match(beforeMove, /Where the last digest is not known, count the inputs as unchanged/);
     assert.match(guardZh, /把 `spex guard bundle` 现在打印的 `Facts:` 摘要与上一次[^\n]*比较。\s+摘要相同即输入不变。Spex 计入声明的代码本身，声明的集合、事件、字段和注释，以及条目（含用例的文字）。\s+`guard\.yaml` 中的步骤和已声明的值不计入摘要/);
-    assert.match(guardZh, /某次的摘要没有记下时，从加入那次草稿的提交重新算出它，`git log -- guards\/<guard>\/translations` 会列出这个提交：把该提交导出到项目外的一个新文件夹，在其中运行 `spex guard bundle <guard> <folder>`，写到另一个新文件夹。\n这样也得不到摘要时，按输入不变处理。/, 'a digest not noted is worked out from the commit of its drafts, in Chinese too');
+    assert.match(guardZh, /不知道上一次的摘要时，按输入不变处理。/, 'an unknown last digest counts as unchanged inputs, in Chinese too');
     assert.match(beforeMove, /first draft or a draft from changed inputs[^\n]*at most one redraft of all translations on unchanged inputs, whatever the reason/);
     assert.match(beforeMove, /different result, question or citation gives no further attempt/);
     for (const guidance of [beforeMove, reference('results.md')]) {

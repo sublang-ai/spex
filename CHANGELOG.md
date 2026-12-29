@@ -60,13 +60,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   once that it repeated.
 - The `guard` skill 7.0.7 names in one step what to read before it
   writes a file of a guard it brings in step, and has a table of what to
-  put back for each kind of path. A smaller model often missed both. A
-  digest that was not noted is worked out from the commit that added the
-  drafts, so changed code still gets its redraft. The skill also lists
-  under `files` the folders where a new writer could appear, counts
-  edits that cannot stand alone as one change of a kept fault, and uses
-  another `tlapm` on the machine where `SPEX_TLAPM` names a file that is
-  gone.
+  put back for each kind of path. A smaller model often missed both. The
+  skill also lists under `files` the folders where a new writer could
+  appear, counts edits that cannot stand alone as one change of a kept
+  fault, and uses another `tlapm` on the machine where `SPEX_TLAPM`
+  names a file that is gone.
 - The scaffold's `meta.md` keeps a spec package's `Intent` to three
   sentences on what the package is for, and its `map.md` summary to one
   (meta-23), with shared terms in a list opening `External Behavior`.
