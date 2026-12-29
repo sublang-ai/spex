@@ -3969,10 +3969,10 @@ describe('the repository\'s skills', () => {
     keeps(laterZh, "改动条目、转译、规则所依赖的代码、探针、测试、辅助文件、留存缺陷或绑定之后，阅读 [references/later-changes.zh-CN.md](references/later-changes.zh-CN.md) 并照做。");
     keeps(laterZh, "- 同一接口上的第二个守卫复用该绑定：从步骤 1 开始写一条新的规则，并在它的守卫文件中写上同一个绑定。");
     // A redraft is made as references/redrafting.md says. The limit stands in SKILL.md, which every line that prompts a redraft leads to.
-    keeps(third, 'After the first draft or a draft from changed inputs, allow at most one redraft of all translations on unchanged inputs, whatever the reason.\nWhenever a finding or a change calls for a redraft, first read [references/redrafting.md](references/redrafting.md) and follow it: it says whether you may redraft, what to do where you may not and what to set aside.');
+    keeps(third, 'After the first draft or a draft from changed inputs, allow at most one redraft of all translations on unchanged inputs, whatever the reason.\nBefore any redraft, whether a finding, a change or the person calls for it, read [references/redrafting.md](references/redrafting.md) and follow it: it says whether you may redraft, what to do where you may not and what to set aside.');
     keeps(third, 'Note the digest with each draft: before a redraft you compare it with the new one.');
     const thirdZh = part(skillZh, '### 步骤 3：让转译被起草出来', '### 步骤 4：裁定每一个区分序列');
-    keeps(thirdZh, '首次起草或根据变化后的输入起草后，只要输入不变，无论出于什么原因，全部转译最多重新起草一次。\n只要某个发现或某项变更要求重新起草，就先阅读 [references/redrafting.zh-CN.md](references/redrafting.zh-CN.md) 并照做：它说明能否重新起草、不能时怎么办，以及要移开什么。');
+    keeps(thirdZh, '首次起草或根据变化后的输入起草后，只要输入不变，无论出于什么原因，全部转译最多重新起草一次。\n每次重新起草之前，无论起因是某个发现、某项变更还是用户的要求，都要阅读 [references/redrafting.zh-CN.md](references/redrafting.zh-CN.md) 并照做：它说明能否重新起草、不能时怎么办，以及要移开什么。');
     keeps(thirdZh, '每次起草都记下这个摘要：重新起草前，要拿它与新的摘要比较。');
     // The reference states the limit again where the digests are compared, and what follows from it, in both languages.
     keeps(reference('redrafting.md'), 'On unchanged inputs Step 3 allows one redraft. A different result, question or citation gives no further attempt.');

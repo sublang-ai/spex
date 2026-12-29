@@ -3,7 +3,7 @@
 
 # Having the translations drafted again
 
-What [Step 3](../SKILL.md#step-3-have-the-translations-drafted) in the skill asks of every redraft, whether a finding or a change calls for it.
+What [Step 3](../SKILL.md#step-3-have-the-translations-drafted) in the skill asks of every redraft, whether a finding, a change or the person calls for it.
 
 ## Whether you may redraft
 

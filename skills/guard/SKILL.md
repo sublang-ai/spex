@@ -178,7 +178,7 @@ Never drop a translation to save work or decide a difference by majority vote.
 A guard needs two or more translations to pass: comparing translations drafted independently is what finds a misreading of the items or of the code that no case shows, and one translation has nothing to be compared with.
 
 After the first draft or a draft from changed inputs, allow at most one redraft of all translations on unchanged inputs, whatever the reason.
-Whenever a finding or a change calls for a redraft, first read [references/redrafting.md](references/redrafting.md) and follow it: it says whether you may redraft, what to do where you may not and what to set aside.
+Before any redraft, whether a finding, a change or the person calls for it, read [references/redrafting.md](references/redrafting.md) and follow it: it says whether you may redraft, what to do where you may not and what to set aside.
 
 Now have Spex write the Drafters' inputs.
 Run `spex guard bundle <guard> <folder>`, with a new or empty folder outside the project.

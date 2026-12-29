@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=1ebe4bd74a98a665c20675c84b6a59499abb64c2dd1a894481e0a7fe3e6b1eb8 own=1e97757f0f06d88110ab01d8dd8f3aa9f684e7bd7f07d3001ac380b6ac06df20 -->
+<!-- skill-atlas:source sha256=91169b26c10986763a826d06d17a0fd3cfd100ef111c4b145e8b4ab97f464c7d own=e90141ef01a756814fce4240773def4531c528a6f914857693991760066f2425 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -180,7 +180,7 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 守卫要有两份或更多转译才能通过：把各自独立起草的转译相互比较，才能发现没有用例能显示出来的对条目或对代码的误读，而单独一份转译没有可比较的对象。
 
 首次起草或根据变化后的输入起草后，只要输入不变，无论出于什么原因，全部转译最多重新起草一次。
-只要某个发现或某项变更要求重新起草，就先阅读 [references/redrafting.zh-CN.md](references/redrafting.zh-CN.md) 并照做：它说明能否重新起草、不能时怎么办，以及要移开什么。
+每次重新起草之前，无论起因是某个发现、某项变更还是用户的要求，都要阅读 [references/redrafting.zh-CN.md](references/redrafting.zh-CN.md) 并照做：它说明能否重新起草、不能时怎么办，以及要移开什么。
 
 现在让 Spex 写出 Drafter 的输入。
 运行 `spex guard bundle <guard> <folder>`，用一个项目之外的新文件夹或空文件夹。

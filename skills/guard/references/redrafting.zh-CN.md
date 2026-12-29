@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=2eac794436a7298c6fe4657aa4a904bfc71923b4d624c3b82dd0a9e944939fe3 own=76e5b12965ecec3c00bf71e8a83e4bae38822ae1384260aad2de5c725c690635 -->
+<!-- skill-atlas:source sha256=4c4ba33bfe4778c52de50df81f907ccda57730d469668feb252feb64e40b8a01 own=3f8be0a2d3f5c8a4fd2bb59fdaffc2ad193cb32bdbdf496c40c92c62b8b5c8ec -->
 
 # 让转译重新起草
 
-技能的[步骤 3](../SKILL.zh-CN.md#步骤-3让转译被起草出来)对每次重新起草的要求，无论它是由某个发现还是某项变更引起的。
+技能的[步骤 3](../SKILL.zh-CN.md#步骤-3让转译被起草出来)对每次重新起草的要求，无论起因是某个发现、某项变更还是用户的要求。
 
 ## 能否重新起草
 
