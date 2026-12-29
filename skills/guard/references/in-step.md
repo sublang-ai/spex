@@ -45,6 +45,18 @@ Then finish:
 
 1. Run `spex verify <guard>`, then commit what you revised with the check record `guards/<guard>/checked.json` as that run leaves it, and nothing else.
 2. Before you report, list every path that differs from what you noted: `git diff --name-status --no-renames <noted commit> HEAD`, and the working folder against the paths and copies you kept.
-3. Check each path you changed against the limits above. `spex guard read` gives the paths of every guard's items, binding, translations, proofs and kept faults. Each guard's approval and check records stand in its folder, `guards/<guard>/`. Each binding's `code` names the code its rules depend on, every file of `files` but the probes where it names none.
-4. Put back what you changed beyond the limits, and leave what others changed as it is. If you put anything back, repeat from 1.
+3. Read what changed in each path you changed, and put back what its row names. Leave what others changed as it is.
+
+   | Path | Put back |
+   | --- | --- |
+   | An item, any guard's approval record, or a file of the code any rule depends on | All of it |
+   | A file in another guard's folder, its kept faults and its check record among them | All of it |
+   | A kept fault of this guard | The earlier patch. Keep a replacement only where `spex verify` says of the earlier one that `the patch does not apply` |
+   | This guard's `guard.yaml` | All but the case steps, so its time limit too |
+   | The binding's declaration | Each sink that is gone, and each file added under `apart` that is no test of a sink |
+   | This guard's check record, translations and proofs, the binding's module, probes, account and review note, and the project's tests | Nothing |
+   | Any other file | All of it |
+
+   `spex guard read` gives the paths of every guard's items, binding, translations, proofs and kept faults. Each binding's `code` names the code its rules depend on, every file of `files` but the probes where it names none.
+4. If you put anything back, repeat from 1.
 5. Report what you revised, the guard's result, what you put back, and what is left for the person.

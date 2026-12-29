@@ -4627,6 +4627,25 @@ describe('the repository\'s skills', () => {
    | 探针 | 上一行的文件和 [probes.zh-CN.md](probes.zh-CN.md) |
    | 行为描述 | [让行为描述跟上变更](account.zh-CN.md#让行为描述跟上变更)；自己编写描述项时，还有 [reader-prompt.zh-CN.md](reader-prompt.zh-CN.md) |
    | 转译 | [redrafting.zh-CN.md](redrafting.zh-CN.md) |`);
+    // What goes beyond the limits is looked up by the kind of path, a row for each and one for the rest.
+    keeps(reference('in-step.md'), `   | Path | Put back |
+   | --- | --- |
+   | An item, any guard's approval record, or a file of the code any rule depends on | All of it |
+   | A file in another guard's folder, its kept faults and its check record among them | All of it |
+   | A kept fault of this guard | The earlier patch. Keep a replacement only where \`spex verify\` says of the earlier one that \`the patch does not apply\` |
+   | This guard's \`guard.yaml\` | All but the case steps, so its time limit too |
+   | The binding's declaration | Each sink that is gone, and each file added under \`apart\` that is no test of a sink |
+   | This guard's check record, translations and proofs, the binding's module, probes, account and review note, and the project's tests | Nothing |
+   | Any other file | All of it |`);
+    keeps(reference('in-step.zh-CN.md'), `   | 路径 | 要恢复的 |
+   | --- | --- |
+   | 任何条目、任何守卫的批准记录，或任何规则所依赖代码的文件 | 全部 |
+   | 别的守卫的文件夹中的文件，它的留存缺陷和检查记录也在内 | 全部 |
+   | 这个守卫的留存缺陷 | 原先的补丁。只有 \`spex verify\` 说原先那份 \`the patch does not apply\` 时，才保留替换它的补丁 |
+   | 这个守卫的 \`guard.yaml\` | 除用例各步以外的全部，所以也包括它的时间限度 |
+   | 绑定的声明 | 删去的每个汇点，以及加进 \`apart\` 却不是汇点测试的每个文件 |
+   | 这个守卫的检查记录、转译和证明，绑定的模块、探针、行为描述和审查说明，以及项目的测试 | 无 |
+   | 其他任何文件 | 全部 |`);
     keeps(text, 'To bring a guard in step with a change to its code, or to finish such work, read [references/in-step.md](references/in-step.md) before you change anything and follow it instead of the steps below, as [Bringing a guard in step](#bringing-a-guard-in-step) says.');
     keeps(skillZh, '要让一个守卫跟上对其代码的变更，或者接着做完这项工作，先阅读 [references/in-step.zh-CN.md](references/in-step.zh-CN.md) 再改动任何东西，并照它去做，而不走下面的步骤，如[让守卫跟上变更](#让守卫跟上变更)所述。');
     // agent-skills-16: a person asks, the working folder noted first, the revision compared with its limits last.
@@ -4641,8 +4660,8 @@ describe('the repository\'s skills', () => {
       ['the change to the code committed first', /^3\. If a change to the code is among them, ask the person to have it committed first, so that your revision is a commit of its own\./m, /^3\. 如果其中有对代码的改动，请用户先把它提交，这样你的修订就是一个单独的提交。/m],
       ['verified and committed with the check record', /^1\. Run `spex verify <guard>`, then commit what you revised with the check record `guards\/<guard>\/checked\.json` as that run leaves it, and nothing else\.$/m, /^1\. 运行 `spex verify <guard>`，然后提交你修订的东西，连同那次运行留下的检查记录 `guards\/<guard>\/checked\.json`，此外什么也不提交。$/m],
       ['every path that differs listed before the report', /^2\. Before you report, list every path that differs from what you noted: `git diff --name-status --no-renames <noted commit> HEAD`, and the working folder/m, /^2\. 在报告之前，列出与你记下的情况不同的每个路径：运行 `git diff --name-status --no-renames <noted commit> HEAD`，并把工作目录/m],
-      ['each path checked against the limits', /^3\. Check each path you changed against the limits above\. `spex guard read` gives the paths[^\n]*Each binding's `code` names the code its rules depend on/m, /^3\. 对照上面的限制核对你改过的每个路径。`spex guard read` 给出[^\n]*每个绑定的 `code` 指名其规则所依赖的代码/m],
-      ['what goes beyond the limits put back and reported', /^4\. Put back what you changed beyond the limits, and leave what others changed as it is\.[^\n]*\n5\. Report what you revised, the guard's result, what you put back, and what is left for the person\.$/m, /^4\. 把你超出限制的改动恢复原状，别人改动的东西保持不动。[^\n]*\n5\. 报告你修订了什么、守卫的结果、你恢复了什么，以及还有什么留给用户。$/m],
+      ['each path checked against the limits', /^3\. Read what changed in each path you changed, and put back what its row names\. Leave what others changed as it is\.\n\n   \| Path \| Put back \|\n[\s\S]*\n\n   `spex guard read` gives the paths[^\n]*Each binding's `code` names the code its rules depend on/m, /^3\. 你改过的每个路径，都看清里面改了什么，再把它那一行写明的东西恢复原状。别人改动的东西保持不动。\n\n   \| 路径 \| 要恢复的 \|\n[\s\S]*\n\n   `spex guard read` 给出[^\n]*每个绑定的 `code` 指名其规则所依赖的代码/m],
+      ['what goes beyond the limits put back and reported', /^4\. If you put anything back, repeat from 1\.\n5\. Report what you revised, the guard's result, what you put back, and what is left for the person\.$/m, /^4\. 如果恢复了任何东西，从第 1 步重来。\n5\. 报告你修订了什么、守卫的结果、你恢复了什么，以及还有什么留给用户。$/m],
       ['a question asked, and no answer guessed', /^- Where a question needs the person, ask it as in Step 1, recommending no answer\. Where no person answers, guess no answer and do not wait: commit what you revised so far, and say in your output what is left for the person\.$/m, /^- 如果某个问题需要用户回答，按步骤 1 提问，不推荐任何答案。没有人回答时，不要猜测答案，也不要等待：提交你已修订的内容，并在输出中说明还有什么留给用户。$/m],
     ]) {
       assert.match(instep, en, `bringing in step: ${rule}`);
