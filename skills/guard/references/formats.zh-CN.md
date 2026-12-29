@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=e3b8f54a952ee19d965f7aa2fd0057b09e800c246b299f389e793fdc5988f270 own=a949999377827bdb59f5ad6d2c0af1ebacff4bcc7e97a8e36c319b8d44787ba5 -->
+<!-- skill-atlas:source sha256=e0488fe6517aba806ed28515eed12d9cfd4ec8e175cf9a34e7b8e48b1889668f own=5c8915bd0e776e5f5cf21d07386ce21fe7a1a53e0d2e756d0ac6991337a55737 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -181,6 +181,10 @@ code:
 commands:
   # The library's TypeScript build, into dist of the copy.
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+# The function that gives the path of a placed spec, by which every
+# placement reaches it, and the function by which a copy leaves, at
+# that path or at the path a previous record names (review.md).
+sinks: [placedSpecPath, "removeUnchanged("]
 ```
 
 | 键 | 内容 |
