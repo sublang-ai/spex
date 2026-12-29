@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with guard bundle, guard read, guard tools, verify --full, --output and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "7.0.5"
+  version: "7.0.6"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -175,29 +175,15 @@ Leave the declaration's `commands`, `probes` and `tests`, the module and the pro
 Start two Drafters by default. They are independent agents, each drafting one translation.
 If the person asks for more readings up front, start all Drafters together. Each additional translation needs its own proof.
 Never drop a translation to save work or decide a difference by majority vote.
-When misreadings behind case failures leave fewer than two translations, use at least three fresh Drafters on the next permitted full redraft to allow for another failed case. This grants no extra redraft.
-A Drafter is given the items, the declaration, the declaration in TLA+, the form of a translation and the declared code, and nothing else, and sees no other Drafter's work.
 A guard needs two or more translations to pass: comparing translations drafted independently is what finds a misreading of the items or of the code that no case shows, and one translation has nothing to be compared with.
 
-Before any redraft, compare the `Facts:` digest `spex guard bundle` prints now with the one it printed for the bundle the Drafters last received for this guard.
-Equal digests mean unchanged inputs. Spex counts the declared code itself, the declaration's sets, events, fields and comments and the items with the words of the cases.
-The steps in `guard.yaml` and the declared values are outside the digest.
-Note the digest with each draft. Where the last one is not known, count the inputs as unchanged.
 After the first draft or a draft from changed inputs, allow at most one redraft of all translations on unchanged inputs, whatever the reason.
-A different result, question or citation gives no further attempt.
-If another redraft would be needed, keep the drafts.
-Report the finding, any sequence and unresolved question, and your reading of the code or item to the person and stop drafting.
-
-Use fresh Drafters for every redraft.
-Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project.
-Keep that folder separate from the bundle and out of the Drafters' inputs.
-This applies even with one translation left, after a change to approved inputs or when the declaration's sets or events change.
-Adding declared values alone or working on proofs alone needs no redraft.
-A form correction by the original Drafter, proof work or a rerun neither uses nor renews that one redraft.
+Whenever a finding or a change calls for a redraft, first read [references/redrafting.md](references/redrafting.md) and follow it: it says whether you may redraft, what to do where you may not and what to set aside.
 
 Now have Spex write the Drafters' inputs.
 Run `spex guard bundle <guard> <folder>`, with a new or empty folder outside the project.
 It writes the items, the declaration's `values` and `events`, the declaration in TLA+, the file `Declaration.tla` that Spex generates from `binding.yaml`, and every declared code file under its path in `code/`, all read-only, and prints the `Facts:` digest. It runs no tool, needs no Java and reads no translation.
+Note the digest with each draft: before a redraft you compare it with the new one.
 A `cannot be read — <cause>` line names something to correct in the items, the declaration or the guard file first.
 Copy `references/drafter-prompt.md` and `references/translation-form.md`, without opening them, into a folder of their own outside the project. Make each Drafter a new, empty folder of its own to write in, outside the project too.
 Then send every Drafter this message and nothing else, each with its own name, `a` and `b` by default, then `c` and so on:
@@ -303,7 +289,7 @@ Never use a command or the module to rewrite copied project inputs or undo a kep
    Search each file you add to `files` for the sinks, as in Step 2. Where the declaration names none, name them first.
 5. **The kept faults.** For every forbidden case, write `guards/<guard>/faults/<name>.patch` that reproduces it, in [its form](references/module-and-faults.md#kept-faults). Plant or restore defects only on copies. Never change the project's own code to make a fault reproducible. Prefer one causal defect. Try removing each independent change in turn and check whether the fault still reproduces its cases and tests the intended observation. Where one change has a visible effect only together with another, take it as a finding against the model: it lacks the moment at which each change would show alone, as Step 2 checks. Add that moment, or explain the necessary combination in the patch description and why there is no such moment. Catching the combination says nothing about catching each part alone. If the rule holds throughout a call and the final state can hide a breach, choose a fault that breaks the rule during the call and restores the expected state before return.
 6. **Review note.** Write or reuse `guards/bindings/<binding>/review.md` with all that [the reference](references/module-and-faults.md#the-bindings-review-note) asks of it, and bring [the account's part of the note](references/account.md#record-it-in-the-review-note) up to date. Update it when the mapping changes.
-7. **A first check.** Run `spex verify <guard>`. Check a shared build or import failure on the unmodified copy before investigating individual faults. Correct only `files`, `commands` or `tests` in the declaration, or the binding's module, and run again. If the project's own code or build configuration fails, report it to the person. Make a separate fix only if the person asked in this conversation to fix that problem. Never rewrite a fault to fix that failure. Retain each fault's actual outcome, including `not tried` and `not caught`. Mend a probe for a sequence that is not whole or a line that is refused, and never make a probe report what the model expects. Tell the person of a record that is not the model's. Never change a translation.
+7. **A first check.** Run `spex verify <guard>`. Check a shared build or import failure on the unmodified copy before investigating individual faults. Correct only `files`, `commands` or `tests` in the declaration, or the binding's module, and run again. If the project's own code or build configuration fails, report it to the person. Make a separate fix only if the person asked in this conversation to fix that problem. Never rewrite a fault to fix that failure. Retain each fault's actual outcome, including `not tried` and `not caught`. Mend a probe for a sequence that is not whole or a line that is refused. Tell the person of a record that is not the model's.
 
 `spex verify` names a project file that is loaded from outside the copy only where the main thread of the copy's process loads it.
 What a worker thread, a process the code starts, or the project's tests load is not seen: where the code or the tests use any of them, check yourself that they read the copy alone, and tell the person.
@@ -385,7 +371,6 @@ After a change to an item, a translation, the code a rule depends on, a probe, a
 - What the rule requires comes from the items and the person; what the model says comes from the code.
 - A probe records what the code did, never what the model expects, and a kept fault never changes a probe.
 - A translation is kept or dropped whole. Only its Drafter changes it, and only to correct its form.
-- Apply Step 3's limit to every redraft, whatever prompted it.
 - Never change the rule, a case or a translation to settle a finding. You model and Spex judges: a broken rule is reported, and the guard is finished all the same.
 - Plant faults only on copies. An agent bringing a guard in step changes no file of the code any rule depends on.
 - A proof is completed, never made to pass by changing a statement, an assumption or a translation.

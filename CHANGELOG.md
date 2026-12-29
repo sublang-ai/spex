@@ -54,6 +54,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `guard` skill 7.0.5 has the agent tell you in whole sentences what
   the guard does not check: what the rule requires, and where that goes
   unchecked. It often named only a topic, such as restarts.
+- The `guard` skill 7.0.6 keeps in `references/redrafting.md` what a
+  redraft asks for and reads it only when a finding or a change calls for
+  one. `SKILL.md` keeps the limit of one redraft on unchanged inputs, and
+  states a few other rules once that it repeated.
 - The scaffold's `meta.md` keeps a spec package's `Intent` to three
   sentences on what the package is for, and its `map.md` summary to one
   (meta-23), with shared terms in a list opening `External Behavior`.

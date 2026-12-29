@@ -3718,7 +3718,7 @@ describe('the repository\'s skills', () => {
     assert.deepEqual(guard.steps.map((st) => st.title), ['Write the items with the person', 'Read the code and write the declaration and the guard file', 'Have the translations drafted', 'Settle each distinguishing sequence', 'Write the binding and the kept faults, then run the code', 'Have the proofs written, then finish']);
     assert.ok(!atlas.edges.some((e) => e.from === guard.id && e.kind === 'calls'), 'guard calls no other skill');
 
-    const [items, declaration, translations, fourth, binding, sixth] = guard.steps.map((st) => stepText(guard, st));
+    const [items, declaration, third, fourth, binding, sixth] = guard.steps.map((st) => stepText(guard, st));
     const reference = (name) => fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8');
     // A part whose procedure stands under references/ is asserted on with that
     // file read into it, before the heading that follows the part.
@@ -3727,6 +3727,8 @@ describe('the repository\'s skills', () => {
       assert.ok(at >= 0, `${name} belongs before ${nextHeading}`);
       return `${whole.slice(0, at)}${reference(name)}\n${whole.slice(at)}`;
     };
+    // What a redraft asks for is read where the third step goes on to the Drafters' inputs.
+    const translations = withReference(third, 'redrafting.md', "Now have Spex write the Drafters' inputs.");
     const settled = withReference(fourth, 'settling.md', '#### When Spex finds the rule broken');
     const sequence = withReference(settled, 'broken-rule.md', '#### A disputed guarantee');
     const proofs = withReference(sixth, 'proofs.md', '#### The finish');
@@ -3787,6 +3789,7 @@ describe('the repository\'s skills', () => {
     // Without the reference for probes: a binding with a module alone never
     // opens it, so no rule asserted on here may stand there alone.
     const guardZh = [
+      ['redrafting.zh-CN.md', '现在让 Spex 写出 Drafter 的输入。'],
       ['module-and-faults.zh-CN.md', '### 步骤 6：让证明被写出来，然后收尾'],
       ['settling.zh-CN.md', '#### Spex 发现规则被破坏时'],
       ['broken-rule.zh-CN.md', '#### 对保证有争议'],
@@ -3803,7 +3806,6 @@ describe('the repository\'s skills', () => {
     assert.match(guardZh, /绝不为省事而丢弃转译，也绝不按多数票裁决分歧/, 'zh-CN no voting or pruning');
     assert.match(translations, /\bA guard needs two or more translations to pass\b/, 'two at the least');
     assert.match(translations, /`guards\/<guard>\/translations\/<name>\.tla`/, 'a translation is saved as <name>.tla');
-    assert.match(translations, /\bis given the items, the declaration, the declaration in TLA\+, the form of a translation and the declared code, and nothing else, and sees no other Drafter's work\b/, 'a drafter is given the items, the declaration, the declaration in TLA+, the form and the declared code, none seeing another\'s');
     assert.match(translations, /\bthe translations were not independent\b/, 'the third step says when the report names the translations as not independent');
     const text = fs.readFileSync(guard.file, 'utf8');
     const part = (whole, from, to) => {
@@ -3834,6 +3836,9 @@ describe('the repository\'s skills', () => {
         assert.deepEqual([...last.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]), reads.map((name) => `references/${name}${ext}`), `what a ${role} reads`);
       }
     }
+    // All a Drafter is given stands with its role. The third step makes the bundle, sends one message and shows nothing more.
+    keeps(text, '| Drafter | Drafts one translation from the items, the declaration, the declaration in TLA+, the form of a translation and the declared code alone | A fresh subagent for each translation, two by default, started in the same turn, that sees no other translation | [drafter-prompt.md](references/drafter-prompt.md) and [translation-form.md](references/translation-form.md) |');
+    keeps(skillZh, '| Drafter | 仅依据条目、声明、TLA+ 形式的声明、转译的形式和声明的代码起草一份转译 | 每份转译一个全新的子代理，默认两个，在同一轮次中启动，不看其他转译 | [drafter-prompt.md](references/drafter-prompt.zh-CN.md) 和 [translation-form.md](references/translation-form.zh-CN.md) |');
     const rejected = ['Your proof file is not accepted. Complete it.', 'The file as it was saved: <its folder>/<name>_proofs.tla', 'Reason: <reason>'];
     // Each message is asserted whole, so that no input can drop out and nothing of the lead's own come in.
     for (const [file, phrase, lines] of [
@@ -3895,7 +3900,7 @@ describe('the repository\'s skills', () => {
     const prompts = /\]\((?:reader|drafter|prover)-prompt\./;
     const roleFiles = /\]\((?:(?:reader|drafter|prover)-prompt|(?:translation|proof)-form)\./;
     for (const [name, files] of [
-      ...['prerequisites', 'evidence', 'account', 'settling', 'broken-rule', 'module-and-faults', 'proofs'].map((each) => [each, roleFiles]),
+      ...['prerequisites', 'evidence', 'account', 'redrafting', 'settling', 'broken-rule', 'module-and-faults', 'proofs'].map((each) => [each, roleFiles]),
       ...['formats', 'probes', 'results'].map((each) => [each, prompts]), // these say which form holds an example or a name's rule
     ]) {
       for (const ext of ['.md', '.zh-CN.md']) {
@@ -3963,6 +3968,20 @@ describe('the repository\'s skills', () => {
     const laterZh = part(skillZh, '## 之后的变更', '## 始终适用的规则');
     keeps(laterZh, "改动条目、转译、规则所依赖的代码、探针、测试、辅助文件、留存缺陷或绑定之后，阅读 [references/later-changes.zh-CN.md](references/later-changes.zh-CN.md) 并照做。");
     keeps(laterZh, "- 同一接口上的第二个守卫复用该绑定：从步骤 1 开始写一条新的规则，并在它的守卫文件中写上同一个绑定。");
+    // A redraft is made as references/redrafting.md says. The limit stands in SKILL.md, which every line that prompts a redraft leads to.
+    keeps(third, 'After the first draft or a draft from changed inputs, allow at most one redraft of all translations on unchanged inputs, whatever the reason.\nWhenever a finding or a change calls for a redraft, first read [references/redrafting.md](references/redrafting.md) and follow it: it says whether you may redraft, what to do where you may not and what to set aside.');
+    keeps(third, 'Note the digest with each draft: before a redraft you compare it with the new one.');
+    const thirdZh = part(skillZh, '### 步骤 3：让转译被起草出来', '### 步骤 4：裁定每一个区分序列');
+    keeps(thirdZh, '首次起草或根据变化后的输入起草后，只要输入不变，无论出于什么原因，全部转译最多重新起草一次。\n只要某个发现或某项变更要求重新起草，就先阅读 [references/redrafting.zh-CN.md](references/redrafting.zh-CN.md) 并照做：它说明能否重新起草、不能时怎么办，以及要移开什么。');
+    keeps(thirdZh, '每次起草都记下这个摘要：重新起草前，要拿它与新的摘要比较。');
+    // The reference states the limit again where the digests are compared, and what follows from it, in both languages.
+    keeps(reference('redrafting.md'), 'On unchanged inputs Step 3 allows one redraft. A different result, question or citation gives no further attempt.');
+    for (const said of [
+      '输入不变时，步骤 3 只允许重新起草一次。换个结果、问题或引文都不会多一次机会。\n由原 Drafter 改正形式、编写证明或重新运行检查都不消耗这一次机会，也不会让它恢复。\n仅增加已声明的值或仅编写证明无需重新起草转译。',
+      '如果还需要重新起草，保留草稿。\n向用户报告发现、相关序列和未解决的问题（如有），以及你对代码或条目的解读，然后停止起草。',
+      '重新起草全部转译前，把这个守卫已有的全部转译和证明文件移到项目外的一个新文件夹。\n该文件夹要与文件包分开，也不要把它交给 Drafter。\n即使只剩一份转译，或是因为批准所涵盖的输入或声明中的集合、事件有变而重新起草，也要这样做。',
+      '每次重新起草都要用全新的 Drafter，并按步骤 3 所述启动它们。',
+    ]) keeps(reference('redrafting.zh-CN.md'), said);
     // What a run reports is settled as references/settling.md says, which SKILL.md has read.
     keeps(fourth, "| `On the model: Rule broken on the model — …` | Check that the model reads the code and the item right, as [references/settling.md](references/settling.md#a-rule-broken-on-the-model) says |");
     keeps(fourth, "| `Translations against each other: … they differ at step <k> of this sequence` | The report prints one **distinguishing sequence**: settle it as [references/settling.md](references/settling.md#a-distinguishing-sequence) says |");
@@ -4021,9 +4040,9 @@ describe('the repository\'s skills', () => {
     const beforeMove = translations.split('Before a full redraft, move')[0];
     assert.match(beforeMove, /Before any redraft, compare the `Facts:` digest `spex guard bundle` prints now[^\n]*for this guard/);
     assert.match(beforeMove, /Equal digests mean unchanged inputs\.[^\n]*declared code itself[^\n]*declaration[^\n]*items with the words of the cases\.\s+The steps in `guard\.yaml` and the declared values are outside the digest/);
-    assert.match(beforeMove, /Note the digest with each draft\. Where the last one is not known, count the inputs as unchanged/);
-    assert.match(guardZh, /把 `spex guard bundle` 现在打印的 `Facts:` 摘要与上一次[^\n]*比较。\s+摘要相同即输入不变[^\n]*\s+`guard\.yaml` 中的步骤和已声明的值不计入摘要/);
-    assert.match(guardZh, /每次起草都记下这个摘要。不知道上一次的摘要时，按输入不变处理。/, 'an unknown last digest counts as unchanged inputs, in Chinese too');
+    assert.match(beforeMove, /Where the last digest is not known, count the inputs as unchanged/);
+    assert.match(guardZh, /把 `spex guard bundle` 现在打印的 `Facts:` 摘要与上一次[^\n]*比较。\s+摘要相同即输入不变。Spex 计入声明的代码本身，声明的集合、事件、字段和注释，以及条目（含用例的文字）。\s+`guard\.yaml` 中的步骤和已声明的值不计入摘要/);
+    assert.match(guardZh, /不知道上一次的摘要时，按输入不变处理。/, 'an unknown last digest counts as unchanged inputs, in Chinese too');
     assert.match(beforeMove, /first draft or a draft from changed inputs[^\n]*at most one redraft of all translations on unchanged inputs, whatever the reason/);
     assert.match(beforeMove, /different result, question or citation gives no further attempt/);
     for (const guidance of [beforeMove, reference('results.md')]) {
@@ -4120,7 +4139,7 @@ describe('the repository\'s skills', () => {
     assert.match(text, /What Spex finds of the code, the rule broken or a case failed, never stops the guard from being \[finished, offered for approval and committed\]\(#when-spex-finds-the-rule-broken\)/);
     assert.match(guardZh, /代码是否遵守规则由 Spex 来判定：不要去找缺陷，不要评判代码，也不要主动说你怀疑代码有问题/);
     assert.match(guardZh, /无论 Spex 发现代码有什么问题[^\n]*都不妨碍\[完成守卫、提请批准和提交\]/);
-    for (const name of ['evidence', 'formats', 'module-and-faults', 'probes', 'translation-form', 'proof-form', 'results', 'drafter-prompt', 'prover-prompt', 'proofs', 'settling', 'broken-rule', 'in-step', 'later-changes']) {
+    for (const name of ['evidence', 'formats', 'module-and-faults', 'probes', 'translation-form', 'proof-form', 'results', 'drafter-prompt', 'prover-prompt', 'proofs', 'redrafting', 'settling', 'broken-rule', 'in-step', 'later-changes']) {
       assert.doesNotMatch(reference(`${name}.md`), HUNTS, `${name}.md neither has the agent look for a bug nor holds a guard back for one`);
       assert.doesNotMatch(reference(`${name}.zh-CN.md`), HUNTS_ZH, `${name}.zh-CN.md the same`);
     }
@@ -4236,7 +4255,6 @@ describe('the repository\'s skills', () => {
     assert.match(check, /Commit the check record `guards\/<guard>\/checked\.json` with the guard as the run left it/);
     assert.match(check, /Name any change you made to the project's own code at the person's request/);
     assert.match(reference('results.md'), /When bringing a guard in step, change no item and no file of the code any rule depends on/);
-    assert.match(text, /Apply Step 3's limit to every redraft/);
     assert.match(sequence, /the model misreads the code, or a rule operator misreads the item\.[^\n]*#a-misreading[^\n]*even if every translation agreed/);
     for (const guidance of [sequence, reference('results.md')]) {
       assert.match(guidance, /file and lines that contradict the model[^\n]*what the code does at that step/);
@@ -4511,7 +4529,7 @@ describe('the repository\'s skills', () => {
     assert.match(probesZh, /只用 `who` 调用探针的测试不列入 `probes`/);
     assert.match(check, /For every forbidden case, write `guards\/<guard>\/faults\/<name>\.patch` that reproduces it/, 'a kept fault for every forbidden case reproduces it');
     assert.match(check, /Each path it names is a file of the code the rule depends on[^\n]*\band no probe, by its path, through a link or by a name that differs only in case: a kept fault plants a defect in the code a run copies, never in the binding, a probe or an installed dependency\b/, 'a kept fault changes the code the rule depends on and no probe');
-    assert.match(check, /\bMend a probe\b[^\n]*\bnever make a probe report what the model expects\b/, 'a probe is mended, never made to report what the model expects');
+    assert.match(check, /\bMend a probe for a sequence that is not whole or a line that is refused\./, 'a probe is mended, and the line kept above says it is never made to report what the model expects');
     assert.match(check, /identify the forbidden intermediate effect in the recorded sequence/, 'the guard author identifies the observed temporary breach');
     assert.match(check, /no judged effect was forbidden, check whether the test triggered the defect/, 'a missing forbidden effect calls for checking whether the test triggered the fault');
     assert.match(check, /If the test missed the trigger[^\n]*declare missing input values or add, with the person, a permitted case for a history the shortest paths miss/, 'the module can reach a missing value or exercise a missing history');
@@ -4618,7 +4636,7 @@ describe('the repository\'s skills', () => {
     assert.match(reference('results.md'), /\n\| Is meant \| Where the person asks for it, bring the guard in step as \[the skill\]\(\.\.\/SKILL\.md#bringing-a-guard-in-step\) says \|\n\| Is not meant \| The code is to be fixed, and the guard stays as it is\./);
     assert.match(reference('results.zh-CN.md'), /\n\| 是有意的 \| 用户要求时，按\[技能\]\(\.\.\/SKILL\.zh-CN\.md#让守卫跟上变更\)所述让守卫跟上变更 \|\n\| 不是有意的 \| 该修正的是代码，守卫保持原样。/);
     // No text of the skill names an option, a variable or an exit status spex verify no longer has.
-    for (const file of ['SKILL', 'references/evidence', 'references/formats', 'references/module-and-faults', 'references/probes', 'references/translation-form', 'references/proof-form', 'references/prerequisites', 'references/account', 'references/reader-prompt', 'references/drafter-prompt', 'references/prover-prompt', 'references/proofs', 'references/settling', 'references/broken-rule', 'references/in-step', 'references/later-changes', 'references/results']) {
+    for (const file of ['SKILL', 'references/evidence', 'references/formats', 'references/module-and-faults', 'references/probes', 'references/translation-form', 'references/proof-form', 'references/prerequisites', 'references/account', 'references/reader-prompt', 'references/drafter-prompt', 'references/prover-prompt', 'references/proofs', 'references/redrafting', 'references/settling', 'references/broken-rule', 'references/in-step', 'references/later-changes', 'references/results']) {
       for (const ext of ['.md', '.zh-CN.md']) {
         const said = fs.readFileSync(path.join(REPO, 'skills/guard', file + ext), 'utf8');
         assert.doesNotMatch(said, /--revise|SPEX_AGENT|Revised by the agent|Not fit to publish|Not brought in step/, file + ext);
