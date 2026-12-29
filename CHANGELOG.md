@@ -51,6 +51,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writes the declaration in step 2, so that the first check of a new
   guard already looks for other code that reaches the guarded effect. It
   used to leave them for step 5, where it often forgot them.
+- The `guard` skill 7.0.5 has the agent tell you in whole sentences what
+  the guard does not check: what the rule requires, and where that goes
+  unchecked. It often named only a topic, such as restarts.
 - The scaffold's `meta.md` keeps a spec package's `Intent` to three
   sentences on what the package is for, and its `map.md` summary to one
   (meta-23), with shared terms in a list opening `External Behavior`.

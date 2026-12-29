@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 guard bundle、guard read、guard tools、verify --full、--output 和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "7.0.4"
+  version: "7.0.5"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=69baa85bcb59c7be4c2dd22b8b3f8398c80294de73e4289a5d1ca0a0fb077a74 own=4a60e4ba9b24d87706dd0eb091893f965d5b948e8b1e83612c41cfdf3706f499 -->
+<!-- skill-atlas:source sha256=157efa0fe41ffe739a19734fe9316835fec2431a08fb2f9c6213023e1842ce09 own=d0fe46c56bcfc20e7d3fd7c99382f69c76c74dfe0cbbf3848b57b76f132f99db -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -348,8 +348,9 @@ Spex 报告其中任何一种时，阅读 [references/broken-rule.zh-CN.md](refe
 把共用的审查说明的路径给用户，让他们在批准前阅读。由你自己告诉他们守卫没有检查什么，并据此限定能作出的判断：
 
 - 从说明的两份清单中，挑出影响判断的路径：测试没有走到的，以及观测点看不到的；
-- 说明中留为未决的每个描述项或区别，以及守卫因此没有检查规则的哪一部分，用规则自己的话说：“没有区分来自两个队列的付款，所以两个队列为同一订单付款时，守卫没有检查这个订单只付款一次。”
+- 说明中留为未决的每个描述项或区别。
 
+两部分都用完整的句子，说出规则要求什么、守卫在什么情形下没有检查它：“两个队列为同一订单付款时，守卫没有检查这个订单只付款一次”，而不是“来自两个队列的付款”。
 如果这次工作发现规则的措辞遗漏了某项要求，就向用户提议如何表述这项要求，如同为模型保留的区别提议用例一样。除此之外，不要为其他项目编写任何内容。
 对于在返回前恢复预期状态、且在本次运行中试验过的缺陷，要在抓住它的记录序列中指出哪个中间效果是规则所禁止的。
 
