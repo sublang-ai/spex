@@ -161,10 +161,10 @@ lock-9
   Cannot be checked — binding.yaml: sinks: src/admin.mjs holds 'lock.holder =' outside the code the rule depends on — list it under code, or under apart
 ```
 
-So code that reaches the guarded effect outside the code the rule depends on cannot slip past the guard.
+So code in a copied file that reaches the guarded effect by one of these texts, outside the code the rule depends on, cannot slip past the guard.
 Settle it by listing the file under `code` where the rule depends on it, which widens what is guarded, or under `apart` where it is a test of the sink, with the reason in the binding's review note.
 Dropping a sink narrows the search: the `guard` skill never does it to settle the error.
-Code that reaches the effect without a sink's text stays unseen.
+Code that reaches the effect without a sink's text stays unseen, as does code in a file the run does not copy: list under `files` the folders where a new writer could appear.
 
 ### Kept faults
 
@@ -885,6 +885,7 @@ The agent reads the changed code and revises what the change requires, and only 
 
 It runs `spex verify <guard>` for that guard only, and commits its revision with the check record that run leaves, apart from your change to the code.
 Before it reports, it compares every path it changed with these limits and puts back what goes beyond them.
+Where it takes over work another session began, it does so for that session's changes too.
 Where a shared file serves other guards too, an account among them, it names the ones affected.
 
 Where the changed code can do what the rule forbids, the agent still revises the model to say what the code does.

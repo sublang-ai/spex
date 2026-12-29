@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=e0488fe6517aba806ed28515eed12d9cfd4ec8e175cf9a34e7b8e48b1889668f own=5c8915bd0e776e5f5cf21d07386ce21fe7a1a53e0d2e756d0ac6991337a55737 -->
+<!-- skill-atlas:source sha256=0491621eeccb3352823d62c00648b29176914547522f276e5da1fcc2c9a291d6 own=28c34aca18b74aa847c562e591684534725cb54834008be16512e54991d18e33 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -251,6 +251,7 @@ TLC 会在模型到达的每个状态下，用每个事件的参数的已声明�
 
 **汇点。**
 给出 `sinks` 时，`spex verify` 在一次运行从 `files` 复制的每个文件中逐字节搜索每个汇点，注释、字符串和非文本文件都包括在内。
+它不搜索其他文件。`files` 之外的写入者不会被看到，经由其他文本产生该效果的写入者也不会，例如由某个库自己拼出语句的写入者。
 规则所依赖代码的文件、探针、`guards/` 下的文件以及 `apart` 中某个路径下的文件可以含有汇点。
 其他任何含有汇点的文件都会让守卫无法检查：`binding.yaml: sinks: <path> holds '<sink>' outside the code the rule depends on — list it under code, or under apart`。
 规则依赖该文件时，把它列入 `code`，这只会扩大守卫的范围。

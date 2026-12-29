@@ -249,6 +249,7 @@ Never name `guards` or a path under it either: that is an error when the guard l
 
 **The sinks.**
 Where `sinks` is given, `spex verify` searches every file a run copies under `files`, byte for byte, comments, strings and files that are no text among them, for each sink.
+It searches no other file. A writer outside `files` goes unseen, as does one that reaches the effect through other text, such as a library that builds the statement itself.
 A file of the code the rule depends on, a probe, a file under `guards/` and a file under a path of `apart` may hold one.
 Any other file that holds one leaves the guard one that cannot be checked: `binding.yaml: sinks: <path> holds '<sink>' outside the code the rule depends on — list it under code, or under apart`.
 List the file under `code` where the rule depends on it, which only widens what is guarded.
