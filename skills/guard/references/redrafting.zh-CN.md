@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=4c4ba33bfe4778c52de50df81f907ccda57730d469668feb252feb64e40b8a01 own=3f8be0a2d3f5c8a4fd2bb59fdaffc2ad193cb32bdbdf496c40c92c62b8b5c8ec -->
+<!-- skill-atlas:source sha256=4c4ba33bfe4778c52de50df81f907ccda57730d469668feb252feb64e40b8a01 own=ebe35364002b41bd2223b0d864830c112172dd3ade84443b12a99117cb7eba06 -->
+> 本文件是 `redrafting.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 让转译重新起草
 
