@@ -4604,6 +4604,7 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /Never run `spex approve` when bringing a guard in step/);
     assert.match(instep, /For shared files, use Step 1's read-only inspection and report other affected guards\. Verify only your own guard/);
     assert.match(instep, /^Before you change anything:\n[\s\S]*^5\. Read the changed code and see what the change requires\.[\s\S]*^Then revise what the change requires, and only that:$/m, 'it reads the changed code, then revises what the change requires');
+    assert.match(reference('in-step.zh-CN.md'), /^在改动任何东西之前：\n[\s\S]*^5\. 阅读变更后的代码，看它要求修订什么。[\s\S]*^然后修订变更所要求的东西，仅此而已：$/m, 'the same order in Chinese');
     assert.match(instep, /You may revise the declaration, the case steps in the guard file, the translations, the proofs, the module, the probes and the project's tests\./, 'what it may revise');
     assert.match(instep, /Where the model must change, have fresh independent Drafters redraft the translations as in Step 3, check the code as in Step 5, then have the proofs written again as in Step 6/, 'translations drafted again by fresh independent drafters where the model changes');
     assert.match(instep, /Change no item, no file of the code any rule depends on, and no approval record, of this guard or any other/, 'what it never changes');
