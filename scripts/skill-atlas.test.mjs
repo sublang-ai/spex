@@ -4781,7 +4781,7 @@ describe('the repository\'s skills', () => {
     assert.match(binding, /\[Validate each difference the model keeps\]\(references\/account\.md#validate-each-difference-kept\), on each supported configuration that behaves differently in it/);
     assert.match(binding, /\[the account's part of the note\]\(references\/account\.md#record-it-in-the-review-note\) up to date/);
     // The person is given the note's path and told what goes unchecked, in one form for the paths and the open entries, with an example of it and of a bare topic that falls short.
-    assert.match(sixth, /\nGive the person the path of the shared review note, to read before they approve\. Tell them yourself what the guard does not check, and limit your claim accordingly:\n\n- from the note's two lists, the paths that matter: those the tests did not exercise and those the observation cannot see;\n- each entry or difference the note leaves open\.\n\nPut both in whole sentences that say what the rule requires and where the guard does not check it: “The guard does not check that [^”\n]+ where [^”\n]+”, not “[^”\n]+”\.\n/);
+    assert.match(sixth, /\nGive the person the path of the shared review note, to read before they approve\. Tell them yourself what the guard does not check, and limit your claim accordingly:\n\n- from the note's two lists, the paths that matter: those the tests did not exercise and those the observation cannot see;\n- each entry or difference the note leaves open\.\n\nPut both in whole sentences that say what the rule requires and where the guard does not check it: “The guard does not check that an order is paid only once where two queues pay it”, not “payments from two queues”\.\n/);
     assert.ok(sixth.includes('Where this work showed that the rule leaves a requirement unstated, propose wording for it to the person, just as you propose a case for a difference the model keeps. Write nothing else for other projects.'));
     assert.match(source, /What \[the account\]\(references\/account\.md#place-every-entry\) leaves open is neither: it is a limit you tell the person, and the guard is finished with it/);
 
@@ -4910,7 +4910,7 @@ describe('the repository\'s skills', () => {
     assert.match(translationsZh, /^不要向任何 Drafter 展示守卫文件、行为描述、审查说明、其他转译或你自己对答案的看法。$/m);
     assert.match(bindingZh, /\[验证模型保留的每项区别\]\(references\/account\.zh-CN\.md#验证保留的每项区别\)，在支持的配置中，凡是在这项区别上行为不同的，每种都要验证/);
     assert.match(bindingZh, /更新\[说明中关于行为描述的部分\]\(references\/account\.zh-CN\.md#记入审查说明\)/);
-    assert.match(sixthZh, /\n把共用的审查说明的路径给用户，让他们在批准前阅读。由你自己告诉他们守卫没有检查什么，并据此限定能作出的判断：\n\n- 从说明的两份清单中，挑出影响判断的路径：测试没有走到的，以及观测点看不到的；\n- 说明中留为未决的每个描述项或区别。\n\n两部分都用完整的句子，说出规则要求什么、守卫在什么情形下没有检查它：“[^”\n]+时，守卫没有检查[^”\n]+”，而不是“[^”\n]+”。\n/);
+    assert.match(sixthZh, /\n把共用的审查说明的路径给用户，让他们在批准前阅读。由你自己告诉他们守卫没有检查什么，并据此限定能作出的判断：\n\n- 从说明的两份清单中，挑出影响判断的路径：测试没有走到的，以及观测点看不到的；\n- 说明中留为未决的每个描述项或区别。\n\n两部分都用完整的句子，说出规则要求什么、守卫在什么情形下没有检查它：“两个队列为同一订单付款时，守卫没有检查这个订单只付款一次”，而不是“来自两个队列的付款”。\n/);
     assert.ok(itemsZh.includes('如果已有 Verification 条目写明了该规则的用例（例如随规格包放入的条目），就从该条目开始，无论本项目是否已为它建立守卫。'));
     assert.ok(sixthZh.includes('如果这次工作发现规则的措辞遗漏了某项要求，就向用户提议如何表述这项要求，如同为模型保留的区别提议用例一样。除此之外，不要为其他项目编写任何内容。'));
     holds(zh, [
