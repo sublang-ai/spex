@@ -3819,7 +3819,7 @@ describe('the repository\'s skills', () => {
     keeps(text, '[references/module-and-faults.md](references/module-and-faults.md) gives the forms of the files Step 5 writes and the rules for writing them, and [references/probes.md](references/probes.md) those of the probes, where a binding has them.');
     keeps(skillZh, '[references/module-and-faults.zh-CN.md](references/module-and-faults.zh-CN.md) 给出步骤 5 编写的文件的形式和编写它们的规则；绑定有探针时，探针的形式和规则见 [references/probes.zh-CN.md](references/probes.zh-CN.md)。');
     assert.match(binding, /^Read \[references\/module-and-faults\.md\]\(references\/module-and-faults\.md\) first, through to its last line:[^\n]*and the rules for writing them, which this step does not repeat\.$/m, 'the fifth step reads the forms it writes and their rules');
-    assert.match(binding, /^2\. \*\*The probes\.\*\* If using probes, first read \[references\/probes\.md\]\(references\/probes\.md\) through to its last line: it gives the form of their lines and the rules for writing them\. Choose where each probe sees its event, then write it and its sequences\.$/m, 'and, for probes, theirs');
+    assert.match(binding, /^2\. \*\*The probes\.\*\* If using probes, first read \[references\/probes\.md\]\(references\/probes\.md\) through to its last line: it gives the form of their lines and the rules for writing them\. Choose where each probe sees its event, then write it and its sequences\. Place a probe at the sink where one fits, so that each caller a test runs is observed\.$/m, 'and, for probes, theirs, with a probe placed at the sink');
     // A binding with a module alone is sent to the probes' reference by no line.
     const naming = (step) => step.split('\n').filter((line) => /\breferences\/probes\b/.test(line));
     assert.deepEqual(naming(binding).map((line) => /^(?:2\. \*\*The probes\.\*\* If using probes, | {3}Where the binding has probes, )/.test(line)), [true, true], 'only what the fifth step asks of a binding with probes names their reference');
@@ -4002,7 +4002,7 @@ describe('the repository\'s skills', () => {
         `every link to the report leads to ${report}, and each but the one beside the rule names one of its sections`);
     }
     assert.match(bindingZh, /^先把 \[references\/module-and-faults\.zh-CN\.md\]\(references\/module-and-faults\.zh-CN\.md\) 从头到尾读完，直到最后一行：[^\n]*也给出编写它们的规则，本步骤不再重复这些规则。$/m, 'zh-CN the fifth step reads the forms it writes and their rules');
-    assert.match(bindingZh, /^2\. \*\*探针。\*\* 如果采用探针，先把 \[references\/probes\.zh-CN\.md\]\(references\/probes\.zh-CN\.md\) 从头到尾读完，直到最后一行：它给出探针各行的形式和编写探针的规则。选定每个探针在哪里看到它的事件，再编写探针和它的序列。$/m, 'zh-CN and, for probes, theirs');
+    assert.match(bindingZh, /^2\. \*\*探针。\*\* 如果采用探针，先把 \[references\/probes\.zh-CN\.md\]\(references\/probes\.zh-CN\.md\) 从头到尾读完，直到最后一行：它给出探针各行的形式和编写探针的规则。选定每个探针在哪里看到它的事件，再编写探针和它的序列。在合适的地方把探针放在汇点处，这样测试走到的每个调用方都能被观测到。$/m, 'zh-CN and, for probes, theirs, with a probe placed at the sink');
     assert.deepEqual(naming(bindingZh).map((line) => /^(?:2\. \*\*探针。\*\* 如果采用探针，| {3}绑定有探针时，)/.test(line)), [true, true], 'zh-CN only what the fifth step asks of a binding with probes names their reference');
     // A guard taken up again after its fix may show no finding to have a reference read, so the
     // route of a later change ends at the steps SKILL.md itself keeps, asserted above.
@@ -4389,10 +4389,19 @@ describe('the repository\'s skills', () => {
       assert.match(sink, /^[\x21-\x7E](?:[\x20-\x7E]*[\x21-\x7E])?$/, `the sink '${sink}' is printable ASCII with no space at either end`);
       assert.ok(docs.includes(`holds '${sink}' outside the code the rule depends on`), `the error the guide shows names the sink '${sink}' as written`);
     }
-    assert.match(check, /Name in `sinks` the texts by which the project's code reaches the guarded effect[^\n]*under `apart`, file by file, the tests among the files searched that hold one, saying in the review note why each is apart/, 'sinks named and tests that hold them listed under apart with the reason');
-    assert.match(check, /Place a probe at the sink where one fits/, 'a probe placed at the sink');
+    // The sinks are named with the declared code, before anyone drafts from that code.
+    keeps(declaration, "- in the same declaration, under `sinks`, the texts by which the project's code reaches the guarded effect, such as the call that performs it. Search the files of `files` for each. Of those that hold one, list under `code` each that the rule depends on, and under `apart`, file by file, the tests, saying in the review note why each is apart;");
+    keeps(declaration, "Leave the declaration's `commands`, `probes` and `tests`, the module and the probes for Step 5.\n`spex verify` loads the guard without them.");
+    keeps(binding, '   Search each file you add to `files` for the sinks, as in Step 2. Where the declaration names none, name them first.');
+    const declarationZh = part(skillZh, '### 步骤 2：阅读代码，编写声明和守卫文件', '### 步骤 3：让转译被起草出来');
+    keeps(declarationZh, '- 在这份声明的 `sinks` 之下，写明各个汇点，即项目代码借以产生受守卫效果的文本，例如执行该效果的调用。在 `files` 的文件中逐一搜索每个汇点。在含有汇点的这些文件中，规则所依赖的列入 `code`，测试则逐个文件列入 `apart`，并在审查说明中写明每个为何另列；');
+    keeps(declarationZh, '声明的 `commands`、`probes` 和 `tests`，以及模块和探针，都留到步骤 5。\n没有它们，`spex verify` 也能加载守卫。');
+    keeps(bindingZh, '   在 `files` 中每增加一个文件，都像步骤 2 那样在其中搜索各个汇点。如果声明还没有写明汇点，就先补上。');
+    for (const name of ['formats.md', 'formats.zh-CN.md']) {
+      const shown = reference(name).split('```yaml\n').map((rest) => rest.split('```')[0]).filter((yaml) => /^events:$/m.test(yaml) && /^code:$/m.test(yaml));
+      assert.ok(shown.length > 0 && shown.every((yaml) => /^sinks: \[.+\]$/m.test(yaml)), `${name}: the declaration it shows names its sinks`);
+    }
     assert.match(check, /Say why each path under `apart` holds a sink and is no code the rule depends on/, 'the review note says why each path is apart');
-    assert.match(guardZh, /在 `sinks` 中写下各个汇点[^\n]*含有汇点的测试逐个文件列入 `apart`，并在审查说明中写明每个为何另列/);
     assert.match(proofs, /`RuleProved`/, 'naming RuleProved');
     assert.match(proofs, /`AgreementProved`/, 'and AgreementProved');
     assert.match(proofs, /\bdeclare more values\b/, 'a false statement has more values declared');

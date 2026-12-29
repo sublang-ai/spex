@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with guard bundle, guard read, guard tools, verify --full, --output and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "7.0.3"
+  version: "7.0.4"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -162,11 +162,12 @@ The model says what that code does, as far as the rule depends on it, so the dec
 Then write:
 
 - the binding's declaration, `guards/bindings/<binding>/binding.yaml`: the values, and each event with its params and its effect, named as someone using the behavior would name them, and a comment beside each set, param and effect field that says what it means in the items' words or the code's. Say of each event what has happened by the time it ends, whether a later event still follows a call that ended early, and which combinations of params can occur. Write each `values` set as a mapping: `declared:`, a list of two or three values that TLC searches with, and, where the set is ordered, `order:`, either `text` or `{ parts: "<separator>" }`, with the declared values listed in that order. Name the project files a run copies under `files`, and, under `code`, the files of the code the rule depends on: the only files a kept fault may change, and those whose change can leave the guard to be brought in step. The Drafters read the comments and the code `code` names;
+- in the same declaration, under `sinks`, the texts by which the project's code reaches the guarded effect, such as the call that performs it. Search the files of `files` for each. Of those that hold one, list under `code` each that the rule depends on, and under `apart`, file by file, the tests, saying in the review note why each is apart;
 - the guard file, `guards/<guard>/guard.yaml`: the binding, the time limit, and each case again as steps, under the case's label exactly as the item writes it. A step states only what the case's words speak of.
 
 Field comments explain what the fields mean.
 Never use them to say what the code does in a disputed case or which answer is right.
-Leave the declaration's `commands`, `probes`, `tests`, `sinks` and `apart`, the module and the probes for Step 5.
+Leave the declaration's `commands`, `probes` and `tests`, the module and the probes for Step 5.
 `spex verify` loads the guard without them.
 
 ### Step 3: Have the translations drafted
@@ -295,11 +296,11 @@ Builds and tests can create fresh outputs and fixtures.
 Never use a command or the module to rewrite copied project inputs or undo a kept fault.
 
 1. **The module.** If using a driver, write the module, `guards/bindings/<binding>/binding.mjs`, in [its form](references/module-and-faults.md#the-module-bindingmjs).
-2. **The probes.** If using probes, first read [references/probes.md](references/probes.md) through to its last line: it gives the form of their lines and the rules for writing them. Choose where each probe sees its event, then write it and its sequences.
+2. **The probes.** If using probes, first read [references/probes.md](references/probes.md) through to its last line: it gives the form of their lines and the rules for writing them. Choose where each probe sees its event, then write it and its sequences. Place a probe at the sink where one fits, so that each caller a test runs is observed.
 3. **The cases.** A module drives every case. With probes alone, name the test whose sequence opens with each permitted case's steps, or write it, and for each forbidden case a test whose sequence, on a kept fault's copy, opens with its steps. Add a longer sequence when it exercises a specific risk beyond the shortest paths. Check whether [two different actions could count toward the same case](references/module-and-faults.md#how-the-cases-are-seen).
 4. **The declaration.** Keep built output out of `files`. For a module alone, omit both `probes` and `tests`.
    Where the binding has probes, list under `probes` [each file that is one](references/probes.md#which-files-are-probes), and cover those outside the binding's folder with `files`. Under `tests` give the command that runs the narrowest part of the suite that reaches the events.
-   Name in `sinks` the texts by which the project's code reaches the guarded effect, such as the call that performs it. Search the files of `files` for each. List a file that holds one and that the rule depends on under `code`, and under `apart`, file by file, the tests among the files searched that hold one, saying in the review note why each is apart. Spex finds the guard one that cannot be checked while another copied file holds a sink. Place a probe at the sink where one fits, so that each caller a test runs is observed.
+   Search each file you add to `files` for the sinks, as in Step 2. Where the declaration names none, name them first.
 5. **The kept faults.** For every forbidden case, write `guards/<guard>/faults/<name>.patch` that reproduces it, in [its form](references/module-and-faults.md#kept-faults). Plant or restore defects only on copies. Never change the project's own code to make a fault reproducible. Prefer one causal defect. Try removing each independent change in turn and check whether the fault still reproduces its cases and tests the intended observation. Where one change has a visible effect only together with another, take it as a finding against the model: it lacks the moment at which each change would show alone, as Step 2 checks. Add that moment, or explain the necessary combination in the patch description and why there is no such moment. Catching the combination says nothing about catching each part alone. If the rule holds throughout a call and the final state can hide a breach, choose a fault that breaks the rule during the call and restores the expected state before return.
 6. **Review note.** Write or reuse `guards/bindings/<binding>/review.md` with all that [the reference](references/module-and-faults.md#the-bindings-review-note) asks of it, and bring [the account's part of the note](references/account.md#record-it-in-the-review-note) up to date. Update it when the mapping changes.
 7. **A first check.** Run `spex verify <guard>`. Check a shared build or import failure on the unmodified copy before investigating individual faults. Correct only `files`, `commands` or `tests` in the declaration, or the binding's module, and run again. If the project's own code or build configuration fails, report it to the person. Make a separate fix only if the person asked in this conversation to fix that problem. Never rewrite a fault to fix that failure. Retain each fault's actual outcome, including `not tried` and `not caught`. Mend a probe for a sequence that is not whole or a line that is refused, and never make a probe report what the model expects. Tell the person of a record that is not the model's. Never change a translation.
