@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=5894eea2e24d2ab7b27fb5f4b87ced12e5a0de787b05d853000e9ae163b95149 own=85f9c2bd7fd9848d062439d76cfe3f11e6aae6ccb8abca7e56c346e2a20b9d54 -->
+<!-- skill-atlas:source sha256=0cf0f14d44fd857bf1efff5e39b5c8c8a87509d9ab36f290b6f26e189f867540 own=6aefe4050defc7aab022d1ad5d61a5d31ac06a82569a9ad821078a4f3294a2be -->
 > 本文件是 `in-step.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 让守卫跟上变更
@@ -48,13 +48,13 @@
 
 1. 运行 `spex verify <guard>`，然后提交你修订的东西，连同那次运行留下的检查记录 `guards/<guard>/checked.json`，此外什么也不提交。
 2. 在报告之前，列出与当初记下的情况不同的每个路径：运行 `git diff --name-status --no-renames <noted commit> HEAD`，并把工作目录与当初保留的路径和副本相比较。
-3. 你改过的每个路径，都看清里面改了什么，再把它那一行写明的东西恢复原状。别人改动的东西保持不动。
+3. 你改过的每个路径，都看清里面改了什么，再把它那一行写明的东西恢复原状，对得上几行时以第一行为准。别人改动的东西保持不动。
 
    | 路径 | 要恢复的 |
    | --- | --- |
    | 任何条目、任何守卫的批准记录，或任何规则所依赖代码的文件 | 全部 |
    | 别的守卫的文件夹中的文件，它的留存缺陷和检查记录也在内 | 全部 |
-   | 这个守卫的留存缺陷 | 原先的补丁。只有 `spex verify` 说原先那份 `the patch does not apply` 时，才保留替换它的补丁 |
+   | 这个守卫的留存缺陷 | 原先的补丁。只有 `spex verify` 说原先那份 `the patch does not apply`，或者对代码的变更移走或删掉了它所改的文件时，才保留替换它的补丁 |
    | 这个守卫的 `guard.yaml` | 除用例各步以外的全部，所以也包括它的时间限度 |
    | 绑定的声明 | 删去的每个汇点，以及加进 `apart` 却不是汇点测试的每个文件 |
    | 这个守卫的检查记录、转译和证明，绑定的模块、探针、行为描述和审查说明，以及项目的测试 | 无 |

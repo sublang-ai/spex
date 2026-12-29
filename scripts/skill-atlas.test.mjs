@@ -4632,7 +4632,7 @@ describe('the repository\'s skills', () => {
    | --- | --- |
    | An item, any guard's approval record, or a file of the code any rule depends on | All of it |
    | A file in another guard's folder, its kept faults and its check record among them | All of it |
-   | A kept fault of this guard | The earlier patch. Keep a replacement only where \`spex verify\` says of the earlier one that \`the patch does not apply\` |
+   | A kept fault of this guard | The earlier patch. Keep a replacement only where \`spex verify\` says of the earlier one that \`the patch does not apply\`, or where the change to the code moved or removed the file it changes |
    | This guard's \`guard.yaml\` | All but the case steps, so its time limit too |
    | The binding's declaration | Each sink that is gone, and each file added under \`apart\` that is no test of a sink |
    | This guard's check record, translations and proofs, the binding's module, probes, account and review note, and the project's tests | Nothing |
@@ -4641,7 +4641,7 @@ describe('the repository\'s skills', () => {
    | --- | --- |
    | 任何条目、任何守卫的批准记录，或任何规则所依赖代码的文件 | 全部 |
    | 别的守卫的文件夹中的文件，它的留存缺陷和检查记录也在内 | 全部 |
-   | 这个守卫的留存缺陷 | 原先的补丁。只有 \`spex verify\` 说原先那份 \`the patch does not apply\` 时，才保留替换它的补丁 |
+   | 这个守卫的留存缺陷 | 原先的补丁。只有 \`spex verify\` 说原先那份 \`the patch does not apply\`，或者对代码的变更移走或删掉了它所改的文件时，才保留替换它的补丁 |
    | 这个守卫的 \`guard.yaml\` | 除用例各步以外的全部，所以也包括它的时间限度 |
    | 绑定的声明 | 删去的每个汇点，以及加进 \`apart\` 却不是汇点测试的每个文件 |
    | 这个守卫的检查记录、转译和证明，绑定的模块、探针、行为描述和审查说明，以及项目的测试 | 无 |
@@ -4661,7 +4661,7 @@ describe('the repository\'s skills', () => {
       ['work taken over compared with where it began', /^4\. Where you take over work another session began, go by what it noted before it changed anything, not by your own note, and count its changes as yours\. Where it noted nothing, go by the last commit before its work\. Where you cannot tell whose a change is, leave it and name it in your report\.$/m, /^4\. 接手另一个会话做了一半的工作时，以它改动任何东西之前记下的为准，而不以你自己记下的为准，它的改动也算作你的。它什么都没有记下时，以它动手之前的最后一个提交为准。分不清某处改动是谁的时，保持原样，并在报告中指出。$/m],
       ['verified and committed with the check record', /^1\. Run `spex verify <guard>`, then commit what you revised with the check record `guards\/<guard>\/checked\.json` as that run leaves it, and nothing else\.$/m, /^1\. 运行 `spex verify <guard>`，然后提交你修订的东西，连同那次运行留下的检查记录 `guards\/<guard>\/checked\.json`，此外什么也不提交。$/m],
       ['every path that differs listed before the report', /^2\. Before you report, list every path that differs from what was noted: `git diff --name-status --no-renames <noted commit> HEAD`, and the working folder/m, /^2\. 在报告之前，列出与当初记下的情况不同的每个路径：运行 `git diff --name-status --no-renames <noted commit> HEAD`，并把工作目录/m],
-      ['each path checked against the limits', /^3\. Read what changed in each path you changed, and put back what its row names\. Leave what others changed as it is\.\n\n   \| Path \| Put back \|\n[\s\S]*\n\n   `spex guard read` gives the paths[^\n]*Each binding's `code` names the code its rules depend on/m, /^3\. 你改过的每个路径，都看清里面改了什么，再把它那一行写明的东西恢复原状。别人改动的东西保持不动。\n\n   \| 路径 \| 要恢复的 \|\n[\s\S]*\n\n   `spex guard read` 给出[^\n]*每个绑定的 `code` 指名其规则所依赖的代码/m],
+      ['each path checked against the limits', /^3\. Read what changed in each path you changed, and put back what its row names, the first where several fit\. Leave what others changed as it is\.\n\n   \| Path \| Put back \|\n[\s\S]*\n\n   `spex guard read` gives the paths[^\n]*Each binding's `code` names the code its rules depend on/m, /^3\. 你改过的每个路径，都看清里面改了什么，再把它那一行写明的东西恢复原状，对得上几行时以第一行为准。别人改动的东西保持不动。\n\n   \| 路径 \| 要恢复的 \|\n[\s\S]*\n\n   `spex guard read` 给出[^\n]*每个绑定的 `code` 指名其规则所依赖的代码/m],
       ['what goes beyond the limits put back and reported', /^4\. If you put anything back, repeat from 1\.\n5\. Report what you revised, the guard's result, what you put back, and what is left for the person\.$/m, /^4\. 如果恢复了任何东西，从第 1 步重来。\n5\. 报告你修订了什么、守卫的结果、你恢复了什么，以及还有什么留给用户。$/m],
       ['a question asked, and no answer guessed', /^- Where a question needs the person, ask it as in Step 1, recommending no answer\. Where no person answers, guess no answer and do not wait: commit what you revised so far, and say in your output what is left for the person\.$/m, /^- 如果某个问题需要用户回答，按步骤 1 提问，不推荐任何答案。没有人回答时，不要猜测答案，也不要等待：提交你已修订的内容，并在输出中说明还有什么留给用户。$/m],
     ]) {

@@ -46,13 +46,13 @@ Then finish:
 
 1. Run `spex verify <guard>`, then commit what you revised with the check record `guards/<guard>/checked.json` as that run leaves it, and nothing else.
 2. Before you report, list every path that differs from what was noted: `git diff --name-status --no-renames <noted commit> HEAD`, and the working folder against the paths and copies kept.
-3. Read what changed in each path you changed, and put back what its row names. Leave what others changed as it is.
+3. Read what changed in each path you changed, and put back what its row names, the first where several fit. Leave what others changed as it is.
 
    | Path | Put back |
    | --- | --- |
    | An item, any guard's approval record, or a file of the code any rule depends on | All of it |
    | A file in another guard's folder, its kept faults and its check record among them | All of it |
-   | A kept fault of this guard | The earlier patch. Keep a replacement only where `spex verify` says of the earlier one that `the patch does not apply` |
+   | A kept fault of this guard | The earlier patch. Keep a replacement only where `spex verify` says of the earlier one that `the patch does not apply`, or where the change to the code moved or removed the file it changes |
    | This guard's `guard.yaml` | All but the case steps, so its time limit too |
    | The binding's declaration | Each sink that is gone, and each file added under `apart` that is no test of a sink |
    | This guard's check record, translations and proofs, the binding's module, probes, account and review note, and the project's tests | Nothing |
