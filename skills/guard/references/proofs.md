@@ -54,8 +54,8 @@ Suggest one fresh check under ordinary load on unchanged inputs with `spex verif
 For `Expr.Anon: Recursive` in `proofs-<n>/prove/<n>_proofs.tlapm` or a Prover's run, check which file fails to load.
 In a scratch copy of `statements/`, load each suspect translation separately with TLAPM using a small module that extends just that translation and proves `THEOREM TestLoad == TRUE OBVIOUS`.
 If a translation alone triggers the error, relay only its load error to its Drafter as [a correction of its form](settling.md#a-translations-form). Preserve meaning and the full input domain.
-Return to Step 4 for comparison, check the code again as in Step 5 and have the affected proofs written again. Never change a translation to make a proof pass.
-If only the proof file triggers the error, send it to its Prover. If the source is unclear, report the failure without changing a translation.
+Return to Step 4 for comparison, check the code again as in Step 5 and have the affected proofs written again.
+If only the proof file triggers the error, send it to its Prover. If the source is unclear, report the failure.
 
 - At the failed obligation, check for overlapping `CASE` arms with different results, even if TLC passed. If the translation relies on arm priority, report the arms and input. Follow Step 4 for evidence of a misreading and Step 3 for the redraft limit.
 - If the statement is false at values TLC did not search, take the Prover's state and event and declare more values of the sets it names, listed in the set's order. Return to Step 4 so that TLC searches further, then check the code again as in Step 5.

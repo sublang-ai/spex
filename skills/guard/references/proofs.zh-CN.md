@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=d5cbd396901c21186ec487c430b8e8a16b17f63ea9a8803dc703d60c07f41d9f own=32e50c7037f5de0047f6017fb38fff8d8b0f0e7dfc7daed9631b4a7a9254aa50 -->
+<!-- skill-atlas:source sha256=e068f2bb4b2ec7e09a71690d84a742e86c970220110619e5519a6b90b3edb403 own=07296b68f5bada47fa052f453681bf2212a9ec47396b2df8efbef907d4f9daad -->
 > 本文件是 `proofs.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 让证明被写出来
@@ -56,8 +56,8 @@ Reason: <reason>
 若 `proofs-<n>/prove/<n>_proofs.tlapm` 或 Prover 的运行中出现 `Expr.Anon: Recursive`，先查明哪个文件无法载入。
 在 `statements/` 的临时副本中，用 TLAPM 单独载入每份可疑的转译，所用的小模块只扩展那份转译并证明 `THEOREM TestLoad == TRUE OBVIOUS`。
 若单独载入某份转译就触发错误，只把它的载入错误转给其 Drafter，让它[修正形式](settling.zh-CN.md#转译的形式)。保留原意和完整的输入范围。
-回到步骤 4 进行比较，按步骤 5 再次检查代码，并让代理重写受影响的证明。绝不为通过证明而更改转译。
-若仅证明文件触发错误，发给其 Prover。若来源不明，报告失败，保持转译不变。
+回到步骤 4 进行比较，按步骤 5 再次检查代码，并让代理重写受影响的证明。
+若仅证明文件触发错误，发给其 Prover。若来源不明，报告失败。
 
 - 即使 TLC 的检查通过，也要在失败的证明义务处检查是否有给出不同结果的 `CASE` 分支重叠。如果转译依赖分支优先级，报告这些分支和输入，按步骤 4 找出误读的证据，并遵守步骤 3 重新起草的次数限制。
 - 如果陈述在 TLC 没有搜索的值上为假，依据 Prover 给出的状态和事件，为它指出的集合声明更多的值，按该集合的顺序列出。回到步骤 4，让 TLC 搜索得更远，然后按步骤 5 再次检查代码。
