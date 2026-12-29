@@ -162,10 +162,9 @@ lock-9
 ```
 
 So code in a copied file that reaches the guarded effect by one of these texts, outside the code the rule depends on, cannot slip past the guard.
-A writer in a file the run does not copy goes unseen, as does one that reaches the effect through other text: list under `files` the folders where a new writer could appear.
 Settle it by listing the file under `code` where the rule depends on it, which widens what is guarded, or under `apart` where it is a test of the sink, with the reason in the binding's review note.
 Dropping a sink narrows the search: the `guard` skill never does it to settle the error.
-Code that reaches the effect without a sink's text stays unseen.
+Code that reaches the effect without a sink's text stays unseen, as does code in a file the run does not copy: list under `files` the folders where a new writer could appear.
 
 ### Kept faults
 
