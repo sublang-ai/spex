@@ -17,14 +17,17 @@ Read the project's code and configuration and the documentation of what the code
 
 Describe every operation either search finds, however many. Give two that look alike an entry each.
 
+For each outside party the code relies on, search project specs under `specs/packages/`, including subdirectories. For standalone specs, follow local links in `specs/map.md` outside that tree and look for `spec/<pkg>.md` in each package in `spex.lock`. Resolve a path source relative to the environment root. For Git and registry sources use the installed `.spex/packages/<org>/<pkg>/` under that root.
+Read the relevant package in full. Check its promises against the party's documentation and the project's actual use. Record gaps or conflicts under Relied on.
+
 Write five parts, in this order. Head each entry with a reference and a short name, such as `### O3 Cancel an order`.
 - `## Held`, `H1` and on: each kind of record or value, with its parts, their values and what makes one record distinct from another.
 - `## Operations`, `O1` and on: each operation, with what starts it, what it is given, each read and each change of what is held in their order, and each way it can end, refusal and stopping partway included, with what is then held. Keep steps separate wherever another operation's change could come between them.
 - `## Identification`, `I1` and on: for each record an operation looks up, by what it finds the record, whether that can match none, one or several, and which it takes.
 - `## Together`, `T1` and on: which operations can be in progress at once on the same record or value and, where they cannot, what keeps them apart and what the later one does. Start from groups: operations that work on the same records, in the same unit of work or under the same protection share an entry that names them all. Then give an entry to each exception: an operation that reads before it takes the protection, one that takes none, a second run of the same operation, and one that reaches the record through another.
 - `## Relied on`, `R1` and on: each mechanism or party the code relies on to keep the rule and does not itself establish, such as storage, locks, queues, the runtime, clocks, generated identifiers, outside services, callers or the absence of other writers. Give:
-  - its source, the definition, documentation or configuration that states the promise, or that you found none;
-  - each supported configuration it holds for, and how the promise differs between them;
+  - the applicable contract item, other source of the promise or that you found none;
+  - the versions and configurations it holds for, how the promise differs between them and its preconditions;
   - exactly what it promises, and to which entries' steps the code applies it;
   - what it does not cover: the conditions its source excludes, and steps on the same records that bypass it.
 

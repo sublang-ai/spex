@@ -1257,8 +1257,14 @@ Tools written in JavaScript can call the same reader as `readGuards(root)` from 
 [Set up the CLI and the `guard` skill together](guard-quickstart.md), then ask your agent to guard a behavior.
 
 With you, it writes the rule and the cases, after [reading your guards](#reading-guards-from-other-tools) to see which of them a change to an item or a shared file would touch.
-Before it models anything, a separate agent describes [the behavior around the rule](#what-the-guard-leaves-open) from your code.
-It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently, each from the same [bundle](#bundles-for-the-drafting-agents).
+With or without a `guard-candidates` report, the agent looks for a loss the wording allows or a legitimate result it forbids.
+If the wording falls short or admits different readings, the agent gives you a concrete case and asks which outcome the rule should require.
+If an outside guarantee defines the rule, the rule cites the applicable behavior item in your project's specs directly.
+
+Before modeling, a separate agent writes an independent [account of the behavior around the rule](#what-the-guard-leaves-open) from your code.
+Until then, the lead agent uses only the questions and examples under **Specs to settle** from the candidate report.
+Afterwards it records in the review note how it handled each sequence of events and proposed fault from the report.
+The lead reads the code, writes the binding's declaration, and has two or more agents draft translations independently, each from the same [bundle](#bundles-for-the-drafting-agents).
 It models what the code does and leaves it to Spex to find whether that keeps the rule.
 Once the cases pass, [the translations agree](#where-translations-differ) and the model passes its check, the agent writes the binding, its review note and a fault for every forbidden case, and has the proofs written only once your code matches the model.
 At a failed proof step it checks for overlapping `CASE` arms with different results.
@@ -1286,6 +1292,10 @@ So the agent first has the **account** written, `account.md` in the binding's fo
 It says what the code does, right or wrong, and requires nothing.
 Spex does not check it, so tell the agent where you know better. After an edit, the next run tries that binding's kept faults again.
 Guards whose rules speak of the same subject can share one.
+
+For outside services and libraries, the account draws on project and standalone specs and the provider's documentation.
+The agent checks the version, configuration and preconditions on each path.
+The model keeps every outcome that could affect the rule unless a guarantee confirmed for that path rules it out.
 
 The binding's review note then says, for each guard:
 

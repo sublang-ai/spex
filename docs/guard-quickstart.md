@@ -57,9 +57,15 @@ npx skills add sublang-ai/spex --skill guard
 If you already know your red line, skip to step 3.
 Otherwise ask your agent, “Use guard-candidates to find the five rules most worth guarding.”
 
-The agent checks existing guards and compares your specs, if any, with the operations your project supports.
-Even if the specs cover only rules you already guard, it can suggest new ones from the code, tests and history.
+The agent checks existing guards and uses the code, tests and history to infer what users rely on, even during recovery.
+It compares those outcomes with your specs, if any.
 If it asks for more context, you can point it to relevant pull requests or an issue export with IDs, priorities and resolutions, or let it proceed with what it has.
+
+Look for **Specs to settle** in the report.
+For example, a spec might require a publisher to replace a file atomically.
+If someone else edits the file after the publisher reads it, may the publisher overwrite that edit?
+The agent offers wording for each answer and leaves the choice to you.
+It reports possible violations of clear rules separately.
 
 Pick one rule from the answer.
 A good first rule is costly to break, fits in one sentence and involves code your tests can run.
@@ -73,7 +79,9 @@ Name the rule to your agent, as a spec item or in plain words:
 Guard this: an order is never charged twice.
 ```
 
-The agent first settles two spec items with you: the *rule*, and the *guard item* with permitted and forbidden *cases* in plain words.
+Even if you skipped step 2, the agent checks whether the words of the rule protect the outcome you want.
+For example, if a payment times out and the customer retries with a different card, does the same limit apply across both cards?
+Before modeling, the agent records your decision in the *rule* and the *guard item* with permitted and forbidden *cases* in plain words.
 It then works on its own: it models the code the rule depends on, has the model checked, and connects your code to the model through a module that calls it, probes in your tests, or both. Once your code matches the model, it has the rule proved.
 For every forbidden case it keeps a *kept fault*, a patch that plants the break in a copy of your code, to show the guard catches it.
 It may come back with a question the code or the rule's words do not settle.

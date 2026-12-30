@@ -7,6 +7,7 @@
 
 Accepted (2026-12-25); revised (2026-12-26).
 Amends [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md).
+Amended by [DR-277](277-a-rule-names-the-outcome-to-protect.md).
 
 ## Context
 
@@ -53,7 +54,7 @@ Spex has one small model for each rule and no standing description that the mode
   - every operation that reads or changes it, whoever starts the operation, with its reads and changes in their order;
   - how each operation identifies the records it uses;
   - which operations can be in progress together;
-  - each mechanism and party the code relies on to keep the rule, with its source, the configuration it holds for, what it promises and what it does not cover.
+  - each mechanism and party the code relies on to keep the rule, with the source of its promise, including any applicable contract item ([DR-277](277-a-rule-names-the-outcome-to-protect.md)), the configuration it holds for, what it promises and what it does not cover.
 - The reader is given the rule's item, the items it cites and the code, and says nowhere whether the code keeps the rule.
   Without subagents the lead writes the account in a pass of its own before the declaration and says so.
   It looks from what is held to every place that reaches it, and from everything that starts work to what that work reaches.
@@ -64,7 +65,7 @@ Spex has one small model for each rule and no standing description that the mode
   Nothing validates it, and the models drafted from it are validated each by its own guard.
 - An entry becomes a spec item only where a person decides that it states intended behavior.
   The rule and the cases still come from the specs alone ([DR-257](257-the-model-follows-the-code.md)).
-- Where the rule was chosen from a study of the code that names histories or possible faults for it ([DR-261](261-a-skill-proposes-the-rules-to-guard.md)), the lead says what became of each history and each fault.
+- Where a study of the code helped choose the rule ([DR-261](261-a-skill-proposes-the-rules-to-guard.md)), the lead may take its wording questions to the person before the account, but reads its implementation histories and possible faults only afterwards and says what became of each.
 - An agent that brings a guard in step keeps the account in step too, a new operation on the subject included, goes again through each folding and place that rested on what changed, and names the other guards that use the account ([DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-272](272-the-guard-skill-brings-a-guard-in-step.md)).
 
 ### Every entry has a place, and what stays open is said

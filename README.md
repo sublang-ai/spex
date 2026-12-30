@@ -161,10 +161,12 @@ npx skills add sublang-ai/spex --skill guard-candidates
 ```
 
 Ask your agent, “Use guard-candidates to find the five most valuable rules to guard in this project.”
-It checks what your guards already protect, reads the requirements you have and infers missing rules from code, tests and change history.
+It checks what your guards already protect and uses code, tests and change history to infer what users could lose.
+It compares those outcomes with your specs, even if every operation has a rule.
 It may ask for issue reports or pull requests that could change the ranking.
 Where it can trace a fix, it lists the past defects each rule forbids and the commit that introduced each one.
 You get one shortlist with examples of what should pass and fail, what ordinary tests might miss and where to observe the difference.
+Under **Specs to settle**, the agent shows where different readings would change the answer and leaves the choice to you.
 The skill leaves your project unchanged unless you ask it to write the [ledger](docs/guard-candidates/defects.md) file.
 
 ### How to guard a rule
@@ -196,7 +198,9 @@ Start with one that is costly to break, fits in one sentence and involves code y
 
    The agent composes a model of the three steps this code takes: `isPaid`, `charge` and `markPaid`.
    The drawing follows one order: each box is a state the order can be in, and each arrow is one step of a payment request.
-   If `markPaid` fails, the order is charged but not marked paid, and a retry reaches the gateway again; with the same idempotency key, the gateway charges nothing the second time.
+   If `markPaid` fails after a charge, a retry reaches the gateway again with the same idempotency key.
+   The drawing assumes the gateway guarantees a single charge for that key across all retries.
+   Your agent checks where that guarantee applies. If the key can expire before a retry, the model must allow a second charge.
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/payments-model-dark.svg">

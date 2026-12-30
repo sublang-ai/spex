@@ -30,7 +30,7 @@ Rule, with the items it cites:
 For an account to extend, write `extend it` in place of `new`. Give a Reader no case, declaration, guard file, review note or study of candidate rules, and no word of what you expect.
 Then read the code yourself, and have the Reader correct an entry the code contradicts before you place it. Continue the Reader, or send a fresh one the message, naming the entry and where in the code to read again, never what it should say.
 
-Where the rule was chosen from a study of the code, such as a list of candidate rules with their histories and possible faults, read what it says of this rule after the account is written. Say in the review note what became of each history and each fault it names.
+If a candidate study helped you choose the rule, only the wording questions and illustrative cases in **Specs to settle** may come before the account. Read the study's implementation histories and possible faults for this rule only after the account is written or checked for reuse. Say in the review note what became of each history and each fault it names.
 
 ## Place every entry
 
@@ -48,7 +48,7 @@ Entries can each have a place and still leave a history open together. Place the
 - **Operations.** One that changes what the rule speaks of, or what a modeled step reads, is in the model however it is started. A read is left out only once you have shown that it fixes nothing a later step rests on: what its unit of work is shown afterwards, a protection it takes, a choice it makes, or the order in which effects can land.
 - **Identification.** The param is the key or the request the operation is given, never the record meant. Declare the alternatives a lookup can meet that change a decision the rule depends on, such as none, the one meant or another that also matches, and no others. Where the project's code chooses among them, the model computes the choice. Where storage or another party chooses, the choice is an input with the limits it really has.
 - **Together.** Where two modeled operations can be in progress together and one changes what the other reads or changes, keep their steps as separate events that name their call. Model one after the other only where the code or a Relied on entry keeps them apart.
-- **Relied on.** The model takes what the entry promises, for the configuration it names, and nothing more. A promise with no source, or one not yet confirmed for the project's configuration, removes no distinction. Leave open to the model each outcome that the code does not choose and that changes a decision the rule depends on: a param value for it, or separate events so that calls can interleave.
+- **Relied on.** Name the applicable contract item, other source or lack of one in the review note. Check the preconditions on each path. Take only what the source guarantees there. A promise with no source, or one not confirmed for the version, configuration or path, removes no distinction. Keep each outside outcome that changes a decision the rule depends on, with a param value or separate events so that calls can interleave. Atomic replacement alone leaves another writer free to act between a read and the replacement.
 
 The model stays the smallest that tells a permitted outcome from a breach, and each event, param and effect field still needs a case: an approved one or, for a difference an entry has you keep, the one you [propose](#validate-each-difference-kept), until the person approves it.
 

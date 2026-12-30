@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 guard bundle、guard read、guard tools、verify --full、--output 和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "7.0.7"
+  version: "7.1.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=76c75106cf24b57433ceea29d77ef1937d9881b249d21b0735321965fb305862 own=cfacd878426ff8b704e4d718330f482b1f37672c7c8b17a885af493df94428bf -->
+<!-- skill-atlas:source sha256=171afff47c966639b4213a4adb61615a554e4e5ca2e6e817cb0a078f3f8e3bf9 own=be6beea589c7e13800fbbb3e235c4a65053c5d0c20b1b70c99c9b12ea137071f -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -67,7 +67,7 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 
 | 角色 | 职责 | 运行方式 | 阅读 |
 | --- | --- | --- | --- |
-| Reader | 仅依据规则的条目、它引用的条目和代码编写行为描述，即描述规则周围的行为 | 一个全新的子代理，在编写声明之前运行，不参与模型的任何工作 | [reader-prompt.md](references/reader-prompt.zh-CN.md) |
+| Reader | 依据规则、它引用的条目、代码及其配置，以及代码所依赖的各方的文档和契约，编写行为描述，说明规则周围的行为 | 一个全新的子代理，在编写声明之前运行，不参与模型的任何工作 | [reader-prompt.md](references/reader-prompt.zh-CN.md) |
 | Drafter | 仅依据条目、声明、TLA+ 形式的声明、转译的形式和声明的代码起草一份转译 | 每份转译一个全新的子代理，默认两个，在同一轮次中启动，不看其他转译 | [drafter-prompt.md](references/drafter-prompt.zh-CN.md) 和 [translation-form.md](references/translation-form.zh-CN.md) |
 | Prover | 依据条目、TLA+ 形式的声明、各份转译和 Spex 生成的陈述，编写一份转译的证明文件 | 一个子代理，或者每份转译一个子代理，它不需要代码，也不给它代码 | [prover-prompt.md](references/prover-prompt.zh-CN.md) 和 [proof-form.md](references/proof-form.zh-CN.md) |
 
@@ -115,9 +115,15 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 
 如果已有 Verification 条目写明了该规则的用例（例如随规格包放入的条目），就从该条目开始，无论本项目是否已为它建立守卫。
 
+无论有没有对候选规则的研究，都要说清楚要保护什么结果。找出要求这一结果的措辞，并核对涉及同一效果的其他条目。试着找出这些措辞允许发生的损失，也试着找出它们排除的正当结果。
+如果发现其中任何一种情况，或是缺少相应措辞、措辞有相互矛盾的解读，就举一个能区分不同解读的例子，请用户判断。例如，若发布时必须以原子方式替换文件，而别人在发布方读取文件之后保存了改动，发布方可以覆盖这些改动，还是必须保留它们？建模之前，先与用户在规格中确定规则和用例。
+写好行为描述之前，若要查阅候选规则研究，只读其中**待厘清的规格**一节的问题和示例。
+
+查找外部契约时，在 `specs/packages/` 及其子目录中搜索项目规格。查找独立规格时，沿 `specs/map.md` 中指向上述目录树之外的本地链接查找，并在 `spex.lock` 列出的每个包中查找 `spec/<pkg>.md`。对于路径来源，使用相对于环境根目录的路径。对于 Git 和注册表来源，使用该根目录下的安装目录 `.spex/packages/<org>/<pkg>/`。
+
 逐个用例检查读者做判断所需的条件，例如费用属于哪笔还款，或写入何时生效。
 仅当省略某项要求会导致结果有歧义时，才复用已有的要求或写出一条支持性的行为条目。
-在规则中依赖它的地方直接引用它。守卫条目只针对一条规则。把测试夹具的细节留在 `review.md` 中，省略无关行为。
+在规则中依赖它的地方直接引用它。涉及外部承诺时，只引用项目规格中界定这条规则的行为条目。独立规格可作为编写行为描述的依据，绝不在规则中引用。守卫条目只针对一条规则。把实现中的依赖关系和测试夹具的细节留在 `review.md` 中，省略无关行为。
 
 与用户一起，依据规格，在同一个规格包中写出：
 
