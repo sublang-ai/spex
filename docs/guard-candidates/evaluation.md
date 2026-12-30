@@ -207,3 +207,18 @@ B1's third alternate asks a further question. If the price rises from 3 to 4 and
 Calling `undo` on a never-taken shift threw `TypeError` and left balances and ownership intact. After A sold to B at 3 and B resold to C at 2, two undos each refunded 2 to C. A separate mail callback removed the recipient and queued a different sale's notice. Completing the first send marked the reused row ID sent and the new recipient got no call. These are forced schedules and local observations. They establish neither frequency nor external delivery.
 
 **What to correct in discovery.** All four reports varied what happened during a call but missed cases that differ only in the starting state. The [2.3.0 evidence guide](https://github.com/sublang-ai/spex/blob/7128f027/skills/guard-candidates/references/project-evidence.md#trace-the-main-operations) traces a change through correction and asks about missing effects. It leaves implicit the case where the event authorizing the correction never happened. Hold actor and object fixed, vary the starting state, and include an absent prior event. Ask which outcomes are allowed before treating any refusal or exception as a defect. The different choices around the cutoff alone give no reason to change the ranking weights.
+
+### Repeating shift-swap with 2.3.1
+
+Two fresh readers per draft repeated the ten-pick selection on the same clean `491638d` snapshot, offline and without the key or earlier reports. They used the same model, effort and separate challenge pass as A and B.
+
+Count a case anywhere in a report, including a wording question or a proposed test. For swap-1 the owner must stay the same. A race that changes the owner tests a different condition. For swap-5 the take must never have happened. A second undo alone misses that case.
+
+| Instructions | Can the same owner offer both a held and a taken shift? | Undo without a prior take |
+| --- | ---: | ---: |
+| 2.2.1 and 2.3.0 (A and B) | 0/4 | 0/4 |
+| First draft, vary the starting state in the evidence guide | 1/2 | 2/2 |
+| Second draft, derive states from writes even if the operation ignores them | 0/2 | 2/2 |
+| 2.3.1, record permitted, forbidden and open states in the inventory | 2/2 | 2/2 |
+
+Both 2.3.1 readers asked whether ownership alone allows relisting a taken shift. One included a nonexistent take in the rule against wrongful refunds. The other proposed calling undo on a never-taken shift. These are discoveries in the reports. They neither establish which offers should succeed nor show that both readers ran an undo probe. Two runs cannot establish how often a future reader will find either case.

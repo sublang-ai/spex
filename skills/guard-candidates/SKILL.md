@@ -4,7 +4,7 @@ description: Recommends the most valuable unguarded rules for Spex guards from s
 license: Apache-2.0
 metadata:
   author: sublang-ai
-  version: "2.3.0"
+  version: "2.3.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -46,6 +46,7 @@ In the inventory, give the item ID or source, operation or mode, effect, and con
 
 - **Who learns what?** Separate where a request may go, what it may carry, and what may be accepted from the reply. Suppose the request has no secret attached, fails, and its reply is discarded. Could the contact alone disclose something? Compare open-ended searches with operations bound by a prior choice. Account for every attempt, including fallbacks.
 - **Who may change what?** Distinguish creation, replacement and removal. Inspect each operation that can write over existing work, including maintenance modes. Hold the name fixed and vary who supplied the present contents. Something originally generated can become a person's own work. What evidence still permits replacement?
+- **From which states?** For each change of status, keep the same authorized actor. Record in the inventory which starting states the rule permits, forbids or leaves open. “Only the author may publish” leaves open whether the author may publish a withdrawn document as well as a draft. Put the open cases in **Specs to settle**.
 - **Whose decision takes effect?** Separate permission to begin from permission to finish. Follow delayed successes, refusals and cleanup through their last write. What if someone else changed just one relevant fact while the operation waited? Compare the identity the person chose with the identity acted on.
 - **Who wrote what the program trusts?** List what the program stores, reads back and acts on: records, manifests, markers, caches, locks and earlier results. Name every writer besides this version of the program, such as another version, a checkout of someone else's commit, a merge, another tool, an agent or a hand edit. Suppose one of them stored a value this program would never write. Follow each path, name and digest in it to what the program then removes, overwrites, sends, skips or reports. For each record that names what to remove or overwrite, note the test that puts in it a value the program would never write, such as a path outside what it owns or the person's own file. Where no test does, stage one as in step 4. A record in a folder the project commits or a person copies counts, even one the program ignores in Git. A promise that holds only while the program is the sole writer of its records gets its own line.
 - **Who can reach what the program exposes?** Consider each port, socket, callback and file others can write. What does it do or return for a caller other than the intended one, and which check on each route tells them apart?

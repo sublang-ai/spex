@@ -5125,6 +5125,12 @@ describe('the repository\'s skills', () => {
     const guideZh = fs.readFileSync(path.join(skill.dir, 'references/project-evidence.zh-CN.md'), 'utf8');
     assert.match(guide, /complete, partial,.*existing guards.*absent.*past or present.*cannot settle intent/);
     assert.match(guideZh, /完整.*部分行为.*现有守卫.*完全缺失.*过去.*现在.*仅凭代码无法认定意图/);
+    assert.match(guide, /states.*other operations write.*never reads.*actor, object and request fixed.*each starting state/);
+    assert.match(guideZh, /其他操作写入.*状态.*从不读取.*操作人、对象和请求不变.*每种初始状态/);
+    assert.match(guide, /earlier event.*never happened/);
+    assert.match(guideZh, /先前的事件.*从未发生/);
+    assert.match(guide, /outcomes are allowed.*must stay unchanged/);
+    assert.match(guideZh, /允许哪些结果.*必须保持不变/);
     assert.match(guideZh, /不同的业务流程.*实际断言/);
     assert.match(guideZh, /生产代码的改动分组.*具体决策/);
     assert.match(guideZh, /独立的严重缺陷修复[\s\S]*这些信号改变了哪些选择/);
@@ -5190,6 +5196,8 @@ describe('the repository\'s skills', () => {
     assert.match(read, /Read every behavior item of every spec package in full.*project's own checking and automation tools/);
     assert.match(read, /Keep a line.*mechanism or quality.*outcome you inferred/);
     assert.match(readZh, /只写了机制或性质.*保留一行.*推断出的结果/);
+    assert.match(read, /change of status.*same authorized actor.*starting states.*permits, forbids or leaves open.*Specs to settle/);
+    assert.match(readZh, /状态变更.*同一位有权限的操作人.*初始状态.*允许、禁止.*未说明.*待厘清的规格/);
     assert.match(read, /two readers disagree.*undo an earlier one.*may fail.*wrong answer.*survive recovery.*throughout.*completion/);
     assert.match(readZh, /两个读取方.*推翻先前的结果.*允许调用失败.*错误的答案.*恢复后.*始终成立.*操作完成/);
     assert.match(read, /inventory before pruning.*one line per consequential requirement.*scored low or set aside.*without a per-reader cutoff/);

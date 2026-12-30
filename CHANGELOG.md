@@ -82,6 +82,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `guard-candidates` 2.3.1 checks how the same request should behave
+  in different starting states, including when an earlier action it
+  depends on never happened.
 - `spex verify` could pass a guard when the copy's process reported
   every sequence and then timed out before exiting. Spex now reports
   the timeout and still judges the completed sequences.
