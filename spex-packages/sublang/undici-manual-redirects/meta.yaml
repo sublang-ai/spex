@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 3
+org: sublang
+name: undici-manual-redirects
+version: 0.1.0
+description: Which server receives an Undici fetch request and what the caller sees on a manual HTTP redirect.
+license: Apache-2.0
+repository: https://github.com/sublang-ai/spex
+language: en
+main: [spec]

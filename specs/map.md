@@ -97,3 +97,10 @@ meta.md       The spec of specs
 | [scaffold.md](packages/scaffold.md) | Defines `spex scaffold`, which creates and updates a project's specs tree. |
 | [storage.md](packages/storage.md) | Owns the shared Spex home and the private file operations on it. |
 | [skill-atlas.md](packages/skill-atlas.md) | Defines the `skill-atlas` skill, which maps installed skills and arranges them in pipelines. |
+
+## Reusable contracts for outside systems
+
+| Contract | Use in this project |
+| --- | --- |
+| [sublang/posix-file-publication](../spex-packages/sublang/posix-file-publication/spec/posix-file-publication.md) | [File writes](../src/lib/files.ts) claim a temporary name and rename the prepared file over its destination on POSIX. |
+| [sublang/undici-manual-redirects](../spex-packages/sublang/undici-manual-redirects/spec/undici-manual-redirects.md) | The [registry](../src/lib/environment/registry.ts) and [account](../src/lib/git-host.ts) clients request manual redirects when sending credentials or package bytes. |
