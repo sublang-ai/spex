@@ -7,7 +7,7 @@
 
 Accepted (2026-12-12); revised (2026-12-22).
 Amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md).
-Amended by [DR-267](267-a-guard-is-checked-against-past-defects.md).
+Amended by [DR-267](267-a-guard-is-checked-against-past-defects.md), [DR-277](277-a-rule-names-the-outcome-to-protect.md).
 
 ## Context
 
@@ -27,8 +27,7 @@ The overlap is in-sample because every round refined the skill against this list
 
 Ship `guard-candidates` as the single entry for selection because choosing rules is an occasional survey of the whole project that writes nothing but a defect ledger the person asks for ([DR-267](267-a-guard-is-checked-against-past-defects.md)), while `guard` drafts one guard with a person for a chosen rule.
 Keep ranking out of the `spex` command line because it requires judgment about the specs and code, and the CLI has no language model of its own ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
-Compare actual operations with the behaviors specified for them before choosing how to find candidates.
-Use specifications where they establish intent and mine project evidence where they leave gaps, including projects whose only specs support existing guards ([DR-262](262-mining-rules-from-project-evidence.md)).
+Compare the outcomes found from project evidence ([DR-262](262-mining-rules-from-project-evidence.md)) with the words of the specs whatever their coverage ([DR-277](277-a-rule-names-the-outcome-to-protect.md)).
 Keep one inventory and cutoff so the user needs neither to assess spec coverage nor to reconcile two shortlists.
 Read the specs, code and tests without running the project's tests or changing the project beyond that ledger.
 Exclude only the precise promises already guarded and their restatements, then pool every consequential requirement before pruning.
@@ -38,7 +37,7 @@ Report each serious requirement left to ordinary tests with the test that settle
 Look for histories, routes and evidence that ordinary tests can miss and a small model can distinguish on the real code.
 Rank by loss first, then escape, fit and fault, spreading the choices across serious harms, and let past defects decide between rules of comparable loss ([DR-267](267-a-guard-is-checked-against-past-defects.md)).
 Have a fresh reader select from the full inventory without seeing the ranking, then challenge even agreed choices against omissions.
-Recommend up to n rules (default 10, or as many as the smallest complete set takes) with model sketches, faults, alternates and reasons for exclusions.
+Recommend up to n rules (default 10, or as many as the smallest complete set takes) with model sketches, faults, alternates and reasons for exclusions, keeping questions of intent apart from the ranking.
 
 ## Consequences
 

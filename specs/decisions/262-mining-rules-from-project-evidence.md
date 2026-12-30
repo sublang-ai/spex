@@ -7,7 +7,7 @@
 
 Accepted (2026-12-13); revised (2026-12-19).
 Amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md).
-Amended by [DR-267](267-a-guard-is-checked-against-past-defects.md).
+Amended by [DR-267](267-a-guard-is-checked-against-past-defects.md), [DR-277](277-a-rule-names-the-outcome-to-protect.md).
 
 ## Context
 
@@ -19,8 +19,8 @@ A project can also lack history or keep priorities and incidents in a separate t
 
 Keep evidence gathering inside `guard-candidates` ([DR-261](261-a-skill-proposes-the-rules-to-guard.md)) with linked instructions for mining and adjustable ranking criteria.
 Ask once for missing evidence that could change the selection, such as issue or pull request sources, and continue with what is available.
-Infer rules from operations, documentation, tests and production changes, labeling assumptions and conflicts with written requirements.
-Use the same method for a gap within an operation and for a project without `specs/`.
+Infer what each consequential operation must protect from documentation, tests and production changes even where the specs appear complete ([DR-277](277-a-rule-names-the-outcome-to-protect.md)).
+Label assumptions and conflicts with written requirements.
 Exclude equivalent guarded rules and propose observable cases for a person to weigh.
 The person can specify a recommended rule and draft its guard with `guard` ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
 Compare harm, reach, past repairs and the value of checking a history of events.
