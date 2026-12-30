@@ -5,9 +5,10 @@
 
 ## Status
 
-Planned (2026-12-30).
+Comparison complete (2026-12-30).
 `f088cfe1` settled the trial scope.
-Selection, wording decisions and guard approvals are pending.
+Task 2 remains open for the starting states missed in all four shift-swap reports.
+Rule choices, wording and guard approvals are pending.
 
 ## Intent
 
@@ -16,13 +17,13 @@ Use shift-swap to test selection against misleading specs.
 
 ## Deliverables
 
-- [ ] A comparison on both projects, with misses in each direction distinguished from variation between runs.
+- [x] A comparison on both projects, with misses in each direction distinguished from variation between runs.
 - [ ] Corrections to either skill where the trial demonstrates a fault.
 - [ ] Strengthened or new guards chosen and approved by the person, with remaining gaps and any breaches reported.
 
 ## Tasks
 
-1. [ ] Record the comparison in [the evaluation](../../docs/guard-candidates/evaluation.md).
+1. [x] Record the comparison in [the evaluation](../../docs/guard-candidates/evaluation.md#spex-and-shift-swap-with-221-and-230-2026-12-30).
    - Run `guard-candidates` 2.2.1 (`9e049a2b`) and 2.3.0 (`7128f027`) twice each on Spex at `7128f027` and shift-swap at `491638d`. Use fresh readers, the same inputs and effort per project and a limit of ten.
    - Give all four Spex runs the [defect ledger](../../docs/guard-candidates/defects.md) read-only and retain the binding notes. Withhold prior rankings and reviews. Keep the shift-swap key outside every selector's workspace.
    - After all eight reports are in, compare the Spex results with earlier studies and score shift-swap against its key. Match by obligation and distinguishing failure, including alternates and gaps in existing guards.
