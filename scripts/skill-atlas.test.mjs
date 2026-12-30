@@ -5061,12 +5061,15 @@ describe('the repository\'s skills', () => {
     assert.match(evidenceZh, /先对照\[行为描述\]\(account\.zh-CN\.md\)检查规则所依赖的代码范围，没有行为描述时让 Reader 编写一份。对审查说明中没有归处的每个描述项，确定它的归处/);
   });
 
-  test('guard-candidates includes discovery from project evidence (agent-skills-20)', () => {
+  const candidateStepsZh = (skill) => fs.readFileSync(path.join(skill.dir, 'SKILL.zh-CN.md'), 'utf8')
+    .split(/^## 步骤 \d+\. /m).slice(1);
+
+  test('guard-candidates includes discovery from project evidence (agent-skills-20, agent-skills-33)', () => {
     assert.equal(byName('rule-miner'), undefined, 'only one selection entry');
     const skill = byName('guard-candidates');
     const inventory = stepText(skill, skill.steps[1]);
     assert.match(inventory, /operation, its routes and effects to the promises actually stated/);
-    assert.match(inventory, /every uncovered operation or clause/);
+    assert.match(inventory, /every consequential operation, even where the specs appear complete.*independently of the item's wording/);
     assert.match(inventory, /no specs or only specs supporting existing guards/i);
     assert.match(inventory, /without Git or a tracker/);
     assert.match(inventory, /one inventory before ranking.*inferred promises.*flag the conflict/);
@@ -5076,6 +5079,34 @@ describe('the repository\'s skills', () => {
     const criteria = fs.readFileSync(path.join(skill.dir, 'references/ranking.md'), 'utf8');
     assert.match(criteria, /same order with or without history.*loss, escape, fit and fault.*close comparisons/);
     const guide = fs.readFileSync(path.join(skill.dir, 'references/project-evidence.md'), 'utf8');
+    const guideZh = fs.readFileSync(path.join(skill.dir, 'references/project-evidence.zh-CN.md'), 'utf8');
+    const inventoryZh = candidateStepsZh(skill)[1];
+    assert.match(inventoryZh, /即使规格看似完整.*每个有实质影响的操作.*独立推导预期结果/);
+    assert.match(guide, /complete, partial,.*existing guards.*absent.*past or present.*cannot settle intent/);
+    assert.match(guideZh, /完整.*部分行为.*现有守卫.*完全缺失.*过去.*现在.*仅凭代码无法认定意图/);
+    assert.match(guideZh, /不同的业务流程.*实际断言/);
+    assert.match(guideZh, /生产代码的改动分组.*具体决策/);
+    assert.match(guideZh, /独立的严重缺陷修复[\s\S]*这些信号改变了哪些选择/);
+
+    for (const [step, file, source, heading] of [
+      [inventory, 'project-evidence.md', guide, 'outside-contracts'],
+      [inventoryZh, 'project-evidence.zh-CN.md', guideZh, '外部契约'],
+    ]) {
+      assert.ok(step.includes(`(references/${file}#${heading})`), `step 2 links the contract search in ${file}`);
+      const contracts = source.split(/^## /m).find((s) => s.split('\n')[0].toLowerCase().replaceAll(' ', '-') === heading);
+      assert.ok(contracts, `${file} has the linked section`);
+      for (const location of ['specs/packages/', 'specs/map.md', 'spex.lock', 'spec/<pkg>.md', '.spex/packages/<org>/<pkg>/']) {
+        assert.ok(contracts.includes('`' + location + '`'), `${file} looks up ${location}`);
+      }
+    }
+    assert.match(guide, /identify who must act.*outside party's promise stays out of the ranking/);
+    assert.match(guideZh, /由谁负责兑现.*不把外部方的承诺纳入排名/);
+    assert.match(guide, /path source.*relative to the environment root.*Git and registry sources.*installed/);
+    assert.match(guideZh, /路径来源.*相对于环境根目录.*Git 和注册表来源.*安装目录/);
+    assert.match(guide, /package in full.*authoritative documentation.*lack of one.*version and configuration.*preconditions and exclusions.*rules out no outcome/);
+    assert.match(guideZh, /通读相关规格包.*权威文档.*没有来源.*版本和配置.*前提条件和不适用.*不能凭未经确认的承诺排除任何结果/);
+    assert.match(guide, /project meets the preconditions on every route.*keeps its own promise under every outcome/);
+    assert.match(guideZh, /每条路径上都满足前提条件.*每种仍有可能出现的结果.*兑现自己的承诺/);
     assert.match(guide, /continue from code/i, 'discovery can proceed without a defect tracker');
     assert.match(guide, /intermediate results.*all writers with the same obligation/);
     assert.match(guide, /expected set independently.*missing member.*repeated member/);
@@ -5110,6 +5141,7 @@ describe('the repository\'s skills', () => {
     assert.match(text, /without running the project's tests or changing the project, but for a ledger file the person asks you to write/);
 
     const [guarded, read, model, weigh, choose, challenge, report] = skill.steps.map((st) => stepText(skill, st));
+    const [, readZh, modelZh, , , challengeZh, reportZh] = candidateStepsZh(skill);
     assert.ok(skill.steps[0].tags.some((tag) => tag.id === 'human.question'));
     assert.match(guarded, /missing context.*ask the user once.*issues, PRs.*Continue with available evidence/i);
     assert.match(guarded, /regardless of approval or check status.*unresolved matches aside/);
@@ -5118,6 +5150,10 @@ describe('the repository\'s skills', () => {
     assert.match(guarded, /Other clauses of the same item.*remain eligible/);
 
     assert.match(read, /Read every behavior item of every spec package in full.*project's own checking and automation tools/);
+    assert.match(read, /Keep a line.*mechanism or quality.*outcome you inferred/);
+    assert.match(readZh, /只写了机制或性质.*保留一行.*推断出的结果/);
+    assert.match(read, /two readers disagree.*undo an earlier one.*may fail.*wrong answer.*survive recovery.*throughout.*completion/);
+    assert.match(readZh, /两个读取方.*推翻先前的结果.*允许调用失败.*错误的答案.*恢复后.*始终成立.*操作完成/);
     assert.match(read, /inventory before pruning.*one line per consequential requirement.*scored low or set aside.*without a per-reader cutoff/);
     assert.match(read, /item ID or source, operation or mode, effect, and condition/);
     assert.match(read, /different harm possible, give each its own inventory line, observation and fault/);
@@ -5153,6 +5189,8 @@ describe('the repository\'s skills', () => {
     assert.match(modelChecks, /all checks can pass on one version while the action affects another/);
     assert.match(modelChecks, /independently changeable ways of producing one effect/);
     assert.match(modelChecks, /independently establish the claim from events and compare it with the real verdict/);
+    assert.match(modelChecks, /eventual progress.*no finite history.*Keep any observable part.*reporting success/);
+    assert.match(modelZh, /有限的历史.*最终会取得进展.*保留其中能观察到的部分.*报告成功/);
     assert.match(exclusions, /isolated predicate.*direct property tests or exhaustive fixtures/);
     assert.match(exclusions, /Parsing, text surgery or filesystem identity.*assume away/);
     assert.match(exclusions, /outside service that a local binding cannot observe/);
@@ -5201,8 +5239,18 @@ describe('the repository\'s skills', () => {
     assert.match(challenge, /^3\. Compare the strongest omission in each kind of harm with the weakest finalist/m);
     assert.match(challenge, /^4\. Reread the fix behind each past defect a finalist claims.*For each finalist marked `no past defect`, name the strongest omitted rule that has one/m);
 
+    assert.match(challenge, /each finalist and alternate.*Quote the words.*missing.*other items.*harmful history the words allow.*legitimate one they forbid.*history they judge differently/);
+    assert.match(challengeZh, /每个入选项和候补项.*引用.*缺少.*其他条目.*有害却为原文所允许.*正当却为原文所禁止.*不同判断/);
+    assert.match(challenge, /clear requirement.*possible defect.*alone raises no question/);
+    assert.match(challengeZh, /要求明确.*疑似缺陷.*无需质疑措辞/);
     assert.deepEqual([...report.matchAll(/^- \*\*([^.]+)\.\*\*/gm)].map((m) => m[1]),
-      ['Already guarded', 'The n rules', 'Alternates', 'The ledger', 'Guards to strengthen', 'Needs a direct test', 'Set aside']);
+      ['Already guarded', 'The n rules', 'Alternates', 'Specs to settle', 'The ledger', 'Guards to strengthen', 'Needs a direct test', 'Set aside']);
+    assert.match(report, /The n rules\..*quote or gap.*outside promise.*source and limits/);
+    assert.match(reportZh, /推荐的 n 条规则.*原文或缺口.*外部承诺、来源和适用限制/);
+    assert.match(report, /Alternates\..*same wording and outside contract evidence/);
+    assert.match(reportZh, /候补项。.*措辞和外部契约依据/);
+    assert.match(report, /Specs to settle\..*items or the gap.*distinguishing example.*each reading without ranking.*Leave possible defects, implementation histories and faults out/);
+    assert.match(reportZh, /待厘清的规格。.*条目或缺口.*举例.*每种解读.*不排优先顺序.*不要在这里列出疑似缺陷、实现中的操作序列.*缺陷/);
     assert.match(report, /Give the defect ledger in the form of the ledger file, with how far the history can be trusted\. Write the file only where the person asked for it/);
     assert.match(report, /next five eligible rules where available/);
     assert.match(report, /If fewer than `n` qualify, explain the shortfall/);

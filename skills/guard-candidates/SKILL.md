@@ -4,7 +4,7 @@ description: Recommends the most valuable unguarded rules for Spex guards from s
 license: Apache-2.0
 metadata:
   author: sublang-ai
-  version: "2.2.1"
+  version: "2.3.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -28,11 +28,11 @@ Inspect each direct folder under `guards/` except `bindings`. For every existing
 
 ## Step 2. Find the requirements before ranking them
 
-Read every behavior item of every spec package in full within scope, including long packages and the project's own checking and automation tools. Follow cross-references. Map each consequential operation, its routes and effects to the promises actually stated. Check the match in both directions. A package name, a file count or the existence of `specs/` tells you little about coverage.
+**Start from the operation.** Follow [Mining project evidence](references/project-evidence.md) for every consequential operation, even where the specs appear complete. Identify what people entrust to the project. Use documentation, tests and repairs to infer what they stand to lose. Derive the expected outcome independently of the item's wording. Use the same method with partial specs, no specs or only specs supporting existing guards. Continue without Git or a tracker.
 
-- **Specified behavior.** Use the current requirements as intent. Trace them to code and assertions. If they cover the operations, proceed with that inventory and add the defect ledger below.
-- **Gaps.** Follow [Mining project evidence](references/project-evidence.md) and the [ranking criteria](references/ranking.md) for every uncovered operation or clause, and for historical analysis. With no specs or only specs supporting existing guards, survey the whole scope this way. Start from intended outcomes, trace writers, compare tests with recent changes and check serious repairs. Continue even without Git or a tracker.
-- **Mixed evidence.** Merge both sources into one inventory before ranking. Cite item IDs where available and file and symbol otherwise. Label inferred promises and assumptions. Where implementation and intent disagree, keep the stated requirement and flag the conflict for the person. A current implementation alone cannot establish intent.
+Read every behavior item of every spec package in full within scope, including long packages and the project's own checking and automation tools. Follow cross-references. Map each consequential operation, its routes and effects to the promises actually stated. Check the match in both directions. Keep a line even for an item that names only a mechanism or quality, such as “uses a lock” or “is consistent”. Mark the outcome you inferred.
+
+Merge both sources into one inventory before ranking. Cite item IDs where available and file and symbol otherwise. Label inferred promises and assumptions, preserve the stated wording and flag the conflict wherever the evidence disagrees. Use the same [ranking criteria](references/ranking.md) throughout.
 
 **Build a defect ledger.** Where the project has version history, issues or a tracker, list its repaired defects before ranking, whatever the specs cover. Where the person names a [ledger file](references/project-evidence.md#the-ledger-file), start from it as that section says, and search only what it has not covered. Follow [Review the defect history](references/project-evidence.md#review-the-defect-history). For each serious repair record the fix, the commit that introduced the defect, the trigger and the old wrong result. Attribute it to the one rule that most directly forbids that result, after checking it against the exclusions, and count it under no other rule. The ledger is the one search of the history: readers of the inventory take their candidates' defects from it. Add an inventory line for any rule the ledger shows and the specs or the survey missed. A defect of a promise an existing guard already protects goes with the exclusions. A defect you notice in today's code is no entry: only a repaired one is evidence. Record the sources, the range read and any sample.
 
@@ -50,6 +50,8 @@ In the inventory, give the item ID or source, operation or mode, effect, and con
 - **Who wrote what the program trusts?** List what the program stores, reads back and acts on: records, manifests, markers, caches, locks and earlier results. Name every writer besides this version of the program, such as another version, a checkout of someone else's commit, a merge, another tool, an agent or a hand edit. Suppose one of them stored a value this program would never write. Follow each path, name and digest in it to what the program then removes, overwrites, sends, skips or reports. For each record that names what to remove or overwrite, note the test that puts in it a value the program would never write, such as a path outside what it owns or the person's own file. Where no test does, stage one as in step 4. A record in a folder the project commits or a person copies counts, even one the program ignores in Git. A promise that holds only while the program is the sole writer of its records gets its own line.
 - **Who can reach what the program exposes?** Consider each port, socket, callback and file others can write. What does it do or return for a caller other than the intended one, and which check on each route tells them apart?
 - **What is now believed?** List the conclusions a system reports, records or acts on and the rule governing each. Trace each claim back to the observations that justify it and forward to whoever relies on it. Separate making the claim from deciding to use it.
+- **What must still be true later?** Can two readers disagree, or can a later result undo an earlier one even as a version number grows? Where a call may fail, can it return a wrong answer instead? Interrupt the work after an acknowledgement. What must survive recovery? Distinguish what must hold throughout from what is owed only at completion or once work settles.
+- **Who owes the promise?** Check [outside contracts](references/project-evidence.md#outside-contracts). Check each route against the preconditions and try each outcome the outside party leaves possible. Rank only the project's obligations.
 
 **Start with a permitted run.** Wherever the inventory lists a condition for the whole operation to proceed, assume it holds. What can still go wrong with an individual action? In a batch, can two members require different treatment solely because of their histories? For a choice, try two equally eligible targets, only one of which was chosen. Give any clause that distinguishes them its own line alongside the general precondition.
 
@@ -68,6 +70,8 @@ Apply these tests to the proposed effect before excluding a candidate. Describe 
 **A barrier on every route.** Keep a rule that must hold across independently changeable ways of producing one effect. Trace sources, entry points, transports, previously stored results, retries and redirects. Several routes can converge on one correct check today. Ask whether one route could supply a different value, reuse an earlier result or bypass that check while the others still work. Observe what actually arrives or is used. Several callers that all supply the same kind of input to one unavoidable, history-free decision are weaker evidence.
 
 **Evidence for a conclusion.** A history is still a history when a pure function reads it all at once. Can every observation be true while the conclusion is false? Try two attempts, each missing a different part of the evidence. For example, two laps that missed different checkpoints can cover the course between them without either being a complete lap. If the claim requires one qualifying history, vary which events belong together, their order and where the decisive outcome occurred. Keep the rule when a model can independently establish the claim from events and compare it with the real verdict.
+
+**Find a finite breach.** Set aside a promise of eventual progress if no finite history can show it broken. Keep any observable part. For example, “the job will eventually finish” leaves the wait open, but reporting success while a required write is missing can already be wrong.
 
 Set aside, with a reason, requirements whose essential difficulty remains one of the following.
 
@@ -146,15 +150,18 @@ Check the following even where the lists agree.
 4. Reread the fix behind each past defect a finalist claims. Would the old code have reached the forbidden outcome of the rule as stated, where the proposed observation looks? Drop a claim that fails. For each finalist marked `no past defect`, name the strongest omitted rule that has one and the loss that justifies the choice.
 5. For each requirement set aside because an existing guard covers its consequence, run its fault in thought through that guard's binding and cases. Name the case or step that fails. If none does, the requirement is open.
 
-Change the list where the answers warrant it. Check that each first pick is present or lost an explicit comparison. Reapply the tests in section 5 for shared mechanisms and operations.
+**Test the wording for each finalist and alternate.** State the forbidden outcome. Quote the words that forbid it or say they are missing. Check other items governing the same effect. Try both a harmful history the words allow and a legitimate one they forbid. Where two readings differ, find a single history they judge differently. A clear requirement the code appears to break is a possible defect. That alone raises no question about the wording.
+
+Change the list where the answers warrant it. Check that each first pick is present or lost an explicit comparison. Reapply the tests in section 5 for shared mechanisms and operations. Check the wording of any new finalist or alternate too.
 
 ## Step 7. Report
 
-State scope, how well the specs cover it, sources used and gaps. Give these in order.
+State scope, how well the specs cover it, sources used and gaps. Give these sections in order.
 
 - **Already guarded.** Identify the precise requirements and item IDs excluded in section 1. Distinguish uncertain matches.
-- **The n rules.** Give one ranked list, naming the harm for each. State one complete promise in plain language with scope, exceptions, source file and symbol, and item IDs where present. Mark inferences. Give a permitted history and a forbidden outcome, loss, test gap, model state and events, real observation, plausible fault and remaining protection. Give each rule's past defects with their fixes and introducing commits, or `none found` or `unknown` as step 4 says, with the mark `no past defect` of step 5. When mining, include the assertion, change and historical evidence described in the guide, how it affected selection and the limits of any estimates.
-- **Alternates.** Give the next five eligible rules where available, each with its source and the comparison that cost it a place.
+- **The n rules.** Give one ranked list, naming the harm for each. State one complete promise in plain language with scope, exceptions, source file and symbol, and item IDs where present. Mark inferences. Include the quote or gap from step 6 and any outside promise relied on, with its source and limits. Give a permitted history and a forbidden outcome, loss, test gap, model state and events, real observation, plausible fault and remaining protection. Give each rule's past defects with their fixes and introducing commits, or `none found` or `unknown` as step 4 says, with the mark `no past defect` of step 5. Include the assertion, change and historical evidence described in the guide, how it affected selection and the limits of any estimates.
+- **Alternates.** Give the next five eligible rules where available. For each, give its source, the same wording and outside contract evidence, and the comparison that cost it a place.
+- **Specs to settle.** For missing, inadequate, ambiguous or contradictory wording, name the affected items or the gap. Give a distinguishing example in the person's terms and propose wording for each reading without ranking them. Keep this section usable on its own. Leave possible defects, implementation histories and faults out of it.
 - **The ledger.** Give the defect ledger in the form of the ledger file, with how far the history can be trusted. Write the file only where the person asked for it.
 - **Guards to strengthen.** For each existing guard with an open route, writer, stored input or value found in step 1, give the event or value to add and the loss left open. These take none of the `n` places.
 - **Needs a direct test.** Give the requirements of step 3 that no test settles, each with the test to write.
@@ -162,7 +169,7 @@ State scope, how well the specs cover it, sources used and gaps. Give these in o
 
 A past defect listed here is an estimate until a guard is checked against it. Once a recommended rule has a guard, `guard-history` runs that guard on the commit that introduced each defect. `guard-history` records what it found in the ledger's `Checked` column where the person asks, and the next selection reads it. No row is removed whatever the replays show: a defect the guard does not reach is still a breach of the rule, and a reason to strengthen the guard.
 
-If fewer than `n` qualify, explain the shortfall. Keep possible defects noticed while reading separate from the ranking, with how each was staged or that it was only read. Where today's code can reach a rule's forbidden outcome, say beside the rule that its guard will fail until the code changes. The person decides which rules deserve a guard.
+If fewer than `n` qualify, explain the shortfall. Keep possible defects noticed while reading separate from the ranking, with how each was staged or that it was only read. Where today's code can reach a rule's forbidden outcome, say beside the rule that its guard will fail until the code changes. If that depends on an unsettled reading, name the reading. The person decides which rules deserve a guard.
 
 ## Customizing
 

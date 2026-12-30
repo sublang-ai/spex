@@ -3,7 +3,7 @@
 
 # Mining project evidence
 
-Use these passes to fill gaps in the inventory and to weigh past failures. Apply the same scope and guard exclusions throughout. For an evidence review of a stated rule, start with that requirement. For a gap, start from the operation.
+Start from each operation whether the specs are complete, partial, limited to existing guards or absent. Apply the same scope and guard exclusions throughout. Code, past or present, can suggest a rule but cannot settle intent on its own.
 
 ## Trace the main operations
 
@@ -14,6 +14,17 @@ Identify what people entrust to this system. Trace the ordinary operations that 
 For work reported complete, derive the expected set independently. Try a missing member and a repeated member separately. An at-most-once check accepts doing nothing. If both histories break one promised result, state the full obligation and credit repairs in each direction only for the cases they demonstrate.
 
 **Preserve attribution.** When a change is distributed among several records, reconcile the source, the links and the actual changes at each destination. Try exchanging two equal contributions. If the totals still agree, which stored relation reveals the wrong assignment? Keep that relation in the rule when the links say which changes belong to the source. A check of totals alone would be weaker.
+
+## Outside contracts
+
+For each promise the project relies on, identify who must act. An outside party's promise stays out of the ranking even when the project includes its spec. Look for the contract in both places, wherever present.
+
+- **Project specs.** Search `specs/packages/` including subdirectories.
+- **Standalone specs.** Follow local links in `specs/map.md` outside that tree. For each package in `spex.lock`, look for `spec/<pkg>.md` in its folder. For a path source use its path relative to the environment root. For Git and registry sources use the installed `.spex/packages/<org>/<pkg>/` under that root.
+
+Read the relevant package in full. Check it against authoritative documentation and actual use. Record the item, other source or lack of one, the version and configuration, preconditions and exclusions. An unconfirmed promise rules out no outcome.
+
+Ask separately whether the project meets the preconditions on every route and whether it keeps its own promise under every outcome still possible. For example, atomic replacement can leave no gap at a name while replacing a rival's intervening write. If the item requires only atomic replacement, ask whether the rival's write must survive or the last writer wins. Carry both readings into the wording check in step 6.
 
 ## Review the defect history
 

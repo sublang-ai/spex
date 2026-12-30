@@ -57,9 +57,15 @@ npx skills add sublang-ai/spex --skill guard
 If you already know your red line, skip to step 3.
 Otherwise ask your agent, “Use guard-candidates to find the five rules most worth guarding.”
 
-The agent checks existing guards and compares your specs, if any, with the operations your project supports.
-Even if the specs cover only rules you already guard, it can suggest new ones from the code, tests and history.
+The agent checks existing guards and uses the code, tests and history to infer what users rely on, even during recovery.
+It compares those outcomes with your specs, if any.
 If it asks for more context, you can point it to relevant pull requests or an issue export with IDs, priorities and resolutions, or let it proceed with what it has.
+
+Look for **Specs to settle** in the report.
+For example, a spec might require a publisher to replace a file atomically.
+If someone else edits the file after the publisher reads it, may the publisher overwrite that edit?
+The agent offers wording for each answer and leaves the choice to you.
+It reports possible violations of clear rules separately.
 
 Pick one rule from the answer.
 A good first rule is costly to break, fits in one sentence and involves code your tests can run.

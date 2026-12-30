@@ -70,6 +70,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sentences on what the package is for, and its `map.md` summary to one
   (meta-23), with shared terms in a list opening `External Behavior`.
   `spex scaffold --update` brings the rule into an existing project.
+- The `guard-candidates` skill 2.3.0 looks for outcomes users rely on
+  even when every operation has a spec. It checks the limits of outside
+  guarantees and ranks only the project's own rules. **Specs to settle**
+  presents alternative wordings without ranking them and keeps the
+  questions separate from possible defects.
 
 ### Fixed
 
