@@ -11,7 +11,7 @@ This package describes what concurrent callers can observe when one claims a nam
 
 - Names are single components in one stable directory on a conforming file system. Across file systems, `rename` can fail with `EXDEV` [[4]].
 - A staged file is a regular file distinct from any file at the destination.
-- The visibility guarantees apply to the live file system. With caching, a crash before transfer to storage can leave only some effects of a rename on disk [[1]].
+- The visibility guarantees apply to the live file system. A crash before the cache reaches storage can leave only part of a rename on disk. The destination can even name the staged file while earlier writes to it are missing [[1]].
 
 ### posix-file-publication-1
 

@@ -9,13 +9,13 @@ This package describes how a server-side caller can inspect an HTTP redirect wit
 
 ## External Behavior
 
-- The client is Undici's `fetch` with its default dispatcher, as documented for Undici 6.21.2 [[1]] and 7.22.0 [[2]].
+- The client is Undici's `fetch` with its default dispatcher. This contract covers releases whose README documents that manual redirects expose the actual response, including 6.29.2 [[1]], 7.30.4 [[2]] and 8.14.1 [[10]].
 - For the built-in `fetch` in Node.js, `process.versions.undici` identifies the bundled implementation [[8]].
 - A redirect status is 301, 302, 303, 307 or 308 [[3]].
 
 ### undici-manual-redirects-1
 
-When a caller supplies an HTTP or HTTPS URL to `fetch` and omits `redirect`, the client shall use the `follow` mode by default [[4]].
+Where a caller passes an HTTP or HTTPS URL to `fetch` and omits `redirect`, when the server returns a redirect status with a valid `Location` and the fetch otherwise succeeds, the client shall request the target and return the final response (`follow` mode) [[4]] [[5]] [[11]].
 
 ### undici-manual-redirects-2
 
@@ -46,8 +46,8 @@ When an integration test sends a GET and a PUT with a sample body in manual mode
 
 ## References
 
-[1]: https://github.com/nodejs/undici/blob/v6.21.2/README.md#manual-redirect "Undici 6.21.2, Manual Redirect"
-[2]: https://github.com/nodejs/undici/blob/v7.22.0/README.md#manual-redirect "Undici 7.22.0, Manual Redirect"
+[1]: https://github.com/nodejs/undici/blob/v6.29.2/README.md#manual-redirect "Undici 6.29.2, Manual Redirect"
+[2]: https://github.com/nodejs/undici/blob/v7.30.4/README.md#manual-redirect "Undici 7.30.4, Manual Redirect"
 [3]: https://fetch.spec.whatwg.org/#redirect-status "Fetch Standard, redirect status"
 [4]: https://fetch.spec.whatwg.org/#concept-request-redirect-mode "Fetch Standard, request redirect mode"
 [5]: https://fetch.spec.whatwg.org/#http-fetch "Fetch Standard, HTTP fetch"
@@ -55,3 +55,5 @@ When an integration test sends a GET and a PUT with a sample body in manual mode
 [7]: https://fetch.spec.whatwg.org/#ok-status "Fetch Standard, ok status"
 [8]: https://nodejs.org/api/globals.html#fetch "Node.js, fetch and the bundled Undici version"
 [9]: https://fetch.spec.whatwg.org/#concept-filtered-response-opaque-redirect "Fetch Standard, opaque-redirect filtered response"
+[10]: https://github.com/nodejs/undici/blob/v8.14.1/README.md#manual-redirect "Undici 8.14.1, Manual Redirect"
+[11]: https://fetch.spec.whatwg.org/#http-redirect-fetch "Fetch Standard, HTTP-redirect fetch"
