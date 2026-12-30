@@ -5111,15 +5111,18 @@ describe('the repository\'s skills', () => {
     assert.match(inventory, /no specs or only specs supporting existing guards/i);
     assert.match(inventory, /without Git or a tracker/);
     assert.match(inventory, /one inventory before ranking.*inferred promises.*flag the conflict/);
-    for (const guide of ['project-evidence.md', 'ranking.md']) {
-      assert.ok(inventory.includes(`(references/${guide})`), `step 2 links ${guide}`);
-    }
-    const criteria = fs.readFileSync(path.join(skill.dir, 'references/ranking.md'), 'utf8');
-    assert.match(criteria, /same order with or without history.*loss, escape, fit and fault.*close comparisons/);
-    const guide = fs.readFileSync(path.join(skill.dir, 'references/project-evidence.md'), 'utf8');
-    const guideZh = fs.readFileSync(path.join(skill.dir, 'references/project-evidence.zh-CN.md'), 'utf8');
     const inventoryZh = candidateStepsZh(skill)[1];
     assert.match(inventoryZh, /即使规格看似完整.*每个有实质影响的操作.*独立推导预期结果/);
+    assert.ok(inventory.includes('(references/project-evidence.md)'), 'step 2 links project evidence');
+    assert.ok(inventoryZh.includes('(references/project-evidence.zh-CN.md)'), 'zh-CN step 2 links project evidence');
+    assert.ok(inventory.includes('Use the same [ranking criteria](references/ranking.md) throughout'));
+    assert.ok(inventoryZh.includes('始终采用同一套[排序标准](references/ranking.zh-CN.md)'));
+    const criteria = fs.readFileSync(path.join(skill.dir, 'references/ranking.md'), 'utf8');
+    const criteriaZh = fs.readFileSync(path.join(skill.dir, 'references/ranking.zh-CN.md'), 'utf8');
+    assert.match(criteria, /same order with or without history.*loss, escape, fit and fault.*close comparisons/);
+    assert.match(criteriaZh, /无论有无历史记录.*按步骤 4 和 5 的顺序比较损失、漏检、适配度和缺陷.*难分高下/);
+    const guide = fs.readFileSync(path.join(skill.dir, 'references/project-evidence.md'), 'utf8');
+    const guideZh = fs.readFileSync(path.join(skill.dir, 'references/project-evidence.zh-CN.md'), 'utf8');
     assert.match(guide, /complete, partial,.*existing guards.*absent.*past or present.*cannot settle intent/);
     assert.match(guideZh, /完整.*部分行为.*现有守卫.*完全缺失.*过去.*现在.*仅凭代码无法认定意图/);
     assert.match(guideZh, /不同的业务流程.*实际断言/);
@@ -5135,8 +5138,8 @@ describe('the repository\'s skills', () => {
       assert.ok(contracts, `${file} has the linked section`);
       checkContractSearch(contracts, file);
     }
-    assert.match(guide, /identify who must act.*outside party's promise stays out of the ranking/);
-    assert.match(guideZh, /由谁负责兑现.*不把外部方的承诺纳入排名/);
+    assert.match(guide, /identify who must act.*outside party's promise stays out of the ranking even when the project includes its spec/);
+    assert.match(guideZh, /由谁负责兑现.*即使项目收录了外部方的规格，也不把外部方的承诺纳入排名/);
     assert.match(guide, /package in full.*authoritative documentation.*lack of one.*version and configuration.*preconditions and exclusions.*rules out no outcome/);
     assert.match(guideZh, /通读相关规格包.*权威文档.*没有来源.*版本和配置.*前提条件和不适用.*不能凭未经确认的承诺排除任何结果/);
     assert.match(guide, /project meets the preconditions on every route.*keeps its own promise under every outcome/);
@@ -5147,6 +5150,7 @@ describe('the repository\'s skills', () => {
     assert.match(guide, /the source, the links and the actual changes at each destination/);
     assert.match(guide, /independent serious fixes.*weakest finalist/);
     assert.match(guide, /confirmed production fix.*violation of this exact rule/i);
+    assert.match(guideZh, /仅当.*违反该条规则的结果.*才计入已确认的生产代码修复/);
     assert.match(guide, /distinct workflows.*assertions/i, 'inspect actual assertions across paths');
     assert.match(guide, /production edits by issue or merged change.*trace them to the decision/i);
     assert.match(guide, /official priorit.*inferred impact.*zero.*unknown.*estimates/i);
