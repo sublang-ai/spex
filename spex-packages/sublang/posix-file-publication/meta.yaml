@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 3
+org: sublang
+name: posix-file-publication
+version: 0.1.0
+description: Exclusive creation and atomic replacement of a file name under POSIX.1-2024.
+license: Apache-2.0
+repository: https://github.com/sublang-ai/spex
+language: en
+main: [spec]
