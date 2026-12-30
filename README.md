@@ -198,7 +198,9 @@ Start with one that is costly to break, fits in one sentence and involves code y
 
    The agent composes a model of the three steps this code takes: `isPaid`, `charge` and `markPaid`.
    The drawing follows one order: each box is a state the order can be in, and each arrow is one step of a payment request.
-   If `markPaid` fails, the order is charged but not marked paid, and a retry reaches the gateway again; with the same idempotency key, the gateway charges nothing the second time.
+   If `markPaid` fails after a charge, a retry reaches the gateway again with the same idempotency key.
+   The drawing assumes the gateway guarantees a single charge for that key across all retries.
+   Your agent checks where that guarantee applies. If the key can expire before a retry, the model must allow a second charge.
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/payments-model-dark.svg">

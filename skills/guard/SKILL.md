@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with guard bundle, guard read, guard tools, verify --full, --output and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "7.0.7"
+  version: "7.1.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -65,7 +65,7 @@ The **person** is the user you work with: they know the behavior, settle every q
 
 | Role | Does | Run as | Reads |
 | --- | --- | --- | --- |
-| Reader | Writes the account, a description of the behavior around the rule, from the rule's item, the items it cites and the code alone | One fresh subagent, before the declaration, which takes no part in the model | [reader-prompt.md](references/reader-prompt.md) |
+| Reader | Writes the account of the behavior around the rule from the rule, the items it cites, the code, its configuration and the documentation and contracts of the parties it relies on | One fresh subagent, before the declaration, which takes no part in the model | [reader-prompt.md](references/reader-prompt.md) |
 | Drafter | Drafts one translation from the items, the declaration, the declaration in TLA+, the form of a translation and the declared code alone | A fresh subagent for each translation, two by default, started in the same turn, that sees no other translation | [drafter-prompt.md](references/drafter-prompt.md) and [translation-form.md](references/translation-form.md) |
 | Prover | Writes one translation's proof file from the items, the declaration in TLA+, the translations and the statements Spex generates | One subagent, or one for each translation, which needs no code and is given none | [prover-prompt.md](references/prover-prompt.md) and [proof-form.md](references/proof-form.md) |
 
@@ -113,9 +113,15 @@ Never trim citations to preserve approval. Before changing shared files, check w
 
 Where a Verification item already states cases for the rule, as one placed from a package may, start from that item, whether or not this project has a guard for it.
 
+With or without a candidate study, name the outcome to protect. Find the words that require it and check other items about the same effect. Try to find both a loss the words allow and a legitimate result they forbid.
+If the words fail either test, are missing or admit conflicting readings, put a case that distinguishes the readings to the person. For example, if publication must replace a file atomically, may it overwrite an edit someone saved after the publisher read the file, or must that edit survive? Settle the rule and cases in the specs before modeling.
+Until the account is written, read only the questions and illustrative cases in **Specs to settle** from a candidate study.
+
+For an outside contract, search project specs under `specs/packages/`, including subdirectories. For standalone specs, follow local links in `specs/map.md` outside that tree and look for `spec/<pkg>.md` in each package in `spex.lock`. Resolve a path source relative to the environment root. For Git and registry sources use the installed `.spex/packages/<org>/<pkg>/` under that root.
+
 Check what a reader needs to decide each case, such as which payment owns a fee or when a write takes effect.
 Reuse an existing requirement or write a supporting behavior item only if leaving it out would make the outcome ambiguous.
-Cite it directly in the rule where it matters. Keep the guard item focused on one rule. Leave fixture details in `review.md` and unrelated behavior out.
+Cite it directly in the rule where it matters. For an outside promise, cite only a project spec's behavior item that defines the rule. A standalone spec can inform the account but is never cited in the rule. Keep the guard item focused on one rule. Leave implementation dependencies and fixture details in `review.md` and unrelated behavior out.
 
 With the person, from the specs, write in one spec package:
 

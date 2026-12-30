@@ -4808,6 +4808,20 @@ describe('the repository\'s skills', () => {
     assert.match(zhGuide, /`Passes`.*未满足/);
   });
 
+  // The lead, the independent Reader and the candidate study each need the full search (agent-skills-33).
+  const checkContractSearch = (text, file) => {
+    for (const location of ['specs/packages/', 'specs/map.md', 'spex.lock', 'spec/<pkg>.md', '.spex/packages/<org>/<pkg>/']) {
+      assert.ok(text.includes('`' + location + '`'), `${file} looks up ${location}`);
+    }
+    if (file.endsWith('.zh-CN.md')) {
+      assert.match(text, /项目规格.*子目录|子目录.*项目规格/);
+      assert.match(text, /独立规格.*本地链接.*路径来源.*相对于环境根目录.*Git 和注册表来源.*安装目录/);
+    } else {
+      assert.match(text, /project specs.*including subdirectories/i);
+      assert.match(text, /standalone specs.*local links.*path source.*relative to the environment root.*Git and registry sources.*installed/i);
+    }
+  };
+
   test('guard accounts for the behavior around its rule (agent-skills-14)', () => {
     const guard = byName('guard');
     const source = fs.readFileSync(guard.file, 'utf8');
@@ -4832,6 +4846,15 @@ describe('the repository\'s skills', () => {
     // The six steps.
     assert.match(items, /inspect the guards: run `spex guard read`/);
     assert.ok(items.includes('Where a Verification item already states cases for the rule, as one placed from a package may, start from that item, whether or not this project has a guard for it.'));
+    holds(items, [
+      ['challenge even existing cases', /With or without a candidate study.*outcome to protect.*words that require it.*other items about the same effect/],
+      ['test the words both ways', /a loss the words allow and a legitimate result they forbid/],
+      ['settle the difference', /fail either test, are missing or admit conflicting readings.*case that distinguishes the readings to the person.*Settle the rule and cases in the specs before modeling/],
+      ['study before the account', /read only the questions and illustrative cases in \*\*Specs to settle\*\*/],
+      ['rule citations', /cite only a project spec's behavior item that defines the rule.*standalone spec can inform the account but is never cited in the rule/],
+    ]);
+    checkContractSearch(items, 'SKILL.md');
+    checkContractSearch(reader, 'reader-prompt.md');
     inOrder(declaration, ['Before you write any of the declaration, read [references/account.md](references/account.md)', 'reuse an account of the subject or have a separate Reader write one', 'Now read the code that does what the rule speaks of',
       'check it against the code you read', '[Place every entry of the account](references/account.md#place-every-entry) and record its place in `review.md`', '(references/account.md#what-a-shared-operation-may-forget)', 'Then write:']);
     assert.match(declaration, /Take no more than its entry in the account promises/);
@@ -4868,6 +4891,8 @@ describe('the repository\'s skills', () => {
       ['from what is held', /From what is held, find every place in the project that reaches it/],
       ['from what starts work', /From everything that starts work[^\n]*follow it to what it reaches/],
       ['every operation', /Describe every operation either search finds, however many/],
+      ['check the contract', /relevant package in full.*documentation.*actual use.*gaps or conflicts under Relied on/],
+      ['source and scope', /applicable contract item, other source.*found none[\s\S]*versions and configurations.*preconditions[\s\S]*what it does not cover/],
       ['where each was read', /End with `## Where read`: for each reference, the files and lines you read it from, and after them each thing you could not follow or did not search\./],
       ['references kept', /keep every reference with what it names[^\n]*give its reference to no other/],
       ['a correction by the code', /Where a later message names an entry and a place in the code, read that place again and correct the entry by what the code does/],
@@ -4883,7 +4908,7 @@ describe('the repository\'s skills', () => {
       ['nothing else given', /Give a Reader no case, declaration, guard file, review note or study of candidate rules, and no word of what you expect\./],
       ['one corrected before it is placed', /have the Reader correct an entry the code contradicts before you place it/],
       ['a correction without the answer', /naming the entry and where in the code to read again, never what it should say/],
-      ['a study read after it', /read what it says of this rule after the account is written\. Say in the review note what became of each history and each fault/],
+      ['study in two stages', /only the wording questions and illustrative cases in \*\*Specs to settle\*\*.*implementation histories and possible faults.*only after the account is written or checked for reuse.*review note what became of each history and each fault/],
     ]);
 
     // The places.
@@ -4895,7 +4920,8 @@ describe('the repository\'s skills', () => {
       ['when an entry may be open', /only where you could neither build the history nor rule it out, or where the person, shown what keeping it costs, chose to leave it/],
       ['in the model until then', /A history you can build stays in the model until the person answers/],
       ['histories in combination', /Entries can each have a place and still leave a history open together/],
-      ['no promise without a source', /A promise with no source, or one not yet confirmed for the project's configuration, removes no distinction/],
+      ['source in the note', /applicable contract item, other source or lack of one in the review note.*preconditions on each path/],
+      ['keep unexcluded outcomes', /no source.*not confirmed for the version, configuration or path, removes no distinction.*Keep each outside outcome that changes a decision/],
       ['what an open entry never stands for', /never stands in for an approved case that fails, a meaning of the rule that is unsettled or a check Spex requires/],
     ]);
     holds(section(account, 'Record it in the review note'), [
@@ -4970,6 +4996,15 @@ describe('the repository\'s skills', () => {
     assert.match(bindingZh, /更新\[说明中关于行为描述的部分\]\(references\/account\.zh-CN\.md#记入审查说明\)/);
     assert.match(sixthZh, /\n把共用的审查说明的路径给用户，让他们在批准前阅读。由你自己告诉他们守卫没有检查什么，并据此限定能作出的判断：\n\n- 从说明的两份清单中，挑出影响判断的路径：测试没有走到的，以及观测点看不到的；\n- 说明中留为未决的每个描述项或区别。\n\n两部分都用完整的句子，说出规则要求什么、守卫在什么情形下没有检查它：“两个队列为同一订单付款时，守卫没有检查这个订单只付款一次”，而不是“来自两个队列的付款”。\n/);
     assert.ok(itemsZh.includes('如果已有 Verification 条目写明了该规则的用例（例如随规格包放入的条目），就从该条目开始，无论本项目是否已为它建立守卫。'));
+    holds(itemsZh, [
+      ['zh-CN challenge even existing cases', /无论有没有对候选规则的研究.*要保护什么结果.*要求这一结果的措辞.*涉及同一效果的其他条目/],
+      ['zh-CN test the words both ways', /措辞允许发生的损失.*排除的正当结果/],
+      ['zh-CN settle the difference', /缺少相应措辞、措辞有相互矛盾的解读.*区分不同解读的例子，请用户判断.*建模之前.*在规格中确定规则和用例/],
+      ['zh-CN study before the account', /只读其中\*\*待厘清的规格\*\*一节的问题和示例/],
+      ['zh-CN rule citations', /只引用项目规格中界定这条规则的行为条目.*独立规格可作为编写行为描述的依据，绝不在规则中引用/],
+    ]);
+    checkContractSearch(itemsZh, 'SKILL.zh-CN.md');
+    checkContractSearch(readerZh, 'reader-prompt.zh-CN.md');
     assert.ok(sixthZh.includes('如果这次工作发现规则的措辞遗漏了某项要求，就向用户提议如何表述这项要求，如同为模型保留的区别提议用例一样。除此之外，不要为其他项目编写任何内容。'));
     holds(zh, [
       ['zh-CN an open entry holds nothing back', /\[行为描述\]\(references\/account\.zh-CN\.md#确定每个描述项的归处\)中留为未决的部分不属于这两者：它是你要告诉用户的一处局限，守卫带着它照样完成/],
@@ -4988,6 +5023,8 @@ describe('the repository\'s skills', () => {
       ['zh-CN from what is held', /从所保存的东西出发，找出项目中触及它的每一处/],
       ['zh-CN from what starts work', /从启动工作的一切出发[^\n]*一直跟踪到它所触及的东西/],
       ['zh-CN every operation', /两种查找发现的每个操作都要描述，不论有多少/],
+      ['zh-CN check the contract', /通读相关规格包.*外部方的文档和项目的实际用法.*在 Relied on 中记下缺口或冲突/],
+      ['zh-CN source and scope', /适用的契约条目.*其他来源.*没有找到[\s\S]*版本和配置.*前提条件/],
       ['zh-CN where each was read', /以 `## Where read` 结尾：对每个编号，写出你从哪些文件的哪些行读到它，其后写出你没能弄清或没有查找的每件事。/],
       ['zh-CN references kept', /保留每个编号和它所指的东西[^\n]*它的编号不再给别的描述项/],
       ['zh-CN a correction by the code', /如果之后的消息指出一个描述项和代码中的一处，就重新阅读那一处，并按代码所做的改正该描述项/],
@@ -5003,7 +5040,7 @@ describe('the repository\'s skills', () => {
       ['zh-CN nothing else given', /不要给 Reader 用例、声明、守卫文件、审查说明或对候选规则的研究，也不透露你预期什么。/],
       ['zh-CN one corrected before it is placed', /如果某个描述项与代码矛盾，先让 Reader 改正，再确定它的归处/],
       ['zh-CN a correction without the answer', /指出是哪个描述项、要重新阅读代码的哪个位置，绝不说它应该写什么/],
-      ['zh-CN a study read after it', /就等行为描述写好之后，再读其中关于这条规则的内容。在审查说明中写明其中提到的每段历程和每个缺陷最后如何处理/],
+      ['zh-CN study in two stages', /只能读.*\*\*待厘清的规格\*\*一节的措辞问题和示例.*写好行为描述或核实已有的行为描述可以复用之后，再读.*实现中的操作序列和可能的缺陷.*在审查说明中写明.*每段历程和每个缺陷最后如何处理/],
     ]);
     holds(section(accountZh, '确定每个描述项的归处'), [
       ['zh-CN in the model', /^- \*\*在模型中\*\*/m],
@@ -5013,7 +5050,8 @@ describe('the repository\'s skills', () => {
       ['zh-CN when an entry may be open', /只有在你既无法构造出这段历程又无法排除它时，或者用户在看到保留它的代价后选择不保留时/],
       ['zh-CN in the model until then', /你能构造出的历程，在用户作答之前一直留在模型中/],
       ['zh-CN histories in combination', /每个描述项都有了归处，合在一起仍可能留下一段未决的历程/],
-      ['zh-CN no promise without a source', /没有出处的承诺，或尚未确认适用于本项目配置的承诺，不能消去任何区别/],
+      ['zh-CN source in the note', /在审查说明中写明适用的契约条目或其他来源，没有来源也要注明.*逐条路径核对前提条件/],
+      ['zh-CN keep unexcluded outcomes', /没有出处.*尚未确认适用于相应版本、配置或路径的承诺，不能消去任何区别.*改变规则所依赖决定的外部结果，都要在模型中保留/],
       ['zh-CN what an open entry never stands for', /绝不能顶替一个失败的已批准用例、规则尚未确定的含义，或 Spex 要求的检查/],
     ]);
     holds(section(accountZh, '记入审查说明'), [
@@ -5095,14 +5133,10 @@ describe('the repository\'s skills', () => {
       assert.ok(step.includes(`(references/${file}#${heading})`), `step 2 links the contract search in ${file}`);
       const contracts = source.split(/^## /m).find((s) => s.split('\n')[0].toLowerCase().replaceAll(' ', '-') === heading);
       assert.ok(contracts, `${file} has the linked section`);
-      for (const location of ['specs/packages/', 'specs/map.md', 'spex.lock', 'spec/<pkg>.md', '.spex/packages/<org>/<pkg>/']) {
-        assert.ok(contracts.includes('`' + location + '`'), `${file} looks up ${location}`);
-      }
+      checkContractSearch(contracts, file);
     }
     assert.match(guide, /identify who must act.*outside party's promise stays out of the ranking/);
     assert.match(guideZh, /由谁负责兑现.*不把外部方的承诺纳入排名/);
-    assert.match(guide, /path source.*relative to the environment root.*Git and registry sources.*installed/);
-    assert.match(guideZh, /路径来源.*相对于环境根目录.*Git 和注册表来源.*安装目录/);
     assert.match(guide, /package in full.*authoritative documentation.*lack of one.*version and configuration.*preconditions and exclusions.*rules out no outcome/);
     assert.match(guideZh, /通读相关规格包.*权威文档.*没有来源.*版本和配置.*前提条件和不适用.*不能凭未经确认的承诺排除任何结果/);
     assert.match(guide, /project meets the preconditions on every route.*keeps its own promise under every outcome/);

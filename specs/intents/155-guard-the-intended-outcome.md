@@ -5,10 +5,10 @@
 
 ## Status
 
-In progress (2026-12-30).
+Implementation complete (2026-12-30).
 The study and decision landed on the branch in `a86371d2`, corrected in `c8792357`.
-Discovery is complete in `guard-candidates` 2.3.0, including its part of the outside contract search.
-Task 2 remains.
+`guard-candidates` 2.3.0 and `guard` 7.1.0 apply the decision in both languages.
+Independent review of the full change and delivery remain pending.
 
 ## Intent
 
@@ -21,15 +21,15 @@ PR #603 supplies examples of standalone contracts.
 
 - [x] The decision records the properties studied in Microsoft CCF and Amazon S3 with sources, and the evidence from Spex and Fineract.
 - [x] Task 1. `guard-candidates` finds outcomes independently of spec coverage, uses the study's questions and reports wording to settle separately from possible defects.
-- [ ] Task 2. `guard` settles the intended outcome with the person before modeling and preserves the independent account of what the code does.
-- [ ] Tasks 1 and 2. Both skills find project and standalone specs and respect the limits of each outside guarantee [[agent-skills-33](../packages/agent-skills.md#agent-skills-33)].
+- [x] Task 2. `guard` settles the intended outcome with the person before modeling and preserves the independent account of what the code does.
+- [x] Tasks 1 and 2. Both skills find project and standalone specs and respect the limits of each outside guarantee [[agent-skills-33](../packages/agent-skills.md#agent-skills-33)].
 
 ## Tasks
 
 1. [x] Update `skills/guard-candidates/` and its evidence guidance.
    - Use the study's questions to find observable breaches, including during recovery and at completion. Keep one ranking, challenge the wording for finalists and alternates in both directions, and separate **Specs to settle** from implementation histories and faults [[agent-skills-17](../packages/agent-skills.md#agent-skills-17)].
    - Check the project's use of outside contracts and the outcomes they leave possible [[agent-skills-19](../packages/agent-skills.md#agent-skills-19)]. Extend the discovery and report checks [[agent-skills-18](../packages/agent-skills.md#agent-skills-18)] [[agent-skills-20](../packages/agent-skills.md#agent-skills-20)].
-2. [ ] Update `skills/guard/`, including the Reader prompt and account guidance.
+2. [x] Update `skills/guard/`, including the Reader prompt and account guidance.
    - Challenge the rule with or without a candidate report, settle conflicting cases and cite only applicable project items [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
    - Check the contract on each path, retain alternatives it cannot exclude and take up the study's implementation histories and faults only after the account [[agent-skills-29](../packages/agent-skills.md#agent-skills-29)] [[agent-skills-30](../packages/agent-skills.md#agent-skills-30)]. Extend the drafting checks [[agent-skills-14](../packages/agent-skills.md#agent-skills-14)].
 
