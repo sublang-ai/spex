@@ -8,7 +8,8 @@
 Both tasks complete (2026-12-30).
 The starting point combines `338a3764` with `placement-guard` at `ce83c3ed`, which carries the approved wording, cases and binding and reproduces the [three losses](../../docs/guard-candidates/evaluation.md#what-the-placement-guard-found).
 The repair in `48afb403` left both `kit` and `tool` intact in each of the three histories.
-Both translations and their proofs now agree with the repair. The [check record](../../guards/environments-77/checked.json) covers the model, code and seven faults.
+Both translations and their proofs now agree with the repair.
+The [check record](../../guards/environments-77/checked.json) covers the model, code and seven faults.
 Delivery to `sublang-ai/spex` through a pull request to `main` remains pending.
 Merge only after clean independent review of the full diff from the merge base, passing evidence for the final revision and green CI.
 
@@ -52,4 +53,5 @@ Run only the affected checks locally and leave the rest to CI.
 The timed run returned `Rule proved, code validated` in 20 min 10 s.
 All 6,150 modeled steps matched, all 13 permitted cases ran as stated and the seven faults reproduced all ten forbidden cases.
 The [binding](../../guards/bindings/skill-placements/review.md) skips durable flush waits only during disposable installs.
-Each copy completed all 6,173 sequences. The longest fault replay took about 154 seconds including overhead.
+Each copy completed all 6,173 sequences.
+The longest fault replay took about 154 seconds including overhead.

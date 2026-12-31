@@ -107,6 +107,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After a folder in the place of an agent folder's
   `.spex-exports.json` is moved aside, the skills are placed there again.
   A failed `add` used to leave a copy that Spex then took for yours.
+- Installing or removing skills now leaves your unmarked skill folder
+  intact even if a [format 1 manifest](docs/upgrading.md#from-7x) lists
+  it. If you replace a placed folder with your own just before Spex
+  moves it aside during installation, Spex restores your folder.
 - A link at `.spex/packages` that leads nowhere no longer stops an
   install: Spex replaces it, as it does any other link there.
 - Library: where a file or a special entry stands at `.spex`, or

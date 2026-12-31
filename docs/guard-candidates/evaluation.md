@@ -169,7 +169,7 @@ After selection, the owner chose to protect unmarked personal folders even when 
 - With the same starting folder and manifest, removing the project's placements deletes the folder.
 - Edit a marked placement and reinstall it. After Spex's last ownership check, replace the old folder with a personal one just before Spex moves it aside. Spex discards the personal folder and leaves the package copy.
 
-The guard reproduced each loss under both skill names it tried. Its earlier 6,144 steps still matched. The extended guard and the ownership wording are held for the separate repair.
+The guard reproduced each loss under both skill names it tried. Its earlier 6,144 steps still matched. After [the repair](../../specs/intents/157-repair-skill-placement.md), the guard found both personal folders intact in all three histories and all 6,150 steps matched.
 
 ### Shift-swap at 491638d
 
