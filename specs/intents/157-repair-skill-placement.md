@@ -5,9 +5,10 @@
 
 ## Status
 
-Planned (2026-12-30).
+Task 1 complete (2026-12-30).
 The starting point combines `338a3764` with `placement-guard` at `ce83c3ed`, which carries the approved wording, cases and binding and reproduces the [three losses](../../docs/guard-candidates/evaluation.md#what-the-placement-guard-found).
-Both translations predict the losses and the proofs are outstanding.
+The binding now finds both `kit` and `tool` intact in each of the three histories.
+Task 2 remains open because both translations still predict the losses and the proofs are outstanding.
 Delivery to `sublang-ai/spex` through a pull request to `main` remains pending.
 Merge only after clean independent review of the full diff from the merge base, passing evidence for the final revision and green CI.
 
@@ -18,13 +19,13 @@ Keep the approved rule and cases as they stand and ask the owner if either must 
 
 ## Deliverables
 
-- [ ] Task 1. A format 1 name alone authorizes neither replacement on install nor removal of an unmarked folder [[environments-78](../packages/environments.md#environments-78)].
-- [ ] Task 1. The reader's substitute survives even when it arrives after the last ownership check just before the old folder moves aside [[environments-76](../packages/environments.md#environments-76)].
+- [x] Task 1. A format 1 name alone authorizes neither replacement on install nor removal of an unmarked folder [[environments-78](../packages/environments.md#environments-78)].
+- [x] Task 1. The reader's substitute survives even when it arrives after the last ownership check just before the old folder moves aside [[environments-76](../packages/environments.md#environments-76)].
 - [ ] Task 2. The guard passes with all 23 cases, exercises all three histories under both skill names and runs reliably within its limit.
 
 ## Tasks
 
-1. [ ] Repair ownership checks and replacement in `src/lib/environment/exports.ts` against the wording already in `ce83c3ed`.
+1. [x] Repair ownership checks and replacement in `src/lib/environment/exports.ts` against the wording already in `ce83c3ed`.
    Replace the obsolete format 1 migration expectation in `exports.test.ts`, exercise the two legacy paths independently and cover substitution at the rename [[environments-22](../packages/environments.md#environments-22)].
    Correct the format 1 advice in [the upgrade guide](../../docs/upgrading.md#from-7x).
 2. [ ] Resume the guard separately from the code change ([DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md)).

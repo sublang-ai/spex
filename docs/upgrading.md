@@ -271,10 +271,10 @@ The refresh lock below, with `withRefreshLock` and `assertWritable`, needs Spex 
   folder's `.spex-exports.json` is written with `format: 2`. The next
   install removes an empty manifest left by an earlier version. A folder
   counts as Spex's only while it holds that file and the manifest names
-  it; any other folder there is yours and is left as it is. Folders an
-  earlier release placed, under a manifest of `format: 1`, are still
-  Spex's and are marked at the next install. A tool that compares a
-  placed folder with its source file by file passes over
+  it. Even if a `format: 1` manifest lists an unmarked folder, Spex
+  leaves it untouched when installing or removing skills. To let Spex
+  place that skill, move the folder aside and install again.
+  A tool that compares a placed folder with its source file by file skips
   `.spex-placed`, and one that reads `.spex-exports.json` accepts
   `format: 2`, or uses `placedSkills()` from `@sublang/spex/environment`.
 
