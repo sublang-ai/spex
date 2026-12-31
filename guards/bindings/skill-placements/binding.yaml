@@ -61,6 +61,11 @@ events:
     # folder stands in .claude/skills/ whose SKILL.md is the package's
     # SKILL.md of that skill, as its release holds it. `agentsReader` and
     # `agentsPlaced`: the same in .agents/skills/.
+    # These are independent measurements. The placed fields compare
+    # SKILL.md alone, without testing ownership, the mark or companions
+    # (see placedHere and sameTree in exports.ts). A reader can write
+    # identical SKILL.md bytes. The fixture uses different texts for
+    # the two sources so that a replacement is visible.
     effect: { reader: set of skill, placed: set of skill, agentsReader: set of skill, agentsPlaced: set of skill }
   # The removal of the skills placed in the project's agent folders,
   # which a host calls when it stops pairing a working folder: every

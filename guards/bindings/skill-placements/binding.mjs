@@ -261,7 +261,18 @@ export const events = {
       ? { root, lock, workingFolder: null, userHome: state.project, agents: ['claude', 'codex'] }
       : { root, lock, workingFolder: root, userHome: null, agents: [] };
     const at = skill === null ? null : { skill, agents: false };
-    await arriving(state, at, () => exportEnvironment({ ...options, rename }));
+    // This disposable project is read back immediately and never
+    // restarted. Check each descriptor without waiting for the manifest
+    // and Git exclusions to reach durable storage on every replay.
+    const sync = fs.fsyncSync;
+    fs.fsyncSync = (fd) => { fs.fstatSync(fd); };
+    syncBuiltinESMExports();
+    try {
+      await arriving(state, at, () => exportEnvironment({ ...options, rename }));
+    } finally {
+      fs.fsyncSync = sync;
+      syncBuiltinESMExports();
+    }
     return observe(state);
   },
   // The removal of the project's placed skills, as a host calls it when
