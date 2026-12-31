@@ -1,0 +1,20 @@
+Compares the target under the lock but saves the hosts from the caller’s
+earlier read, rolling back another registry’s refresh or sign-out.
+
+diff --git a/src/lib/git-host.ts b/src/lib/git-host.ts
+--- a/src/lib/git-host.ts
++++ b/src/lib/git-host.ts
+@@ -319,2 +319,3 @@
+   const key = `registry:${canonicalOrigin(hostUrl)}`;
++  let snapshot: CredentialsFile | null = null;
+   /** The check that the change under way still holds the file's lock. */
+@@ -396,3 +397,3 @@
+   return {
+-    read: async () => entryOf(load()),
++    read: async () => entryOf(snapshot = load()),
+     replace: (expected, next) => {
+@@ -403,3 +404,3 @@
+         if (!samePair(entryOf(doc), expected)) return false;
+-        return save(doc, next);
++        return save(snapshot ?? doc, next);
+       });

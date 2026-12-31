@@ -1,0 +1,13 @@
+Mistakes the bare origin for an obsolete duplicate when saving a registry pair.
+
+diff --git a/src/lib/git-host.ts b/src/lib/git-host.ts
+--- a/src/lib/git-host.ts
++++ b/src/lib/git-host.ts
+@@ -365,6 +365,7 @@
+       if (!(key in doc.hosts)) return true;
+       delete doc.hosts[key];
+     } else {
++      delete doc.hosts[canonicalOrigin(hostUrl)];
+       doc.hosts[key] = { access: next.access, accessExpiresAt: next.accessExpiresAt, refresh: next.refresh };
+     }
+     if (Object.keys(doc.hosts).length === 0) {

@@ -1,0 +1,10 @@
+Planted: anonymous searches follow redirects because there is no bearer to protect.
+
+diff --git a/src/lib/environment/registry.ts b/src/lib/environment/registry.ts
+--- a/src/lib/environment/registry.ts
++++ b/src/lib/environment/registry.ts
+@@ -318,3 +318,3 @@
+     try {
+-      response = await this.fetcher(`${this.url}${path}`, { ...init, headers, redirect: "manual" });
++      response = await this.fetcher(`${this.url}${path}`, { ...init, headers, redirect: !token && path.startsWith("/api/v1/search?") ? "follow" : "manual" });
+     } catch {

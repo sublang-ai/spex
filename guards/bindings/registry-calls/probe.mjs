@@ -3,12 +3,14 @@
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse, stringify } from 'yaml';
 
-import { Environment } from '../../../dist/commands/environment.js';
+import { Environment, registrySettings } from '../../../dist/commands/environment.js';
 import { parseLock, serializeLock } from '../../../dist/lib/environment/lock.js';
 import { credentialsPath, fileCredentialStore } from '../../../dist/lib/git-host.js';
 import { homeFilePath, newHomeFile } from '../../../dist/lib/home-file.js';
@@ -68,11 +70,41 @@ function observe(request, body, issued) {
   return { registryFrom: [...registry], spaceFrom: [...space], other };
 }
 
-// A fresh environment and one in-process transport per test. All client
+// Keep both listeners alive until the fetch settles. A failed response
+// from the second still counts as delivery. Name ports by fixture role,
+// independently of which URL the client chose or which server saw traffic.
+export async function redirectProbe(t, first, second) {
+  const labels = new Map();
+  const hops = [];
+  async function listen(label, target) {
+    const server = createServer(async (req, res) => {
+      const hop = { url: at + req.url, headers: new Headers(req.headers), body: '' };
+      hops.push(hop);
+      for await (const bytes of req) hop.body += bytes.toString();
+      if (target) {
+        res.writeHead(302, { location: target + req.url });
+        hop.redirect = true;
+      } else res.writeHead(502);
+      res.end();
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => server[Symbol.asyncDispose]());
+    const at = 'http://127.0.0.1:' + server.address().port;
+    labels.set(at, label);
+    return at;
+  }
+  const target = await listen(second);
+  const source = await listen(first, target);
+  return probe(t, source, { receivers: { labels, hops } });
+}
+
+// A fresh environment and one transport per test. All client
 // and credential lookup code runs as built in the copy.
-export function probe(t, origin, { registries = [], spaces = [], expired, revokeFirst = false } = {}) {
+export function probe(t, origin, { registries = [], spaces = [], expired, revokeFirst = false, homeOrigin = origin, receivers } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'spex-registry-calls-'));
   const home = join(root, 'home');
+  const calls = [];
   const previous = process.env.SPEX_HOME;
   const line = recorder(t.name);
   t.after(() => {
@@ -80,11 +112,12 @@ export function probe(t, origin, { registries = [], spaces = [], expired, revoke
     else process.env.SPEX_HOME = previous;
     rmSync(root, { force: true, recursive: true });
     line('end');
+    assert.ok(calls.length > 0, 'no registry dispatch');
   });
   process.env.SPEX_HOME = home;
   mkdirSync(home);
   const file = homeFilePath(home);
-  const info = newHomeFile(file, { env: { SPEX_HOST_URL: origin }, own: 'reader' });
+  const info = newHomeFile(file, { env: { SPEX_HOST_URL: homeOrigin }, own: 'reader' });
   const issued = new Map();
   function issue(at, scope) {
     const id = issued.size;
@@ -94,37 +127,67 @@ export function probe(t, origin, { registries = [], spaces = [], expired, revoke
     issued.set(refresh, { origin: at, scope, kind: 'refresh' });
     return { access, refresh, accessExpiresAt: Number.MAX_SAFE_INTEGER };
   }
+  // Seed registry slots before adding legacy entries, so a broken
+  // fallback on read cannot defeat setup through replace(null, pair).
+  for (const at of registries) {
+    const pair = issue(at, 'registry');
+    if (at === expired) pair.accessExpiresAt = 0;
+    assert.ok(fileCredentialStore(home, at).replace(null, pair));
+  }
   // What an earlier version left where it signed in to a Space: the pair
   // under the bare origin and the entry in home.yaml. No code writes
   // either any more.
   const account = { id: 'reader', login: 'reader', displayName: 'Reader' };
   info.instances = spaces.map(at => ({ origin: at, clientId: 'spex', account }));
   if (spaces.length > 0) {
-    mkdirSync(join(home, 'local'), { mode: 0o700 });
-    const hosts = Object.fromEntries(spaces.map(at => [at, issue(at, 'space')]));
-    writeFileSync(credentialsPath(home), stringify({ format: 1, hosts }), { mode: 0o600 });
-  }
-  for (const at of registries) {
-    const pair = issue(at, 'registry');
-    if (at === expired) pair.accessExpiresAt = 0;
-    assert.ok(fileCredentialStore(home, at).replace(null, pair));
+    mkdirSync(join(home, 'local'), { mode: 0o700, recursive: true });
+    const path = credentialsPath(home);
+    const hosts = existsSync(path) ? parse(readFileSync(path, 'utf8')).hosts : {};
+    for (const at of spaces) hosts[at] = issue(at, 'space');
+    writeFileSync(path, stringify({ format: 1, hosts }), { mode: 0o600 });
   }
   writeFileSync(file, JSON.stringify(info));
   writeFileSync(join(root, 'spex.yaml'), `format: 2\nregistry: ${origin}\npackages: {}\n`);
   const env = new Environment(root);
+  // Calls are awaited in order. Keep the input to each operation across
+  // its internal sends (refresh, result indexes), before client lookup.
+  let selected = origin;
   const current = env.registryOf(env.readRequests().requests).origin;
-  const calls = [];
+  const fetch = globalThis.fetch;
   line('start');
 
   t.mock.method(globalThis, 'fetch', async (input, init) => {
     const request = new Request(input, init);
     const { origin: to, pathname } = new URL(request.url);
-    const params = { to, ...grants(home), discovery: pathname === descriptor };
+    const label = at => receivers?.labels.get(at) ?? at;
+    const params = {
+      to: label(selected), ...grants(home), discovery: pathname === descriptor,
+      search: pathname === '/api/v1/search', redirect: false,
+    };
+    calls.push({ to, pathname, method: request.method, redirect: request.redirect });
+    // Only these two controlled origins may reach the network. Node's
+    // internal redirect hops bypass the wrapper but reach the listeners.
+    if (receivers?.labels.has(to)) {
+      const hops = receivers.hops;
+      try {
+        return await fetch(request);
+      } finally {
+        const received = hops.splice(0);
+        params.redirect = received.some(hop => hop.redirect);
+        const credentials = received.map(hop => observe(hop, hop.body, issued));
+        const effect = {
+          contacted: [...new Set(received.map(hop => label(new URL(hop.url).origin)))],
+          registryFrom: [...new Set(credentials.flatMap(c => c.registryFrom))],
+          spaceFrom: [...new Set(credentials.flatMap(c => c.spaceFrom))],
+          other: credentials.some(c => c.other),
+        };
+        line('record', { event: 'call', params, effect });
+      }
+    }
     const bytes = new Uint8Array(await request.arrayBuffer());
     const body = new TextDecoder().decode(bytes);
-    const effect = observe(request, body, issued);
+    const effect = { contacted: [to], ...observe(request, body, issued) };
     line('record', { event: 'call', params, effect });
-    calls.push({ to, pathname, method: request.method, redirect: request.redirect });
     if (revokeFirst && calls.length === 1) {
       return Response.json({ error: { code: 'token_revoked', message: 'The presented grant was revoked.' } }, { status: 401 });
     }
@@ -162,10 +225,22 @@ export function probe(t, origin, { registries = [], spaces = [], expired, revoke
 
   return {
     calls,
-    index: (at = current) => env.registryAt(at).index(pkg),
-    describe: (at = current) => env.registryClientAt(at).describe(),
+    search() {
+      selected = origin;
+      const target = env.registryOf(registrySettings(env.requestsFile));
+      return env.registryAt(target.origin).search('kit');
+    },
+    index(at) {
+      selected = at ?? origin;
+      return env.registryAt(at ?? current).index(pkg);
+    },
+    describe(at) {
+      selected = at ?? origin;
+      return env.registryClientAt(at ?? current).describe();
+    },
     // Exercise the CLI's exact-install choice with a parsed lock entry.
     locked(at) {
+      selected = at;
       const source = { registry: at, version, checksum };
       const entry = { source, requiredBy: [], main: ['skills/greet'], files: inventory.map(({ size, ...file }) => file) };
       const lock = parseLock(serializeLock({ format: 2, requests: checksum, packages: { [pkg]: entry } }));
@@ -173,6 +248,7 @@ export function probe(t, origin, { registries = [], spaces = [], expired, revoke
       return registry.archive(pkg, version);
     },
     async packageCalls(at) {
+      selected = at;
       const registry = env.registryAt(at);
       await registry.search('kit');
       await registry.version(pkg, version);

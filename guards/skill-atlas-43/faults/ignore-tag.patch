@@ -1,0 +1,11 @@
+Accept the current document even when the writer supplied an older version.
+
+diff --git a/skills/skill-atlas/scripts/lib/state.mjs b/skills/skill-atlas/scripts/lib/state.mjs
+--- a/skills/skill-atlas/scripts/lib/state.mjs
++++ b/skills/skill-atlas/scripts/lib/state.mjs
+@@ -442,5 +442,4 @@
+       if (!cur.valid) return { status: 409, value: { error: 'invalid-pipelines', message: `${cur.error}; send X-Skill-Atlas-Replace-Invalid: 1 to set it aside and replace it`, path: cur.file } };
+       if (ifMatch === undefined) return { status: 428, value: { error: 'precondition-required', message: 'send If-Match with the ETag of GET /api/pipelines' } };
+-      if (ifMatch !== cur.etag) return changed(cur.etag);
+     }
+     let doc;

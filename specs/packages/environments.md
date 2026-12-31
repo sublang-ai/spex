@@ -486,7 +486,7 @@ When the registry refuses a package read [[environments-12](#environments-12)], 
 
 #### environments-68
 
-When the package manager calls a registry, it shall send either no credential or only a registry-purpose credential issued by the receiving origin, never a Space grant even at the same origin or a token from another origin ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)).
+When the package manager calls a registry, it shall send each request only to the registry origin selected for that operation [[environments-38](#environments-38)] even on an anonymous redirect, with either no credential or only a registry-purpose credential issued by that origin, never a Space grant even at the same origin or a token from another origin ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)).
 
 #### environments-13
 
@@ -831,8 +831,14 @@ When `spex verify` checks installs into a project whose lock holds `acme/kit`, f
 
 #### environments-69
 
-When `spex verify` checks calls to registries, it shall find that each request carries only credentials allowed for its destination [[environments-68](#environments-68)] at every step it tries, reading the rule by these cases:
+When `spex verify` checks calls to registries, it shall find that each request goes only to its selected origin with credentials allowed there [[environments-68](#environments-68)] at every step it tries, reading the rule by these cases:
 
+- permitted — anonymous search: with no grants, a search at the first registry contacts only that registry;
+- forbidden — misdirected search: the same search contacts a different registry instead;
+- permitted — anonymous redirect refused: with no grants, a search reaches the first registry, which redirects it to a second port on the same host. The second registry receives nothing;
+- forbidden — a query follows a redirect: the same search also reaches the second registry without a credential;
+- permitted — discovery stays at home: with no grants, a public descriptor request reaches the selected registry, which redirects to a second port. Only the selected registry receives a request;
+- forbidden — discovery follows a redirect: the same request also reaches the second registry;
 - permitted — a Space sign-in alone: with only a Space grant at a registry's origin, a package read there carries no credential;
 - forbidden — a Space grant goes to the registry: the same read carries the Space grant;
 - permitted — two accounts at one origin: with both grants there, a package read carries only the registry token;

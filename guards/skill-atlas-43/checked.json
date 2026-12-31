@@ -1,0 +1,15 @@
+{
+  "code": {
+    "sha256": "19ff5d639804b3fac5eac72b0a58bd0878514e27146d06092d7eef986fb0c39b"
+  },
+  "faults": {
+    "sha256": "71f42c10d8a2614cf1da9a8197fb8b044dfd43ad9909db62d24545e1477959d3"
+  },
+  "format": 2,
+  "model": {
+    "proofs": "342a744",
+    "sha256": "d2e2c1de01a6dfa12d8a7415ff208429434f743ad8dae7a88484364e601b04b0",
+    "spex": "10.0.0",
+    "tlc": "2.19"
+  }
+}

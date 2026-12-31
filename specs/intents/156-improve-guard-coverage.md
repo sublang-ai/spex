@@ -5,10 +5,12 @@
 
 ## Status
 
-Comparison and selection skill correction complete (2026-12-30).
+Implementation complete (2026-12-30). Full review and delivery remain pending.
 `f088cfe1` settled the trial scope.
 Both readers using `guard-candidates` 2.3.1 found the two missed starting states in the [shift-swap reruns](../../docs/guard-candidates/evaluation.md#repeating-shift-swap-with-231).
-Rule choices, wording and guard approvals are pending.
+The person chose the selected registry even for anonymous calls, preservation of other credentials at each change, the final version and lock check for Atlas, and protection of unmarked folders even under legacy records.
+The person approved all five guards. This change strengthens [[environments-69](../packages/environments.md#environments-69)], adds [[storage-75](../packages/storage.md#storage-75)] and [[skill-atlas-43](../packages/skill-atlas.md#skill-atlas-43)], and renews [[storage-67](../packages/storage.md#storage-67)] because it cites the revised [[storage-19](../packages/storage.md#storage-19)].
+The local branch `placement-guard` keeps the extended placement guard and its wording together for the separate repair of [three folder losses](../../docs/guard-candidates/evaluation.md#what-the-placement-guard-found).
 
 ## Intent
 
@@ -19,7 +21,7 @@ Use shift-swap to test selection against misleading specs.
 
 - [x] A comparison on both projects, with misses in each direction distinguished from variation between runs.
 - [x] Corrections to either skill where the trial demonstrates a fault.
-- [ ] Strengthened or new guards chosen and approved by the person, with remaining gaps and any breaches reported.
+- [x] Strengthened or new guards chosen and approved by the person, with remaining gaps and any breaches reported.
 
 ## Tasks
 
@@ -28,7 +30,7 @@ Use shift-swap to test selection against misleading specs.
    - Give all four Spex runs the [defect ledger](../../docs/guard-candidates/defects.md) read-only and retain the binding notes. Withhold prior rankings and reviews. Keep the shift-swap key outside every selector's workspace.
    - After all eight reports are in, compare the Spex results with earlier studies and score shift-swap against its key. Match by obligation and distinguishing failure, including alternates and gaps in existing guards.
 2. [x] For each skill fault found, correct its cause in one commit with the affected instructions, translations, checks and specs. Repeat the affected trial.
-3. [ ] For each chosen rule, strengthen its guard in place or add a guard for an independent outcome, one commit per guard.
+3. [x] Strengthen existing guards or add guards for independent outcomes. Deliver the four passing guards together and keep the failing placement work on its own local branch as requested.
    - Group rules, permitted and forbidden cases and coverage recommendations for the person. Leave competing readings unranked and settle wording before modeling ([DR-277](../decisions/277-a-rule-names-the-outcome-to-protect.md)).
    - Use `guard` 7.1.0. Have an independent reader write the account before the guard lead reads the study's implementation histories and faults ([DR-275](../decisions/275-the-model-accounts-for-the-behavior-around-its-rule.md)).
 

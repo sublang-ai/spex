@@ -3,11 +3,27 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { probe } from './probe.mjs';
+import { probe, redirectProbe } from './probe.mjs';
 
 const first = 'https://packages.invalid';
 const second = 'https://packages.invalid:8443';
 const both = { registries: [first], spaces: [first] };
+
+test('anonymous search uses the project registry with another home origin', async (t) => {
+  const client = probe(t, first, { homeOrigin: second });
+  await client.search();
+  assert.deepEqual(client.calls.map(c => c.pathname), ['/api/v1/search', '/api/v1/packages/acme/kit']);
+});
+
+for (const operation of ['search', 'describe']) {
+  test(`anonymous ${operation} receives a redirect across ports`, async (t) => {
+    const client = await redirectProbe(t, first, second);
+    // The target also fails. Only the two receivers can distinguish
+    // refusing the redirect from following it and failing there.
+    await assert.rejects(client[operation]());
+    assert.equal(client.calls[0].pathname, operation === 'search' ? '/api/v1/search' : '/api/v1/registry');
+  });
+}
 
 test('a package read with only a Space sign-in', async (t) => {
   const client = probe(t, first, { spaces: [first] });
@@ -44,7 +60,7 @@ test('a revoked registry grant leaves a Space sign-in for the next read', async 
   assert.equal(client.calls.length, 2);
 });
 
-// Every declared combination of the home's slots, request kind and
+// Every combination of the home's slots and read or discovery
 // destination. Reuse the same clients across the two kinds of calls.
 const subsets = [[], [first], [second], [first, second]];
 for (const registries of subsets) {

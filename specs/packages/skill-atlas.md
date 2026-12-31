@@ -129,12 +129,19 @@ When the page asks to rescan, the server shall scan again, reading the rules and
 
 #### skill-atlas-12
 
-When the page saves the pipelines document, the server shall write it to the state folder only where it has the pipelines shape and the stored file is the version the page last read:
+When the page saves the pipelines document, the server shall write it to the state folder only where it has the pipelines shape and the stored version still matches the page's read at the checks in [[skill-atlas-42](#skill-atlas-42)]:
 
 - a document of another shape is refused and the stored file stands;
 - a document sent over 1 MiB, or over it as it would be stored, is refused and the stored file stands, and a stored file over it as a save would store it cannot be read as a pipelines document, so every document read can be saved again as it was served;
-- a save against a file changed since is refused and the stored file stands, the check and the write being one step among every server sharing the state folder [[skill-atlas-41](#skill-atlas-41)];
+- a save against a changed version is refused with the stored file standing [[skill-atlas-42](#skill-atlas-42)];
 - a stored file that cannot be read as a pipelines document is reported as such, never as empty, and is replaced only on the page's explicit request, the file kept beside it under another name.
+
+#### skill-atlas-42
+
+When the server or the `pipelines` command saves a pipelines document against a supplied version, it shall replace the stored version only if that version matches under the lock and the version and lock ownership still match at the final check [[skill-atlas-41](#skill-atlas-41)]:
+
+- among writers sharing the lock, once one changes a version, a save still naming the earlier version cannot replace that change;
+- a change by an editor outside the lock is protected through the final check, with no guarantee for an edit made between that check and replacement.
 
 #### skill-atlas-41
 
@@ -348,6 +355,18 @@ When the server is started on a free port by the test, the test shall assert:
 - an exported file holding the atlas, the catalogs and `--lang`'s language with no text able to close its data element and a value holding `$&` kept as written [[skill-atlas-22](#skill-atlas-22)];
 - an edited presets file, an edited label file and an edited catalog returned by the next read of the settings [[skill-atlas-23](#skill-atlas-23)];
 - every text the page looks up present in the `zh-CN` catalog and no other, an original file returned with the language of its own text, and the page's catalog and label files chosen, from tags their file names order otherwise, by the rule a skill's translation is, each label file under its own tag [[skill-atlas-29](#skill-atlas-29)].
+
+#### skill-atlas-43
+
+When `spex verify` checks saves of a valid pipelines document, it shall find that a save replaces only the version it checked while holding the lock [[skill-atlas-42](#skill-atlas-42)], reading the rule by these cases:
+
+- permitted — current save: the page reads a document and saves a different one against that unchanged version. Its edit stands;
+- permitted — one winner: the page and the command read the same version, the page saves a change, and the command's save is refused with the page's edit standing;
+- forbidden — a stale save wins: the same command replaces the page's edit;
+- permitted — an intervening edit stands: after the page's save checks the version under the lock, an editor changes the file before the final check. The save is refused and the editor's change stands;
+- forbidden — a detected edit is lost: the same save replaces the editor's change;
+- permitted — a lost lock: the command's save loses its lock before the final check. The save is refused and the document stands;
+- forbidden — a former holder writes: the same save replaces the document after losing the lock.
 
 #### skill-atlas-26
 

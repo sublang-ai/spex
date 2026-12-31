@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+events:
+  # Begin one operation in a fresh home. The first registry reads its
+  # slot (absent at sign-in, malformed at cleanup, current otherwise).
+  # operation: 0 sign-in, 1 refresh, 2 sign-out, 3 malformed sign-out.
+  # The second registry starts with pair 1. A separate Space pair stands
+  # at the first origin. No second begin until this operation ends.
+  begin:
+    params: { operation: 0..3 }
+  # While the first caller waits, another writer sets the second
+  # registry slot. Repeatable, including restoring the same pair.
+  # pair: 0 absent, 1 original, 2 renewed (distinct in all fields).
+  change:
+    params: { pair: 0..2 }
+  # The pending caller completes its store operation under the file
+  # lock, ending the round. The target is still as read. Successful I/O.
+  # other: the second registry's pair at publication as numbered above,
+  # or 3 for any other contents. spaceKept: the Space slot still has
+  # exactly its three original fields. Observe each publication, even
+  # if undone. With no publication, observe the file on return.
+  commit:
+    effect: { other: 0..3, spaceKept: bool }
+files: [src, tsconfig.json, package.json]
+code: [src/lib/git-host.ts, src/lib/files.ts, src/lib/instance.ts, src/commands/login.ts]
+commands:
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+sinks: [credentials.yaml, credentialsPath]
+apart:
+  - src/credential-refresh.integration.test.ts
+  - src/credential-writes.integration.test.ts
+  - src/registry-purpose.integration.test.ts
+  - src/testing/earlier-home.test.ts

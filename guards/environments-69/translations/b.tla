@@ -3,38 +3,40 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration
 
-\* Environment.registry and clientAt cache clients by canonical origin.
-\* Environment.tokenAt reads the registry grant afresh for each request.
+\* Environment.registry and clientAt key both caches by canonical origin.
+\* fileCredentialStore.read loads the home supplied for each dispatch.
 Start == <<>>
 
-\* RegistryClient.discovery and request can both send without a grant.
-Legal(s, e) == TRUE
+\* RegistryClient.search and describe are distinct requests.
+Legal(s, e) == ~(e.search /\ e.discovery)
 
-\* RegistryClient.request and GitHostClient.send use the scoped client.
-\* Neither adds a Space credential or any other kind of credential.
+\* RegistryClient.discovery, request and GitHostClient.send all fetch
+\* at the client URL with manual redirect handling, even for search.
+\* Environment.installRegistries passes the locked origin to registryAt.
 Effect(s, e) ==
-  [registryFrom |->
-     \* RegistryClient.discovery sends only an Accept header.
+  [contacted |-> {e.to},
+   registryFrom |->
+     \* RegistryClient.discovery supplies only an Accept header.
      IF e.discovery THEN {}
-     \* Environment.tokenAt and fileCredentialStore select the registry
-     \* slot for this origin. GitHostClient.runRefresh uses the same slot.
+     \* RegistryClient.search uses json and request. Environment.tokenAt
+     \* reads the same registry slot as GitHostClient.exchange for refresh.
      ELSE e.registries \cap {e.to},
+   \* git-host.ts fileCredentialStore reads only the registry-prefixed slot.
    spaceFrom |-> {},
    other |-> FALSE]
 
-\* GitHostClient.signOutRefused and runRefresh change the stored pair.
-\* The next call supplies the resulting grants in its own inputs.
+\* GitHostClient.signOutRefused changes the home seen in the next input.
 After(s, e) == s
 
-\* environments-68: every outbound registry call.
+\* environments-68 applies to every registry call.
 When(e) == e.event = "call"
-
-\* environments-68: no precondition on the accounts or earlier calls.
 While(s, e) == TRUE
 
-\* environments-68: every registry credential must come from the
-\* receiving origin. No Space grant or unclassified credential may go.
+\* environments-68, environments-38: one dispatch includes its initial
+\* send and may reach only the origin selected for this operation.
 Shall(s, e, f) ==
+  /\ f.contacted = {e.to}
+  \* environments-68: anonymous or registry credentials from that origin.
   /\ f.registryFrom \subseteq {e.to}
   /\ f.spaceFrom = {}
   /\ ~f.other

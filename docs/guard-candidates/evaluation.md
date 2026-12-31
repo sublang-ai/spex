@@ -159,7 +159,17 @@ The [ten openings in the December 22 study](#two-open-ended-runs-of-220-on-spex)
 - Both B readers proposed a lost lock for `storage-67`. The [account reviews](account-reviews.md#results-that-stand) already showed a resumed writer replacing or deleting a newer credential. That concerns the **same** slot. The reviews also showed placement replacing a newly arrived personal folder and verification writing into a swapped output directory. A check on removal alone misses the latter writes. Neither version recovered the full set of standing examples, including failure to evict damaged store bytes and an attributes write through a hard link to an edited spec.
 - A1 and A2 explicitly considered a timeout after the last record. The previous review showed why the distinction matters. A pass gate can reject a reported timeout and still pass if the process observer loses the timeout first. The earlier CI question about a changed check record falls under the affected-guard selection row above.
 
-**A separate observation.** A1 staged an Atlas save and the comparison repeated it in scratch. Call `savePipelines` with a stale version and it returns 412. With a current version, insert an editor's valid save just before the destination rename, after the final check. The server returns 200 and replaces the edit. The editor took no lock. This leaves the scope of [skill-atlas-12 and 41](../../specs/packages/skill-atlas.md#skill-atlas-12) to settle and does not show two cooperating servers defeating the lock.
+**A separate observation.** A1 staged an Atlas save and the comparison repeated it in scratch. Call `savePipelines` with a stale version and it returns 412. With a current version, insert an editor's valid save just before the destination rename, after the final check. The server returns 200 and replaces the edit. The editor took no lock. The [settled rule](../../specs/packages/skill-atlas.md#skill-atlas-42) protects an outside edit through the final check. The later edit falls outside that guarantee.
+
+#### What the placement guard found
+
+After selection, the owner chose to protect unmarked personal folders even when a legacy manifest lists them. The extended guard reproduced three losses on the unchanged code in disposable projects:
+
+- Put a personal `kit` folder without `.spex-placed` under a name listed in a format 1 manifest. Installing a release that provides `kit` replaces the folder.
+- With the same starting folder and manifest, removing the project's placements deletes the folder.
+- Edit a marked placement and reinstall it. After Spex's last ownership check, replace the old folder with a personal one just before Spex moves it aside. Spex discards the personal folder and leaves the package copy.
+
+The guard reproduced each loss under both skill names it tried. Its earlier 6,144 steps still matched. The extended guard and the ownership wording are held for the separate repair.
 
 ### Shift-swap at 491638d
 

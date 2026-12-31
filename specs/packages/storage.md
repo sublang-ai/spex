@@ -45,11 +45,15 @@ The home file shall encode `home.yaml` as exactly `{format, device, origin, inst
 
 The credential store shall encode `local/credentials.yaml` as exactly `{format: 1, hosts: {<slot>: {access, accessExpiresAt, refresh}}}`, created owner-only [[storage-57](#storage-57)]: keyed by `registry:<origin>` for an independent registry grant and by the instance's origin for a Space grant [[storage-2](#storage-2)], legacy origin-only entries remaining Space grants, the app token that instance issued to this device, its access secret with its expiry in Unix milliseconds, and its refresh secret, written at its sign-in and at every refresh and removed at its sign-out or on its refusal, each as a versioned write of that instance's pair ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
 
-- each write or removal compares and updates the slot in one step across writers [[storage-66](#storage-66)], reporting a mismatch to the writer, keeping every other slot and removing the file with the last pair;
+- each write or removal compares and updates the slot in one step across writers [[storage-66](#storage-66)], reporting a mismatch to the writer, preserving the other slots [[storage-74](#storage-74)] and removing the file with the last pair;
 - a writer holds the file's lock [[storage-69](#storage-69)] for that step alone, and one that cannot take it or no longer holds it fails without a change, telling the person another Spex process is changing the file;
-- a malformed entry for that instance is refused by every read and write, except that a sign-out which could not read it removes it in one step, every other instance's pair kept, unless a well-formed pair stands there by then, which stays;
+- a malformed entry for that instance is refused by every read and write, except that a sign-out which could not read it removes it in one step, the other slots preserved [[storage-74](#storage-74)], unless a well-formed pair stands there by then, which stays;
 - a file of another format, or with no hosts map, is refused and left as it is, no refusal, diagnostic or warning repeating the file's content and the format named only where it is a number;
 - no credential enters a tracked file.
+
+### storage-74
+
+When Spex writes or removes a credential in one slot [[storage-19](#storage-19)], it shall preserve every other slot as it stands at that change, including its absence or its access secret, expiry and refresh secret, even if another writer changed it after the first writer's original read.
 
 ### storage-66
 
@@ -130,6 +134,19 @@ When `spex verify` checks credential writes and removals, it shall find that onl
 - forbidden — access secret changed: a refresh reads a pair, another writer changes only the access secret and the refresh writes to the file, even briefly.
 - forbidden — expiry changed: a sign-out reads a pair, a new sign-in changes only the access expiry and the sign-out removes the pair.
 - forbidden — refresh secret changed: a request reads a pair, a new sign-in changes only the refresh secret and the registry's refusal of the earlier request removes the new pair.
+
+### storage-75
+
+When `spex verify` checks credential changes, it shall find that each change preserves the other slots [[storage-74](#storage-74)], reading the rule by these cases:
+
+- permitted — two purposes at one origin: a registry refresh leaves the Space pair at the same origin and a second registry's pair unchanged;
+- forbidden — a Space grant disappears: the same refresh drops the Space pair;
+- permitted — another refresh stands: after the first registry's read, the second registry refreshes its pair. The first registry signs out and the second registry's new pair stands;
+- forbidden — a refresh is rolled back: the same sign-out restores the second registry's old pair;
+- permitted — another sign-out stands: after the first registry's read, the second registry signs out. The first registry refreshes its pair and the second slot stays empty;
+- forbidden — a grant returns: the same refresh restores the second registry's removed pair;
+- permitted — a malformed sign-out: clearing an unreadable first registry entry at sign-out leaves a second registry's pair untouched;
+- forbidden — cleanup loses another login: the same cleanup removes the second pair.
 
 ### storage-68
 

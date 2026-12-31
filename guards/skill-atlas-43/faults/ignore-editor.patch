@@ -1,0 +1,11 @@
+Trust the snapshot taken under the lock through publication.
+
+diff --git a/skills/skill-atlas/scripts/lib/state.mjs b/skills/skill-atlas/scripts/lib/state.mjs
+--- a/skills/skill-atlas/scripts/lib/state.mjs
++++ b/skills/skill-atlas/scripts/lib/state.mjs
+@@ -457,5 +457,4 @@
+     let version = cur.version;
+     const check = () => {
+-      if (storedVersion(cur.file) !== version) throw new PipelinesChangedError();
+       assertHeld();
+     };

@@ -8,15 +8,23 @@ values:
   origin:
     declared: [https://packages.invalid, https://packages.invalid:8443]
 events:
-  # One outbound request from the package manager, observed at fetch.
+  # One dispatch by the package manager including all HTTP hops.
   # Each request is a separate call, including a refresh before a read,
   # a read after a refusal and a request to a locked source. The service
   # answers after the send. Its answer and changes to the home between
   # sends are reflected in the next call's inputs.
   call:
     params:
-      # The receiving origin of the actual request URL.
+      # The canonical origin selected by the caller, project or lock
+      # before looking up a client, independent of the actual request.
+      # A redirect response names another port. It ends this dispatch
+      # once the transport returns. The default Node fetch is used for
+      # redirects. Server answers arrive after the initial send.
       to: origin
+      redirect: bool
+      # A search query, distinct from public discovery. A call cannot
+      # be both. Other sends include package reads and token refresh.
+      search: bool
       # Origins with a registry grant and origins with a Space grant, one
       # an earlier version stored there, in the home for this call. Each
       # grant has its own distinct secrets.
@@ -31,6 +39,8 @@ events:
     effect:
       # Issuers of all registry credentials and of all Space credentials
       # actually sent, respectively, including a refresh secret in a body.
+      # All origins actually contacted, including transport redirects.
+      contacted: set of origin
       registryFrom: set of origin
       spaceFrom: set of origin
       # A credential that cannot be attributed to either kind of grant.
