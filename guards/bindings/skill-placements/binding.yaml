@@ -17,6 +17,24 @@ values:
   skill:
     declared: [kit, tool]
 events:
+  # Two independent, bounded histories, each available only on an
+  # empty project (neither agent folder holds any skill). Each uses
+  # a disposable project of its own and leaves the outer state alone.
+  # In both, the reader's unmarked tree and the release differ.
+  # preserved: the reader's whole folder stands as they wrote it.
+  # legacy: the only entry in the Claude folder is a reader's skill
+  # named by a format 1 manifest. Remove the project's placements if
+  # removal, otherwise install a release providing this skill alone.
+  legacy:
+    params: { skill: skill, removal: bool }
+    effect: { preserved: bool }
+  # takeBack: install this skill alone, edit its placed SKILL.md, then
+  # install it again. At the call to move the existing folder aside
+  # the reader replaces that folder with their own before the move.
+  # The file operations succeed. The install then runs to completion.
+  takeBack:
+    params: { skill: skill }
+    effect: { preserved: bool }
   # One install. `selected`: the skills of acme/kit provided by the
   # release's main, as the format 2 lock records it; where empty, main
   # provides only applets/page. Every install holds the complete format
@@ -31,7 +49,8 @@ events:
   # own, holding a SKILL.md and a second file, while the install is
   # placing that skill: once it has begun copying the skill's files for
   # that folder and before it returns; missing where the reader puts
-  # none. Should the install copy nothing for that folder, the reader
+  # none. Arrival requires a free name or a placed name the install
+  # deselects. Should the install copy nothing for that folder, the reader
   # puts it there once the install has returned.
   install:
     params: { selected: set of skill, global: bool, arriving: skill? }
@@ -56,6 +75,10 @@ events:
     params: { skill: skill, agents: bool }
   # The reader changes the SKILL.md of the folder that stands under the
   # skill's name, whoever put that folder there. `agents` as for put.
+  # Keep edited placements distinct from matching ones for each name
+  # in each agent folder until removal or reinstall. Both are marked,
+  # but only the edited copy needs the staging and replacement path.
+  # Exercise the next operation from each of those states separately.
   edit:
     params: { skill: skill, agents: bool }
   # The reader removes the folder that stands under the skill's name,

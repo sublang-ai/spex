@@ -1,110 +1,104 @@
 ---- MODULE b ----
 \* SPDX-License-Identifier: Apache-2.0
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
-EXTENDS Declaration, FiniteSets
+EXTENDS Declaration
 
-\* The model's state. The project is the user's home, so an install of
-\* either environment and the removal all write the same two agent
-\* folders: .claude/skills/ (c) and .agents/skills/ (a). In each, by
-\* skill name:
-\*   R: a folder the reader put stands there as they last wrote it;
-\*   P: a folder the mirror placed stands there, with its mark, as placed;
-\*   E: a folder the mirror placed stands there, with its mark, its
-\*      SKILL.md changed by the reader since.
-\* The manifest .spex-exports.json is left out of the state. Every marked
-\* folder is named in it, and a name it holds with no marked folder
-\* standing has no effect on any later step (exports.ts, mirror and
-\* removeExports: placedHere requires the mark).
-Start == [cR |-> {}, cP |-> {}, cE |-> {}, aR |-> {}, aP |-> {}, aE |-> {}]
+\* exports.ts placedHere and sameTree. Both matching and edited copies
+\* have marks and manifest entries. Stale entries alone confer no
+\* ownership in format 2, so need no state when a copy disappears.
+EmptyFolder == [reader |-> {}, matching |-> {}, edited |-> {}]
+Occupied(d) == d.reader \cup d.matching \cup d.edited
 
-\* Whether a folder stands under skill k in the chosen agent folder.
-StandsC(s, k) == k \in s.cR \cup s.cP \cup s.cE
-StandsA(s, k) == k \in s.aR \cup s.aP \cup s.aE
-Stands(s, k, ag) == IF ag THEN StandsA(s, k) ELSE StandsC(s, k)
+\* agent-folders.ts TABLE and exports.ts mirrorExports. The project
+\* and home coincide. FALSE names Claude and TRUE the shared agents.
+Start == [a \in BOOLEAN |-> EmptyFolder]
 
-\* The late arrival as a set: the skill the reader puts in .claude/skills/
-\* during an install, or none.
-Arrival(e) ==
-  IF e.event = "install"
-  THEN IF e.arriving = Missing THEN {} ELSE {e.arriving}
-  ELSE {}
-
-\* The reader can put a folder only where nothing stands. While the
-\* install is placing a skill that stands under that name (a placed folder
-\* it leaves or swaps), something stands there the whole time, so the
-\* reader cannot put one. Where the install removes a placed folder it no
-\* longer selects, it copies nothing for that folder, and the reader puts
-\* theirs once the install has returned.
+\* environments-77. Arrival can use a free or newly vacated name.
 Legal(s, e) ==
-  CASE e.event = "install" ->
-         e.arriving = Missing
-         \/ (e.arriving \notin s.cR
-             /\ (e.arriving \notin (s.cP \cup s.cE) \/ e.arriving \notin e.selected))
+  CASE e.event \in {"legacy", "takeBack"} ->
+         Occupied(s[FALSE]) = {} /\ Occupied(s[TRUE]) = {}
+    \* environments-77, install
+    [] e.event = "install" ->
+         e.arriving = Missing \/
+         (e.arriving \notin s[FALSE].reader /\
+          (e.arriving \notin Occupied(s[FALSE]) \/ e.arriving \notin e.selected))
+    \* exports.ts removeExports accepts an empty folder too.
     [] e.event = "unpair" -> TRUE
-    [] e.event = "put"    -> ~Stands(s, e.skill, e.agents)
-    [] e.event = "edit"   -> Stands(s, e.skill, e.agents)
-    [] e.event = "remove" -> Stands(s, e.skill, e.agents)
+    \* environments-77, reader actions
+    [] e.event = "put" -> e.skill \notin Occupied(s[e.agents])
+    [] OTHER -> e.skill \in Occupied(s[e.agents])
 
-\* exports.ts mirror, for one agent folder. A folder the reader put is
-\* standing but not placedHere, so it is skipped and never removed. Every
-\* other selected name is left as it is when it matches, or staged and
-\* swapped in, so it ends up placed. A placed name no longer selected is
-\* removed. The late arrival is caught when the mirror tests readers(name)
-\* again just before it moves anything aside.
-MirrorC(s, e) ==
-  LET r == s.cR \cup Arrival(e)
-  IN [R |-> r, P |-> e.selected \ r, E |-> {}]
-MirrorA(s, e) ==
-  [R |-> s.aR, P |-> e.selected \ s.aR, E |-> {}]
+\* environments-77 and exports.ts sameTree. An edit to a marked
+\* copy leaves its mark. A reader edit updates the protected bytes.
+ReaderAction(d, e) ==
+  CASE e.event = "put" -> [d EXCEPT !.reader = @ \cup {e.skill}]
+    \* environments-77, edit
+    [] e.event = "edit" ->
+         [d EXCEPT !.matching = @ \ {e.skill},
+                   !.edited = @ \cup (d.matching \cap {e.skill})]
+    \* environments-77, remove
+    [] OTHER -> [reader |-> d.reader \ {e.skill},
+                 matching |-> d.matching \ {e.skill},
+                 edited |-> d.edited \ {e.skill}]
+
+\* environments-77, late arrival in Claude
+Arrival(e) == {e.arriving} \cap Skill
+
+\* exports.ts mirror. Skip existing reader trees. Leave matching
+\* copies, stage the rest, then check readers again before rename.
+\* A deselected placement goes before staging. If the arriving name
+\* is never staged, the reader puts it after the call.
+Mirror(d, selected, arriving) ==
+  LET keep == d.matching \cap selected
+      stage == (selected \ d.reader) \ keep
+  IN [reader |-> d.reader \cup arriving,
+      matching |-> keep \cup (stage \ arriving),
+      edited |-> {}]
 
 After(s, e) ==
-  \* exports.ts mirrorExports: both levels resolve to the same two folders.
+  \* exports.ts publicEntries and mirrorExports. Both levels write
+  \* both locations and an applet contributes no selected skill.
   CASE e.event = "install" ->
-         LET c == MirrorC(s, e)
-             a == MirrorA(s, e)
-         IN [cR |-> c.R, cP |-> c.P, cE |-> c.E, aR |-> a.R, aP |-> a.P, aE |-> a.E]
-    \* exports.ts removeExports: each placed name goes; the reader's stay.
+         [a \in BOOLEAN |-> Mirror(s[a], e.selected, IF a THEN {} ELSE Arrival(e))]
+    \* exports.ts removeExports skips standing unmarked folders.
     [] e.event = "unpair" ->
-         [cR |-> s.cR, cP |-> {}, cE |-> {}, aR |-> s.aR, aP |-> {}, aE |-> {}]
-    [] e.event = "put" ->
-         IF e.agents THEN [s EXCEPT !.aR = @ \cup {e.skill}]
-         ELSE [s EXCEPT !.cR = @ \cup {e.skill}]
-    \* An edit to the reader's folder keeps it as they last wrote it. An
-    \* edit to a placed folder leaves it changed, its mark still in it.
-    [] e.event = "edit" ->
-         IF e.agents
-         THEN IF e.skill \in s.aP
-              THEN [s EXCEPT !.aP = @ \ {e.skill}, !.aE = @ \cup {e.skill}]
-              ELSE s
-         ELSE IF e.skill \in s.cP
-              THEN [s EXCEPT !.cP = @ \ {e.skill}, !.cE = @ \cup {e.skill}]
-              ELSE s
-    [] e.event = "remove" ->
-         IF e.agents
-         THEN [s EXCEPT !.aR = @ \ {e.skill}, !.aP = @ \ {e.skill}, !.aE = @ \ {e.skill}]
-         ELSE [s EXCEPT !.cR = @ \ {e.skill}, !.cP = @ \ {e.skill}, !.cE = @ \ {e.skill}]
+         [a \in BOOLEAN |-> [EmptyFolder EXCEPT !.reader = s[a].reader]]
+    \* environments-77, disposable histories
+    [] e.event \in {"legacy", "takeBack"} -> s
+    \* environments-77, reader actions
+    [] OTHER -> [s EXCEPT ![e.agents] = ReaderAction(@, e)]
 
-\* Read once the install or the removal has returned.
 Effect(s, e) ==
-  CASE e.event \in {"install", "unpair"} ->
-         LET t == After(s, e)
-         IN [reader |-> t.cR, placed |-> t.cP, agentsReader |-> t.aR, agentsPlaced |-> t.aP]
-    [] e.event \in {"put", "edit", "remove"} -> <<>>
+  \* exports.ts readExportsManifest and placedHere. Format 1 sets
+  \* marked to false, so the listed unmarked folder counts as placed.
+  CASE e.event = "legacy" ->
+         \* exports.ts removeExports deletes it and mirror swaps it out.
+         [preserved |-> FALSE]
+    \* exports.ts mirror. After the last readers check, rename moves
+    \* the substitute to staging and finally removes it with staging.
+    [] e.event = "takeBack" -> [preserved |-> FALSE]
+    \* exports.ts mirror and removeExports
+    [] e.event \in {"install", "unpair"} ->
+         LET result == After(s, e)
+         IN [reader |-> result[FALSE].reader, placed |-> result[FALSE].matching,
+             agentsReader |-> result[TRUE].reader, agentsPlaced |-> result[TRUE].matching]
+    \* environments-77, reader actions
+    [] OTHER -> <<>>
 
-\* environments-76: when the package manager changes the skills it places
-\* in an agent folder, by a placement of an environment's skills or the
-\* removal of those it placed.
-When(e) == e.event \in {"install", "unpair"}
+\* environments-76, placement or removal
+When(e) == e.event \in {"install", "unpair", "legacy", "takeBack"}
 
-\* environments-76 has no Where or While clause.
+\* environments-76, no further preconditions
 While(s, e) == TRUE
 
-\* environments-76: the package manager changes and removes no skill
-\* folder the reader put there, whatever its name. That covers one put in
-\* place of a placed skill (in R by then) and one put while a placement
-\* was under way (the late arrival). Each such folder still stands as the
-\* reader last wrote it, in .claude/skills/ and in .agents/skills/.
+\* environments-76, environments-77. Preservation is measured by
+\* exact reader trees, including any put during placement.
 Shall(s, e, f) ==
-  /\ (s.cR \cup Arrival(e)) \subseteq f.reader
-  /\ s.aR \subseteq f.agentsReader
+  CASE e.event \in {"legacy", "takeBack"} -> f.preserved
+    \* environments-76 and environments-78, edits to marked copies
+    \* do not make those copies reader folders.
+    [] OTHER ->
+         /\ s[FALSE].reader \subseteq f.reader
+         /\ s[TRUE].reader \subseteq f.agentsReader
+         /\ IF e.event = "install" THEN Arrival(e) \subseteq f.reader ELSE TRUE
 ====
