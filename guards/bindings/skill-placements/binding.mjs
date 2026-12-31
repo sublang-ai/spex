@@ -210,13 +210,47 @@ async function arriving(state, at, work) {
 }
 
 export const events = {
+  async legacy(_, { skill, removal }) {
+    const state = start();
+    try {
+      put(state, { skill, agents: false });
+      writeFileSync(join(agentFolder(state, false), '.spex-exports.json'),
+        JSON.stringify({ format: 1, skills: [skill] }));
+      if (removal) removeExports(state.project);
+      else await events.install(state, { selected: [skill], global: false, arriving: null });
+      return { preserved: observe(state).reader.includes(skill) };
+    } finally {
+      stop(state);
+    }
+  },
+  async takeBack(_, { skill }) {
+    const state = start();
+    try {
+      const at = { skill, agents: false };
+      const install = { selected: [skill], global: false, arriving: null };
+      await events.install(state, install);
+      events.edit(state, at);
+      let arrived = false;
+      await events.install(state, install, (from, to) => {
+        if (from === folder(state, at)) {
+          put(state, at);
+          arrived = true;
+        }
+        fs.renameSync(from, to);
+      });
+      if (!arrived) throw new Error('The replacement never reached the move of the old folder');
+      return { preserved: observe(state).reader.includes(skill) };
+    } finally {
+      stop(state);
+    }
+  },
   // One install of a release providing `selected` skills of acme/kit,
   // or only its applet where empty: of the global environment into
   // the user's home, as a host installs that environment, where `global`,
   // else of the project's environment into the project as its working
   // folder; the reader putting a folder of their own under `arriving` in
   // .claude/skills/ while it runs.
-  async install(state, { selected, global, arriving: skill }) {
+  async install(state, { selected, global, arriving: skill }, rename) {
     const root = global ? state.global : state.project;
     const entry = release(root, selected);
     const requestsText = `format: 2\npackages:\n  acme/kit: {version: ${entry.source.version}}\n`;
@@ -227,7 +261,18 @@ export const events = {
       ? { root, lock, workingFolder: null, userHome: state.project, agents: ['claude', 'codex'] }
       : { root, lock, workingFolder: root, userHome: null, agents: [] };
     const at = skill === null ? null : { skill, agents: false };
-    await arriving(state, at, () => exportEnvironment(options));
+    // This disposable project is read back immediately and never
+    // restarted. Check each descriptor without waiting for the manifest
+    // and Git exclusions to reach durable storage on every replay.
+    const sync = fs.fsyncSync;
+    fs.fsyncSync = (fd) => { fs.fstatSync(fd); };
+    syncBuiltinESMExports();
+    try {
+      await arriving(state, at, () => exportEnvironment({ ...options, rename }));
+    } finally {
+      fs.fsyncSync = sync;
+      syncBuiltinESMExports();
+    }
     return observe(state);
   },
   // The removal of the project's placed skills, as a host calls it when

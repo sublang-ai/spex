@@ -1,0 +1,18 @@
+Undo the check added in 48afb403 after moving a folder aside.
+A reader who replaced the edited placement just before the move
+loses their folder when staging is cleared.
+
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+index 46059094..f26c3f08 100644
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
+@@ -523,9 +523,2 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
+         rename(target, replaced);
+-        // The reader may have replaced the folder between the check
+-        // and the move. Check what we actually moved (environments-76).
+-        if (!placedHere(old, name, previous)) {
+-          restore(replaced, target);
+-          skip(name);
+-          continue;
+-        }
+       }

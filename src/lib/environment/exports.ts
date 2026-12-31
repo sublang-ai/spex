@@ -300,36 +300,30 @@ export function specSkill(options: { name: string; packageName: string; version:
   ].join("\n");
 }
 
-/** An agent folder's manifest: the skills the last mirror there wrote,
- * and whether that mirror marked each folder it wrote (format 2); one
- * written before folders were marked names its folders alone. A clone
- * can hold a manifest no mirror wrote, so a name counts only where it is
- * an Agent Skills name, as each a mirror places is: a path would lead a
- * removal out of the agent folder (environments-99). */
-interface ExportsRecord { names: string[]; marked: boolean; text?: string }
+/** A clone can hold a manifest no mirror wrote. Accept only Agent Skills
+ * names so a path cannot lead removal outside the agent folder
+ * (environments-99). */
+interface ExportsRecord { names: string[]; text?: string }
 
 function readExportsManifest(dir: string): ExportsRecord {
   const file = join(dir, EXPORTS_MANIFEST);
   try {
-    if (!statSync(file).isFile()) return { names: [], marked: true };
+    if (!statSync(file).isFile()) return { names: [] };
     const text = readFileSync(file, "utf8");
     const value = JSON.parse(text) as { format?: unknown; skills?: unknown };
     const names = Array.isArray(value.skills) ? value.skills.filter(isSkillName) : [];
-    const record: ExportsRecord = { names, marked: value.format !== 1 };
+    const record: ExportsRecord = { names };
     if ((value.format === 1 || value.format === 2) && Array.isArray(value.skills)) record.text = text;
     return record;
   } catch {
-    return { names: [], marked: true };
+    return { names: [] };
   }
 }
 
-/** Whether a skill folder of an agent folder is one a mirror placed
- * (environments-78): named by the folder's manifest and, unless an
- * earlier version wrote the manifest, a real folder holding the mark.
- * Any other folder there is the reader's (environments-76). */
+/** Even a format 1 manifest must name a real folder holding the mark
+ * for it to count as placed (environments-76, environments-78). */
 function placedHere(dir: string, name: string, record: ExportsRecord): boolean {
   if (!record.names.includes(name)) return false;
-  if (!record.marked) return true;
   try {
     return lstatSync(join(dir, name)).isDirectory() && lstatSync(join(dir, name, PLACED_MARK)).isFile();
   } catch {
@@ -471,6 +465,9 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
   // unrecorded and count as the reader's from then on (environments-99).
   assertReplaceable(recorded);
   const previous = readExportsManifest(dir);
+  const skip = (name: string): void => {
+    for (const folder of named) report.skipped.push({ name, folder });
+  };
   // A folder the reader put there, one where a skill was placed
   // included, is never removed or written over (environments-76).
   const readers = (name: string): boolean => standing(join(dir, name)) && !placedHere(dir, name, previous);
@@ -490,11 +487,19 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
   // into place, the replaced one moved aside first and back where the
   // rename fails; one whose files already match is left as it stands.
   const staging = join(dirname(dir), `${STAGING_PREFIX}${randomUUID()}`);
+  const old = join(staging, "old");
+  let restoring = false;
+  const restore = (from: string, to: string): void => {
+    // If restoration fails, cleanup must leave the moved folder intact.
+    restoring = true;
+    renameSync(from, to);
+    restoring = false;
+  };
   try {
     for (const name of names) {
       const target = join(dir, name);
       if (readers(name)) {
-        for (const as of named) report.skipped.push({ name, folder: as });
+        skip(name);
         continue;
       }
       const source = join(skillsDir, name);
@@ -506,31 +511,36 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
       copyTree(source, staged);
       writeFileSync(join(staged, PLACED_MARK), PLACED_MARK_TEXT);
       chmodSync(join(staged, PLACED_MARK), 0o644);
-      // A folder the reader put there while the copy was staged is
-      // theirs too: test again just before moving what stands aside
-      // (environments-76).
-      if (readers(name)) {
-        for (const as of named) report.skipped.push({ name, folder: as });
-        continue;
-      }
-      written.push(name);
-      const replaced = join(staging, "old", name);
+      const replaced = join(old, name);
       const hadTarget = standing(target);
       if (hadTarget) {
-        mkdirSync(dirname(replaced), { recursive: true });
+        // Leave a reader's arrival during staging where it stands.
+        if (!placedHere(dir, name, previous)) {
+          skip(name);
+          continue;
+        }
+        mkdirSync(old, { recursive: true });
         rename(target, replaced);
+        // The reader may have replaced the folder between the check
+        // and the move. Check what we actually moved (environments-76).
+        if (!placedHere(old, name, previous)) {
+          restore(replaced, target);
+          skip(name);
+          continue;
+        }
       }
       try {
         rename(staged, target);
-        report.changed = true;
-        changed(name, "placed");
       } catch (error) {
-        if (hadTarget) renameSync(replaced, target);
+        if (hadTarget) restore(replaced, target);
         throw error;
       }
+      written.push(name);
+      report.changed = true;
+      changed(name, "placed");
     }
   } finally {
-    rmSync(staging, { recursive: true, force: true });
+    if (!restoring) rmSync(staging, { recursive: true, force: true });
   }
   const manifest = join(dir, EXPORTS_MANIFEST);
   const text = `${JSON.stringify({ format: 2, skills: written.sort() }, null, 2)}\n`;

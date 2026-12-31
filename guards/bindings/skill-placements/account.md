@@ -21,11 +21,11 @@ Each immediate name in an agent folder can be absent, a real directory, a link i
 
 ### H5 Agent inventory
 
-Each agent folder has one inventory. In memory it has an ordered list of accepted names, a flag for requiring marks and sometimes the original text. Numeric format 1 uses names alone. Every other format requires marks. Only numeric 1 or 2 with an array supplies original text for removal during placement. New inventories are format 2 with sorted names.
+Each agent folder has one inventory. In memory it has an ordered list of accepted names and sometimes the original text. Every format requires marks. Only numeric 1 or 2 with an array supplies original text for removal during placement. New inventories are format 2 with sorted names.
 
 ### H6 Work in progress and results
 
-A run uses a randomly named generation directory and, per mirror, a randomly named sibling of the resolved agent folder with new and old copies by name. Each mirror accumulates names retained or being installed. The report holds generated names, destinations and agents, changes and skips per spelling, distinct removed names, outside paths, missing packages, spec results, languages and a changed flag. Project exclusions hold a managed block per working path within the work tree.
+A run uses a randomly named generation directory and, per mirror, a randomly named sibling of the resolved agent folder with new and old copies by name. Each mirror accumulates names retained or successfully installed. The report holds generated names, destinations and agents, changes and skips per spelling, distinct removed names, outside paths, missing packages, spec results, languages and a changed flag. Project exclusions hold a managed block per working path within the work tree.
 
 ### H7 Coordination
 
@@ -105,11 +105,13 @@ After pruning choose the sibling staging path. For each desired name test existe
 
 Recursively create a new staged copy in sorted order, copying regular files with normalized modes and descending into directories, omitting links and other types. Write the mark and set its mode. Repeat the standing and recognition tests against the original inventory. If now unrecognized and standing, report skips and continue without retaining the name.
 
-Append the name to the run's list. Test destination existence again, separately from recognition. If present create the backup parent, then rename the destination to the old position. Rename the new copy to the destination. On success flag a change and record each spelling. On failure of the second rename with a prior destination, attempt a direct rename back, then propagate. A failed restoration propagates its own error. A copy, marking or first move failure exits without that restoration step. O17 attempts cleanup in all these exits. Each move uses the path as it stands at that call.
+For a standing recognized destination create the backup parent and rename the destination to the old position. Apply I5 there to what moved, using the same name and opening inventory. If unrecognized, rename it back, report skips and continue without retaining the name.
+
+Rename the new copy to the destination. On success retain the name, flag a change and record each spelling. On failure with a prior destination, attempt a direct rename back, then propagate. Either restoration can fail and propagate its own error. A copy, marking or first move failure exits without a restoration attempt. Each move uses the path as it stands at that call.
 
 ### O17 Finish a mirror
 
-On normal loop completion or exception recursively force-remove the entire sibling staging path, including old copies. A loop or cleanup error stops before inventory publication. After normal cleanup build sorted format 2 text and reread current text through a regular-file target, treating read errors as absent.
+A failed restoration leaves the staging path and its contents in place. On every other exit recursively force-remove the entire sibling staging path, including old copies. A loop or cleanup error stops before inventory publication. After normal cleanup build sorted format 2 text and reread current text through a regular-file target, treating read errors as absent.
 
 With no retained names and both recognized prior text and readable current text, refuse differing text. On equality separately force-remove the inventory entry and flag a change. Otherwise leave an empty result's inventory alone. With retained names leave equal current text alone, otherwise publish via O18 without an expected version and flag a change. Return retained names. Already moved or removed skills stand independently of this result.
 
@@ -131,7 +133,7 @@ A host supplies a root and optional working folder, source base, home and store.
 
 ### O22 Enumerate recorded skills
 
-A caller supplies an agent directory. Read I4 and return every name passing I5 in order. Format 1 can return names without looking at the destination. This read makes no changes.
+A caller supplies an agent directory. Read I4 and return every name passing I5 in order. This read makes no changes.
 
 ### O23 Report project skills
 
@@ -177,7 +179,7 @@ Follow the single inventory path for a regular target and parse its text. A miss
 
 ### I5 Recognition at a name
 
-Membership is any exact match in I4. Without membership recognition fails. With format 1 it succeeds immediately. Otherwise inspect the entry itself for a directory and then its mark itself for a regular file, without following either final link. An inspection error fails recognition. The separate standing test counts any entry including a dangling link, treating every lookup error as absence.
+Membership is any exact match in I4. Without membership recognition fails. For every matching name inspect the entry itself for a directory and then its mark itself for a regular file, without following either final link. An inspection error fails recognition. The separate standing test counts any entry including a dangling link, treating every lookup error as absence.
 
 ### I6 Tree equality
 
@@ -203,7 +205,7 @@ O20 can overlap another O20 or O8 on the same inventory and entries. It takes no
 
 ### T4 Other readers and writers
 
-O21–O28 and people or tools editing agent folders do not acquire the placement lock. They can run between inventory reads, either recognition test, the final existence test, each move, cleanup, recursive deletion and inventory publication. O16 does not repeat recognition after its last existence test. O14 and O20 do not repeat it before deletion. O17 compares text only on the empty-result removal branch.
+O21–O28 and people or tools editing agent folders do not acquire the placement lock. They can run between inventory reads, recognition tests, each move, cleanup, recursive deletion and inventory publication. O16 repeats recognition on the moved entry before publishing its replacement. O14 and O20 do not repeat it before deletion. O17 compares text only on the empty-result removal branch.
 
 ### T5 Repeated placement
 
@@ -233,11 +235,12 @@ Source: agent-folders.ts lines 14–38, exports.ts lines 95–114 and docs/upgra
 
 ### R5 Temporary names
 
-Source: exports.ts lines 34, 492 and 1317, install.ts lines 693–695 and files.ts lines 407–413. The runtime supplies random UUIDs in all configurations. O7, O10 and O16 rely on separate staging names. O10 clears its chosen location first and O17 removes its staging location recursively. Only O18 uses exclusive creation for its temporary file. No absolute uniqueness promise was found.
+Source: exports.ts lines 34, 492 and 1317, install.ts lines 693–695 and files.ts lines 407–413. The runtime supplies random UUIDs in all configurations. O7, O10 and O16 rely on separate staging names. O10 clears its chosen location first and O17 removes its staging location recursively unless restoration failed. Only O18 uses exclusive creation for its temporary file. No absolute uniqueness promise was found.
 
 ## Where read
 
-Source keys below denote absolute paths. Numbers following a key are line ranges.
+Source keys below identify the original snapshot. Numbers following a key are line ranges.
+For the change in `48afb403`, H5, H6, I4, I5, O16, O17, O22, T4 and R5 use `src/lib/environment/exports.ts` lines 303–340, 451–562 and 1417, and R4 uses `docs/upgrading.md` lines 269–279.
 
 - Pkg — /Users/basicthinker/.cache/sublang-guard-boundary/rollout/spex-snapshot/package.json
 - Upgrade — /Users/basicthinker/.cache/sublang-guard-boundary/rollout/spex-snapshot/docs/upgrading.md
