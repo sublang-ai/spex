@@ -3,43 +3,38 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration
 
-\* atlas.mjs pipelines and server.mjs GET /api/pipelines: both read version 0.
+\* state.mjs readPipelinesState: both callers read the original bytes.
 Start == [standing |-> 0, attempted |-> {}]
 
-\* atlas.mjs pipelines and server.mjs PUT /api/pipelines: one attempt each.
+\* atlas.mjs pipelines and server.mjs PUT: one attempt per caller.
 Legal(s, e) == e.command \notin s.attempted
 
-\* state.mjs savePipelines, writePipelines: the original tag is required
-\* before staging. Only staged writes can be interrupted.
 Effect(s, e) ==
-  IF s.standing # 0
-  THEN [published |-> FALSE, standing |-> s.standing]
-  \* state.mjs check: storedVersion differs after an editor writes.
-  ELSE IF e.interruption = 1
-       THEN [published |-> FALSE, standing |-> 3]
-       \* state.mjs check: assertHeld throws on loss of the token.
-       ELSE IF e.interruption = 2
-            THEN [published |-> FALSE, standing |-> s.standing]
-            \* state.mjs writePipelines: rename the staged document.
-            ELSE [published |-> TRUE, standing |-> IF e.command THEN 2 ELSE 1]
+  \* state.mjs savePipelines returns changed before writing the temp file.
+  IF s.standing # 0 THEN [published |-> FALSE, standing |-> s.standing]
+  \* state.mjs check: storedVersion differs after the editor writes.
+  ELSE IF e.interruption = 1 THEN [published |-> FALSE, standing |-> 3]
+  \* state.mjs withPipelinesLock: assertHeld throws before rename.
+  ELSE IF e.interruption = 2 THEN [published |-> FALSE, standing |-> s.standing]
+  \* state.mjs writePipelines: renameSync installs the staged bytes.
+  ELSE [published |-> TRUE, standing |-> IF e.command THEN 2 ELSE 1]
 
-\* state.mjs withPipelinesLock: no lock carries into the next attempt.
+\* state.mjs savePipelines and dropLock: only the document persists.
 After(s, e) ==
   [standing |-> Effect(s, e).standing, attempted |-> s.attempted \cup {e.command}]
 
-\* skill-atlas-42: both callers supply their original version on every save.
+\* skill-atlas-42: both callers save with the original version.
 When(e) == e.event = "save"
+\* skill-atlas-42: no separate precondition on a save.
 While(s, e) == TRUE
 
-\* skill-atlas-42, skill-atlas-41: publication requires a matching version
-\* under the lock and both version and ownership intact at the final check.
 Shall(s, e, f) ==
-  IF f.published
-  THEN /\ s.standing = 0
-       /\ e.interruption # 1
-       /\ e.interruption # 2
-       /\ f.standing = (IF e.command THEN 2 ELSE 1)
-  \* skill-atlas-41, skill-atlas-43: refusal preserves the document,
-  \* including an edit between staging and the final check.
-  ELSE f.standing = (IF s.standing = 0 /\ e.interruption = 1 THEN 3 ELSE s.standing)
+  \* skill-atlas-42, skill-atlas-43: stale before staging.
+  IF s.standing # 0 THEN ~f.published /\ f.standing = s.standing
+  \* skill-atlas-41, skill-atlas-43: preserve the intervening edit.
+  ELSE IF e.interruption = 1 THEN ~f.published /\ f.standing = 3
+  \* skill-atlas-41, skill-atlas-43: former holder must leave the file alone.
+  ELSE IF e.interruption = 2 THEN ~f.published /\ f.standing = s.standing
+  \* skill-atlas-42 imposes refusal only when a check fails.
+  ELSE TRUE
 ====

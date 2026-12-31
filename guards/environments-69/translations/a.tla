@@ -3,40 +3,40 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration
 
-\* environment.ts Environment.registry and clientAt cache by canonical
-\* origin. tokenAt reads the grant anew for each dispatch.
+\* Environment.registry and clientAt cache clients by full canonical origin.
+\* A cached client has the same destination and credential store as a new one.
 Start == <<>>
 
-\* registry.ts RegistryClient.search and describe are distinct calls.
+\* RegistryClient.search and describe dispatch separate HTTP requests.
 Legal(s, e) == ~(e.search /\ e.discovery)
 
-\* git-host.ts signOutRefused and runRefresh change the home.
-\* The next call supplies the resulting grant sets.
+\* Environment.tokenAt reads the store anew. GitHostClient.signOutRefused
+\* and runRefresh change the grants supplied in the next call.
 After(s, e) == s
 
-\* environment.ts Environment.registry binds the client URL to the
-\* selected origin. RegistryClient.request, RegistryClient.discovery
-\* and GitHostClient.send all use manual redirects.
+\* RegistryClient.discovery, RegistryClient.request and GitHostClient.send
+\* all use manual redirects at the URL of the selected client.
 Effect(s, e) ==
   [contacted |-> {e.to},
    registryFrom |->
-     \* registry.ts RegistryClient.discovery sends only an accept header.
+     \* RegistryClient.discovery supplies only an Accept header.
      IF e.discovery THEN {}
-     \* registry.ts search uses request just like package reads.
-     \* Environment.tokenAt and GitHostClient.exchange use the pair
-     \* from git-host.ts fileCredentialStore at registry:<origin>.
-     ELSE IF e.to \in e.registries THEN {e.to} ELSE {},
+     \* RegistryClient.search goes through request. Environment.tokenAt
+     \* and GitHostClient.exchange use the same registry slot for a bearer
+     \* and for a refresh secret, respectively.
+     ELSE e.registries \cap {e.to},
+   \* fileCredentialStore reads only the registry-prefixed origin key.
    spaceFrom |-> {},
    other |-> FALSE]
 
-\* environments-68
+\* environments-68: every registry dispatch.
 When(e) == e.event = "call"
 
-\* environments-68 applies even to anonymous calls and redirects.
+\* environments-68: no precondition, including on anonymous redirects.
 While(s, e) == TRUE
 
-\* environments-68, environments-38: the dispatch goes only to the
-\* chosen origin and any credential must be its own registry grant.
+\* environments-68, environments-38: the selected origin alone receives
+\* the request. A credential is optional and must have that registry issuer.
 Shall(s, e, f) ==
   /\ f.contacted = {e.to}
   /\ f.registryFrom \subseteq {e.to}

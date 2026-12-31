@@ -28,16 +28,18 @@ Both translations apply `When` and `While` to every dispatch under [environments
 
 ### The code the rule depends on
 
-The declaration's `code` names six files; the rest of `src` is copied and built, but is not that code.
+The declaration's `code` names the files that select the registry and credentials and send the request. The build also copies the rest of `src`.
 
 | File | Why the rule depends on it |
 | --- | --- |
-| [`environment.ts`](../../../src/commands/environment.ts) | `registry()` makes one `RegistryClient` for each canonical origin with the token getter `tokenAt()`, which reads that origin's registry slot and asks `clientAt()`, one account client per origin, for its access secret. `registryClientAt()` and `installRegistries()` hand out those clients, and `loginAt()` builds its own account client for the account read. The kept faults `cache-by-host` and `default-fallback` patch it. |
+| [`environment.ts`](../../../src/commands/environment.ts) | `registryOf()` selects the search destination from the project settings. `registry()` makes one `RegistryClient` for each canonical origin with the token getter `tokenAt()`, which reads that origin's registry slot and asks `clientAt()`, one account client per origin, for its access secret. `registryClientAt()` and `installRegistries()` hand out those clients, and `loginAt()` builds its own account client for the account read. The kept faults `home-search`, `cache-by-host` and `default-fallback` patch it. |
 | [`home.ts`](../../../src/commands/home.ts) | `credentialsOf()` opens the registry slot of an origin, and `clientOf()` makes the client that keeps its access secret. |
 | [`git-host.ts`](../../../src/lib/git-host.ts) | `fileCredentialStore()` names the slot it reads and writes, `registry:<origin>`, and so never the bare origin an earlier version stored a Space's pair under. The kept fault `space-fallback` patches it. `GitHostClient` gives the access secret of its own slot, sends the refresh secret to its own origin, and removes the pair a registry refused. |
 | [`instance.ts`](../../../src/lib/instance.ts) | `canonicalOrigin()` gives the origin that names a slot, a client and a registry. |
+| [`lock.ts`](../../../src/lib/environment/lock.ts) | `parseLock()` uses `parseSource()` to carry the registry recorded in the lock into the source used for an archive request. |
 | [`registries.ts`](../../../src/lib/environment/registries.ts) | `installRegistryOrder()` picks, for a locked source, the registry its lock records, so a locked read goes to that origin with that origin's client. |
 | [`registry.ts`](../../../src/lib/environment/registry.ts) | `RegistryClient.request()` presents the token it is given as `authorization: Bearer` and follows no redirect, so a credential never goes on to another origin; its discovery reads send no credential. |
+| [`requests.ts`](../../../src/lib/environment/requests.ts) | `parseRegistrySettings()` reads the project's registry from `spex.yaml`. `environmentRegistry()` selects that origin for search, using the public registry only when the project names none. |
 
 ### Paths the tests do not drive
 

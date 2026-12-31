@@ -3,38 +3,29 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS SpexStatements_b, TLAPS
 
-\* The declaration exhausts the interruption choices.
-LEMMA ClearCheck ==
-  \A e \in Events : (e.interruption # 1 /\ e.interruption # 2) = (e.interruption = 0)
-BY SMT DEF Events
-
+\* Each refusal preserves the file present at the failed check.
 LEMMA RuleAnyState == \A s : RuleAt(s)
-BY ClearCheck DEF RuleAt, T!Effect, T!Shall
+BY DEF RuleAt, T!Shall, T!Effect
 
 THEOREM RuleProved == KeepsRule
 <1>1. RuleAt(state) BY RuleAnyState
 <1> QED BY <1>1, PTL DEF KeepsRule
 
-\* The same document stands and the same callers have attempted a save.
-Same(x, y) == x.standing = y.stored /\ x.attempted = y.attempted
+\* Both models track the same document and the same callers.
+Same(x, y) == x.standing = y.file /\ x.attempted = y.attempted
 
-LEMMA SameEffect ==
-  \A x, y, e : Same(x, y) => F!Effect(x, e) = T!Effect(y, e)
-BY DEF Same, F!Effect, T!Effect
+LEMMA SameStep ==
+  \A x, y : Same(x, y) => \A e \in Events : Same(F!After(x, e), T!After(y, e))
+BY DEF Same, F!After, T!After, F!Effect, T!Effect
 
-LEMMA SameAfter ==
-  \A x, y, e : Same(x, y) => Same(F!After(x, e), T!After(y, e))
-BY SameEffect DEF Same, F!After, T!After
-
-LEMMA SameAnswers ==
-  \A x, y : Same(x, y) => AgreeAt(x, y)
-BY ClearCheck, SameEffect DEF Same, AgreeAt, F!Legal, T!Legal, F!When, T!When,
-                              F!While, T!While, F!Shall, T!Shall
+LEMMA SameAnswers == \A x, y : Same(x, y) => AgreeAt(x, y)
+BY DEF Same, AgreeAt, F!Legal, T!Legal, F!When, T!When, F!While, T!While,
+       F!Effect, T!Effect, F!Shall, T!Shall
 
 THEOREM AgreementProved == Agrees
 <1>1. AgreeInit => Same(first, other) BY DEF AgreeInit, Same, F!Start, T!Start
 <1>2. Same(first, other) /\ [AgreeNext]_<<first, other>> => Same(first, other)'
-  BY SameAfter DEF AgreeNext, Same
+  BY SameStep DEF AgreeNext, Same
 <1>3. Same(first, other) => AgreeAt(first, other) BY SameAnswers
 <1> QED BY <1>1, <1>2, <1>3, PTL DEF Agrees, AgreeSpec
 ====

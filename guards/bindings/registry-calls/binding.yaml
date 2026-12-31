@@ -56,8 +56,10 @@ code:
   - src/commands/home.ts
   - src/lib/git-host.ts
   - src/lib/instance.ts
+  - src/lib/environment/lock.ts
   - src/lib/environment/registries.ts
   - src/lib/environment/registry.ts
+  - src/lib/environment/requests.ts
 commands:
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
 probes:

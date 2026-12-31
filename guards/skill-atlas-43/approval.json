@@ -1,8 +1,9 @@
 {
   "format": 1,
   "inputs": {
+    "item skill-atlas-12": "ddd6e531c88aa59f2ce6e9f4471a2f10d337471ade5191947b21b27519709f76",
     "item skill-atlas-41": "4aa63b28b5d77c7edb7c58db188fd999700c9c8deda4eb908afac59a6f0b3291",
-    "item skill-atlas-42": "3d69df91f1696463304a659fba752abb46b93f83dd7a303e96040a46406724cb",
-    "item skill-atlas-43": "6425f4e123c3c9e3c44fc8ad38deee9ef04fd5ac996c710dec7af9b1cc8bf55e"
+    "item skill-atlas-42": "4de7ec2d6807722114e7fcae1efb115182e620ad00f94db9304760dcc2e51cb6",
+    "item skill-atlas-43": "0cd4162c739305364f5d1db20ae25259dbf1e8ed711f6c8252581bf6dc459247"
   }
 }
