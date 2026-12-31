@@ -1,0 +1,10 @@
+Planted: the home origin takes precedence over the project registry, sending an anonymous query to another port.
+
+diff --git a/src/commands/environment.ts b/src/commands/environment.ts
+--- a/src/commands/environment.ts
++++ b/src/commands/environment.ts
+@@ -387,3 +387,3 @@
+   registryOf(requests: Pick<Requests, "registry"> | null): EnvironmentRegistry {
+-    return environmentRegistry(requests);
++    return this.home ? { origin: this.home.origin } : environmentRegistry(requests);
+   }

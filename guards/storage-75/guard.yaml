@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+binding: credential-neighbors
+limits: { seconds: 300 }
+cases:
+  - case: two purposes at one origin
+    steps:
+      - event: begin
+        params: { operation: 1 }
+      - event: commit
+        effect: { other: 1, spaceKept: true }
+  - case: a Space grant disappears
+    steps:
+      - event: begin
+        params: { operation: 1 }
+      - event: commit
+        effect: { spaceKept: false }
+  - case: another refresh stands
+    steps:
+      - event: begin
+        params: { operation: 2 }
+      - event: change
+        params: { pair: 2 }
+      - event: commit
+        effect: { other: 2 }
+  - case: a refresh is rolled back
+    steps:
+      - event: begin
+        params: { operation: 2 }
+      - event: change
+        params: { pair: 2 }
+      - event: commit
+        effect: { other: 1 }
+  - case: another sign-out stands
+    steps:
+      - event: begin
+        params: { operation: 1 }
+      - event: change
+        params: { pair: 0 }
+      - event: commit
+        effect: { other: 0 }
+  - case: a grant returns
+    steps:
+      - event: begin
+        params: { operation: 1 }
+      - event: change
+        params: { pair: 0 }
+      - event: commit
+        effect: { other: 1 }
+  - case: a malformed sign-out
+    steps:
+      - event: begin
+        params: { operation: 3 }
+      - event: commit
+        effect: { other: 1 }
+  - case: cleanup loses another login
+    steps:
+      - event: begin
+        params: { operation: 3 }
+      - event: commit
+        effect: { other: 0 }

@@ -1,0 +1,10 @@
+Planted: public discovery follows redirects for HTTP registries on loopback.
+
+diff --git a/src/lib/environment/registry.ts b/src/lib/environment/registry.ts
+--- a/src/lib/environment/registry.ts
++++ b/src/lib/environment/registry.ts
+@@ -281,3 +281,3 @@
+   private async discovery(path: string): Promise<Record<string, unknown>> {
+-    const response = await this.fetcher(`${this.url}${path}`, { headers: { accept: "application/json" }, redirect: "manual", signal: AbortSignal.timeout(ORGS_TIMEOUT_MS) });
++    const response = await this.fetcher(`${this.url}${path}`, { headers: { accept: "application/json" }, redirect: this.url.startsWith("http:") ? "follow" : "manual", signal: AbortSignal.timeout(ORGS_TIMEOUT_MS) });
+     if (!response.ok) throw new RegistryError("unavailable", undefined, `service discovery answered ${response.status}`);

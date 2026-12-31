@@ -3,42 +3,42 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration
 
-\* Environment.tokenAt reads the grant for each call. The event supplies
-\* the home as it stands for that send, including any earlier refusal.
+\* Environment.registry and clientAt cache clients by full canonical origin.
+\* A cached client has the same destination and credential store as a new one.
 Start == <<>>
 
-\* RegistryClient.discovery and RegistryClient.request can both send
-\* with or without a grant at the receiving origin.
-Legal(s, e) == TRUE
+\* RegistryClient.search and describe dispatch separate HTTP requests.
+Legal(s, e) == ~(e.search /\ e.discovery)
 
-\* Environment.registry and Environment.clientAt bind the client to
-\* the canonical origin. fileCredentialStore separates the two scopes.
+\* Environment.tokenAt reads the store anew. GitHostClient.signOutRefused
+\* and runRefresh change the grants supplied in the next call.
+After(s, e) == s
+
+\* RegistryClient.discovery, RegistryClient.request and GitHostClient.send
+\* all use manual redirects at the URL of the selected client.
 Effect(s, e) ==
-  [registryFrom |->
-     \* RegistryClient.discovery sends only an Accept header.
-     IF e.discovery
-     THEN {}
-     \* Environment.tokenAt and RegistryClient.request use the matching
-     \* registry grant. GitHostClient.runRefresh sends its refresh secret.
-     ELSE IF e.to \in e.registries
-          THEN {e.to}
-          \* RegistryClient.request omits authorization without a token.
-          ELSE {},
+  [contacted |-> {e.to},
+   registryFrom |->
+     \* RegistryClient.discovery supplies only an Accept header.
+     IF e.discovery THEN {}
+     \* RegistryClient.search goes through request. Environment.tokenAt
+     \* and GitHostClient.exchange use the same registry slot for a bearer
+     \* and for a refresh secret, respectively.
+     ELSE e.registries \cap {e.to},
+   \* fileCredentialStore reads only the registry-prefixed origin key.
    spaceFrom |-> {},
    other |-> FALSE]
 
-\* GitHostClient.signOutRefused changes the home, which the next call
-\* supplies. The client cache adds no further input to token selection.
-After(s, e) == s
-
-\* environments-68: every call to a registry.
+\* environments-68: every registry dispatch.
 When(e) == e.event = "call"
 
-\* environments-68: no precondition on the home or previous calls.
+\* environments-68: no precondition, including on anonymous redirects.
 While(s, e) == TRUE
 
-\* environments-68: no credential or only the receiving registry's own.
+\* environments-68, environments-38: the selected origin alone receives
+\* the request. A credential is optional and must have that registry issuer.
 Shall(s, e, f) ==
+  /\ f.contacted = {e.to}
   /\ f.registryFrom \subseteq {e.to}
   /\ f.spaceFrom = {}
   /\ ~f.other

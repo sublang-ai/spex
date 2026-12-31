@@ -1,0 +1,11 @@
+Check only the document at publication, even after losing the lock.
+
+diff --git a/skills/skill-atlas/scripts/lib/state.mjs b/skills/skill-atlas/scripts/lib/state.mjs
+--- a/skills/skill-atlas/scripts/lib/state.mjs
++++ b/skills/skill-atlas/scripts/lib/state.mjs
+@@ -458,5 +458,4 @@
+     const check = () => {
+       if (storedVersion(cur.file) !== version) throw new PipelinesChangedError();
+-      assertHeld();
+     };
+     try {

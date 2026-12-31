@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+binding: atlas-saves
+limits: { seconds: 120 }
+cases:
+  - case: current save
+    steps:
+      - event: save
+        params: { command: false, interruption: 0 }
+        effect: { published: true, standing: 1 }
+  - case: one winner
+    steps:
+      - event: save
+        params: { command: false, interruption: 0 }
+        effect: { published: true, standing: 1 }
+      - event: save
+        params: { command: true, interruption: 0 }
+        effect: { published: false, standing: 1 }
+  - case: a stale save wins
+    steps:
+      - event: save
+        params: { command: false, interruption: 0 }
+        effect: { published: true, standing: 1 }
+      - event: save
+        params: { command: true, interruption: 0 }
+        effect: { published: true, standing: 2 }
+  - case: an intervening edit stands
+    steps:
+      - event: save
+        params: { command: false, interruption: 1 }
+        effect: { published: false, standing: 3 }
+  - case: a detected edit is lost
+    steps:
+      - event: save
+        params: { command: false, interruption: 1 }
+        effect: { published: true, standing: 1 }
+  - case: a lost lock
+    steps:
+      - event: save
+        params: { command: true, interruption: 2 }
+        effect: { published: false, standing: 0 }
+  - case: a former holder writes
+    steps:
+      - event: save
+        params: { command: true, interruption: 2 }
+        effect: { published: true, standing: 2 }

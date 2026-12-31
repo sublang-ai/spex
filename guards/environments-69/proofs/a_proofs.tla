@@ -3,7 +3,7 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS SpexStatements_a, TLAPS
 
-\* Every call sends either no credential or the receiving registry's own.
+\* Both the empty set and the intersection with {e.to} are subsets of {e.to}.
 LEMMA RuleAnyState == \A s : RuleAt(s)
 BY DEF RuleAt, T!Shall, T!Effect
 

@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+events:
+  # Two callers have each read the same valid document in one state
+  # folder. Each can save once, in either order, through savePipelines
+  # with its own original tag. Both send valid, distinct edits. Each
+  # attempt ends before the next enters the shared critical section.
+  save:
+    params:
+      # The command's save, otherwise the page's.
+      command: bool
+      # Once the temporary document has been written, before the final
+      # check: 0 uninterrupted, 1 another editor saves different bytes,
+      # 2 another owner takes the lock. No interruption if the attempt
+      # never stages a document. The other owner leaves before the next
+      # attempt. All file operations succeed.
+      interruption: 0..2
+    effect:
+      # published: the caller replaced pipelines.json at any point.
+      # standing: document on return, 0 original, 1 page, 2 command,
+      # 3 editor, 4 absent or other bytes.
+      published: bool
+      standing: 0..4
+files:
+  - skills/skill-atlas/scripts
+code:
+  - skills/skill-atlas/scripts/lib/state.mjs
+  - skills/skill-atlas/scripts/lib/server.mjs
+  - skills/skill-atlas/scripts/atlas.mjs
+sinks: ['savePipelines(', 'PIPELINES_FILE']
