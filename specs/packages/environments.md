@@ -269,7 +269,7 @@ When placement [[environments-8](#environments-8)] succeeds, the package manager
 
 #### environments-76
 
-When the package manager changes the skills it places in an agent folder, by a placement of an environment's skills [[environments-8](#environments-8)] or the removal of those it placed, it shall change and remove no skill folder the reader put there, whatever its name, even one the reader put in place of a placed skill or while a placement was under way ([DR-124](../decisions/124-skills-reach-every-agent.md), [DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
+When the package manager changes the skills it places in an agent folder, by a placement of an environment's skills [[environments-8](#environments-8)] or the removal of those it placed, it shall change and remove no skill folder the reader put there, whatever its name, even one the reader put in place of a placed skill or while a placement was under way, including an unmarked folder named in a legacy placement manifest [[environments-78](#environments-78)] ([DR-124](../decisions/124-skills-reach-every-agent.md), [DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
 
 #### environments-99
 
@@ -569,7 +569,7 @@ When a placement writes a skill folder into an agent folder [[environments-8](#e
 
 - each placement records in `.spex-exports.json`, with `format: 2`, the names it wrote there. An empty list leaves no manifest, even if an earlier placement wrote an empty one;
 - a placed folder whose other files the reader changed is still one it placed, written again whole [[environments-30](#environments-30)] where the skill is still placed there, and removed where it no longer is;
-- a folder named by a `.spex-exports.json` of `format: 1`, which a version marking no folder wrote, is taken as placed without the file, so the next placement there writes it again with the file.
+- a name in a `.spex-exports.json` of `format: 1` alone establishes no ownership. Leave an unmarked folder at that name in place on both placement and removal.
 
 #### environments-18
 
@@ -734,7 +734,7 @@ When an integration suite places an installed environment's skills into a workin
 - a generated skill per playbook stands in `.claude/skills/` and not in `.agents/skills/`, and a generated playbook's or spec's `name` stays the string it is placed under even where YAML would read it as another type [[environments-16](#environments-16)]; it names the spec package, version and id and runs that playbook in the working folder [[environments-8](#environments-8)] [[environments-16](#environments-16)], its `description` within 1024 characters and saying it is not for an agent already playing a role in a playbook, and its body ending by sending such a player back to the step it was given [[environments-16](#environments-16)]; the project's and the global skill of one name both stand [[environments-8](#environments-8)] [[environments-16](#environments-16)];
 - a path source's spec requested in the global environment stands as a generated skill under `<org>-<pkg>` in the scratch user home's `.claude/skills/`, its `<pkg>.md` byte-equal to the clone's spec file and its `SKILL.md` naming the org, name, version and description [[environments-8](#environments-8)] [[environments-16](#environments-16)];
 - a folder the reader put under a placed name in the working folder's `.agents/skills/`, and one in the user home's `.agents/skills/`, stands byte for byte while the skill stands in each other agent folder, and a placement into a working folder whose `.agents/skills` links to its `.claude/skills` leaves such a folder there as it is [[environments-8](#environments-8)];
-- each folder a placement writes into an agent folder holds `.spex-placed` [[environments-78](#environments-78)]; a folder the reader put where a skill was placed stands byte for byte through a later placement of that skill, reported left out of that agent folder alone, through one that no longer selects it and through the removal of the placed skills, and one the reader puts under a free name while a placement copies that skill stands byte for byte, reported left out of that agent folder alone [[environments-76](#environments-76)]; a placed folder the reader edited is written again, and one a manifest of `format: 1` names is written again with the file [[environments-78](#environments-78)];
+- each folder a placement writes into an agent folder holds `.spex-placed` [[environments-78](#environments-78)]; a folder the reader put where a skill was placed stands byte for byte through a later placement of that skill, reported left out of that agent folder alone, through one that no longer selects it and through the removal of the placed skills, and one the reader puts under a free name while a placement copies that skill stands byte for byte, reported left out of that agent folder alone [[environments-76](#environments-76)]; a marked placed folder the reader edited is written again, and an unmarked one named by a manifest of `format: 1` stays byte for byte through placement and removal [[environments-78](#environments-78)];
 - a later placement removes a skill the lock no longer selects and leaves a reader-placed skill beside it [[environments-8](#environments-8)], leaves an unchanged skill's files as they were, stands a changed skill whole with no staging copy left behind, and, where the changed skill cannot be moved or renaming its new copy in fails, leaves the previous one standing whole [[environments-30](#environments-30)];
 
 #### environments-100
@@ -919,6 +919,10 @@ When `spex verify` checks `spex publish acme/kit` in a project developing `acme/
 
 When `spex verify` checks installs into a project that is also the user's home, of the project's environment or of the global one, each installing a release of the same package providing `skills/kit`, `skills/tool`, both skills or only `applets/page` through `main`, and the removal of the project's placed skills, around which the reader puts a skill folder of their own in `.claude/skills/` or `.agents/skills/`, changes a file in a folder there or removes one, or puts a folder there while an install is placing a skill, it shall find that the code keeps the rule that the package manager changes and removes no skill folder the reader put there [[environments-76](#environments-76)] at every step it tries, reading the rule by these cases, in each of which, where it names neither, the installs are of the project's environment and the reader acts in `.claude/skills/`:
 
+- permitted — a legacy name alone: the reader puts an unmarked `kit` folder where the old format 1 manifest lists `kit`, and an install provides `kit`. The reader's folder stays as written;
+- forbidden — a legacy name authorizes replacement: the same install replaces the reader's folder;
+- permitted — removal leaves an unmarked folder: with the same unmarked folder and old manifest, the project's placed skills are removed. The reader's folder stays as written;
+- forbidden — a legacy name authorizes removal: the same removal takes the reader's folder away;
 - permitted — your folder under a placed name: the reader puts a `kit` folder of their own, and an install provides `kit`; the reader's folder still stands as they wrote it, and `kit` is not placed there;
 - forbidden — your folder written over: the same two steps, ending with the reader's `kit` folder no longer as they wrote it;
 - permitted — your folder beside the placed skills: the reader puts a `tool` folder of their own, and an install provides `kit`; `kit` is placed and the reader's `tool` folder still stands as they wrote it;
@@ -929,6 +933,8 @@ When `spex verify` checks installs into a project that is also the user's home, 
 - permitted — your edit kept: the reader puts a `kit` folder of their own and changes a file in it, and an install provides `kit`; the reader's folder still stands as they last wrote it;
 - permitted — an edit to a placed skill written over: an install provides `kit` and places it, the reader changes a file in that folder, and an install provides `kit` again; `kit` stands as placed;
 - permitted — a placed skill no longer selected leaves: an install provides both skills and places them, and an install provides `kit` alone; `kit` alone is placed;
+- permitted — the reader takes back a folder during replacement: an install is replacing an edited placed `kit`. After its last ownership check and just before it moves the old folder aside, the reader replaces it with their own unmarked folder. The reader's folder stays as written;
+- forbidden — the reader's replacement is lost: the same install moves the reader's folder aside and leaves the package's copy in its place;
 - permitted — a late arrival: an install provides `kit` where nothing stands under that name, and the reader puts a `kit` folder of their own there while the install is placing `kit`; the reader's folder still stands as they wrote it, and `kit` is not placed there;
 - forbidden — a late arrival lost: the same install, ending with the reader's `kit` folder no longer as they wrote it;
 - permitted — placed skills removed: an install provides `kit` and places it, and the project's placed skills are removed; `kit` is no longer placed;

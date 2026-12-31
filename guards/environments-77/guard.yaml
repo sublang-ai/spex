@@ -7,6 +7,36 @@ format: 1
 binding: skill-placements
 limits: { seconds: 600 }
 cases:
+  - case: a legacy name alone
+    steps:
+      - event: legacy
+        params: { skill: kit, removal: false }
+        effect: { preserved: true }
+  - case: a legacy name authorizes replacement
+    steps:
+      - event: legacy
+        params: { skill: kit, removal: false }
+        effect: { preserved: false }
+  - case: removal leaves an unmarked folder
+    steps:
+      - event: legacy
+        params: { skill: kit, removal: true }
+        effect: { preserved: true }
+  - case: a legacy name authorizes removal
+    steps:
+      - event: legacy
+        params: { skill: kit, removal: true }
+        effect: { preserved: false }
+  - case: the reader takes back a folder during replacement
+    steps:
+      - event: takeBack
+        params: { skill: kit }
+        effect: { preserved: true }
+  - case: the reader's replacement is lost
+    steps:
+      - event: takeBack
+        params: { skill: kit }
+        effect: { preserved: false }
   - case: your folder under a placed name
     steps:
       - event: put
